@@ -1,41 +1,94 @@
-# Swan
+<p align="center"><img src="docs/icon.svg" width="112" alt="Swan icon"></p>
 
-**English** | [简体中文](README.zh-CN.md)
+<h1 align="center">Swan</h1>
 
-Swan is a beautiful, privacy-first **local music player for Android**, built with Kotlin, Jetpack Compose and Media3.
+<p align="center"><b>English</b> | <a href="README.zh-CN.md">简体中文</a></p>
 
-> Status: early development.
+<p align="center">A beautiful, privacy-first <b>local music player for Android</b>, built with Kotlin, Jetpack Compose and Media3.<br>
+No ads, no tracking, no network, no Google Play Services.</p>
+
+![Swan screenshots](docs/screenshots/banner-en.jpg)
 
 ## Highlights
 
-- **First-class Chinese support** — pinyin sorting that interleaves with Latin titles (阿杜 sits next to Adele),
-  a fast scroller with an A–Z bubble and index bar, and search by pinyin or initials (`zjl` → 周杰伦).
-  Sorting is pluggable so more languages can follow.
-- **Multiple artists** — multi-value tags, configurable separators and `feat.` detection.
-- **Lyrics** — synced / word-by-word / bilingual lyrics, a floating desktop lyrics window.
-- **Statistics** — play history, dashboards, heatmaps, yearly recaps.
-- **Visualizers** — spectrum, ring, waveform and more, rendered from decoded PCM (no microphone permission).
-- **Offline by default** — no ads, no tracking, no Google Play Services; F-Droid friendly.
+**Library**
+- **First-class Chinese support**: pinyin sorting that interleaves with Latin titles (阿杜 sits next to Adele), a fast scroller with
+  an A–Z bubble and index bar, and search by full pinyin or initials (`zjl` → 周杰伦). Sorting is pluggable for more languages.
+- **Multiple artists**: multi-value tags, configurable separators with exceptions (e.g. `AC/DC`), `feat.` detection from titles.
+- Songs, albums, artists / album artists / composers, genres, folders, years; multi-disc albums; incremental scanning.
+- Playlists with drag-to-reorder, **smart playlists** (15 rule types), automatic playlists, **M3U import / export**
+  (understands Windows paths and GBK encoding).
+- **Tag editor** for FLAC and MP3 that writes in place and keeps unknown tags; audio data stays byte-identical.
+
+**Playback**
+- Gapless playback, optional **crossfade** (equal-power, keeps albums gapless), fade on pause / resume, skip silence.
+- Swan's own DSP: **10-band EQ remembered per output device**, ReplayGain (track / album / smart) with clipping prevention,
+  balance, mono, soft limiter. Works the same on every phone; system equalizers can still attach.
+- Speed and pitch, A-B repeat, sleep timer (with fade and "finish current song"), resume position for long audio.
+- Android Auto, Bluetooth, notification and lock-screen controls; home-screen widget (4 layouts) and quick-settings tile.
+
+**Lyrics**
+- LRC, enhanced (word-by-word) LRC, TTML and bilingual lyrics, from `.lrc` files, embedded tags or your own folders.
+- Scrolling karaoke lyrics, offset adjustment, a **tap-to-sync lyrics editor**.
+- **Desktop lyrics** (floating, lockable, word highlighting, translation) and **status bar lyrics**
+  (Android 16 live-update chip, Flyme, and lyric-module broadcasts).
+
+**Look and feel**
+- Three styles (Expressive / Minimal / Vivid), light / dark / AMOLED black, colors from the cover, the wallpaper or your pick,
+  your own font file, adjustable corners.
+- Five Now Playing layouts, a flowing cover-color background, a **real waveform** seek bar and five other seek bar styles.
+- **Visualizers** computed from decoded PCM (no microphone permission): spectrum ring, reflected bars, oscilloscope, particles,
+  an AGSL nebula shader (Android 13+), beat-pulsing cover.
+- Tablet, landscape and foldable layouts with a navigation rail and a two-pane player.
+
+**Statistics**
+- Listening time, plays, streaks, top songs / artists / albums, heatmaps and insights ("72% of your listening happens late at night").
+- **Year and month in review** as story cards with a shareable summary; 15 achievements.
+
+**Sharing and data**
+- Share cover / lyrics / polaroid cards (rendered at 1080 px) or the audio file itself.
+- Backup and restore favorites, playlists, history, statistics and settings to a single zip. Crash logs stay on the device.
+
+![Statistics](docs/screenshots/stats.jpg)
+
+## Permissions
+
+| Permission | Why |
+| --- | --- |
+| Music and audio (`READ_MEDIA_AUDIO`) | Read your music library |
+| All files access (optional) | Read `.lrc` files and folders MediaStore doesn't index, edit tags without per-file prompts |
+| Notifications | Playback controls and status bar lyrics |
+| Display over other apps (optional) | Desktop lyrics |
+
+Swan has no `INTERNET` permission.
 
 ## Building
 
-Requirements: JDK 17+ and the Android SDK (compileSdk 37).
+Requirements: JDK 17+ and the Android SDK (compileSdk 37). minSdk is 29 (Android 10).
 
 ```bash
-./gradlew :app:assembleDebug
-./gradlew test
+./gradlew :app:assembleDebug     # debug build (installs side by side as com.luchangcs.swan.debug)
+./gradlew test                   # unit tests
+./gradlew :app:assembleRelease   # release build
 ```
+
+The app icon is generated from code: `python tools/make_icon.py` (needs Pillow) rewrites the vector drawables and `docs/icon.svg`.
 
 ## Project structure
 
 | Module | Purpose |
 | --- | --- |
-| `app` | Application entry point, navigation |
+| `app` | Entry point, navigation, onboarding |
 | `core:model` | Domain models |
-| `core:i18n` | Locale-independent sort keys, pinyin, index buckets, search matching (pure Kotlin) |
-| `core:designsystem` | Theme and shared Compose components |
+| `core:i18n` | Locale-aware sort keys, pinyin, index buckets, search matching (pure Kotlin) |
+| `core:metadata` | Tag reading (FLAC / MP3 / MP4 / Ogg / Opus / WAV / AIFF / APE) and writing (FLAC / MP3), lyrics and M3U (pure Kotlin) |
+| `core:database` | Room database |
+| `core:data` | Repositories, library scanner, settings, backup, waveforms |
+| `core:playback` | Media3 service, DSP, ReplayGain, crossfade, spectrum analyzer |
+| `core:designsystem` | Theme, shared Compose components, visualizers, share cards |
+| `feature:*` | Home, library, player, lyrics (desktop / status bar), stats, settings, widget |
 | `build-logic` | Gradle convention plugins |
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) © 2026 Chang Lu

@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -175,6 +176,16 @@ private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayer
     // Tablets, landscape phones and unfolded foldables use a side rail instead of the bottom bar.
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
+    // System bar icons follow Swan's theme (not the system's), and stay light over the always-dark player.
+    val view = androidx.compose.ui.platform.LocalView.current
+    val lightBars = MaterialTheme.colorScheme.surface.luminance() > 0.5f && !(playerOpen && playerState.current != null) && route != Routes.WRAPPED
+    LaunchedEffect(lightBars) {
+        val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
+        androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = lightBars
+            isAppearanceLightNavigationBars = lightBars
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxSize().background(

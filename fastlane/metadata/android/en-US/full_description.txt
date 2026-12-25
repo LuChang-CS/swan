@@ -1,0 +1,41 @@
+<p>Swan is a beautiful, privacy-first local music player. No ads, no tracking, no network access.</p>
+
+<p><b>Library</b></p>
+<ul>
+<li>Pinyin sorting that mixes naturally with Latin titles, an A–Z fast scroller and index bar, search by pinyin or initials</li>
+<li>Multiple artists per song with configurable separators and feat. detection</li>
+<li>Albums, artists, album artists, composers, genres, folders and years</li>
+<li>Playlists, smart playlists, automatic playlists, M3U import and export</li>
+<li>FLAC and MP3 tag editor that keeps your audio byte-identical</li>
+</ul>
+
+<p><b>Playback</b></p>
+<ul>
+<li>Gapless playback and optional crossfade</li>
+<li>10-band equalizer remembered per output device, ReplayGain, balance, mono</li>
+<li>Speed and pitch, A-B repeat, sleep timer, resume position for audiobooks</li>
+<li>Widget, quick settings tile, Android Auto, Bluetooth and lock screen controls</li>
+</ul>
+
+<p><b>Lyrics</b></p>
+<ul>
+<li>Synced, word-by-word and bilingual lyrics from .lrc files, tags or your own folders</li>
+<li>Floating desktop lyrics and status bar lyrics</li>
+<li>Built-in lyrics editor</li>
+</ul>
+
+<p><b>Look and feel</b></p>
+<ul>
+<li>Three styles, light / dark / black themes, colors from the cover, the wallpaper or your choice, custom fonts</li>
+<li>Five Now Playing layouts, flowing background, real waveform seek bar</li>
+<li>Visualizers without microphone permission: spectrum ring, bars, oscilloscope, particles, shader nebula</li>
+<li>Tablet, landscape and foldable layouts</li>
+</ul>
+
+<p><b>Statistics</b></p>
+<ul>
+<li>Listening time, top songs and artists, heatmaps, insights</li>
+<li>Year and month in review with shareable cards, achievements</li>
+</ul>
+
+<p>Share cover and lyrics cards, back up and restore your data, and switch between English and Chinese inside the app.</p>

@@ -1,0 +1,1 @@
+First release: library with pinyin sorting, playback with EQ / ReplayGain / crossfade, lyrics (desktop and status bar), statistics with yearly recap, visualizers, widget, tag editor, backup.
