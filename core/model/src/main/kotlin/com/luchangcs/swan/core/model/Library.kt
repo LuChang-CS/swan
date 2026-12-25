@@ -89,3 +89,24 @@ data class Playlist(
 
 /** A song inside a playlist; [entryId] identifies duplicates and is negative for smart playlists. */
 data class PlaylistSong(val entryId: Long, val song: Song)
+
+/** Listening history of one song, for the song info sheet. */
+data class SongPlayStats(
+    val playCount: Int,
+    val skipCount: Int,
+    val totalPlayedMs: Long,
+    val firstPlayedAt: Long?,
+    val lastPlayedAt: Long?,
+    /** Counted plays per calendar month, oldest first; the last entry is the current month. */
+    val monthlyPlays: List<Int>,
+    /** Epoch millis of the first day of the first month in [monthlyPlays]. */
+    val firstMonthStart: Long,
+    /** Counted plays per hour of the day (0–23, local time). */
+    val hourlyPlays: List<Int>,
+    /** 1 = the user's most played song; null when never played. */
+    val rank: Int?,
+) {
+    companion object {
+        val EMPTY = SongPlayStats(0, 0, 0, null, null, List(12) { 0 }, 0, List(24) { 0 }, null)
+    }
+}

@@ -19,7 +19,6 @@
     <string name="player_speed_value">Speed %1$.2fx</string>
     <string name="player_pitch_value">Pitch %1$.2fx</string>
     <string name="player_reset">Reset</string>
-    <string name="player_audio_info">Audio info</string>
     <string name="player_output_speaker">Phone speaker</string>
     <string name="player_output_wired">Wired headphones</string>
     <string name="player_output_bluetooth">Bluetooth</string>
@@ -39,13 +38,6 @@
     <string name="player_style_fullbleed">Full cover</string>
     <string name="player_style_visualizer">Visualizer</string>
     <string name="player_style_lyrics">Lyrics</string>
-    <string name="player_info_format">Format</string>
-    <string name="player_info_sample_rate">Sample rate</string>
-    <string name="player_info_bit_depth">Bit depth</string>
-    <string name="player_info_bitrate">Bitrate</string>
-    <string name="player_info_channels">Channels</string>
-    <string name="player_info_duration">Duration</string>
-    <string name="player_info_path">File</string>
     <string name="player_unknown_artist">Unknown artist</string>
     <string name="player_lyrics_offset_menu">Lyrics offset</string>
     <string name="player_go_album">Go to album</string>

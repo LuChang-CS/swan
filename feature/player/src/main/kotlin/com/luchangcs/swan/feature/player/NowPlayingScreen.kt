@@ -213,7 +213,10 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
         Sheet.QUEUE -> QueueSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.SLEEP -> SleepTimerSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.SPEED -> SpeedSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
-        Sheet.INFO -> AudioInfoSheet(song, onDismiss = { sheet = Sheet.NONE })
+        Sheet.INFO -> {
+            val stats by remember(song.id) { viewModel.songStats(song.id) }.collectAsStateWithLifecycle(null)
+            com.luchangcs.swan.core.designsystem.component.SongInfoSheet(song, stats, onDismiss = { sheet = Sheet.NONE })
+        }
         Sheet.LYRICS_OFFSET -> LyricsOffsetSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.LYRICS_EDITOR -> LyricsEditorDialog(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.LOOK -> LookSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
@@ -352,7 +355,7 @@ private fun NpTopBar(
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_speed)) }, onClick = { menu = false; onSpeed() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_lyrics_offset_menu)) }, onClick = { menu = false; onLyricsOffset() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.lyrics_editor_menu)) }, onClick = { menu = false; onEditLyrics() })
-                DropdownMenuItem(text = { Text(stringResource(R.string.player_audio_info)) }, onClick = { menu = false; onInfo() })
+                DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_song_info)) }, onClick = { menu = false; onInfo() })
                 onEditTags?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_edit_tags)) }, onClick = { menu = false; it() }) }
                 onAlbum?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_go_album)) }, onClick = { menu = false; it() }) }
                 onArtist?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_go_artist)) }, onClick = { menu = false; it() }) }
@@ -502,7 +505,7 @@ private fun NpBottomRow(c: NpCommon, lyricsActive: Boolean = false) {
                 NpButton.ADD_TO_PLAYLIST -> IconButton(onClick = { c.onSheet(Sheet.ADD_TO_PLAYLIST) }) {
                     Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist), tint = dim)
                 }
-                NpButton.INFO -> IconButton(onClick = { c.onSheet(Sheet.INFO) }) { Icon(Icons.Rounded.Info, stringResource(R.string.player_audio_info), tint = dim) }
+                NpButton.INFO -> IconButton(onClick = { c.onSheet(Sheet.INFO) }) { Icon(Icons.Rounded.Info, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_song_info), tint = dim) }
             }
         }
     }

@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -46,6 +47,23 @@ class StatsRepository @Inject constructor(private val db: SwanDatabase) {
             )
         }
     }
+
+    /** Listening history of one song for the song info sheet. */
+    fun songStats(songId: Long): Flow<com.luchangcs.swan.core.model.SongPlayStats> =
+        kotlinx.coroutines.flow.combine(dao.observeStats(songId), dao.observeSongEvents(songId)) { stats, events -> stats to events }
+            .map { (stats, events) ->
+                SongStats.build(
+                    plays = events.map { SongPlay(it.startedAt, it.counted) },
+                    playCount = stats?.playCount ?: 0,
+                    skipCount = stats?.skipCount ?: 0,
+                    totalPlayedMs = stats?.totalPlayedMs ?: 0,
+                    firstPlayedAt = stats?.firstPlayedAt,
+                    lastPlayedAt = stats?.lastPlayedAt,
+                    rank = stats?.playCount?.takeIf { it > 0 }?.let { dao.rankFor(it) },
+                    now = System.currentTimeMillis(),
+                    zone = java.time.ZoneId.systemDefault(),
+                )
+            }
 
     fun summary(range: StatsRange, now: Long = System.currentTimeMillis()): Flow<StatsSummary> {
         val start = StatsCalculator.rangeStart(range, now)

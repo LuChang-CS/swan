@@ -43,7 +43,10 @@ abstract class SongActionsViewModel(
     protected val player: PlayerController,
     protected val playlistRepository: PlaylistRepository,
     private val lyricsRepository: com.luchangcs.swan.core.data.repository.LyricsRepository,
+    private val statsRepository: com.luchangcs.swan.core.data.repository.StatsRepository,
 ) : ViewModel() {
+    fun songStats(songId: Long) = statsRepository.songStats(songId)
+
     val currentSongId: StateFlow<Long?> = player.state.map { it.current?.id }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -98,7 +101,8 @@ class LibraryViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     playlistRepository: PlaylistRepository,
     lyricsRepository: com.luchangcs.swan.core.data.repository.LyricsRepository,
-) : SongActionsViewModel(library, player, playlistRepository, lyricsRepository) {
+    statsRepository: com.luchangcs.swan.core.data.repository.StatsRepository,
+) : SongActionsViewModel(library, player, playlistRepository, lyricsRepository, statsRepository) {
     val songSort = MutableStateFlow(SongSort())
     val albumSort = MutableStateFlow(AlbumSort())
     val artistSort = MutableStateFlow(ArtistSort())

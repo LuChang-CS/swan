@@ -217,38 +217,6 @@ fun LyricsOffsetSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun AudioInfoSheet(song: Song, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CoverImage(song.artwork, song.title, RoundedCornerShape(12.dp), Modifier.size(56.dp))
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(song.title, style = MaterialTheme.typography.titleMedium)
-                    Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            val rows = listOfNotNull(
-                R.string.player_info_format to song.format + if (song.lossless) " (lossless)" else "",
-                song.sampleRate?.let { R.string.player_info_sample_rate to "%,d Hz".format(it) },
-                song.bitDepth?.let { R.string.player_info_bit_depth to "$it bit" },
-                song.bitrate?.let { R.string.player_info_bitrate to "$it kbps" },
-                R.string.player_info_duration to formatDuration(song.durationMs),
-                R.string.player_info_path to song.path,
-            )
-            rows.forEach { (label, value) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                    Text(stringResource(label), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(96.dp))
-                    Text(value, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-    }
-}
-
 /** Quick look settings from Now Playing: progress bar style (with live previews) and lyrics size. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

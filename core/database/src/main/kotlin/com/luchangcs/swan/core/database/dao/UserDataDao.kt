@@ -31,6 +31,16 @@ interface UserDataDao {
     @Upsert
     suspend fun upsertStats(stats: SongStatsEntity)
 
+    @Query("SELECT * FROM song_stats WHERE songId = :songId")
+    fun observeStats(songId: Long): Flow<SongStatsEntity?>
+
+    @Query("SELECT * FROM play_events WHERE songId = :songId ORDER BY startedAt")
+    fun observeSongEvents(songId: Long): Flow<List<PlayEventEntity>>
+
+    /** 1-based position of a play count among all songs (ties share a rank). */
+    @Query("SELECT COUNT(*) + 1 FROM song_stats WHERE playCount > :playCount")
+    suspend fun rankFor(playCount: Int): Int
+
     @Query("SELECT * FROM play_events WHERE startedAt >= :from AND startedAt < :to ORDER BY startedAt")
     fun observeEvents(from: Long, to: Long): Flow<List<PlayEventEntity>>
 

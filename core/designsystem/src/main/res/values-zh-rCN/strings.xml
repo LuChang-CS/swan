@@ -27,6 +27,29 @@
     <string name="ds_share_no_lyrics">这首歌没有歌词</string>
     <string name="ds_share_failed">无法分享</string>
     <string name="ds_share_listening">正在用 Swan 听</string>
+    <string name="ds_song_info">歌曲信息</string>
+    <string name="ds_play_stats">播放统计</string>
+    <string name="ds_not_played">还没有完整播放过</string>
+    <string name="ds_label_plays">播放次数</string>
+    <string name="ds_label_time">累计时长</string>
+    <string name="ds_label_rank">排名</string>
+    <string name="ds_rank_value">第 %1$d</string>
+    <string name="ds_first_played">第一次听：%1$s</string>
+    <string name="ds_last_played">最近一次：%1$s</string>
+    <string name="ds_by_month">最近 12 个月</string>
+    <string name="ds_by_hour">一天中的时段</string>
+    <string name="ds_audio_info">音频</string>
+    <string name="ds_info_format">格式</string>
+    <string name="ds_info_sample_rate">采样率</string>
+    <string name="ds_info_bit_depth">位深</string>
+    <string name="ds_info_bitrate">码率</string>
+    <string name="ds_info_duration">时长</string>
+    <string name="ds_info_path">文件</string>
+    <string name="ds_hours_minutes">%1$d 小时 %2$d 分</string>
+    <string name="ds_minutes">%1$d 分钟</string>
+    <plurals name="ds_skips">
+        <item quantity="other">跳过 %d 次</item>
+    </plurals>
     <plurals name="ds_songs">
         <item quantity="other">%d 首</item>
     </plurals>

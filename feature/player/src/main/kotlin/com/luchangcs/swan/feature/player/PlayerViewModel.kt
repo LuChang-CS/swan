@@ -41,7 +41,10 @@ class PlayerViewModel @Inject constructor(
     private val spectrum: com.luchangcs.swan.core.playback.audio.SpectrumAnalyzer,
     private val playlistRepository: com.luchangcs.swan.core.data.playlist.PlaylistRepository,
     private val waveforms: com.luchangcs.swan.core.data.repository.WaveformRepository,
+    private val stats: com.luchangcs.swan.core.data.repository.StatsRepository,
 ) : ViewModel() {
+    fun songStats(songId: Long) = stats.songStats(songId)
+
     init {
         controller.connect()
     }
