@@ -11,10 +11,11 @@ def cubic(p0, p1, p2, p3, n):
         out.append((a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0], a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1]))
     return out
 
-# Neck centreline: the note's stem leans back slightly, then arcs forward into the head (a gentle S).
-spine = cubic((58.0, 66.5), (58.0, 58.0), (56.2, 50.0), (55.8, 44.0), 14)
-spine += cubic((55.8, 44.0), (55.4, 36.0), (55.6, 28.5), (61.0, 25.5), 18)[1:]
-spine += cubic((61.0, 25.5), (66.5, 22.5), (72.8, 24.2), (73.2, 30.0), 16)[1:]
+# Neck centreline: the note's stem rises from the body with a slight backward lean, then turns forward at the top
+# and runs into the back of the head, so the head sits at the highest point with the beak pointing ahead.
+spine = cubic((58.0, 66.5), (58.4, 58.0), (56.6, 51.0), (55.0, 45.0), 14)
+spine += cubic((55.0, 45.0), (53.2, 38.5), (52.4, 33.0), (54.4, 28.4), 16)[1:]
+spine += cubic((54.4, 28.4), (56.2, 24.4), (59.4, 22.6), (62.6, 22.4), 12)[1:]
 
 def width_at(i, n):
     t = i / (n - 1)
@@ -41,9 +42,10 @@ def circle(cx, cy, r, n=48):
 
 body = ellipse(46.0, 68.0, 13.0, 9.4, -20)
 neck = outline(spine)
-head = circle(71.6, 30.0, 5.1)
-eye = circle(70.9, 28.8, 1.15, 20)
-beak = cubic((75.4, 28.4), (78.5, 29.4), (81.0, 31.0), (83.0, 33.4), 6) + cubic((83.0, 33.4), (80.6, 34.0), (78.0, 34.2), (75.6, 34.0), 6)[1:]
+head = ellipse(64.2, 22.4, 6.2, 4.9, 6)
+eye = circle(66.0, 21.2, 1.15, 20)
+# Beak leaves the front of the head and points forward, tipping slightly down.
+beak = cubic((69.2, 20.4), (72.4, 20.8), (75.8, 22.2), (78.4, 24.4), 6) + cubic((78.4, 24.4), (75.6, 25.4), (72.4, 25.6), (69.4, 25.0), 6)[1:]
 ripples = [cubic((35.0, 81.5), (41.0, 79.2), (51.0, 79.2), (58.0, 81.5), 16), cubic((41.0, 86.5), (45.0, 85.0), (49.5, 85.0), (53.0, 86.5), 10)]
 # A slim feather cut into the note head: reads as a folded wing on the swan, a highlight on the note.
 wing = cubic((37.5, 69.0), (41.5, 63.6), (48.5, 62.2), (55.0, 63.8), 12) + cubic((55.0, 63.8), (48.8, 64.9), (43.0, 66.4), (37.5, 69.0), 12)[1:]
@@ -57,8 +59,8 @@ def fit(shapes, extra, cx, cy, size):
     f = lambda v: [((x - ox) * k + cx, (y - oy) * k + cy) for x, y in v]
     return {n: f(v) for n, v in shapes.items()}, [f(r) for r in extra], k
 
-# Launchers mask to a 66-unit circle at most; keep the art inside ~46 units.
-shapes, ripples, K = fit(base, ripples, 54.0, 54.5, 46.0)
+# Launchers mask to a 66-unit circle at most; the art spans ~50 units (its corners are empty, so it stays inside).
+shapes, ripples, K = fit(base, ripples, 54.0, 54.5, 50.0)
 body, neck, head, eye, beak, wing = (shapes[n] for n in ("body", "neck", "head", "eye", "beak", "wing"))
 
 def d(pts, close=True):
