@@ -147,6 +147,9 @@
     <string name="settings_vis_nebula">星云（Android 13+）</string>
     <string name="appearance_title">外观</string>
     <string name="appearance_desc">风格、主题色、字体、圆角、播放页</string>
+    <string name="settings_start_page">打开 Swan 时显示</string>
+    <string name="settings_start_home">首页</string>
+    <string name="settings_start_songs">歌曲列表</string>
     <string name="appearance_accent">主题色</string>
     <string name="accent_cover">封面取色</string>
     <string name="accent_wallpaper">壁纸取色</string>

@@ -26,6 +26,8 @@ enum class NpBackground { FLOW, BLUR, SOLID }
 enum class CornerStyle(val scale: Float) { SMALL(0.5f), MEDIUM(1f), LARGE(1.3f) }
 /** App font: system sans, system serif (Noto Serif CJK on most phones), or a user-imported font file. */
 enum class AppFont { SYSTEM, SERIF, CUSTOM }
+/** Screen shown when Swan opens. */
+enum class StartPage { HOME, SONGS }
 /** Buttons in the Now Playing bottom row, in user order. */
 enum class NpButton { LYRICS, DEVICE, SLEEP, QUEUE, SPEED, EQUALIZER, SHARE, AB_REPEAT, ADD_TO_PLAYLIST, INFO }
 val DefaultNpButtons = listOf(NpButton.LYRICS, NpButton.DEVICE, NpButton.SLEEP, NpButton.QUEUE)
@@ -42,13 +44,14 @@ data class UiSettings(
     val nowPlayingStyle: NowPlayingStyle = NowPlayingStyle.CARD,
     val showIndexBar: Boolean = true,
     val scrollerBubble: ScrollerBubble = ScrollerBubble.FOLLOW_STYLE,
-    val seekBarStyle: SeekBarStyle = SeekBarStyle.WAVEFORM,
+    val seekBarStyle: SeekBarStyle = SeekBarStyle.SQUIGGLE,
     val lyricsSize: LyricsSize = LyricsSize.MEDIUM,
     val visualizerStyle: VisualizerStyle = VisualizerStyle.RING,
     val npBackground: NpBackground = NpBackground.FLOW,
     val cornerStyle: CornerStyle = CornerStyle.MEDIUM,
     val appFont: AppFont = AppFont.SYSTEM,
     val npButtons: List<NpButton> = DefaultNpButtons,
+    val startPage: StartPage = StartPage.HOME,
 )
 
 /** Desktop (floating) and status bar lyrics. Colors are ARGB. */

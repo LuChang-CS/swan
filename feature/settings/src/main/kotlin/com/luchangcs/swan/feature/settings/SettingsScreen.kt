@@ -117,7 +117,7 @@ class SettingsViewModel @Inject constructor(
     fun scan(force: Boolean) = viewModelScope.launch { scanner.scan(force) }
 }
 
-private enum class Picker { NONE, BUBBLE, LANGUAGE, MIN_DURATION, SEPARATORS, EXCEPTIONS, EXCLUDED }
+private enum class Picker { NONE, BUBBLE, LANGUAGE, MIN_DURATION, SEPARATORS, EXCEPTIONS, EXCLUDED, START_PAGE }
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, versionName: String, onOpenLyrics: () -> Unit = {}, onOpenAudio: () -> Unit = {}, onOpenAppearance: () -> Unit = {}) {
@@ -144,6 +144,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
         }
         item { Header(stringResource(R.string.settings_common)) }
         item { Entry(stringResource(R.string.appearance_title), stringResource(R.string.appearance_desc)) { onOpenAppearance() } }
+        item { Entry(stringResource(R.string.settings_start_page), startPageLabel(ui.startPage)) { picker = Picker.START_PAGE } }
         item { Entry(stringResource(R.string.settings_audio), stringResource(R.string.settings_audio_desc)) { onOpenAudio() } }
         item { Entry(stringResource(R.string.settings_lyrics), stringResource(R.string.settings_lyrics_desc)) { onOpenLyrics() } }
         item { Entry(stringResource(R.string.settings_language), languageLabel(languageTag)) { picker = Picker.LANGUAGE } }
@@ -244,6 +245,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
             viewModel.updateLibrary(rebuild = false) { it.copy(excludedFolders = v.toSet()) }
             viewModel.scan(false)
         }
+        Picker.START_PAGE -> Choice(stringResource(R.string.settings_start_page), com.luchangcs.swan.core.data.settings.StartPage.entries, ui.startPage, { startPageLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(startPage = v) } }
         Picker.NONE -> Unit
     }
 }
@@ -402,5 +404,13 @@ internal fun visualizerLabel(v: com.luchangcs.swan.core.data.settings.Visualizer
         com.luchangcs.swan.core.data.settings.VisualizerStyle.SCOPE -> R.string.settings_vis_scope
         com.luchangcs.swan.core.data.settings.VisualizerStyle.PARTICLES -> R.string.settings_vis_particles
         com.luchangcs.swan.core.data.settings.VisualizerStyle.NEBULA -> R.string.settings_vis_nebula
+    },
+)
+
+@Composable
+private fun startPageLabel(p: com.luchangcs.swan.core.data.settings.StartPage) = stringResource(
+    when (p) {
+        com.luchangcs.swan.core.data.settings.StartPage.HOME -> R.string.settings_start_home
+        com.luchangcs.swan.core.data.settings.StartPage.SONGS -> R.string.settings_start_songs
     },
 )

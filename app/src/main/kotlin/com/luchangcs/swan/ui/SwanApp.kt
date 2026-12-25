@@ -108,9 +108,10 @@ private object Routes {
 fun SwanApp(openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) {
     val appVm: AppViewModel = hiltViewModel()
     val playerVm: PlayerViewModel = hiltViewModel()
-    val ui by appVm.ui.collectAsStateWithLifecycle()
+    val loadedUi by appVm.ui.collectAsStateWithLifecycle()
     val onboarded by appVm.onboarded.collectAsStateWithLifecycle()
     val playerState by playerVm.state.collectAsStateWithLifecycle()
+    val ui = loadedUi ?: return
     val coverColors = rememberCoverColors(playerState.current?.takeIf { it.path.isNotEmpty() }?.artwork)
     val style = when (ui.style) {
         UiStyle.EXPRESSIVE -> SwanStyle.EXPRESSIVE
@@ -139,15 +140,23 @@ fun SwanApp(openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) 
             when (onboarded) {
                 null -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
                 false -> OnboardingScreen(onDone = appVm::finishOnboarding)
-                true -> MainScaffold(style, playerVm, openPlayerRequests, onPlayerOpened)
+                true -> MainScaffold(style, playerVm, openPlayerRequests, onPlayerOpened, ui.startPage)
             }
         }
     }
 }
 
 @Composable
-private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) {
+private fun MainScaffold(
+    style: SwanStyle,
+    playerVm: PlayerViewModel,
+    openPlayerRequests: StateFlow<Boolean>,
+    onPlayerOpened: () -> Unit,
+    startPage: com.luchangcs.swan.core.data.settings.StartPage,
+) {
     val nav = rememberNavController()
+    // Read once: changing the setting applies from the next launch instead of rebuilding the graph under the user.
+    val startRoute = rememberSaveable { if (startPage == com.luchangcs.swan.core.data.settings.StartPage.SONGS) Routes.LIBRARY else Routes.HOME }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     val openRequest by openPlayerRequests.collectAsState()
     LaunchedEffect(openRequest) {
@@ -235,8 +244,9 @@ private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayer
                     }
                 },
             ) { padding ->
-                NavHost(nav, startDestination = Routes.HOME) {
+                NavHost(nav, startDestination = startRoute) {
                     composable(Routes.HOME) {
+                        var homeActions by androidx.compose.runtime.remember { mutableStateOf<com.luchangcs.swan.core.model.Song?>(null) }
                         HomeScreen(
                             hiltViewModel(),
                             HomeNav(
@@ -245,9 +255,11 @@ private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayer
                                 openArtist = libraryNav.openArtist,
                                 openSettings = libraryNav.openSettings,
                                 openPlayer = { playerOpen = true },
+                                songActions = { homeActions = it },
                             ),
                             padding,
                         )
+                        homeActions?.let { song -> com.luchangcs.swan.feature.library.SongActionsSheet(song, libraryVm, libraryNav, onDismiss = { homeActions = null }) }
                     }
                     composable(Routes.LIBRARY) { LibraryScreen(libraryVm, libraryNav, padding) }
                     composable(Routes.SEARCH) { SearchScreen(libraryVm, libraryNav, padding) }

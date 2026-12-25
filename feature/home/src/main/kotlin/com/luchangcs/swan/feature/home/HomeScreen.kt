@@ -98,7 +98,6 @@ class HomeViewModel @Inject constructor(
     val mostPlayed: StateFlow<List<Song>> = library.mostPlayed(5).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val rediscover: StateFlow<List<Song>> = library.neverPlayed().map { it.shuffled(java.util.Random(LocalDate.now().toEpochDay())).take(5) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    val favoriteCount = library.favorites().map { it.size }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
     val todayMs: StateFlow<Long> = stats.summary(StatsRange.WEEK).map { s -> s.daily[LocalDate.now()] ?: 0L }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
     val currentId = player.state.map { it.current?.id }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -117,6 +116,7 @@ data class HomeNav(
     val openArtist: (Long) -> Unit,
     val openSettings: () -> Unit,
     val openPlayer: () -> Unit,
+    val songActions: (Song) -> Unit = {},
 )
 
 @Composable
@@ -127,7 +127,6 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
     val artists by viewModel.topArtists.collectAsStateWithLifecycle()
     val most by viewModel.mostPlayed.collectAsStateWithLifecycle()
     val rediscover by viewModel.rediscover.collectAsStateWithLifecycle()
-    val favorites by viewModel.favoriteCount.collectAsStateWithLifecycle()
     val today by viewModel.todayMs.collectAsStateWithLifecycle()
     val current by viewModel.currentId.collectAsStateWithLifecycle()
     LazyColumn(
@@ -161,12 +160,12 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
         }
         player.current?.let { song -> item { ContinueCard(song, player.isPlaying, viewModel::togglePlay, nav.openPlayer) } }
         item {
-            QuickTiles(
+            Shortcuts(
                 listOf(
-                    Tile(Icons.Rounded.Favorite, stringResource(R.string.home_favorites), pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, favorites, favorites), Color(0xFFE5487D)) { nav.openCollection("favorites") },
-                    Tile(Icons.Rounded.History, stringResource(R.string.home_recent), "", Color(0xFF3B82F6)) { nav.openCollection("recent") },
-                    Tile(Icons.Rounded.LibraryAdd, stringResource(R.string.home_added), "", Color(0xFF10B981)) { nav.openCollection("added") },
-                    Tile(Icons.Rounded.Shuffle, stringResource(R.string.home_shuffle), stringResource(R.string.home_all_songs), Color(0xFFF59E0B)) { viewModel.shuffleAll() },
+                    Shortcut(Icons.Rounded.Favorite, stringResource(R.string.home_short_favorites)) { nav.openCollection("favorites") },
+                    Shortcut(Icons.Rounded.History, stringResource(R.string.home_short_recent)) { nav.openCollection("recent") },
+                    Shortcut(Icons.Rounded.LibraryAdd, stringResource(R.string.home_short_added)) { nav.openCollection("added") },
+                    Shortcut(Icons.Rounded.Shuffle, stringResource(R.string.home_short_shuffle)) { viewModel.shuffleAll() },
                 ),
             )
         }
@@ -190,11 +189,11 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
         }
         if (most.isNotEmpty()) item {
             SectionTitle(stringResource(R.string.home_most_played))
-            Column { most.forEachIndexed { i, s -> SongRow(s, s.id == current, onClick = { viewModel.play(most, i) }, onMore = {}, trailingEndPadding = false) } }
+            Column { most.forEachIndexed { i, s -> SongRow(s, s.id == current, onClick = { viewModel.play(most, i) }, onMore = { nav.songActions(s) }, trailingEndPadding = false) } }
         }
         if (rediscover.isNotEmpty()) item {
             SectionTitle(stringResource(R.string.home_rediscover))
-            Column { rediscover.forEachIndexed { i, s -> SongRow(s, s.id == current, onClick = { viewModel.play(rediscover, i) }, onMore = {}, trailingEndPadding = false) } }
+            Column { rediscover.forEachIndexed { i, s -> SongRow(s, s.id == current, onClick = { viewModel.play(rediscover, i) }, onMore = { nav.songActions(s) }, trailingEndPadding = false) } }
         }
         if (count == 0) item {
             Text(stringResource(R.string.home_empty), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
@@ -202,9 +201,11 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
     }
 }
 
+@Composable
 private fun durationText(ms: Long): String {
-    val m = ms / 60_000
-    return if (m >= 60) "${m / 60}h ${m % 60}m" else "${m}m"
+    val m = (ms / 60_000).toInt()
+    return if (m >= 60) stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_hours_minutes, m / 60, m % 60)
+    else stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_minutes, m)
 }
 
 @Composable
@@ -253,37 +254,31 @@ private fun ContinueCard(song: Song, playing: Boolean, onToggle: () -> Unit, onO
     }
 }
 
-private class Tile(val icon: ImageVector, val title: String, val sub: String, val accent: Color, val onClick: () -> Unit)
+private class Shortcut(val icon: ImageVector, val label: String, val onClick: () -> Unit)
 
+/** Four equal shortcuts in one row, all in the theme's tonal colors so they sit quietly under the cover-tinted card. */
 @Composable
-private fun QuickTiles(tiles: List<Tile>) {
+private fun Shortcuts(items: List<Shortcut>) {
     val metrics = LocalSwanMetrics.current
     val style = metrics.style
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { t ->
-                    val bg = when (style) {
-                        SwanStyle.EXPRESSIVE -> t.accent.copy(alpha = 0.14f)
-                        SwanStyle.MINIMAL -> MaterialTheme.colorScheme.surfaceContainer
-                        SwanStyle.VIVID -> MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
-                    }
-                    Row(
-                        Modifier.weight(1f).clip(RoundedCornerShape(metrics.cardRadius * 0.7f)).background(bg).clickable(onClick = t.onClick).padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier.size(38.dp).clip(if (style == SwanStyle.EXPRESSIVE) RoundedCornerShape(12.dp) else CircleShape)
-                                .background(if (style == SwanStyle.MINIMAL) Color.Transparent else t.accent),
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(t.icon, null, tint = if (style == SwanStyle.MINIMAL) t.accent else Color.White, modifier = Modifier.size(22.dp)) }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(t.title, style = MaterialTheme.typography.titleSmall)
-                            if (t.sub.isNotEmpty()) Text(t.sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
+    val container = when (style) {
+        SwanStyle.EXPRESSIVE -> MaterialTheme.colorScheme.secondaryContainer
+        SwanStyle.MINIMAL -> MaterialTheme.colorScheme.surfaceContainer
+        SwanStyle.VIVID -> MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+    }
+    val iconTint = if (style == SwanStyle.EXPRESSIVE) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.primary
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items.forEach { item ->
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(metrics.cardRadius * 0.7f)).clickable(onClick = item.onClick).padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(metrics.cardRadius * 0.7f)).background(container),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(item.icon, null, tint = iconTint, modifier = Modifier.size(26.dp)) }
+                Spacer(Modifier.height(6.dp))
+                Text(item.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

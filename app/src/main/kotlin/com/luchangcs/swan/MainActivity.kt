@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -25,11 +26,27 @@ class MainActivity : AppCompatActivity() {
     /** Set when the activity was opened from the playback notification. */
     private val openPlayer = MutableStateFlow(false)
 
+    private val appVm: com.luchangcs.swan.ui.AppViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        keepSplashUntilReady()
         handleIntent(intent)
         setContent { SwanApp(openPlayerRequests = openPlayer, onPlayerOpened = { openPlayer.value = false }) }
+    }
+
+    /** Holds the system launch splash until settings are loaded, so there's no flash of the default theme. */
+    private fun keepSplashUntilReady() {
+        val started = android.os.SystemClock.uptimeMillis()
+        val content = findViewById<android.view.View>(android.R.id.content)
+        content.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val ready = appVm.ready || android.os.SystemClock.uptimeMillis() - started > SPLASH_TIMEOUT_MS
+                if (ready) content.viewTreeObserver.removeOnPreDrawListener(this)
+                return ready
+            }
+        })
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -71,5 +88,9 @@ class MainActivity : AppCompatActivity() {
             }
         }.getOrNull()
         else -> null
+    }
+
+    private companion object {
+        const val SPLASH_TIMEOUT_MS = 1_000L
     }
 }

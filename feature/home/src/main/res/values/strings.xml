@@ -6,12 +6,11 @@
     <string name="home_night">Late night</string>
     <string name="home_today">Listened today: %1$s</string>
     <string name="home_continue">Continue playing</string>
-    <string name="home_favorites">Favorites</string>
-    <string name="home_recent">Recently played</string>
-    <string name="home_added">Recently added</string>
-    <string name="home_shuffle">Shuffle all</string>
+    <string name="home_short_favorites">Favorites</string>
+    <string name="home_short_recent">Recent</string>
+    <string name="home_short_added">New</string>
+    <string name="home_short_shuffle">Shuffle</string>
     <string name="home_most_played">Most played</string>
-    <string name="home_all_songs">All songs</string>
     <string name="home_new_albums">Recently added albums</string>
     <string name="home_top_artists">Your artists</string>
     <string name="home_rediscover">Rediscover</string>

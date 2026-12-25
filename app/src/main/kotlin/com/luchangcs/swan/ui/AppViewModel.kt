@@ -19,12 +19,16 @@ class AppViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val scanner: LibraryScanner,
 ) : ViewModel() {
-    val ui: StateFlow<UiSettings> = settings.ui.stateIn(viewModelScope, SharingStarted.Eagerly, UiSettings())
+    /** null until read from disk, so the first frame already uses the user's theme. */
+    val ui: StateFlow<UiSettings?> = settings.ui.map<UiSettings, UiSettings?> { it }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val fontVersion: StateFlow<Int> = settings.fontVersion
 
     /** null while loading. */
     val onboarded: StateFlow<Boolean?> = settings.onboarded.map<Boolean, Boolean?> { it }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** True once everything the first frame depends on has loaded (the launch splash stays up until then). */
+    val ready: Boolean get() = ui.value != null && onboarded.value != null
 
     init {
         // Incremental scan on every start once the user has been onboarded.

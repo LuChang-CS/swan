@@ -147,6 +147,9 @@
     <string name="settings_vis_nebula">Nebula (Android 13+)</string>
     <string name="appearance_title">Appearance</string>
     <string name="appearance_desc">Style, theme color, font, corners, Now Playing</string>
+    <string name="settings_start_page">Open Swan on</string>
+    <string name="settings_start_home">Home</string>
+    <string name="settings_start_songs">Songs list</string>
     <string name="appearance_accent">Theme color</string>
     <string name="accent_cover">From cover</string>
     <string name="accent_wallpaper">From wallpaper</string>
