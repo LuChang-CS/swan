@@ -31,9 +31,12 @@ class AppViewModel @Inject constructor(
     val ready: Boolean get() = ui.value != null && onboarded.value != null
 
     init {
-        // Incremental scan on every start once the user has been onboarded.
+        // Incremental scan on every start once the user has been onboarded, after the first screens have drawn.
         viewModelScope.launch {
-            if (settings.onboarded.first()) scanner.scan()
+            if (settings.onboarded.first()) {
+                kotlinx.coroutines.delay(STARTUP_SCAN_DELAY_MS)
+                scanner.scan()
+            }
         }
     }
 
@@ -42,5 +45,9 @@ class AppViewModel @Inject constructor(
             settings.setOnboarded()
             scanner.scan()
         }
+    }
+
+    private companion object {
+        const val STARTUP_SCAN_DELAY_MS = 1_500L
     }
 }

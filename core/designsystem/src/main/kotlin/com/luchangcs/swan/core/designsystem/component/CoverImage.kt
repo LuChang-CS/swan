@@ -24,7 +24,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.palette.graphics.Palette
 import coil3.SingletonImageLoader
-import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
@@ -50,13 +50,16 @@ fun CoverImage(
             val request = remember(artwork, sizePx) {
                 ImageRequest.Builder(context).data(artwork).size(sizePx).build()
             }
-            SubcomposeAsyncImage(
+            // AsyncImage over a placeholder instead of SubcomposeAsyncImage: no subcomposition per row, which matters
+            // in long lists. The placeholder simply stays visible until (or if) the artwork loads.
+            var loaded by remember(request) { mutableStateOf(false) }
+            if (!loaded) Placeholder(seed)
+            AsyncImage(
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
-                loading = { Placeholder(seed) },
-                error = { Placeholder(seed) },
+                onSuccess = { loaded = true },
             )
         }
     }

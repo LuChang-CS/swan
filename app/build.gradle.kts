@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.swan.android.application)
     alias(libs.plugins.swan.android.compose)
     alias(libs.plugins.swan.hilt)
+    alias(libs.plugins.baselineprofile)
 }
 
 android {
@@ -51,6 +52,9 @@ dependencies {
     implementation(libs.coil.core)
     implementation(libs.coil.compose)
     implementation(libs.media3.session)
+    // Installs the bundled baseline profile on devices without Play's cloud profiles (F-Droid, sideloading).
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(projects.baselineprofile)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
