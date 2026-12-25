@@ -27,10 +27,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -82,6 +88,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
 import com.luchangcs.swan.core.data.settings.NpBackground
+import com.luchangcs.swan.core.data.settings.NpButton
 import com.luchangcs.swan.core.data.settings.VisualizerStyle
 import com.luchangcs.swan.core.designsystem.component.FlowBackground
 import com.luchangcs.swan.core.designsystem.component.NebulaShader
@@ -178,6 +185,8 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
             onSleep = { sheet = Sheet.SLEEP },
             onLyrics = { showLyrics = !showLyrics },
             onShareLine = { i -> shareLine = i; sheet = Sheet.SHARE },
+            onSheet = { s -> if (s == Sheet.SHARE) shareLine = -1; sheet = s },
+            onAudioEffects = onOpenAudioEffects,
         )
         when {
             showLyrics && style != NowPlayingStyle.LYRICS -> LyricsLayout(common, topBar)
@@ -244,6 +253,8 @@ private class NpCommon(
     val onSleep: () -> Unit,
     val onLyrics: () -> Unit,
     val onShareLine: (Int) -> Unit,
+    val onSheet: (Sheet) -> Unit,
+    val onAudioEffects: () -> Unit,
 )
 
 @Composable
@@ -436,23 +447,53 @@ private fun NpControls(c: NpCommon) {
 @Composable
 private fun NpBottomRow(c: NpCommon, lyricsActive: Boolean = false) {
     val sleep by c.viewModel.sleepTimer.collectAsStateWithLifecycle()
-    val device = rememberOutputDeviceName()
+    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
+    val state by c.viewModel.state.collectAsStateWithLifecycle()
+    val ab by c.viewModel.abRepeat.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val dim = Color.White.copy(alpha = 0.8f)
+    val on = Color(0xFFFFC857)
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = c.onLyrics) {
-            Icon(Icons.Rounded.Lyrics, stringResource(R.string.player_lyrics), tint = if (lyricsActive) Color.White else Color.White.copy(alpha = 0.8f))
+        ui.npButtons.forEach { b ->
+            when (b) {
+                NpButton.LYRICS -> IconButton(onClick = c.onLyrics) {
+                    Icon(Icons.Rounded.Lyrics, stringResource(R.string.player_lyrics), tint = if (lyricsActive) Color.White else dim)
+                }
+                NpButton.DEVICE -> {
+                    val device = rememberOutputDeviceName()
+                    Row(
+                        Modifier.weight(1f, fill = false).padding(horizontal = 4.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f))
+                            .clickable { showOutputSwitcher(context) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.Speaker, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(device, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = IntrinsicWidthLimit))
+                    }
+                }
+                NpButton.SLEEP -> IconButton(onClick = c.onSleep) {
+                    Icon(Icons.Rounded.Timer, stringResource(R.string.player_sleep_timer), tint = if (sleep != null) on else dim)
+                }
+                NpButton.QUEUE -> IconButton(onClick = c.onQueue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.player_queue), tint = dim) }
+                NpButton.SPEED -> IconButton(onClick = { c.onSheet(Sheet.SPEED) }) {
+                    Icon(Icons.Rounded.Speed, stringResource(R.string.player_speed), tint = if (state.speed != 1f) on else dim)
+                }
+                NpButton.EQUALIZER -> IconButton(onClick = c.onAudioEffects) { Icon(Icons.Rounded.Equalizer, stringResource(R.string.player_audio_effects), tint = dim) }
+                NpButton.SHARE -> IconButton(onClick = { c.onSheet(Sheet.SHARE) }) {
+                    Icon(Icons.Rounded.Share, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_share), tint = dim)
+                }
+                NpButton.AB_REPEAT -> IconButton(onClick = c.viewModel::cycleAbRepeat) {
+                    Text(
+                        if (ab == null) "A-B" else if (ab?.endMs == null) "A…" else "A-B",
+                        style = MaterialTheme.typography.labelLarge, color = if (ab != null) on else dim,
+                    )
+                }
+                NpButton.ADD_TO_PLAYLIST -> IconButton(onClick = { c.onSheet(Sheet.ADD_TO_PLAYLIST) }) {
+                    Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist), tint = dim)
+                }
+                NpButton.INFO -> IconButton(onClick = { c.onSheet(Sheet.INFO) }) { Icon(Icons.Rounded.Info, stringResource(R.string.player_audio_info), tint = dim) }
+            }
         }
-        Row(
-            Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Rounded.Speaker, null, tint = Color.White, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(device, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(IntrinsicWidthLimit))
-        }
-        IconButton(onClick = c.onSleep) {
-            Icon(Icons.Rounded.Timer, stringResource(R.string.player_sleep_timer), tint = if (sleep != null) Color(0xFFFFC857) else Color.White.copy(alpha = 0.8f))
-        }
-        IconButton(onClick = c.onQueue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.player_queue), tint = Color.White.copy(alpha = 0.8f)) }
     }
 }
 

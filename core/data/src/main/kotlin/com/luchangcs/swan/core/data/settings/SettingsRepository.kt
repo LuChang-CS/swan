@@ -44,6 +44,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val lyricsSize = stringPreferencesKey("np_lyrics_size")
         val visualizer = stringPreferencesKey("visualizer_style")
         val npBackground = stringPreferencesKey("np_background")
+        val corner = stringPreferencesKey("corner_style")
+        val font = stringPreferencesKey("app_font")
+        val npButtons = stringPreferencesKey("np_buttons")
         val lastScan = longPreferencesKey("last_scan_at")
         val onboarded = booleanPreferencesKey("onboarded")
         val lyricsDisplay = stringPreferencesKey("lyrics_display")
@@ -83,6 +86,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             lyricsSize = p[Keys.lyricsSize]?.let { runCatching { LyricsSize.valueOf(it) }.getOrNull() } ?: d.lyricsSize,
             visualizerStyle = p[Keys.visualizer]?.let { runCatching { VisualizerStyle.valueOf(it) }.getOrNull() } ?: d.visualizerStyle,
             npBackground = p[Keys.npBackground]?.let { runCatching { NpBackground.valueOf(it) }.getOrNull() } ?: d.npBackground,
+            cornerStyle = p[Keys.corner]?.let { runCatching { CornerStyle.valueOf(it) }.getOrNull() } ?: d.cornerStyle,
+            appFont = p[Keys.font]?.let { runCatching { AppFont.valueOf(it) }.getOrNull() } ?: d.appFont,
+            npButtons = p[Keys.npButtons]?.let { raw -> raw.split(',').mapNotNull { runCatching { NpButton.valueOf(it) }.getOrNull() }.distinct() } ?: d.npButtons,
         )
     }.distinctUntilChanged()
 
@@ -125,8 +131,17 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             p[Keys.lyricsSize] = next.lyricsSize.name
             p[Keys.visualizer] = next.visualizerStyle.name
             p[Keys.npBackground] = next.npBackground.name
+            p[Keys.corner] = next.cornerStyle.name
+            p[Keys.font] = next.appFont.name
+            p[Keys.npButtons] = next.npButtons.joinToString(",") { it.name }
         }
     }
+
+    private val _fontVersion = kotlinx.coroutines.flow.MutableStateFlow(0)
+    /** Bumped after a custom font file is imported so the theme reloads it. */
+    val fontVersion: kotlinx.coroutines.flow.StateFlow<Int> = _fontVersion
+
+    fun notifyFontChanged() { _fontVersion.value++ }
 
     val lastScanAt: Flow<Long?> = store.data.map { it[Keys.lastScan] }
 

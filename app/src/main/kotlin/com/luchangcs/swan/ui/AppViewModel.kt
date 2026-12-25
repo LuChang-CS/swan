@@ -20,6 +20,7 @@ class AppViewModel @Inject constructor(
     private val scanner: LibraryScanner,
 ) : ViewModel() {
     val ui: StateFlow<UiSettings> = settings.ui.stateIn(viewModelScope, SharingStarted.Eagerly, UiSettings())
+    val fontVersion: StateFlow<Int> = settings.fontVersion
 
     /** null while loading. */
     val onboarded: StateFlow<Boolean?> = settings.onboarded.map<Boolean, Boolean?> { it }

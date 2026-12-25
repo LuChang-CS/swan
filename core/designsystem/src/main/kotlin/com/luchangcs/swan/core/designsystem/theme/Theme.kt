@@ -19,6 +19,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -42,10 +43,10 @@ data class SwanMetrics(
 
 val LocalSwanMetrics = staticCompositionLocalOf { metricsFor(SwanStyle.EXPRESSIVE) }
 
-fun metricsFor(style: SwanStyle) = when (style) {
-    SwanStyle.EXPRESSIVE -> SwanMetrics(style, 52.dp, 14.dp, 68.dp, 28.dp, useDividers = false)
-    SwanStyle.MINIMAL -> SwanMetrics(style, 44.dp, 6.dp, 60.dp, 12.dp, useDividers = true)
-    SwanStyle.VIVID -> SwanMetrics(style, 52.dp, 18.dp, 68.dp, 24.dp, useDividers = false)
+fun metricsFor(style: SwanStyle, cornerScale: Float = 1f) = when (style) {
+    SwanStyle.EXPRESSIVE -> SwanMetrics(style, 52.dp, 14.dp * cornerScale, 68.dp, 28.dp * cornerScale, useDividers = false)
+    SwanStyle.MINIMAL -> SwanMetrics(style, 44.dp, 6.dp * cornerScale, 60.dp, 12.dp * cornerScale, useDividers = true)
+    SwanStyle.VIVID -> SwanMetrics(style, 52.dp, 18.dp * cornerScale, 68.dp, 24.dp * cornerScale, useDividers = false)
 }
 
 val SwanPurple = Color(0xFF6750F5)
@@ -91,16 +92,28 @@ private fun ColorScheme.toBlack() = copy(
     surfaceContainer = Color(0xFF101010),
 )
 
-private val SwanTypography = Typography().run {
-    copy(
-        displaySmall = displaySmall.copy(fontWeight = FontWeight.Bold),
-        headlineLarge = headlineLarge.copy(fontWeight = FontWeight.Bold),
-        headlineMedium = headlineMedium.copy(fontWeight = FontWeight.Bold),
-        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-        titleLarge = titleLarge.copy(fontWeight = FontWeight.SemiBold),
-        titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
-        labelLarge = labelLarge.copy(fontWeight = FontWeight.SemiBold),
-    )
+private fun swanTypography(family: FontFamily?): Typography {
+    val t = Typography().run {
+        copy(
+            displaySmall = displaySmall.copy(fontWeight = FontWeight.Bold),
+            headlineLarge = headlineLarge.copy(fontWeight = FontWeight.Bold),
+            headlineMedium = headlineMedium.copy(fontWeight = FontWeight.Bold),
+            headlineSmall = headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+            titleLarge = titleLarge.copy(fontWeight = FontWeight.SemiBold),
+            titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
+            labelLarge = labelLarge.copy(fontWeight = FontWeight.SemiBold),
+        )
+    }
+    if (family == null) return t
+    return t.run {
+        copy(
+            displayLarge = displayLarge.copy(fontFamily = family), displayMedium = displayMedium.copy(fontFamily = family), displaySmall = displaySmall.copy(fontFamily = family),
+            headlineLarge = headlineLarge.copy(fontFamily = family), headlineMedium = headlineMedium.copy(fontFamily = family), headlineSmall = headlineSmall.copy(fontFamily = family),
+            titleLarge = titleLarge.copy(fontFamily = family), titleMedium = titleMedium.copy(fontFamily = family), titleSmall = titleSmall.copy(fontFamily = family),
+            bodyLarge = bodyLarge.copy(fontFamily = family), bodyMedium = bodyMedium.copy(fontFamily = family), bodySmall = bodySmall.copy(fontFamily = family),
+            labelLarge = labelLarge.copy(fontFamily = family), labelMedium = labelMedium.copy(fontFamily = family), labelSmall = labelSmall.copy(fontFamily = family),
+        )
+    }
 }
 
 /**
@@ -113,6 +126,8 @@ fun SwanTheme(
     darkMode: DarkMode = DarkMode.SYSTEM,
     dynamicColor: Boolean = false,
     seedColor: Color? = null,
+    cornerScale: Float = 1f,
+    fontFamily: FontFamily? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -148,24 +163,29 @@ fun SwanTheme(
     }
     if (darkMode == DarkMode.BLACK) scheme = scheme.toBlack()
 
-    val metrics = metricsFor(style)
+    val metrics = metricsFor(style, cornerScale)
+    val k = cornerScale
     val shapes = when (style) {
         SwanStyle.MINIMAL -> Shapes(
-            small = RoundedCornerShape(6.dp),
-            medium = RoundedCornerShape(10.dp),
-            large = RoundedCornerShape(14.dp),
+            extraSmall = RoundedCornerShape(4.dp * k),
+            small = RoundedCornerShape(6.dp * k),
+            medium = RoundedCornerShape(10.dp * k),
+            large = RoundedCornerShape(14.dp * k),
+            extraLarge = RoundedCornerShape(20.dp * k),
         )
         else -> Shapes(
-            small = RoundedCornerShape(12.dp),
-            medium = RoundedCornerShape(18.dp),
-            large = RoundedCornerShape(28.dp),
-            extraLarge = RoundedCornerShape(36.dp),
+            extraSmall = RoundedCornerShape(6.dp * k),
+            small = RoundedCornerShape(12.dp * k),
+            medium = RoundedCornerShape(18.dp * k),
+            large = RoundedCornerShape(28.dp * k),
+            extraLarge = RoundedCornerShape(36.dp * k),
         )
     }
+    val typography = androidx.compose.runtime.remember(fontFamily) { swanTypography(fontFamily) }
     CompositionLocalProvider(LocalSwanMetrics provides metrics) {
         MaterialExpressiveTheme(
             colorScheme = scheme,
-            typography = SwanTypography,
+            typography = typography,
             shapes = shapes,
             motionScheme = if (style == SwanStyle.MINIMAL) MotionScheme.standard() else MotionScheme.expressive(),
             content = content,

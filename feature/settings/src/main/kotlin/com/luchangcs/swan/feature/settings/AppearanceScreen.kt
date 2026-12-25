@@ -1,0 +1,332 @@
+package com.luchangcs.swan.feature.settings
+
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.luchangcs.swan.core.data.settings.AppFont
+import com.luchangcs.swan.core.data.settings.CornerStyle
+import com.luchangcs.swan.core.data.settings.CustomFont
+import com.luchangcs.swan.core.data.settings.DefaultNpButtons
+import com.luchangcs.swan.core.data.settings.LyricsSize
+import com.luchangcs.swan.core.data.settings.MAX_NP_BUTTONS
+import com.luchangcs.swan.core.data.settings.NowPlayingStyle
+import com.luchangcs.swan.core.data.settings.NpBackground
+import com.luchangcs.swan.core.data.settings.NpButton
+import com.luchangcs.swan.core.data.settings.SeekBarStyle
+import com.luchangcs.swan.core.data.settings.ThemeMode
+import com.luchangcs.swan.core.data.settings.UiSettings
+import com.luchangcs.swan.core.data.settings.UiStyle
+import com.luchangcs.swan.core.data.settings.VisualizerStyle
+import com.luchangcs.swan.core.designsystem.component.shadersSupported
+import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
+
+private enum class AccentMode { COVER, WALLPAPER, CUSTOM }
+
+private val Swatches = listOf(
+    0xFF6C4BFF, 0xFF8E5CF7, 0xFFB44CE0, 0xFFE0489A, 0xFFF0507C, 0xFFE5484D, 0xFFF2763A, 0xFFE8A33B,
+    0xFFC6B43A, 0xFF5DAA4E, 0xFF2FA37E, 0xFF20A2A8, 0xFF2D8CDB, 0xFF3F68E0, 0xFF5A6377, 0xFF8D6E63,
+)
+
+/** Everything about how Swan looks, applied live as the user taps. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AppearanceScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { viewModel.importFont(context, it) } }
+    val update: ((UiSettings) -> UiSettings) -> Unit = { t -> viewModel.updateUi(t) }
+
+    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 32.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back)) }
+                Text(stringResource(R.string.appearance_title), style = MaterialTheme.typography.headlineSmall)
+            }
+        }
+        item {
+            Section(stringResource(R.string.settings_style)) {
+                Chips(UiStyle.entries, ui.style, { styleLabel(it) }) { v -> update { it.copy(style = v) } }
+            }
+        }
+        item {
+            Section(stringResource(R.string.settings_theme)) {
+                Chips(ThemeMode.entries, ui.themeMode, { themeLabel(it) }) { v -> update { it.copy(themeMode = v) } }
+            }
+        }
+        item { AccentSection(ui, update) }
+        item {
+            Section(stringResource(R.string.appearance_font)) {
+                val hasCustom = remember(ui.appFont) { CustomFont.exists(context) }
+                val fonts = if (hasCustom) AppFont.entries else listOf(AppFont.SYSTEM, AppFont.SERIF)
+                Chips(fonts, ui.appFont, {
+                    when (it) {
+                        AppFont.SYSTEM -> stringResource(R.string.font_system)
+                        AppFont.SERIF -> stringResource(R.string.font_serif)
+                        AppFont.CUSTOM -> CustomFont.name(context) ?: stringResource(R.string.font_custom)
+                    }
+                }) { v -> update { it.copy(appFont = v) } }
+                TextButton(onClick = { fontPicker.launch(arrayOf("font/*", "application/x-font-ttf", "application/x-font-otf", "application/octet-stream")) }) {
+                    Text(stringResource(R.string.font_pick))
+                }
+                Text(stringResource(R.string.font_preview), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+            }
+        }
+        item {
+            Section(stringResource(R.string.appearance_corner)) {
+                Chips(CornerStyle.entries, ui.cornerStyle, {
+                    stringResource(
+                        when (it) {
+                            CornerStyle.SMALL -> R.string.corner_small
+                            CornerStyle.MEDIUM -> R.string.corner_medium
+                            CornerStyle.LARGE -> R.string.corner_large
+                        },
+                    )
+                }) { v -> update { it.copy(cornerStyle = v) } }
+                val m = LocalSwanMetrics.current
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(m.listCoverSize).clip(RoundedCornerShape(m.listCoverRadius)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))))
+                    Box(Modifier.weight(1f).height(m.listCoverSize).clip(RoundedCornerShape(m.cardRadius)).background(MaterialTheme.colorScheme.primaryContainer))
+                    Box(Modifier.height(40.dp).width(88.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.primary))
+                }
+            }
+        }
+        item { Header(stringResource(R.string.appearance_np)) }
+        item {
+            Section(stringResource(R.string.settings_player_style)) {
+                Chips(NowPlayingStyle.entries, ui.nowPlayingStyle, { playerLabel(it) }) { v -> update { it.copy(nowPlayingStyle = v) } }
+            }
+        }
+        item {
+            Section(stringResource(R.string.settings_np_background)) {
+                Chips(NpBackground.entries, ui.npBackground, { npBackgroundLabel(it) }) { v -> update { it.copy(npBackground = v) } }
+            }
+        }
+        item {
+            Section(stringResource(R.string.settings_visualizer)) {
+                Chips(VisualizerStyle.entries.filter { it != VisualizerStyle.NEBULA || shadersSupported }, ui.visualizerStyle, { visualizerLabel(it) }) { v -> update { it.copy(visualizerStyle = v) } }
+            }
+        }
+        item {
+            Section(stringResource(R.string.settings_seek_style)) {
+                Chips(SeekBarStyle.entries, ui.seekBarStyle, { seekLabel(it) }) { v -> update { it.copy(seekBarStyle = v) } }
+            }
+        }
+        item {
+            Section(stringResource(R.string.settings_lyrics_size)) {
+                Chips(LyricsSize.entries, ui.lyricsSize, { lyricsSizeLabel(it) }) { v -> update { it.copy(lyricsSize = v) } }
+            }
+        }
+        item { NpButtonsSection(ui.npButtons) { list -> update { it.copy(npButtons = list) } } }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AccentSection(ui: UiSettings, update: ((UiSettings) -> UiSettings) -> Unit) {
+    val mode = when {
+        ui.customAccent != null -> AccentMode.CUSTOM
+        ui.wallpaperColors -> AccentMode.WALLPAPER
+        else -> AccentMode.COVER
+    }
+    val modes = AccentMode.entries.filter { it != AccentMode.WALLPAPER || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }
+    Section(stringResource(R.string.appearance_accent)) {
+        Chips(modes, mode, {
+            stringResource(
+                when (it) {
+                    AccentMode.COVER -> R.string.accent_cover
+                    AccentMode.WALLPAPER -> R.string.accent_wallpaper
+                    AccentMode.CUSTOM -> R.string.accent_custom
+                },
+            )
+        }) { m ->
+            update {
+                when (m) {
+                    AccentMode.COVER -> it.copy(coverColors = true, wallpaperColors = false, customAccent = null)
+                    AccentMode.WALLPAPER -> it.copy(coverColors = false, wallpaperColors = true, customAccent = null)
+                    AccentMode.CUSTOM -> it.copy(coverColors = false, wallpaperColors = false, customAccent = it.customAccent ?: Swatches.first())
+                }
+            }
+        }
+        if (mode == AccentMode.CUSTOM) {
+            val current = ui.customAccent ?: Swatches.first()
+            FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Swatches.forEach { argb ->
+                    val selected = argb == current
+                    Box(
+                        Modifier.size(36.dp).clip(CircleShape).background(Color(argb.toInt()))
+                            .border(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                            .clickable { update { it.copy(customAccent = argb) } },
+                        contentAlignment = Alignment.Center,
+                    ) { if (selected) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(18.dp)) }
+                }
+            }
+            var hue by remember(current) { mutableFloatStateOf(hueOf(current)) }
+            Text(stringResource(R.string.appearance_hue), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp))
+            Box(contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(10.dp).clip(RoundedCornerShape(50))
+                        .background(Brush.horizontalGradient((0..6).map { Color.hsv(it * 60f % 360f, 0.65f, 0.88f) })),
+                )
+                Slider(
+                    value = hue, valueRange = 0f..359f,
+                    onValueChange = { hue = it },
+                    onValueChangeFinished = { update { s -> s.copy(customAccent = Color.hsv(hue, 0.65f, 0.88f).toArgb().toLong() and 0xFFFFFFFFL) } },
+                    colors = SliderDefaults.colors(activeTrackColor = Color.Transparent, inactiveTrackColor = Color.Transparent, thumbColor = Color.hsv(hue, 0.65f, 0.88f)),
+                )
+            }
+        }
+    }
+}
+
+private fun hueOf(argb: Long): Float {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(argb.toInt(), hsv)
+    return hsv[0]
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NpButtonsSection(buttons: List<NpButton>, onChange: (List<NpButton>) -> Unit) {
+    Section(stringResource(R.string.appearance_np_buttons, MAX_NP_BUTTONS)) {
+        buttons.forEachIndexed { i, b ->
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(npButtonIcon(b), null, Modifier.size(20.dp))
+                Spacer(Modifier.width(12.dp))
+                Text(npButtonLabel(b), Modifier.weight(1f))
+                IconButton(onClick = { onChange(buttons.toMutableList().apply { add(i - 1, removeAt(i)) }) }, enabled = i > 0) {
+                    Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.np_btn_up))
+                }
+                IconButton(onClick = { onChange(buttons.toMutableList().apply { add(i + 1, removeAt(i)) }) }, enabled = i < buttons.lastIndex) {
+                    Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.np_btn_down))
+                }
+                IconButton(onClick = { onChange(buttons - b) }, enabled = buttons.size > 1) {
+                    Icon(Icons.Rounded.Close, stringResource(R.string.np_btn_remove))
+                }
+            }
+        }
+        val available = NpButton.entries - buttons.toSet()
+        if (available.isNotEmpty() && buttons.size < MAX_NP_BUTTONS) {
+            Text(stringResource(R.string.np_buttons_available), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                available.forEach { b ->
+                    AssistChip(onClick = { onChange(buttons + b) }, label = { Text(npButtonLabel(b)) }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
+                }
+            }
+        }
+        if (buttons != DefaultNpButtons) {
+            OutlinedButton(onClick = { onChange(DefaultNpButtons) }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.np_buttons_reset)) }
+        }
+    }
+}
+
+@Composable
+internal fun npButtonLabel(b: NpButton) = stringResource(
+    when (b) {
+        NpButton.LYRICS -> R.string.np_btn_lyrics
+        NpButton.DEVICE -> R.string.np_btn_device
+        NpButton.SLEEP -> R.string.np_btn_sleep
+        NpButton.QUEUE -> R.string.np_btn_queue
+        NpButton.SPEED -> R.string.np_btn_speed
+        NpButton.EQUALIZER -> R.string.np_btn_equalizer
+        NpButton.SHARE -> R.string.np_btn_share
+        NpButton.AB_REPEAT -> R.string.np_btn_ab
+        NpButton.ADD_TO_PLAYLIST -> R.string.np_btn_add
+        NpButton.INFO -> R.string.np_btn_info
+    },
+)
+
+private fun npButtonIcon(b: NpButton): ImageVector = when (b) {
+    NpButton.LYRICS -> Icons.Rounded.Lyrics
+    NpButton.DEVICE -> Icons.Rounded.Speaker
+    NpButton.SLEEP -> Icons.Rounded.Timer
+    NpButton.QUEUE -> Icons.AutoMirrored.Rounded.QueueMusic
+    NpButton.SPEED -> Icons.Rounded.Speed
+    NpButton.EQUALIZER -> Icons.Rounded.Equalizer
+    NpButton.SHARE -> Icons.Rounded.Share
+    NpButton.AB_REPEAT -> Icons.Rounded.Repeat
+    NpButton.ADD_TO_PLAYLIST -> Icons.AutoMirrored.Rounded.PlaylistAdd
+    NpButton.INFO -> Icons.Rounded.Info
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+        content()
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> Chips(options: List<T>, selected: T, label: @Composable (T) -> String, onPick: (T) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onPick(o) }, label = { Text(label(o)) }) }
+    }
+}

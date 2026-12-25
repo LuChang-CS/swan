@@ -22,6 +22,14 @@ enum class SeekBarStyle { WAVEFORM, CLASSIC, SQUIGGLE, PILL, DOTS, GLOW }
 enum class VisualizerStyle { RING, BARS, SCOPE, PARTICLES, NEBULA }
 /** Now Playing backdrop: flowing cover colors, blurred cover, or a flat cover tone. */
 enum class NpBackground { FLOW, BLUR, SOLID }
+/** Corner radius family; [scale] multiplies the style's base radii. */
+enum class CornerStyle(val scale: Float) { SMALL(0.5f), MEDIUM(1f), LARGE(1.3f) }
+/** App font: system sans, system serif (Noto Serif CJK on most phones), or a user-imported font file. */
+enum class AppFont { SYSTEM, SERIF, CUSTOM }
+/** Buttons in the Now Playing bottom row, in user order. */
+enum class NpButton { LYRICS, DEVICE, SLEEP, QUEUE, SPEED, EQUALIZER, SHARE, AB_REPEAT, ADD_TO_PLAYLIST, INFO }
+val DefaultNpButtons = listOf(NpButton.LYRICS, NpButton.DEVICE, NpButton.SLEEP, NpButton.QUEUE)
+const val MAX_NP_BUTTONS = 5
 /** Now Playing lyrics size in sp. */
 enum class LyricsSize(val sp: Int) { SMALL(18), MEDIUM(22), LARGE(26) }
 
@@ -38,6 +46,9 @@ data class UiSettings(
     val lyricsSize: LyricsSize = LyricsSize.MEDIUM,
     val visualizerStyle: VisualizerStyle = VisualizerStyle.RING,
     val npBackground: NpBackground = NpBackground.FLOW,
+    val cornerStyle: CornerStyle = CornerStyle.MEDIUM,
+    val appFont: AppFont = AppFont.SYSTEM,
+    val npButtons: List<NpButton> = DefaultNpButtons,
 )
 
 /** Desktop (floating) and status bar lyrics. Colors are ARGB. */

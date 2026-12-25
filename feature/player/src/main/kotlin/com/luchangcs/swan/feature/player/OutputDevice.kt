@@ -52,3 +52,19 @@ private fun currentDevice(audio: AudioManager): AudioDeviceInfo? {
     return priority.firstNotNullOfOrNull { t -> outputs.firstOrNull { it.type == t } }
         ?: outputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
 }
+
+/** Opens the system output picker (Android 14+ API, SystemUI dialog on 11–13, Bluetooth settings otherwise). */
+fun showOutputSwitcher(context: Context) {
+    if (Build.VERSION.SDK_INT >= 34 && runCatching { android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher() }.getOrDefault(false)) return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val sent = runCatching {
+            context.sendBroadcast(
+                android.content.Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG")
+                    .setPackage("com.android.systemui")
+                    .putExtra("package_name", context.packageName),
+            )
+        }.isSuccess
+        if (sent) return
+    }
+    runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}

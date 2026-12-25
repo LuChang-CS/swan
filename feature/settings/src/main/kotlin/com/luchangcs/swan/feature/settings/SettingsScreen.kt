@@ -94,6 +94,15 @@ class SettingsViewModel @Inject constructor(
 
     fun updateUi(transform: (UiSettings) -> UiSettings) = viewModelScope.launch { settings.updateUi(transform) }
 
+    fun importFont(context: android.content.Context, uri: android.net.Uri) = viewModelScope.launch {
+        if (com.luchangcs.swan.core.data.settings.CustomFont.import(context, uri)) {
+            settings.notifyFontChanged()
+            settings.updateUi { it.copy(appFont = com.luchangcs.swan.core.data.settings.AppFont.CUSTOM) }
+        } else {
+            android.widget.Toast.makeText(context, R.string.appearance_font_invalid, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     /** Library changes that affect parsing trigger a full rebuild. */
     fun updateLibrary(rebuild: Boolean = true, transform: (LibrarySettings) -> LibrarySettings) = viewModelScope.launch {
         settings.updateLibrary(transform)
@@ -103,10 +112,10 @@ class SettingsViewModel @Inject constructor(
     fun scan(force: Boolean) = viewModelScope.launch { scanner.scan(force) }
 }
 
-private enum class Picker { NONE, STYLE, THEME, BUBBLE, LANGUAGE, MIN_DURATION, SEPARATORS, EXCEPTIONS, EXCLUDED, PLAYER, SEEK, LYRICS_SIZE, NP_BACKGROUND, VISUALIZER }
+private enum class Picker { NONE, BUBBLE, LANGUAGE, MIN_DURATION, SEPARATORS, EXCEPTIONS, EXCLUDED }
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, versionName: String, onOpenLyrics: () -> Unit = {}, onOpenAudio: () -> Unit = {}) {
+fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, versionName: String, onOpenLyrics: () -> Unit = {}, onOpenAudio: () -> Unit = {}, onOpenAppearance: () -> Unit = {}) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val lib by viewModel.library.collectAsStateWithLifecycle()
     val lastScan by viewModel.lastScan.collectAsStateWithLifecycle()
@@ -128,14 +137,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
             }
         }
         item { Header(stringResource(R.string.settings_common)) }
-        item { Entry(stringResource(R.string.settings_style), styleLabel(ui.style)) { picker = Picker.STYLE } }
-        item { Entry(stringResource(R.string.settings_theme), themeLabel(ui.themeMode)) { picker = Picker.THEME } }
-        item { Toggle(stringResource(R.string.settings_cover_colors), stringResource(R.string.settings_cover_colors_desc), ui.coverColors) { v -> viewModel.updateUi { it.copy(coverColors = v) } } }
-        item { Entry(stringResource(R.string.settings_player_style), playerLabel(ui.nowPlayingStyle)) { picker = Picker.PLAYER } }
-        item { Entry(stringResource(R.string.settings_seek_style), seekLabel(ui.seekBarStyle)) { picker = Picker.SEEK } }
-        item { Entry(stringResource(R.string.settings_lyrics_size), lyricsSizeLabel(ui.lyricsSize)) { picker = Picker.LYRICS_SIZE } }
-        item { Entry(stringResource(R.string.settings_np_background), npBackgroundLabel(ui.npBackground)) { picker = Picker.NP_BACKGROUND } }
-        item { Entry(stringResource(R.string.settings_visualizer), visualizerLabel(ui.visualizerStyle)) { picker = Picker.VISUALIZER } }
+        item { Entry(stringResource(R.string.appearance_title), stringResource(R.string.appearance_desc)) { onOpenAppearance() } }
         item { Entry(stringResource(R.string.settings_audio), stringResource(R.string.settings_audio_desc)) { onOpenAudio() } }
         item { Entry(stringResource(R.string.settings_lyrics), stringResource(R.string.settings_lyrics_desc)) { onOpenLyrics() } }
         item { Entry(stringResource(R.string.settings_language), languageLabel(languageTag)) { picker = Picker.LANGUAGE } }
@@ -199,10 +201,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
     }
 
     when (picker) {
-        Picker.STYLE -> Choice(stringResource(R.string.settings_style), UiStyle.entries, ui.style, { styleLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(style = v) } }
-        Picker.THEME -> Choice(stringResource(R.string.settings_theme), ThemeMode.entries, ui.themeMode, { themeLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(themeMode = v) } }
         Picker.BUBBLE -> Choice(stringResource(R.string.settings_bubble), ScrollerBubble.entries, ui.scrollerBubble, { bubbleLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(scrollerBubble = v) } }
-        Picker.PLAYER -> Choice(stringResource(R.string.settings_player_style), NowPlayingStyle.entries, ui.nowPlayingStyle, { playerLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(nowPlayingStyle = v) } }
         Picker.LANGUAGE -> Choice(stringResource(R.string.settings_language), listOf("", "zh-CN", "en"), languageTag, { languageLabel(it) }, { picker = Picker.NONE }) { tag ->
             AppCompatDelegate.setApplicationLocales(if (tag.isEmpty()) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(tag))
         }
@@ -216,20 +215,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
             viewModel.updateLibrary(rebuild = false) { it.copy(excludedFolders = v.toSet()) }
             viewModel.scan(false)
         }
-        Picker.SEEK -> Choice(stringResource(R.string.settings_seek_style), com.luchangcs.swan.core.data.settings.SeekBarStyle.entries, ui.seekBarStyle, { seekLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(seekBarStyle = v) } }
-        Picker.NP_BACKGROUND -> Choice(stringResource(R.string.settings_np_background), com.luchangcs.swan.core.data.settings.NpBackground.entries, ui.npBackground, { npBackgroundLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(npBackground = v) } }
-        Picker.VISUALIZER -> Choice(
-            stringResource(R.string.settings_visualizer),
-            com.luchangcs.swan.core.data.settings.VisualizerStyle.entries.filter { it != com.luchangcs.swan.core.data.settings.VisualizerStyle.NEBULA || com.luchangcs.swan.core.designsystem.component.shadersSupported },
-            ui.visualizerStyle, { visualizerLabel(it) }, { picker = Picker.NONE },
-        ) { v -> viewModel.updateUi { it.copy(visualizerStyle = v) } }
-        Picker.LYRICS_SIZE -> Choice(stringResource(R.string.settings_lyrics_size), com.luchangcs.swan.core.data.settings.LyricsSize.entries, ui.lyricsSize, { lyricsSizeLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(lyricsSize = v) } }
         Picker.NONE -> Unit
     }
 }
 
 @Composable
-private fun seekLabel(s: com.luchangcs.swan.core.data.settings.SeekBarStyle) = stringResource(
+internal fun seekLabel(s: com.luchangcs.swan.core.data.settings.SeekBarStyle) = stringResource(
     when (s) {
         com.luchangcs.swan.core.data.settings.SeekBarStyle.WAVEFORM -> R.string.settings_seek_waveform
         com.luchangcs.swan.core.data.settings.SeekBarStyle.CLASSIC -> R.string.settings_seek_classic
@@ -241,7 +232,7 @@ private fun seekLabel(s: com.luchangcs.swan.core.data.settings.SeekBarStyle) = s
 )
 
 @Composable
-private fun lyricsSizeLabel(s: com.luchangcs.swan.core.data.settings.LyricsSize) = stringResource(
+internal fun lyricsSizeLabel(s: com.luchangcs.swan.core.data.settings.LyricsSize) = stringResource(
     when (s) {
         com.luchangcs.swan.core.data.settings.LyricsSize.SMALL -> R.string.settings_lyrics_small
         com.luchangcs.swan.core.data.settings.LyricsSize.MEDIUM -> R.string.settings_lyrics_medium
@@ -250,7 +241,7 @@ private fun lyricsSizeLabel(s: com.luchangcs.swan.core.data.settings.LyricsSize)
 )
 
 @Composable
-private fun styleLabel(s: UiStyle) = stringResource(
+internal fun styleLabel(s: UiStyle) = stringResource(
     when (s) {
         UiStyle.EXPRESSIVE -> R.string.settings_style_expressive
         UiStyle.MINIMAL -> R.string.settings_style_minimal
@@ -259,7 +250,7 @@ private fun styleLabel(s: UiStyle) = stringResource(
 )
 
 @Composable
-private fun themeLabel(t: ThemeMode) = stringResource(
+internal fun themeLabel(t: ThemeMode) = stringResource(
     when (t) {
         ThemeMode.SYSTEM -> R.string.settings_theme_system
         ThemeMode.LIGHT -> R.string.settings_theme_light
@@ -279,13 +270,15 @@ private fun bubbleLabel(b: ScrollerBubble) = stringResource(
 )
 
 @Composable
-private fun playerLabel(p: NowPlayingStyle) = when (p) {
-    NowPlayingStyle.CARD -> "①"
-    NowPlayingStyle.VINYL -> "②"
-    NowPlayingStyle.FULLBLEED -> "③"
-    NowPlayingStyle.VISUALIZER -> "④"
-    NowPlayingStyle.LYRICS -> "⑤"
-} + " " + p.name.lowercase().replaceFirstChar { it.uppercase() }
+internal fun playerLabel(p: NowPlayingStyle) = stringResource(
+    when (p) {
+        NowPlayingStyle.CARD -> R.string.settings_np_card
+        NowPlayingStyle.VINYL -> R.string.settings_np_vinyl
+        NowPlayingStyle.FULLBLEED -> R.string.settings_np_fullbleed
+        NowPlayingStyle.VISUALIZER -> R.string.settings_np_visualizer
+        NowPlayingStyle.LYRICS -> R.string.settings_np_lyrics
+    },
+)
 
 @Composable
 private fun languageLabel(tag: String) = when {
@@ -295,7 +288,7 @@ private fun languageLabel(tag: String) = when {
 }
 
 @Composable
-private fun Header(text: String) {
+internal fun Header(text: String) {
     Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp))
 }
 
@@ -364,7 +357,7 @@ private fun ListEditor(title: String, values: List<String>, onDismiss: () -> Uni
 }
 
 @Composable
-private fun npBackgroundLabel(b: com.luchangcs.swan.core.data.settings.NpBackground) = stringResource(
+internal fun npBackgroundLabel(b: com.luchangcs.swan.core.data.settings.NpBackground) = stringResource(
     when (b) {
         com.luchangcs.swan.core.data.settings.NpBackground.FLOW -> R.string.settings_bg_flow
         com.luchangcs.swan.core.data.settings.NpBackground.BLUR -> R.string.settings_bg_blur
@@ -373,7 +366,7 @@ private fun npBackgroundLabel(b: com.luchangcs.swan.core.data.settings.NpBackgro
 )
 
 @Composable
-private fun visualizerLabel(v: com.luchangcs.swan.core.data.settings.VisualizerStyle) = stringResource(
+internal fun visualizerLabel(v: com.luchangcs.swan.core.data.settings.VisualizerStyle) = stringResource(
     when (v) {
         com.luchangcs.swan.core.data.settings.VisualizerStyle.RING -> R.string.settings_vis_ring
         com.luchangcs.swan.core.data.settings.VisualizerStyle.BARS -> R.string.settings_vis_bars

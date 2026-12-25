@@ -83,6 +83,7 @@ private object Routes {
     const val SETTINGS = "settings"
     const val LYRICS_SETTINGS = "settings/lyrics"
     const val AUDIO_SETTINGS = "settings/audio"
+    const val APPEARANCE = "settings/appearance"
     const val COLLECTION = "collection/{kind}?id={id}&key={key}&title={title}"
     const val PLAYLIST = "playlist/{id}"
     const val WRAPPED = "stats/wrapped/{period}"
@@ -123,6 +124,8 @@ fun SwanApp(openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) 
         },
         dynamicColor = ui.wallpaperColors,
         seedColor = seed,
+        cornerScale = ui.cornerStyle.scale,
+        fontFamily = rememberAppFont(ui.appFont, appVm.fontVersion.collectAsStateWithLifecycle().value),
     ) {
         CompositionLocalProvider(LocalCoverColors provides coverColors, LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
             when (onboarded) {
@@ -224,7 +227,11 @@ private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayer
                         hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, versionName = versionName(),
                         onOpenLyrics = { nav.navigate(Routes.LYRICS_SETTINGS) },
                         onOpenAudio = { nav.navigate(Routes.AUDIO_SETTINGS) },
+                        onOpenAppearance = { nav.navigate(Routes.APPEARANCE) },
                     )
+                }
+                composable(Routes.APPEARANCE) {
+                    com.luchangcs.swan.feature.settings.AppearanceScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
                 }
                 composable(Routes.AUDIO_SETTINGS) {
                     com.luchangcs.swan.feature.settings.AudioEffectsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
@@ -315,6 +322,21 @@ private fun BottomBar(nav: NavHostController, style: SwanStyle) {
                     )
                 } else NavigationBarItemDefaults.colors(),
             )
+        }
+    }
+}
+
+@Composable
+private fun rememberAppFont(font: com.luchangcs.swan.core.data.settings.AppFont, version: Int): androidx.compose.ui.text.font.FontFamily? {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return androidx.compose.runtime.remember(font, version) {
+        when (font) {
+            com.luchangcs.swan.core.data.settings.AppFont.SYSTEM -> null
+            com.luchangcs.swan.core.data.settings.AppFont.SERIF -> androidx.compose.ui.text.font.FontFamily.Serif
+            com.luchangcs.swan.core.data.settings.AppFont.CUSTOM -> com.luchangcs.swan.core.data.settings.CustomFont.file(context)
+                .takeIf { it.length() > 0 }
+                ?.let { f -> runCatching { android.graphics.Typeface.createFromFile(f) }.getOrNull() }
+                ?.let { androidx.compose.ui.text.font.FontFamily(it) }
         }
     }
 }

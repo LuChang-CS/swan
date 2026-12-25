@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -212,7 +213,7 @@ half4 main(float2 frag) {
     float halo = smoothstep(0.16, 0.0, abs(r - ringR)) * (0.2 + mid * 0.5);
     col += half3(1.0) * (ring * (0.45 + treble * 0.7)) + col * halo;
     float alpha = smoothstep(0.5, 0.3, r);
-    col = col * (0.95 + 0.45 * bass) + 0.03;
+    col = col * (0.72 + 0.5 * bass);
     return half4(col * alpha, alpha);
 }
 """
@@ -228,7 +229,11 @@ fun NebulaShader(bass: Float, mid: Float, treble: Float, colors: List<Color>, mo
         val start = withFrameNanos { it }
         while (true) withFrameNanos { time = (it - start) / 1e9f }
     }
-    val c = colors + List((3 - colors.size).coerceAtLeast(0)) { Color.White }
+    // Very light palettes would bloom into a white blob; pull them down to a mid tone.
+    val c = (colors + List((3 - colors.size).coerceAtLeast(0)) { Color.White }).map { col ->
+        val l = col.luminance()
+        if (l > 0.45f) lerp(col, Color.Black, ((l - 0.45f) * 1.2f).coerceAtMost(0.55f)) else col
+    }
     Canvas(modifier) {
         shader.setFloatUniform("res", size.width, size.height)
         shader.setFloatUniform("time", time)

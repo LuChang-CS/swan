@@ -34,7 +34,8 @@ fun SpectrumBars(values: FloatArray, color: Color, modifier: Modifier = Modifier
         val gap = 3.dp.toPx()
         val w = ((size.width - gap * (n - 1)) / n).coerceAtLeast(1f)
         values.forEachIndexed { i, v ->
-            val h = (size.height * v.coerceIn(0.03f, 1f))
+            if (v < 0.02f) return@forEachIndexed // silent: draw nothing rather than a row of dashes
+            val h = (size.height * v.coerceAtMost(1f)).coerceAtLeast(w)
             drawRoundRect(
                 Brush.verticalGradient(listOf(accent, color), startY = size.height - h, endY = size.height),
                 topLeft = Offset(i * (w + gap), size.height - h),
