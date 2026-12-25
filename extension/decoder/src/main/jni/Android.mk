@@ -1,6 +1,10 @@
 LOCAL_PATH := $(call my-dir)
 FFMPEG_DIR := $(LOCAL_PATH)/ffmpeg/$(TARGET_ARCH_ABI)
 
+ifeq ($(wildcard $(FFMPEG_DIR)/lib/libavcodec.a),)
+$(error FFmpeg for $(TARGET_ARCH_ABI) is missing: run extension/decoder/build_ffmpeg.sh first (see extension/decoder/README.md))
+endif
+
 define ffmpeg_lib
 include $(CLEAR_VARS)
 LOCAL_MODULE := $(1)
