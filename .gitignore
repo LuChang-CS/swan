@@ -1,0 +1,28 @@
+# Gradle / Android
+.gradle/
+build/
+/local.properties
+/captures
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.hprof
+
+# IDE
+.idea/
+*.iml
+.kotlin/
+.vscode/
+.DS_Store
+
+# Signing
+*.jks
+*.keystore
+keystore.properties
+
+# Local planning tools (not part of the app)
+/plan-board/
+/task.md

@@ -1,0 +1,60 @@
+# Surname readings that differ from the most common reading of the character.
+# Used for the first Han character(s) of person names (artists, composers).
+# Format: <hanzi> <pinyin syllables…>
+欧阳 ou yang
+司马 si ma
+上官 shang guan
+诸葛 zhu ge
+令狐 ling hu
+长孙 zhang sun
+尉迟 yu chi
+万俟 mo qi
+单于 chan yu
+澹台 tan tai
+朴树 pu shu
+曾 zeng
+单 shan
+解 xie
+仇 qiu
+朴 piao
+查 zha
+区 ou
+乐 yue
+盖 ge
+覃 qin
+缪 miao
+翟 zhai
+秘 bi
+召 shao
+繁 po
+种 chong
+句 gou
+员 yun
+隗 wei
+冼 xian
+黑 he
+阚 kan
+祭 zhai
+宿 su
+沈 shen
+柏 bai
+薄 bo
+贾 jia
+华 hua
+任 ren
+纪 ji
+过 guo
+从 cong
+石 shi
+朝 chao
+重 chong
+藏 zang
+参 can
+都 du
+相 xiang
+蕃 pi
+燕 yan
+能 nai
+那 na
+折 she
+叶 ye

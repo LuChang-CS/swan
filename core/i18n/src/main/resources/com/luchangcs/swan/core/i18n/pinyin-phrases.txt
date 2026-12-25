@@ -1,0 +1,336 @@
+# Multi-character words whose reading differs from the per-character default.
+# Format: <hanzi> <pinyin syllables…>  (toneless, ü written as v)
+# Contributions welcome — keep entries sorted by the first character's pinyin.
+
+# 长
+长大 zhang da
+长辈 zhang bei
+长老 zhang lao
+长者 zhang zhe
+长官 zhang guan
+长子 zhang zi
+长女 zhang nv
+成长 cheng zhang
+生长 sheng zhang
+校长 xiao zhang
+家长 jia zhang
+班长 ban zhang
+队长 dui zhang
+船长 chuan zhang
+村长 cun zhang
+增长 zeng zhang
+滋长 zi zhang
+长相 zhang xiang
+# 重
+重庆 chong qing
+重来 chong lai
+重逢 chong feng
+重新 chong xin
+重温 chong wen
+重生 chong sheng
+重复 chong fu
+重演 chong yan
+重回 chong hui
+重游 chong you
+重聚 chong ju
+重阳 chong yang
+重叠 chong die
+重返 chong fan
+重见 chong jian
+重拾 chong shi
+重归 chong gui
+重唱 chong chang
+重燃 chong ran
+重头 chong tou
+重启 chong qi
+万重山 wan chong shan
+# 还
+还是 hai shi
+还有 hai you
+还要 hai yao
+还在 hai zai
+还会 hai hui
+还能 hai neng
+还没 hai mei
+还好 hai hao
+还想 hai xiang
+还爱 hai ai
+还记得 hai ji de
+# 行
+银行 yin hang
+行业 hang ye
+行列 hang lie
+内行 nei hang
+外行 wai hang
+一行行 yi hang hang
+# 乐
+音乐 yin yue
+乐队 yue dui
+乐团 yue tuan
+乐曲 yue qu
+乐章 yue zhang
+乐器 yue qi
+乐与怒 yue yu nu
+声乐 sheng yue
+器乐 qi yue
+民乐 min yue
+礼乐 li yue
+乐府 yue fu
+# 了
+了解 liao jie
+了却 liao que
+了断 liao duan
+了结 liao jie
+了然 liao ran
+了不起 liao bu qi
+了无 liao wu
+受不了 shou bu liao
+忘不了 wang bu liao
+放不下 fang bu xia
+少不了 shao bu liao
+免不了 mian bu liao
+# 朝
+朝阳 zhao yang
+朝霞 zhao xia
+朝夕 zhao xi
+朝露 zhao lu
+朝朝暮暮 zhao zhao mu mu
+今朝 jin zhao
+明朝 ming zhao
+一朝 yi zhao
+# 传
+传记 zhuan ji
+自传 zi zhuan
+外传 wai zhuan
+水浒传 shui hu zhuan
+# 弹
+子弹 zi dan
+炮弹 pao dan
+弹药 dan yao
+导弹 dao dan
+# 曲
+曲折 qu zhe
+弯曲 wan qu
+# 单
+单于 chan yu
+# 薄
+薄荷 bo he
+薄情 bo qing
+薄命 bo ming
+单薄 dan bo
+# 的
+的确 di que
+目的 mu di
+的士 di shi
+# 地
+地道 di dao
+# 说
+游说 you shui
+# 一
+一个 yi ge
+# 着
+着急 zhao ji
+着迷 zhao mi
+着火 zhao huo
+着凉 zhao liang
+着落 zhuo luo
+着陆 zhuo lu
+着想 zhuo xiang
+执着 zhi zhuo
+# 落
+落枕 lao zhen
+丢三落四 diu san la si
+# 好
+好奇 hao qi
+爱好 ai hao
+好客 hao ke
+好学 hao xue
+# 难
+苦难 ku nan
+灾难 zai nan
+难民 nan min
+患难 huan nan
+# 为
+为了 wei le
+因为 yin wei
+为什么 wei shen me
+为你 wei ni
+为我 wei wo
+为爱 wei ai
+为谁 wei shui
+# 相
+相声 xiang sheng
+真相 zhen xiang
+照相 zhao xiang
+宰相 zai xiang
+首相 shou xiang
+# 数
+数学 shu xue
+数字 shu zi
+数一数 shu yi shu
+数星星 shu xing xing
+# 少
+少年 shao nian
+少女 shao nv
+少妇 shao fu
+# 大
+大夫 dai fu
+# 和
+和面 huo mian
+暖和 nuan huo
+# 似
+似的 shi de
+# 处
+处理 chu li
+处处 chu chu
+到处 dao chu
+深处 shen chu
+远处 yuan chu
+# 转
+转圈 zhuan quan
+旋转 xuan zhuan
+转动 zhuan dong
+转身 zhuan shen
+# 背
+背包 bei bao
+背着 bei zhe
+# 发
+头发 tou fa
+白发 bai fa
+发如雪 fa ru xue
+# 藏
+西藏 xi zang
+宝藏 bao zang
+# 都
+都市 du shi
+首都 shou du
+成都 cheng du
+# 角
+角色 jue se
+主角 zhu jue
+# 觉
+睡觉 shui jiao
+午觉 wu jiao
+# 便
+便宜 pian yi
+# 调
+调皮 tiao pi
+# 省
+反省 fan xing
+# 吐
+呕吐 ou tu
+# 塞
+边塞 bian sai
+要塞 yao sai
+塞外 sai wai
+# 降
+投降 tou xiang
+# 露
+露脸 lou lian
+露面 lou mian
+# 恶
+可恶 ke wu
+厌恶 yan wu
+# 分
+缘分 yuan fen
+过分 guo fen
+本分 ben fen
+# 血
+血液 xue ye
+# 差
+出差 chu chai
+差不多 cha bu duo
+参差 cen ci
+# 参
+人参 ren shen
+# 模
+模样 mu yang
+# 当
+当真 dang zhen
+上当 shang dang
+# 种
+种花 zhong hua
+种树 zhong shu
+种田 zhong tian
+播种 bo zhong
+# 冲
+冲动 chong dong
+# 空
+空闲 kong xian
+空白 kong bai
+# 应
+应该 ying gai
+答应 da ying
+# 看
+看守 kan shou
+# 只
+只是 zhi shi
+只有 zhi you
+只要 zhi yao
+只想 zhi xiang
+只爱 zhi ai
+只因 zhi yin
+# 奇
+奇数 ji shu
+# 华
+华山 hua shan
+# 系
+系鞋带 ji xie dai
+# 盛
+盛饭 cheng fan
+# 剥
+剥削 bo xue
+# 给
+给予 ji yu
+供给 gong ji
+# 校
+校对 jiao dui
+# 扇
+扇子 shan zi
+# 晃
+晃眼 huang yan
+# 地 (adverbial particle after reduplicated words)
+轻轻地 qing qing de
+悄悄地 qiao qiao de
+静静地 jing jing de
+慢慢地 man man de
+默默地 mo mo de
+深深地 shen shen de
+狠狠地 hen hen de
+偷偷地 tou tou de
+紧紧地 jin jin de
+渐渐地 jian jian de
+远远地 yuan yuan de
+傻傻地 sha sha de
+慢慢地 man man de
+好好地 hao hao de
+# 还
+还珠 huan zhu
+还君 huan jun
+归还 gui huan
+# 乐 (music)
+配乐 pei yue
+仙乐 xian yue
+乐坛 yue tan
+乐手 yue shou
+乐谱 yue pu
+乐理 yue li
+乐师 yue shi
+古乐 gu yue
+雅乐 ya yue
+奏乐 zou yue
+交响乐 jiao xiang yue
+爵士乐 jue shi yue
+摇滚乐 yao gun yue
+流行乐 liu xing yue
+轻音乐 qing yin yue
+管弦乐 guan xian yue
+# 传 (biographies / novels)
+英雄传 ying xiong zhuan
+奇侠传 qi xia zhuan
+嬛传 huan zhuan
+列传 lie zhuan
+正传 zheng zhuan
+别传 bie zhuan
+# 角
+配角 pei jue

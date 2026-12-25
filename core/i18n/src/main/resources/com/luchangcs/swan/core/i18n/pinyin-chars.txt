@@ -1,0 +1,6 @@
+# Default reading for characters where the platform transliterator picks a less common reading.
+# Format: <hanzi> <pinyin>
+长 chang
+地 di
+佛 fo
+削 xiao
