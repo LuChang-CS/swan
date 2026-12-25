@@ -2,29 +2,167 @@ package com.luchangcs.swan.core.designsystem.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-private val SwanPurple = Color(0xFF5B5BD6)
+/** Visual families offered in the UI prototype; the chosen one becomes the default look. */
+enum class SwanStyle { EXPRESSIVE, MINIMAL, VIVID }
 
+enum class DarkMode { SYSTEM, LIGHT, DARK, BLACK }
+
+/** Style-dependent metrics that are not covered by the Material theme. */
+@Immutable
+data class SwanMetrics(
+    val style: SwanStyle,
+    val listCoverSize: Dp,
+    val listCoverRadius: Dp,
+    val listRowHeight: Dp,
+    val cardRadius: Dp,
+    val useDividers: Boolean,
+)
+
+val LocalSwanMetrics = staticCompositionLocalOf { metricsFor(SwanStyle.EXPRESSIVE) }
+
+fun metricsFor(style: SwanStyle) = when (style) {
+    SwanStyle.EXPRESSIVE -> SwanMetrics(style, 52.dp, 14.dp, 68.dp, 28.dp, useDividers = false)
+    SwanStyle.MINIMAL -> SwanMetrics(style, 44.dp, 6.dp, 60.dp, 12.dp, useDividers = true)
+    SwanStyle.VIVID -> SwanMetrics(style, 52.dp, 18.dp, 68.dp, 24.dp, useDividers = false)
+}
+
+val SwanPurple = Color(0xFF6750F5)
+private val SwanInk = Color(0xFF1B1B21)
+
+private fun minimalLight() = lightColorScheme(
+    primary = SwanInk,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFEDEDF2),
+    onPrimaryContainer = SwanInk,
+    secondary = Color(0xFF5C5D72),
+    secondaryContainer = Color(0xFFF1F1F5),
+    tertiary = Color(0xFFE5484D),
+    background = Color.White,
+    surface = Color.White,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFFAFAFC),
+    surfaceContainer = Color(0xFFF5F5F8),
+    surfaceContainerHigh = Color(0xFFF0F0F4),
+    surfaceContainerHighest = Color(0xFFEAEAEF),
+    outlineVariant = Color(0xFFE6E6EB),
+)
+
+private fun minimalDark() = darkColorScheme(
+    primary = Color(0xFFF2F2F7),
+    onPrimary = SwanInk,
+    primaryContainer = Color(0xFF2A2A31),
+    onPrimaryContainer = Color(0xFFF2F2F7),
+    tertiary = Color(0xFFFF6369),
+    background = Color(0xFF0E0E11),
+    surface = Color(0xFF0E0E11),
+    surfaceContainer = Color(0xFF18181C),
+    surfaceContainerHigh = Color(0xFF1F1F24),
+    surfaceContainerHighest = Color(0xFF26262C),
+    outlineVariant = Color(0xFF2A2A30),
+)
+
+private fun ColorScheme.toBlack() = copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color(0xFF080808),
+    surfaceContainer = Color(0xFF101010),
+)
+
+private val SwanTypography = Typography().run {
+    copy(
+        displaySmall = displaySmall.copy(fontWeight = FontWeight.Bold),
+        headlineLarge = headlineLarge.copy(fontWeight = FontWeight.Bold),
+        headlineMedium = headlineMedium.copy(fontWeight = FontWeight.Bold),
+        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+        titleLarge = titleLarge.copy(fontWeight = FontWeight.SemiBold),
+        titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
+        labelLarge = labelLarge.copy(fontWeight = FontWeight.SemiBold),
+    )
+}
+
+/**
+ * @param seedScheme a color scheme derived from the current cover (cover-based theming); null = default colors.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SwanTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    style: SwanStyle = SwanStyle.EXPRESSIVE,
+    darkMode: DarkMode = DarkMode.SYSTEM,
+    dynamicColor: Boolean = false,
+    seedScheme: ColorScheme? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        darkTheme -> darkColorScheme(primary = SwanPurple)
-        else -> lightColorScheme(primary = SwanPurple)
+    val dark = when (darkMode) {
+        DarkMode.SYSTEM -> isSystemInDarkTheme()
+        DarkMode.LIGHT -> false
+        DarkMode.DARK, DarkMode.BLACK -> true
     }
-    MaterialTheme(colorScheme = colorScheme, content = content)
+    var scheme = when {
+        seedScheme != null -> seedScheme
+        style == SwanStyle.MINIMAL -> if (dark) minimalDark() else minimalLight()
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        dark -> darkColorScheme(primary = Color(0xFFC7BFFF), primaryContainer = Color(0xFF4A3CB8))
+        else -> lightColorScheme(
+            primary = SwanPurple,
+            primaryContainer = Color(0xFFE6DEFF),
+            onPrimaryContainer = Color(0xFF1E0E62),
+            secondaryContainer = Color(0xFFE5E0F6),
+            tertiary = Color(0xFFE5487D),
+            surface = Color(0xFFFDFBFF),
+            surfaceContainerLow = Color(0xFFF7F4FD),
+            surfaceContainer = Color(0xFFF2EEFA),
+            surfaceContainerHigh = Color(0xFFECE8F5),
+            surfaceContainerHighest = Color(0xFFE6E2F0),
+        )
+    }
+    if (darkMode == DarkMode.BLACK) scheme = scheme.toBlack()
+
+    val metrics = metricsFor(style)
+    val shapes = when (style) {
+        SwanStyle.MINIMAL -> Shapes(
+            small = RoundedCornerShape(6.dp),
+            medium = RoundedCornerShape(10.dp),
+            large = RoundedCornerShape(14.dp),
+        )
+        else -> Shapes(
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(18.dp),
+            large = RoundedCornerShape(28.dp),
+            extraLarge = RoundedCornerShape(36.dp),
+        )
+    }
+    CompositionLocalProvider(LocalSwanMetrics provides metrics) {
+        MaterialExpressiveTheme(
+            colorScheme = scheme,
+            typography = SwanTypography,
+            shapes = shapes,
+            motionScheme = if (style == SwanStyle.MINIMAL) MotionScheme.standard() else MotionScheme.expressive(),
+            content = content,
+        )
+    }
 }
