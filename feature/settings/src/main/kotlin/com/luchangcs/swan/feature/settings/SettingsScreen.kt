@@ -85,7 +85,7 @@ class SettingsViewModel @Inject constructor(
 private enum class Picker { NONE, STYLE, THEME, BUBBLE, LANGUAGE, MIN_DURATION, SEPARATORS, EXCEPTIONS, EXCLUDED, PLAYER }
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, versionName: String) {
+fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, versionName: String, onOpenLyrics: () -> Unit = {}) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val lib by viewModel.library.collectAsStateWithLifecycle()
     val lastScan by viewModel.lastScan.collectAsStateWithLifecycle()
@@ -105,6 +105,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
         item { Entry(stringResource(R.string.settings_theme), themeLabel(ui.themeMode)) { picker = Picker.THEME } }
         item { Toggle(stringResource(R.string.settings_cover_colors), stringResource(R.string.settings_cover_colors_desc), ui.coverColors) { v -> viewModel.updateUi { it.copy(coverColors = v) } } }
         item { Entry(stringResource(R.string.settings_player_style), playerLabel(ui.nowPlayingStyle)) { picker = Picker.PLAYER } }
+        item { Entry(stringResource(R.string.settings_lyrics), stringResource(R.string.settings_lyrics_desc)) { onOpenLyrics() } }
         item { Entry(stringResource(R.string.settings_language), languageLabel(languageTag)) { picker = Picker.LANGUAGE } }
         item {
             Entry(

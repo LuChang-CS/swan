@@ -53,4 +53,6 @@
     <string name="settings_save">保存</string>
     <string name="settings_cancel">取消</string>
     <string name="settings_player_style">播放页样式</string>
+    <string name="settings_lyrics">桌面歌词与状态栏歌词</string>
+    <string name="settings_lyrics_desc">悬浮歌词、颜色、字号、锁定</string>
 </resources>

@@ -46,6 +46,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var queueStore: QueueStore
     @Inject lateinit var shared: SharedPlaybackState
     @Inject lateinit var spectrum: com.luchangcs.swan.core.playback.audio.SpectrumAnalyzer
+    @Inject lateinit var plugins: Set<@JvmSuppressWildcards PlaybackPlugin>
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var player: ExoPlayer
@@ -92,6 +93,8 @@ class PlaybackService : MediaLibraryService() {
         }
         session = builder.build()
 
+        plugins.forEach { it.onServiceStarted(this) }
+        updateButtons()
         scope.launch { restoreQueue() }
         scope.launch { savePositionPeriodically() }
         scope.launch { shared.sleepTimer.collect { scheduleSleep(it) } }
@@ -105,6 +108,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         runBlocking { saveQueue() }
+        plugins.forEach { it.onServiceStopped() }
         statsTracker.release()
         session.release()
         player.release()
@@ -117,6 +121,7 @@ class PlaybackService : MediaLibraryService() {
     private val persistListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (pauseAtTransition && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) stopForSleep()
+            updateButtons()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -175,6 +180,51 @@ class PlaybackService : MediaLibraryService() {
         restored = true
     }
 
+    // ---------- notification buttons ----------
+
+    private var favoriteJob: Job? = null
+
+    /** Favorite + plugin buttons in the media notification; the heart reflects the current song. */
+    private fun updateButtons() {
+        favoriteJob?.cancel()
+        val id = MediaItems.songId(player.currentMediaItem)
+        favoriteJob = scope.launch {
+            val flow = if (id != null) library.isFavorite(id) else kotlinx.coroutines.flow.flowOf(false)
+            flow.collect { fav ->
+                val buttons = buildList {
+                    add(
+                        androidx.media3.session.CommandButton.Builder(
+                            if (fav) androidx.media3.session.CommandButton.ICON_HEART_FILLED else androidx.media3.session.CommandButton.ICON_HEART_UNFILLED,
+                        )
+                            .setDisplayName(getString(R.string.playback_favorite))
+                            .setSessionCommand(androidx.media3.session.SessionCommand(ACTION_FAVORITE, Bundle.EMPTY))
+                            .build(),
+                    )
+                    plugins.flatMap { it.commands() }.forEach { c ->
+                        add(
+                            androidx.media3.session.CommandButton.Builder(androidx.media3.session.CommandButton.ICON_UNDEFINED)
+                                .setCustomIconResId(c.icon)
+                                .setDisplayName(getString(c.label))
+                                .setSessionCommand(androidx.media3.session.SessionCommand(c.action, Bundle.EMPTY))
+                                .build(),
+                        )
+                    }
+                }
+                session.setMediaButtonPreferences(buttons)
+            }
+        }
+    }
+
+    private fun handleCustomCommand(action: String) {
+        when (action) {
+            ACTION_FAVORITE -> {
+                val id = MediaItems.songId(player.currentMediaItem) ?: return
+                scope.launch { library.setFavorite(id, !library.isFavorite(id).first()) }
+            }
+            else -> plugins.firstOrNull { p -> p.commands().any { it.action == action } }?.onCommand(this, action)
+        }
+    }
+
     // ---------- sleep timer ----------
 
     private fun stopForSleep() {
@@ -212,6 +262,24 @@ class PlaybackService : MediaLibraryService() {
     // ---------- library browsing (Android Auto / other controllers) ----------
 
     private inner class LibraryCallback : MediaLibrarySession.Callback {
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            val commands = androidx.media3.session.MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                .add(androidx.media3.session.SessionCommand(ACTION_FAVORITE, Bundle.EMPTY))
+                .apply { plugins.flatMap { it.commands() }.forEach { add(androidx.media3.session.SessionCommand(it.action, Bundle.EMPTY)) } }
+                .build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(commands).build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: androidx.media3.session.SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<androidx.media3.session.SessionResult> {
+            handleCustomCommand(customCommand.customAction)
+            return com.google.common.util.concurrent.Futures.immediateFuture(androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS))
+        }
+
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
@@ -289,6 +357,7 @@ class PlaybackService : MediaLibraryService() {
 
     companion object {
         const val EXTRA_OPEN_PLAYER = "com.luchangcs.swan.OPEN_PLAYER"
+        const val ACTION_FAVORITE = "swan.FAVORITE"
         private const val ROOT = "root"
         private const val SONGS = "songs"
         private const val ALBUMS = "albums"

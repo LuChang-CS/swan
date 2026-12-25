@@ -46,6 +46,7 @@ dependencies {
     implementation(projects.feature.home)
     implementation(projects.feature.stats)
     implementation(projects.feature.settings)
+    implementation(projects.feature.lyrics)
     implementation(libs.coil.core)
     implementation(libs.coil.compose)
     implementation(libs.media3.session)

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lyrics_desktop">Desktop lyrics</string>
+    <string name="lyrics_desktop_desc">Floating lyrics over other apps; hidden while Swan is open</string>
+    <string name="lyrics_status_bar">Status bar lyrics</string>
+    <string name="lyrics_status_bar_desc">Android 16+ live update chip, Flyme ticker, and Lyricon / SuperLyric modules</string>
+    <string name="lyrics_overlay_permission">Allow “Display over other apps” to show desktop lyrics</string>
+    <string name="lyrics_settings_title">Lyrics display</string>
+    <string name="lyrics_lock">Lock (click through)</string>
+    <string name="lyrics_unlock_hint">Unlock from the lyrics notification button</string>
+    <string name="lyrics_font_size">Font size: %1$d</string>
+    <string name="lyrics_two_lines">Two alternating lines</string>
+    <string name="lyrics_translation">Show translation</string>
+    <string name="lyrics_karaoke">Word-by-word highlight</string>
+    <string name="lyrics_stroke">Outline</string>
+    <string name="lyrics_follow_cover">Use album art color</string>
+    <string name="lyrics_played_color">Highlight color</string>
+    <string name="lyrics_unplayed_color">Text color</string>
+    <string name="lyrics_background">Background opacity</string>
+    <string name="lyrics_preview_line1">Desktop lyrics preview</string>
+    <string name="lyrics_preview_line2">桌面歌词预览 · 逐字高亮</string>
+    <string name="lyrics_channel">Lyrics</string>
+    <string name="lyrics_no_lyrics">♪</string>
+    <string name="lyrics_close">Close</string>
+</resources>

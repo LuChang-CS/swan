@@ -53,4 +53,6 @@
     <string name="settings_save">Save</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_player_style">Player style</string>
+    <string name="settings_lyrics">Desktop &amp; status bar lyrics</string>
+    <string name="settings_lyrics_desc">Floating lyrics, colors, size, lock</string>
 </resources>

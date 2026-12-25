@@ -42,6 +42,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val bubble = stringPreferencesKey("scroller_bubble")
         val lastScan = longPreferencesKey("last_scan_at")
         val onboarded = booleanPreferencesKey("onboarded")
+        val lyricsDisplay = stringPreferencesKey("lyrics_display")
     }
 
     // Lists are stored as text with one entry per line (entries may contain any symbol but newlines).
@@ -114,6 +115,46 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     }
 
     val lastScanAt: Flow<Long?> = store.data.map { it[Keys.lastScan] }
+
+    val lyricsDisplay: Flow<LyricsDisplaySettings> = store.data.map { p ->
+        p[Keys.lyricsDisplay]?.let { decodeLyrics(it) } ?: LyricsDisplaySettings()
+    }.distinctUntilChanged()
+
+    suspend fun updateLyricsDisplay(transform: (LyricsDisplaySettings) -> LyricsDisplaySettings) {
+        store.edit { p ->
+            val current = p[Keys.lyricsDisplay]?.let { decodeLyrics(it) } ?: LyricsDisplaySettings()
+            p[Keys.lyricsDisplay] = encodeLyrics(transform(current))
+        }
+    }
+
+    // Simple key=value encoding keeps this module free of a serialization plugin.
+    private fun encodeLyrics(s: LyricsDisplaySettings) = listOf(
+        "desktopEnabled=${s.desktopEnabled}", "desktopLocked=${s.desktopLocked}", "fontSizeSp=${s.fontSizeSp}",
+        "playedColor=${s.playedColor}", "unplayedColor=${s.unplayedColor}", "followCoverColor=${s.followCoverColor}",
+        "stroke=${s.stroke}", "backgroundAlpha=${s.backgroundAlpha}", "twoLines=${s.twoLines}",
+        "showTranslation=${s.showTranslation}", "karaoke=${s.karaoke}", "positionY=${s.positionY}",
+        "statusBarEnabled=${s.statusBarEnabled}",
+    ).joinToString("\n")
+
+    private fun decodeLyrics(text: String): LyricsDisplaySettings {
+        val m = text.lines().mapNotNull { l -> l.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
+        val d = LyricsDisplaySettings()
+        return LyricsDisplaySettings(
+            desktopEnabled = m["desktopEnabled"]?.toBooleanStrictOrNull() ?: d.desktopEnabled,
+            desktopLocked = m["desktopLocked"]?.toBooleanStrictOrNull() ?: d.desktopLocked,
+            fontSizeSp = m["fontSizeSp"]?.toIntOrNull() ?: d.fontSizeSp,
+            playedColor = m["playedColor"]?.toLongOrNull() ?: d.playedColor,
+            unplayedColor = m["unplayedColor"]?.toLongOrNull() ?: d.unplayedColor,
+            followCoverColor = m["followCoverColor"]?.toBooleanStrictOrNull() ?: d.followCoverColor,
+            stroke = m["stroke"]?.toBooleanStrictOrNull() ?: d.stroke,
+            backgroundAlpha = m["backgroundAlpha"]?.toFloatOrNull() ?: d.backgroundAlpha,
+            twoLines = m["twoLines"]?.toBooleanStrictOrNull() ?: d.twoLines,
+            showTranslation = m["showTranslation"]?.toBooleanStrictOrNull() ?: d.showTranslation,
+            karaoke = m["karaoke"]?.toBooleanStrictOrNull() ?: d.karaoke,
+            positionY = m["positionY"]?.toFloatOrNull() ?: d.positionY,
+            statusBarEnabled = m["statusBarEnabled"]?.toBooleanStrictOrNull() ?: d.statusBarEnabled,
+        )
+    }
 
     val onboarded: Flow<Boolean> = store.data.map { it[Keys.onboarded] ?: false }
 

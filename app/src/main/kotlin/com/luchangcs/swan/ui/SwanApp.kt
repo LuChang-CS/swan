@@ -81,6 +81,7 @@ private object Routes {
     const val SEARCH = "search"
     const val STATS = "stats"
     const val SETTINGS = "settings"
+    const val LYRICS_SETTINGS = "settings/lyrics"
     const val COLLECTION = "collection/{kind}?id={id}&key={key}&title={title}"
 
     fun collection(kind: String, id: Long? = null, key: String = "", title: String = "") =
@@ -192,7 +193,13 @@ private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayer
                 composable(Routes.SEARCH) { SearchScreen(libraryVm, libraryNav, padding) }
                 composable(Routes.STATS) { StatsScreen(hiltViewModel(), padding, onOpenArtist = openArtistByName) }
                 composable(Routes.SETTINGS) {
-                    SettingsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, versionName = versionName())
+                    SettingsScreen(
+                        hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, versionName = versionName(),
+                        onOpenLyrics = { nav.navigate(Routes.LYRICS_SETTINGS) },
+                    )
+                }
+                composable(Routes.LYRICS_SETTINGS) {
+                    com.luchangcs.swan.feature.lyrics.LyricsSettingsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
                 }
                 composable(
                     Routes.COLLECTION,

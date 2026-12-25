@@ -1,0 +1,346 @@
+package com.luchangcs.swan.feature.lyrics
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.PixelFormat
+import android.net.Uri
+import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.TextDecrease
+import androidx.compose.material.icons.rounded.TextIncrease
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.luchangcs.swan.core.data.settings.LyricsDisplaySettings
+import com.luchangcs.swan.core.data.settings.SettingsRepository
+import com.luchangcs.swan.core.playback.PlaybackPlugin
+import com.luchangcs.swan.core.playback.PlayerController
+import com.luchangcs.swan.core.playback.PluginCommand
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Floating lyrics window (TYPE_APPLICATION_OVERLAY). Shown while enabled, permitted, a song is loaded and Swan
+ * itself is not in the foreground. Locked = touches pass through to the app below.
+ */
+@Singleton
+class DesktopLyricsController @Inject constructor(
+    private val settings: SettingsRepository,
+    private val session: LyricsSession,
+    private val player: PlayerController,
+) : PlaybackPlugin {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var observeJob: Job? = null
+    private var view: ComposeView? = null
+    private var owner: OverlayOwner? = null
+    private var params: WindowManager.LayoutParams? = null
+    private lateinit var appContext: Context
+    private val appInForeground = MutableStateFlow(false)
+    val display: StateFlow<LyricsDisplaySettings> get() = displayState
+    private val displayState = MutableStateFlow(LyricsDisplaySettings())
+
+    override fun commands() = listOf(PluginCommand(ACTION_TOGGLE, R.string.lyrics_desktop, com.luchangcs.swan.core.playback.R.drawable.ic_notification_lyrics))
+
+    override fun onServiceStarted(context: Context) {
+        appContext = context.applicationContext
+        if (observeJob != null) return
+        ProcessLifecycleOwner.get().lifecycle.addObserver(
+            androidx.lifecycle.LifecycleEventObserver { source, _ ->
+                appInForeground.value = source.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            },
+        )
+        observeJob = scope.launch {
+            combine(settings.lyricsDisplay, appInForeground, player.state) { s, fg, state -> Triple(s, fg, state.current != null) }
+                .collect { (s, fg, hasSong) ->
+                    displayState.value = s
+                    val visible = s.desktopEnabled && !fg && hasSong && Settings.canDrawOverlays(appContext)
+                    if (visible) show(s) else hide()
+                    params?.let { p -> applyLock(p, s.desktopLocked) }
+                }
+        }
+    }
+
+    override fun onCommand(context: Context, action: String): Boolean {
+        if (action != ACTION_TOGGLE) return false
+        appContext = context.applicationContext
+        scope.launch {
+            val s = settings.lyricsDisplay.first()
+            when {
+                !Settings.canDrawOverlays(appContext) -> requestPermission(appContext)
+                s.desktopEnabled && s.desktopLocked -> settings.updateLyricsDisplay { it.copy(desktopLocked = false) }
+                else -> settings.updateLyricsDisplay { it.copy(desktopEnabled = !it.desktopEnabled) }
+            }
+        }
+        return true
+    }
+
+    override fun onServiceStopped() {
+        hide()
+    }
+
+    fun requestPermission(context: Context) {
+        Toast.makeText(context, R.string.lyrics_overlay_permission, Toast.LENGTH_LONG).show()
+        context.startActivity(
+            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+
+    private fun show(s: LyricsDisplaySettings) {
+        if (view != null) return
+        val wm = appContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val metrics = appContext.resources.displayMetrics
+        val p = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = (metrics.heightPixels * s.positionY).toInt().coerceIn(0, metrics.heightPixels - 200)
+        }
+        applyLock(p, s.desktopLocked)
+        val o = OverlayOwner().also { it.start() }
+        val v = ComposeView(appContext).apply {
+            setViewTreeLifecycleOwner(o)
+            setViewTreeSavedStateRegistryOwner(o)
+            setViewTreeViewModelStoreOwner(o)
+            setContent {
+                DesktopLyricsContent(
+                    controller = this@DesktopLyricsController,
+                    onDrag = { dy -> moveBy(dy) },
+                    onDragEnd = { savePosition() },
+                )
+            }
+        }
+        wm.addView(v, p)
+        view = v
+        owner = o
+        params = p
+    }
+
+    private fun hide() {
+        val v = view ?: return
+        runCatching { (appContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) }
+        owner?.stop()
+        view = null
+        owner = null
+        params = null
+    }
+
+    private fun applyLock(p: WindowManager.LayoutParams, locked: Boolean) {
+        val flags = if (locked) p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        if (flags != p.flags) {
+            p.flags = flags
+            view?.let { runCatching { (appContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).updateViewLayout(it, p) } }
+        }
+    }
+
+    private fun moveBy(dy: Float) {
+        val p = params ?: return
+        val v = view ?: return
+        val h = appContext.resources.displayMetrics.heightPixels
+        p.y = (p.y + dy.toInt()).coerceIn(0, h - v.height.coerceAtLeast(1))
+        runCatching { (appContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).updateViewLayout(v, p) }
+    }
+
+    private fun savePosition() {
+        val p = params ?: return
+        val h = appContext.resources.displayMetrics.heightPixels.toFloat()
+        scope.launch { settings.updateLyricsDisplay { it.copy(positionY = (p.y / h).coerceIn(0f, 0.95f)) } }
+    }
+
+    internal fun frames() = session.frames(80)
+    internal fun togglePlay() = player.togglePlay()
+    internal fun next() = player.next()
+    internal fun previous() = player.previous()
+    internal fun update(transform: (LyricsDisplaySettings) -> LyricsDisplaySettings) = scope.launch { settings.updateLyricsDisplay(transform) }
+
+    companion object {
+        const val ACTION_TOGGLE = "swan.DESKTOP_LYRICS"
+    }
+}
+
+/** Minimal lifecycle / saved-state owners so Compose can run inside a WindowManager view. */
+private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
+    private val registry = LifecycleRegistry(this)
+    private val savedState = SavedStateRegistryController.create(this)
+    override val lifecycle: Lifecycle get() = registry
+    override val savedStateRegistry: SavedStateRegistry get() = savedState.savedStateRegistry
+    override val viewModelStore = ViewModelStore()
+
+    fun start() {
+        savedState.performRestore(null)
+        registry.currentState = Lifecycle.State.RESUMED
+    }
+
+    fun stop() {
+        registry.currentState = Lifecycle.State.DESTROYED
+        viewModelStore.clear()
+    }
+}
+
+@Composable
+private fun DesktopLyricsContent(controller: DesktopLyricsController, onDrag: (Float) -> Unit, onDragEnd: () -> Unit) {
+    val s by controller.display.collectAsStateWithLifecycle()
+    val frame by remember { controller.frames() }.collectAsStateWithLifecycle(initialValue = null)
+    var expanded by remember { mutableStateOf(false) }
+    val f = frame
+    val played = Color(s.playedColor.toInt())
+    val unplayed = Color(s.unplayedColor.toInt())
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .background(Color.Black.copy(alpha = if (expanded) maxOf(0.45f, s.backgroundAlpha) else s.backgroundAlpha), RoundedCornerShape(16.dp))
+            .pointerInput(s.desktopLocked) {
+                if (!s.desktopLocked) detectTapGestures { expanded = !expanded }
+            }
+            .pointerInput(s.desktopLocked) {
+                if (!s.desktopLocked) detectDragGestures(onDragEnd = onDragEnd) { change, amount -> change.consume(); onDrag(amount.y) }
+            }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        val line = f?.line
+        val title = f?.song?.let { "${it.title} - ${it.artist}" }.orEmpty()
+        val first: String
+        val second: String?
+        val firstIsCurrent: Boolean
+        when {
+            line == null -> { first = title.ifEmpty { "♪" }; second = null; firstIsCurrent = true }
+            s.showTranslation && line.translation != null -> { first = line.text; second = line.translation; firstIsCurrent = true }
+            s.twoLines -> {
+                // Alternate: even lines on top, odd lines at the bottom (like QQ Music / NetEase desktop lyrics).
+                val next = f.next?.text
+                if (f.index % 2 == 0) { first = line.text; second = next; firstIsCurrent = true } else { first = next.orEmpty(); second = line.text; firstIsCurrent = false }
+            }
+            else -> { first = line.text; second = null; firstIsCurrent = true }
+        }
+        val progress = if (s.karaoke) f?.lineProgress ?: 0f else 1f
+        LyricText(first, s, if (firstIsCurrent) progress else -1f, played, unplayed, TextAlign.Start)
+        if (second != null) {
+            LyricText(second, s, if (!firstIsCurrent) progress else -1f, played, unplayed, if (s.showTranslation && line?.translation != null) TextAlign.Start else TextAlign.End, small = s.showTranslation && line?.translation != null)
+        }
+        if (expanded && !s.desktopLocked) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                Ctl(Icons.Rounded.Lock) { controller.update { it.copy(desktopLocked = true) }; expanded = false }
+                Ctl(Icons.Rounded.TextDecrease) { controller.update { it.copy(fontSizeSp = (it.fontSizeSp - 2).coerceAtLeast(12)) } }
+                Ctl(Icons.Rounded.SkipPrevious) { controller.previous() }
+                Ctl(if (f?.isPlaying == true) Icons.Rounded.Pause else Icons.Rounded.PlayArrow) { controller.togglePlay() }
+                Ctl(Icons.Rounded.SkipNext) { controller.next() }
+                Ctl(Icons.Rounded.TextIncrease) { controller.update { it.copy(fontSizeSp = (it.fontSizeSp + 2).coerceAtMost(40)) } }
+                Ctl(Icons.Rounded.Close) { controller.update { it.copy(desktopEnabled = false) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Ctl(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(40.dp)) { Icon(icon, null, tint = Color.White) }
+}
+
+/**
+ * One lyric line with optional outline. [progress] ≥ 0 highlights the sung part left-to-right; < 0 = not current.
+ */
+@Composable
+private fun LyricText(text: String, s: LyricsDisplaySettings, progress: Float, played: Color, unplayed: Color, align: TextAlign, small: Boolean = false) {
+    val size = (if (small) s.fontSizeSp * 0.75f else s.fontSizeSp.toFloat()).sp
+    val fill: Brush = when {
+        progress < 0 -> Brush.linearGradient(listOf(unplayed.copy(alpha = 0.75f), unplayed.copy(alpha = 0.75f)))
+        else -> Brush.horizontalGradient(0f to played, progress to played, progress to unplayed, 1f to unplayed)
+    }
+    val base = TextStyle(fontSize = size, fontWeight = FontWeight.Bold, textAlign = align)
+    Box(Modifier.fillMaxWidth()) {
+        if (s.stroke) {
+            BasicText(
+                text, style = base.copy(color = Color.Black.copy(alpha = 0.8f), drawStyle = Stroke(width = 4f)),
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(),
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = size),
+            )
+        }
+        BasicText(
+            text, style = base.copy(brush = fill),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(),
+            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = size),
+        )
+    }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class LyricsPluginsModule {
+    @Binds
+    @IntoSet
+    abstract fun desktop(controller: DesktopLyricsController): PlaybackPlugin
+
+    @Binds
+    @IntoSet
+    abstract fun statusBar(controller: StatusBarLyricsController): PlaybackPlugin
+}

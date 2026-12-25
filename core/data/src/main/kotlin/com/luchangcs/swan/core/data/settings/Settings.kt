@@ -28,3 +28,21 @@ data class UiSettings(
     val showIndexBar: Boolean = true,
     val scrollerBubble: ScrollerBubble = ScrollerBubble.FOLLOW_STYLE,
 )
+
+/** Desktop (floating) and status bar lyrics. Colors are ARGB. */
+data class LyricsDisplaySettings(
+    val desktopEnabled: Boolean = false,
+    val desktopLocked: Boolean = false,
+    val fontSizeSp: Int = 20,
+    val playedColor: Long = 0xFFFFC857,
+    val unplayedColor: Long = 0xFFFFFFFF,
+    val followCoverColor: Boolean = false,
+    val stroke: Boolean = true,
+    val backgroundAlpha: Float = 0f,
+    val twoLines: Boolean = true,
+    val showTranslation: Boolean = true,
+    val karaoke: Boolean = true,
+    /** Vertical position of the window, 0 (top) .. 1 (bottom). */
+    val positionY: Float = 0.78f,
+    val statusBarEnabled: Boolean = false,
+)
