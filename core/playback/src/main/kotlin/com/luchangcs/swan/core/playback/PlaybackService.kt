@@ -150,6 +150,22 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession = session
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_SKIP_TO) {
+            val index = intent.getIntExtra(EXTRA_INDEX, -1)
+            scope.launch {
+                // Started cold from the widget: wait for the saved queue to come back first.
+                while (!restored) delay(30)
+                if (index in 0 until player.mediaItemCount) {
+                    player.seekTo(index, 0)
+                    player.prepare()
+                    player.play()
+                }
+            }
+        }
+        return super.onStartCommand(intent, flags, startId)
+    }
+
     override fun onTaskRemoved(rootIntent: Intent?) {
         if (!player.playWhenReady || player.mediaItemCount == 0) stopSelf()
     }
@@ -576,6 +592,9 @@ class PlaybackService : MediaLibraryService() {
     companion object {
         const val EXTRA_OPEN_PLAYER = "com.luchangcs.swan.OPEN_PLAYER"
         const val ACTION_FAVORITE = "swan.FAVORITE"
+        /** Start intent (widget "up next"): play the queue item at [EXTRA_INDEX]. */
+        const val ACTION_SKIP_TO = "com.luchangcs.swan.SKIP_TO"
+        const val EXTRA_INDEX = "index"
         private const val ROOT = "root"
         private const val SONGS = "songs"
         private const val ALBUMS = "albums"

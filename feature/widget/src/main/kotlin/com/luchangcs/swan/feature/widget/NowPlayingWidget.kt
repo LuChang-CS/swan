@@ -11,7 +11,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -81,6 +80,9 @@ interface WidgetEntryPoint {
     fun queueStore(): QueueStore
 }
 
+/** A queued song shown in the large widget; [index] is its position in the play queue. */
+internal data class UpNext(val index: Int, val title: String, val artist: String)
+
 /** Snapshot rendered by the widget. */
 internal data class WidgetData(
     val song: Song?,
@@ -89,25 +91,36 @@ internal data class WidgetData(
     val cover: Bitmap?,
     val background: Color,
     val accent: Color,
+    val upNext: List<UpNext> = emptyList(),
 ) {
     companion object {
+        private const val UP_NEXT_MAX = 6
         private val DEFAULT_BG = Color(0xFF2A2320)
+
+        /** Changes whenever the upcoming part of the queue changes. */
+        fun queueKey(state: com.luchangcs.swan.core.playback.PlayerState): Int =
+            state.queue.filter { it.index > state.currentIndex }.take(UP_NEXT_MAX).map { it.songId }.hashCode()
         private val DEFAULT_ACCENT = Color(0xFFFFC857)
 
         suspend fun load(context: Context): WidgetData {
             val ep = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
             val state = ep.controller().state.value
             var song = state.current?.takeIf { it.path.isNotEmpty() }
+            var upNext = state.queue.filter { it.index > state.currentIndex }.take(UP_NEXT_MAX)
+                .mapNotNull { e -> e.song?.let { UpNext(e.index, it.title, it.artist) } }
             if (song == null) {
                 val saved = ep.queueStore().load()
                 song = saved.songIds.getOrNull(saved.index)?.let { ep.library().songsByIds(listOf(it)).firstOrNull() }
+                val nextIds = saved.songIds.drop(saved.index + 1).take(UP_NEXT_MAX)
+                val byId = ep.library().songsByIds(nextIds).associateBy { it.id }
+                upNext = nextIds.mapIndexedNotNull { i, id -> byId[id]?.let { UpNext(saved.index + 1 + i, it.title, it.artist) } }
             }
             val favorite = song?.let { ep.library().isFavorite(it.id).first() } ?: false
             val cover = song?.let { loadCover(context, it) }
             val palette = cover?.let { Palette.from(it).maximumColorCount(16).generate() }
             val bg = palette?.let { p -> (p.darkMutedSwatch ?: p.darkVibrantSwatch ?: p.mutedSwatch)?.rgb?.let { Color(it) } } ?: DEFAULT_BG
             val accent = palette?.let { p -> (p.lightVibrantSwatch ?: p.vibrantSwatch ?: p.lightMutedSwatch)?.rgb?.let { Color(it) } } ?: DEFAULT_ACCENT
-            return WidgetData(song, state.isPlaying && state.current?.id == song?.id, favorite, cover, darken(bg), accent)
+            return WidgetData(song, state.isPlaying && state.current?.id == song?.id, favorite, cover, darken(bg), accent, upNext)
         }
 
         /** Re-renders while a Glance session is open; [NowPlayingWidget.refresh] starts a new session when needed. */
@@ -115,9 +128,9 @@ internal data class WidgetData(
         fun updates(context: Context): kotlinx.coroutines.flow.Flow<WidgetData> {
             val ep = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
             return ep.controller().state
-                .map { it.current?.id to it.isPlaying }
+                .map { Triple(it.current?.id, it.isPlaying, queueKey(it)) }
                 .distinctUntilChanged()
-                .flatMapLatest { (id, playing) -> (id?.let { ep.library().isFavorite(it) } ?: flowOf(false)).map { Triple(id, playing, it) } }
+                .flatMapLatest { key -> (key.first?.let { ep.library().isFavorite(it) } ?: flowOf(false)).map { key to it } }
                 .distinctUntilChanged()
                 .mapLatest { load(context) }
         }
@@ -138,7 +151,8 @@ internal data class WidgetData(
 }
 
 class NowPlayingWidget : GlanceAppWidget() {
-    override val sizeMode: SizeMode = SizeMode.Responsive(setOf(SMALL, MEDIUM, SQUARE, LARGE))
+    // Exact: layouts adapt to the real size (e.g. how many "up next" rows fit), not to the nearest preset.
+    override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val initial = WidgetData.load(context)
@@ -149,10 +163,6 @@ class NowPlayingWidget : GlanceAppWidget() {
     }
 
     companion object {
-        val SMALL = DpSize(110.dp, 48.dp)
-        val MEDIUM = DpSize(250.dp, 64.dp)
-        val SQUARE = DpSize(150.dp, 150.dp)
-        val LARGE = DpSize(250.dp, 140.dp)
 
         suspend fun refresh(context: Context) = NowPlayingWidget().updateAll(context)
     }
@@ -177,6 +187,15 @@ private fun mediaKey(context: Context, keyCode: Int): Action = actionStartServic
         .setComponent(ComponentName(context, PlaybackService::class.java))
         .setData(Uri.parse("swan-widget://key/$keyCode"))
         .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, keyCode)),
+    isForegroundService = true,
+)
+
+/** Jumps to a queue position (handled by PlaybackService, which also restores the queue if it wasn't running). */
+private fun skipTo(context: Context, index: Int): Action = actionStartService(
+    Intent(PlaybackService.ACTION_SKIP_TO)
+        .setComponent(ComponentName(context, PlaybackService::class.java))
+        .setData(Uri.parse("swan-widget://skip/$index"))
+        .putExtra(PlaybackService.EXTRA_INDEX, index),
     isForegroundService = true,
 )
 
@@ -245,6 +264,42 @@ private fun WidgetContent(context: Context, d: WidgetData) {
 
     val bg = GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ColorProvider(d.background))
     when {
+        // Extra large (4×4): cover and text, all controls, then the next songs in the queue.
+        size.width >= 220.dp && size.height >= 260.dp -> Column(bg.padding(16.dp)) {
+            val cover = ((size.width.value - 32) * 0.42f).toInt().coerceIn(88, 150)
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Cover(cover)
+                Spacer(GlanceModifier.width(14.dp))
+                Column(GlanceModifier.defaultWeight()) {
+                    Text(title, maxLines = 2, style = TextStyle(color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold))
+                    if (artist.isNotEmpty()) Text(artist, maxLines = 1, style = TextStyle(color = dim, fontSize = 14.sp))
+                    d.song?.album?.takeIf { it.isNotBlank() }?.let { Text(it, maxLines = 1, style = TextStyle(color = dim, fontSize = 12.sp)) }
+                }
+            }
+            Spacer(GlanceModifier.height(12.dp))
+            Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
+                Controls(favorite = true)
+            }
+            val rowsFit = ((size.height.value - 32 - cover - 12 - 48 - 14 - 20) / 38).toInt().coerceIn(0, d.upNext.size)
+            if (rowsFit > 0) {
+                Spacer(GlanceModifier.height(14.dp))
+                Text(context.getString(R.string.widget_up_next), style = TextStyle(color = dim, fontSize = 12.sp, fontWeight = FontWeight.Medium))
+                d.upNext.take(rowsFit).forEach { item ->
+                    Row(
+                        GlanceModifier.fillMaxWidth().height(38.dp).cornerRadius(10.dp).clickable(skipTo(context, item.index)),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(item.title, maxLines = 1, style = TextStyle(color = white, fontSize = 14.sp), modifier = GlanceModifier.defaultWeight())
+                        if (item.artist.isNotBlank()) {
+                            // Glance can't share a row's width proportionally: keep the artist short so the title stays readable.
+                            val shortArtist = item.artist.substringBefore(" / ").let { if (it.length > 16) it.take(15) + "…" else it }
+                            Spacer(GlanceModifier.width(8.dp))
+                            Text(shortArtist, maxLines = 1, style = TextStyle(color = dim, fontSize = 12.sp))
+                        }
+                    }
+                }
+            }
+        }
         // Square: big cover with a control strip.
         size.width < 220.dp && size.height >= 130.dp -> Column(bg.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(GlanceModifier.defaultWeight().fillMaxWidth(), contentAlignment = Alignment.Center) { Cover(((size.height.value - 70).toInt()).coerceAtMost(size.width.value.toInt() - 20)) }

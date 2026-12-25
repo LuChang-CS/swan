@@ -36,7 +36,7 @@ class WidgetUpdater @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
 
-    private data class Key(val songId: Long?, val playing: Boolean, val favorite: Boolean)
+    private data class Key(val songId: Long?, val playing: Boolean, val queue: Int, val favorite: Boolean)
 
     override fun onServiceStarted(context: Context) {
         val app = context.applicationContext
@@ -44,9 +44,9 @@ class WidgetUpdater @Inject constructor(
         controller.connect()
         job = scope.launch {
             controller.state
-                .map { it.current?.id to it.isPlaying }
+                .map { Triple(it.current?.id, it.isPlaying, WidgetData.queueKey(it)) }
                 .distinctUntilChanged()
-                .flatMapLatest { (id, playing) -> (id?.let(library::isFavorite) ?: flowOf(false)).map { Key(id, playing, it) } }
+                .flatMapLatest { (id, playing, queue) -> (id?.let(library::isFavorite) ?: flowOf(false)).map { Key(id, playing, queue, it) } }
                 .distinctUntilChanged()
                 .debounce(150)
                 .collect {

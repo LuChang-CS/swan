@@ -12,4 +12,5 @@
     <string name="widget_favorite">Favorite</string>
     <string name="tile_label">Swan</string>
     <string name="tile_idle">Play music</string>
+    <string name="widget_up_next">Up next</string>
 </resources>
