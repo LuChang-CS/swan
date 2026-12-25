@@ -40,6 +40,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val npStyle = stringPreferencesKey("now_playing_style")
         val indexBar = booleanPreferencesKey("show_index_bar")
         val bubble = stringPreferencesKey("scroller_bubble")
+        val seekBar = stringPreferencesKey("seek_bar_style")
+        val lyricsSize = stringPreferencesKey("np_lyrics_size")
         val lastScan = longPreferencesKey("last_scan_at")
         val onboarded = booleanPreferencesKey("onboarded")
         val lyricsDisplay = stringPreferencesKey("lyrics_display")
@@ -75,6 +77,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             nowPlayingStyle = p[Keys.npStyle]?.let { runCatching { NowPlayingStyle.valueOf(it) }.getOrNull() } ?: d.nowPlayingStyle,
             showIndexBar = p[Keys.indexBar] ?: d.showIndexBar,
             scrollerBubble = p[Keys.bubble]?.let { runCatching { ScrollerBubble.valueOf(it) }.getOrNull() } ?: d.scrollerBubble,
+            seekBarStyle = p[Keys.seekBar]?.let { runCatching { SeekBarStyle.valueOf(it) }.getOrNull() } ?: d.seekBarStyle,
+            lyricsSize = p[Keys.lyricsSize]?.let { runCatching { LyricsSize.valueOf(it) }.getOrNull() } ?: d.lyricsSize,
         )
     }.distinctUntilChanged()
 
@@ -113,6 +117,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             p[Keys.npStyle] = next.nowPlayingStyle.name
             p[Keys.indexBar] = next.showIndexBar
             p[Keys.bubble] = next.scrollerBubble.name
+            p[Keys.seekBar] = next.seekBarStyle.name
+            p[Keys.lyricsSize] = next.lyricsSize.name
         }
     }
 

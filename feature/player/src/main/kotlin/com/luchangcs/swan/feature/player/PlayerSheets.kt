@@ -2,6 +2,7 @@ package com.luchangcs.swan.feature.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -247,3 +248,67 @@ fun AudioInfoSheet(song: Song, onDismiss: () -> Unit) {
         }
     }
 }
+
+/** Quick look settings from Now Playing: progress bar style (with live previews) and lyrics size. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val waveform = remember { com.luchangcs.swan.core.designsystem.component.pseudoWaveform(7) }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
+            Text(stringResource(R.string.player_seek_style), style = MaterialTheme.typography.titleMedium)
+            com.luchangcs.swan.core.data.settings.SeekBarStyle.entries.forEach { st ->
+                val selected = ui.seekBarStyle == st
+                Column(
+                    Modifier.padding(vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable { viewModel.updateUi { it.copy(seekBarStyle = st) } }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    Text(seekStyleLabel(st), style = MaterialTheme.typography.labelLarge, color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+                    com.luchangcs.swan.core.designsystem.component.StyledSeekBar(
+                        style = com.luchangcs.swan.core.designsystem.component.SeekStyle.valueOf(st.name),
+                        progress = 0.42f, onSeek = {}, playing = state.isPlaying, amplitudes = waveform, height = 32.dp,
+                        playedColor = MaterialTheme.colorScheme.primary, remainingColor = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.player_lyrics_size), style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.luchangcs.swan.core.data.settings.LyricsSize.entries.forEach { size ->
+                    androidx.compose.material3.FilterChip(
+                        selected = ui.lyricsSize == size,
+                        onClick = { viewModel.updateUi { it.copy(lyricsSize = size) } },
+                        label = {
+                            Text(
+                                stringResource(
+                                    when (size) {
+                                        com.luchangcs.swan.core.data.settings.LyricsSize.SMALL -> R.string.player_lyrics_small
+                                        com.luchangcs.swan.core.data.settings.LyricsSize.MEDIUM -> R.string.player_lyrics_medium
+                                        com.luchangcs.swan.core.data.settings.LyricsSize.LARGE -> R.string.player_lyrics_large
+                                    },
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+fun seekStyleLabel(st: com.luchangcs.swan.core.data.settings.SeekBarStyle) = stringResource(
+    when (st) {
+        com.luchangcs.swan.core.data.settings.SeekBarStyle.WAVEFORM -> R.string.seek_waveform
+        com.luchangcs.swan.core.data.settings.SeekBarStyle.CLASSIC -> R.string.seek_classic
+        com.luchangcs.swan.core.data.settings.SeekBarStyle.SQUIGGLE -> R.string.seek_squiggle
+        com.luchangcs.swan.core.data.settings.SeekBarStyle.PILL -> R.string.seek_pill
+        com.luchangcs.swan.core.data.settings.SeekBarStyle.DOTS -> R.string.seek_dots
+        com.luchangcs.swan.core.data.settings.SeekBarStyle.GLOW -> R.string.seek_glow
+    },
+)

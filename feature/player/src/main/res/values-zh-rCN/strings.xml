@@ -72,4 +72,16 @@
     <string name="lyrics_editor_hint">粘贴歌词（纯文本或 LRC）</string>
     <string name="lyrics_editor_note">编辑后的歌词保存在 Swan 内，优先于歌词文件和标签。</string>
     <string name="lyrics_editor_menu">编辑歌词</string>
+    <string name="player_look">进度条与歌词字号</string>
+    <string name="player_seek_style">进度条样式</string>
+    <string name="player_lyrics_size">歌词字号</string>
+    <string name="player_lyrics_small">小</string>
+    <string name="player_lyrics_medium">中</string>
+    <string name="player_lyrics_large">大</string>
+    <string name="seek_waveform">波形</string>
+    <string name="seek_classic">经典</string>
+    <string name="seek_squiggle">波浪线（播放时流动）</string>
+    <string name="seek_pill">胶囊</string>
+    <string name="seek_dots">光点</string>
+    <string name="seek_glow">彗星</string>
 </resources>

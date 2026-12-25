@@ -119,4 +119,15 @@
     <string name="settings_crash_none">没有崩溃记录 🎉</string>
     <string name="settings_crash_clear">清除</string>
     <string name="settings_continue">继续</string>
+    <string name="settings_seek_style">进度条样式</string>
+    <string name="settings_lyrics_size">播放页歌词字号</string>
+    <string name="settings_seek_waveform">波形</string>
+    <string name="settings_seek_classic">经典</string>
+    <string name="settings_seek_squiggle">波浪线</string>
+    <string name="settings_seek_pill">胶囊</string>
+    <string name="settings_seek_dots">光点</string>
+    <string name="settings_seek_glow">彗星</string>
+    <string name="settings_lyrics_small">小</string>
+    <string name="settings_lyrics_medium">中</string>
+    <string name="settings_lyrics_large">大</string>
 </resources>

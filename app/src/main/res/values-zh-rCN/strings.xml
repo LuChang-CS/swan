@@ -11,7 +11,7 @@
     <string name="onboarding_notifications">播放通知</string>
     <string name="onboarding_notifications_desc">在通知栏和锁屏上控制播放。</string>
     <string name="onboarding_files">所有文件访问（推荐）</string>
-    <string name="onboarding_files_desc">用来读取歌曲旁边的 .lrc 歌词文件，以及系统没有收录的音频格式。</string>
+    <string name="onboarding_files_desc">读取歌曲旁边的 .lrc 歌词、编辑标签时不用逐个授权、读取系统没收录的格式。不开启也能用，这些功能会降级。</string>
     <string name="onboarding_grant">允许</string>
     <string name="onboarding_granted">已允许</string>
     <string name="onboarding_start">扫描我的音乐</string>

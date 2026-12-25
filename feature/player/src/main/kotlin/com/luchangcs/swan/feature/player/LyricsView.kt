@@ -55,6 +55,8 @@ fun LyricsView(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
 @Composable
 private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, modifier: Modifier) {
     val position by viewModel.position.collectAsStateWithLifecycle()
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val size = ui.lyricsSize.sp
     val lyrics = state.lyrics
     val current = if (lyrics.synced) lyrics.indexAt(position) else -1
     val listState = rememberLazyListState()
@@ -65,7 +67,7 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
         state = listState,
         modifier = modifier,
         contentPadding = PaddingValues(top = 24.dp, bottom = 240.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy((size * 0.6f).dp),
     ) {
         itemsIndexed(lyrics.lines, key = { i, l -> "$i-${l.startMs}" }) { i, line ->
             val active = i == current
@@ -80,13 +82,13 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
             ) {
                 Text(
                     text = if (active && line.words.isNotEmpty()) karaoke(line, position) else AnnotatedString(line.text),
-                    fontSize = 28.sp,
-                    lineHeight = 36.sp,
+                    fontSize = size.sp,
+                    lineHeight = (size * 1.32f).sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (active || !lyrics.synced) Color.White else Color.White.copy(alpha = 0.35f),
                 )
                 line.translation?.let {
-                    Text(it, fontSize = 17.sp, lineHeight = 24.sp, color = Color.White.copy(alpha = if (active) 0.8f else 0.3f), modifier = Modifier.padding(top = 4.dp))
+                    Text(it, fontSize = (size * 0.66f).sp, lineHeight = (size * 0.92f).sp, color = Color.White.copy(alpha = if (active) 0.8f else 0.3f), modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }

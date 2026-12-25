@@ -12,7 +12,7 @@
     <string name="onboarding_notifications">Playback notification</string>
     <string name="onboarding_notifications_desc">Control music from the notification shade and lock screen.</string>
     <string name="onboarding_files">All files access (recommended)</string>
-    <string name="onboarding_files_desc">Lets Swan read .lrc lyrics next to your songs and formats the system doesn\'t index.</string>
+    <string name="onboarding_files_desc">Reads .lrc lyrics next to songs, lets the tag editor save without asking per file, and finds formats the system does not index. Swan still works without it, with those features reduced.</string>
     <string name="onboarding_grant">Allow</string>
     <string name="onboarding_granted">Allowed</string>
     <string name="onboarding_start">Scan my music</string>

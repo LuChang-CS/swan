@@ -17,6 +17,9 @@ enum class UiStyle { EXPRESSIVE, MINIMAL, VIVID }
 enum class ThemeMode { SYSTEM, LIGHT, DARK, BLACK }
 enum class NowPlayingStyle { CARD, VINYL, FULLBLEED, VISUALIZER, LYRICS }
 enum class ScrollerBubble { FOLLOW_STYLE, TEARDROP, CIRCLE, SQUIRCLE }
+enum class SeekBarStyle { WAVEFORM, CLASSIC, SQUIGGLE, PILL, DOTS, GLOW }
+/** Now Playing lyrics size in sp. */
+enum class LyricsSize(val sp: Int) { SMALL(18), MEDIUM(22), LARGE(26) }
 
 data class UiSettings(
     val style: UiStyle = UiStyle.VIVID,
@@ -27,6 +30,8 @@ data class UiSettings(
     val nowPlayingStyle: NowPlayingStyle = NowPlayingStyle.CARD,
     val showIndexBar: Boolean = true,
     val scrollerBubble: ScrollerBubble = ScrollerBubble.FOLLOW_STYLE,
+    val seekBarStyle: SeekBarStyle = SeekBarStyle.WAVEFORM,
+    val lyricsSize: LyricsSize = LyricsSize.MEDIUM,
 )
 
 /** Desktop (floating) and status bar lyrics. Colors are ARGB. */

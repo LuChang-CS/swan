@@ -142,6 +142,10 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch { lyricsRepository.setOffset(id, if (deltaMs == null) 0 else current + deltaMs) }
     }
 
+    fun updateUi(transform: (UiSettings) -> UiSettings) {
+        viewModelScope.launch { settings.updateUi(transform) }
+    }
+
     fun setNowPlayingStyle(style: NowPlayingStyle) {
         viewModelScope.launch { settings.updateUi { it.copy(nowPlayingStyle = style) } }
     }

@@ -72,6 +72,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -84,14 +85,15 @@ import com.luchangcs.swan.core.designsystem.component.CoverImage
 import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
 import com.luchangcs.swan.core.designsystem.component.RingSpectrum
 import com.luchangcs.swan.core.designsystem.component.SpectrumBars
-import com.luchangcs.swan.core.designsystem.component.WaveformSeekBar
+import com.luchangcs.swan.core.designsystem.component.SeekStyle
+import com.luchangcs.swan.core.designsystem.component.StyledSeekBar
 import com.luchangcs.swan.core.designsystem.component.formatDuration
 import com.luchangcs.swan.core.designsystem.component.pseudoWaveform
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
 import com.luchangcs.swan.core.playback.RepeatMode
 
-private enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_TO_PLAYLIST, LYRICS_EDITOR }
+private enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_TO_PLAYLIST, LYRICS_EDITOR, LOOK }
 
 /** Full-screen immersive player with five layouts. */
 @Composable
@@ -133,6 +135,7 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
                 onSpeed = { sheet = Sheet.SPEED },
                 onLyricsOffset = { sheet = Sheet.LYRICS_OFFSET },
                 onEditLyrics = { sheet = Sheet.LYRICS_EDITOR },
+                onLook = { sheet = Sheet.LOOK },
                 onAddToPlaylist = { sheet = Sheet.ADD_TO_PLAYLIST },
                 onAudioEffects = onOpenAudioEffects,
                 onEditTags = song.path.takeIf { it.isNotEmpty() }?.let { { onEditTags(song.id) } },
@@ -167,6 +170,7 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
         Sheet.INFO -> AudioInfoSheet(song, onDismiss = { sheet = Sheet.NONE })
         Sheet.LYRICS_OFFSET -> LyricsOffsetSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.LYRICS_EDITOR -> LyricsEditorDialog(viewModel, onDismiss = { sheet = Sheet.NONE })
+        Sheet.LOOK -> LookSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.ADD_TO_PLAYLIST -> {
             val context = androidx.compose.ui.platform.LocalContext.current
             val playlists by viewModel.playlists.collectAsStateWithLifecycle()
@@ -210,6 +214,7 @@ private fun NpTopBar(
     onSpeed: () -> Unit,
     onLyricsOffset: () -> Unit,
     onEditLyrics: () -> Unit,
+    onLook: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onAudioEffects: () -> Unit,
     onEditTags: (() -> Unit)?,
@@ -261,6 +266,7 @@ private fun NpTopBar(
                         onClick = { menu = false; onStyle(s) },
                     )
                 }
+                DropdownMenuItem(text = { Text(stringResource(R.string.player_look)) }, onClick = { menu = false; onLook() })
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist)) }, onClick = { menu = false; onAddToPlaylist() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_audio_effects)) }, onClick = { menu = false; onAudioEffects() })
@@ -318,14 +324,18 @@ private fun NpSeek(c: NpCommon) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
     val position by c.viewModel.position.collectAsStateWithLifecycle()
     val duration = state.durationMs.coerceAtLeast(1)
+    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     val waveform = remember(c.song.id) { pseudoWaveform(c.song.id) }
+    val accent = LocalCoverColors.current?.vibrant
     Column(Modifier.padding(top = 14.dp)) {
-        WaveformSeekBar(
+        StyledSeekBar(
+            style = runCatching { SeekStyle.valueOf(ui.seekBarStyle.name) }.getOrDefault(SeekStyle.WAVEFORM),
             amplitudes = waveform,
             progress = (position.toFloat() / duration).coerceIn(0f, 1f),
             onSeek = { c.viewModel.seekTo((it * duration).toLong()) },
+            playing = state.isPlaying,
             height = 40.dp,
-            playedColor = Color.White,
+            playedColor = if (ui.seekBarStyle == com.luchangcs.swan.core.data.settings.SeekBarStyle.GLOW && accent != null) lerp(accent, Color.White, 0.35f) else Color.White,
             remainingColor = Color.White.copy(alpha = 0.28f),
         )
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {

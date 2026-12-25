@@ -119,4 +119,15 @@
     <string name="settings_crash_none">No crashes recorded 🎉</string>
     <string name="settings_crash_clear">Clear</string>
     <string name="settings_continue">Continue</string>
+    <string name="settings_seek_style">Progress bar style</string>
+    <string name="settings_lyrics_size">Now Playing lyrics size</string>
+    <string name="settings_seek_waveform">Waveform</string>
+    <string name="settings_seek_classic">Classic</string>
+    <string name="settings_seek_squiggle">Squiggle</string>
+    <string name="settings_seek_pill">Pill</string>
+    <string name="settings_seek_dots">Dots</string>
+    <string name="settings_seek_glow">Comet</string>
+    <string name="settings_lyrics_small">Small</string>
+    <string name="settings_lyrics_medium">Medium</string>
+    <string name="settings_lyrics_large">Large</string>
 </resources>
