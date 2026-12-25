@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_browse_songs">Songs</string>
+    <string name="playback_browse_albums">Albums</string>
+    <string name="playback_browse_artists">Artists</string>
+</resources>

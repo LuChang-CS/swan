@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_browse_songs">歌曲</string>
+    <string name="playback_browse_albums">专辑</string>
+    <string name="playback_browse_artists">歌手</string>
+</resources>

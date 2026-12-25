@@ -1,0 +1,273 @@
+package com.luchangcs.swan.core.playback
+
+import android.content.ComponentName
+import android.content.Context
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.luchangcs.swan.core.data.repository.LibraryRepository
+import com.luchangcs.swan.core.model.Song
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.guava.await
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import javax.inject.Inject
+import javax.inject.Singleton
+
+enum class RepeatMode { OFF, ALL, ONE }
+
+data class QueueEntry(val index: Int, val songId: Long, val song: Song?)
+
+data class PlayerState(
+    val current: Song? = null,
+    val currentIndex: Int = -1,
+    val isPlaying: Boolean = false,
+    val isBuffering: Boolean = false,
+    val durationMs: Long = 0,
+    val shuffled: Boolean = false,
+    val repeat: RepeatMode = RepeatMode.OFF,
+    val queue: List<QueueEntry> = emptyList(),
+    val speed: Float = 1f,
+    val pitch: Float = 1f,
+    val connected: Boolean = false,
+)
+
+/**
+ * UI-side entry point to playback. Wraps a [MediaController] connected to [PlaybackService] and exposes
+ * Compose-friendly state. Shuffle reorders the real queue (BlackPlayer style) instead of using a hidden order.
+ */
+@Singleton
+class PlayerController @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val library: LibraryRepository,
+    private val shared: SharedPlaybackState,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val connectMutex = Mutex()
+    private var controller: MediaController? = null
+    private val songCache = HashMap<Long, Song>()
+    private val requested = HashSet<Long>()
+
+    private val _state = MutableStateFlow(PlayerState())
+    val state: StateFlow<PlayerState> = _state.asStateFlow()
+    val sleepTimer: StateFlow<SleepTimer?> = shared.sleepTimer
+
+    /** Current position, emitted every [intervalMs] while connected. */
+    fun positionUpdates(intervalMs: Long = 250): Flow<Long> = flow {
+        while (true) {
+            emit(controller?.currentPosition ?: 0L)
+            delay(intervalMs)
+        }
+    }
+
+    val currentPosition: Long get() = controller?.currentPosition ?: 0L
+
+    fun connect() {
+        scope.launch { ensureController() }
+    }
+
+    private suspend fun ensureController(): MediaController = connectMutex.withLock {
+        controller?.let { return it }
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val c = MediaController.Builder(context, token).buildAsync().await()
+        c.addListener(listener)
+        controller = c
+        refresh()
+        c
+    }
+
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = refresh()
+    }
+
+    private fun refresh() {
+        val c = controller ?: return
+        val entries = (0 until c.mediaItemCount).map { i ->
+            val item = c.getMediaItemAt(i)
+            val id = MediaItems.songId(item) ?: -1
+            QueueEntry(i, id, songCache[id] ?: songFromItem(id, item))
+        }
+        val missing = entries.filter { (it.song == null || it.song.path.isEmpty()) && requested.add(it.songId) }.map { it.songId }
+        if (missing.isNotEmpty()) scope.launch { cache(library.songsByIds(missing)); refresh() }
+        val index = c.currentMediaItemIndex
+        val currentId = MediaItems.songId(c.currentMediaItem)
+        _state.value = PlayerState(
+            current = currentId?.let { songCache[it] } ?: entries.getOrNull(index)?.song,
+            currentIndex = index,
+            isPlaying = c.isPlaying,
+            isBuffering = c.playbackState == Player.STATE_BUFFERING,
+            durationMs = c.duration.takeIf { it > 0 } ?: entries.getOrNull(index)?.song?.durationMs ?: 0,
+            shuffled = shared.shuffled,
+            repeat = when (c.repeatMode) {
+                Player.REPEAT_MODE_ONE -> RepeatMode.ONE
+                Player.REPEAT_MODE_ALL -> RepeatMode.ALL
+                else -> RepeatMode.OFF
+            },
+            queue = entries,
+            speed = c.playbackParameters.speed,
+            pitch = c.playbackParameters.pitch,
+            connected = true,
+        )
+    }
+
+    /** Minimal Song built from MediaItem metadata until the full row is loaded from the database. */
+    private fun songFromItem(id: Long, item: MediaItem): Song? {
+        val m = item.mediaMetadata
+        return Song(
+            id = id, path = "", uri = item.localConfiguration?.uri?.toString().orEmpty(), title = m.title?.toString().orEmpty(),
+            artist = m.artist?.toString().orEmpty(), album = m.albumTitle?.toString(), albumId = null,
+            albumArtist = m.albumArtist?.toString(), durationMs = m.durationMs ?: 0, trackNumber = m.trackNumber,
+            discNumber = m.discNumber, year = m.releaseYear, genre = m.genre?.toString(), format = "", sampleRate = null,
+            bitDepth = null, bitrate = null, lossless = false, hasArt = true, addedAt = 0, folder = "", sortBucket = "",
+        )
+    }
+
+    private fun cache(songs: List<Song>) = songs.forEach { songCache[it.id] = it }
+
+    // ---------- commands ----------
+
+    fun play(songs: List<Song>, startIndex: Int = 0, shuffle: Boolean = false) = command { c ->
+        if (songs.isEmpty()) return@command
+        cache(songs)
+        var list = songs
+        var start = startIndex.coerceIn(0, songs.lastIndex)
+        if (shuffle) {
+            val first = if (startIndex in songs.indices) songs[startIndex] else songs.random()
+            list = listOf(first) + (songs - first).shuffled()
+            start = 0
+            shared.originalOrder = songs.map { it.id }
+            shared.shuffled = true
+        } else {
+            shared.shuffled = false
+            shared.originalOrder = emptyList()
+        }
+        c.setMediaItems(list.map(MediaItems::fromSong), start, 0)
+        c.prepare()
+        c.play()
+    }
+
+    fun shuffleAll(songs: List<Song>) = play(songs, startIndex = -1, shuffle = true)
+
+    fun playNext(songs: List<Song>) = command { c ->
+        if (songs.isEmpty()) return@command
+        cache(songs)
+        if (c.mediaItemCount == 0) return@command play(songs)
+        c.addMediaItems(c.currentMediaItemIndex + 1, songs.map(MediaItems::fromSong))
+        if (shared.shuffled) shared.originalOrder = shared.originalOrder + songs.map { it.id }
+    }
+
+    fun addToQueue(songs: List<Song>) = command { c ->
+        if (songs.isEmpty()) return@command
+        cache(songs)
+        if (c.mediaItemCount == 0) return@command play(songs)
+        c.addMediaItems(songs.map(MediaItems::fromSong))
+        if (shared.shuffled) shared.originalOrder = shared.originalOrder + songs.map { it.id }
+    }
+
+    fun moveQueueItem(from: Int, to: Int) = command { c -> if (from != to) c.moveMediaItem(from, to) }
+
+    fun removeQueueItem(index: Int) = command { c ->
+        val id = MediaItems.songId(c.getMediaItemAt(index))
+        c.removeMediaItem(index)
+        if (shared.shuffled && id != null) shared.originalOrder = shared.originalOrder - id
+    }
+
+    fun clearQueueExceptCurrent() = command { c ->
+        val idx = c.currentMediaItemIndex
+        if (idx < 0) return@command
+        if (idx + 1 < c.mediaItemCount) c.removeMediaItems(idx + 1, c.mediaItemCount)
+        if (idx > 0) c.removeMediaItems(0, idx)
+    }
+
+    fun skipTo(index: Int) = command { c ->
+        c.seekTo(index, 0)
+        c.play()
+    }
+
+    fun togglePlay() = command { c ->
+        if (c.isPlaying) c.pause() else {
+            if (c.playbackState == Player.STATE_ENDED) c.seekTo(0, 0)
+            c.play()
+        }
+    }
+
+    fun next() = command { it.seekToNextMediaItem() }
+
+    /** Restarts the song when more than 3 s were played, otherwise goes to the previous one. */
+    fun previous() = command { it.seekToPrevious() }
+
+    fun seekTo(positionMs: Long) = command { it.seekTo(positionMs) }
+
+    fun cycleRepeat() = command { c ->
+        c.repeatMode = when (c.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+    }
+
+    fun setShuffle(enabled: Boolean) = command { c ->
+        if (enabled == shared.shuffled || c.mediaItemCount < 2) {
+            shared.shuffled = enabled && c.mediaItemCount >= 2
+            refresh()
+            return@command
+        }
+        val ids = (0 until c.mediaItemCount).mapNotNull { MediaItems.songId(c.getMediaItemAt(it)) }
+        val current = c.currentMediaItemIndex
+        if (enabled) {
+            shared.originalOrder = ids
+            // Keep the current song in place at the top and shuffle the rest after it.
+            val rest = (ids.indices - current).shuffled()
+            reorder(c, listOf(current) + rest)
+        } else {
+            val original = shared.originalOrder.filter { it in ids }
+            val extra = ids.filter { it !in original }
+            val target = original + extra
+            // Map target ids to current indices, consuming duplicates in order.
+            val used = BooleanArray(ids.size)
+            val order = target.map { id -> ids.indices.first { !used[it] && ids[it] == id }.also { used[it] = true } }
+            reorder(c, order)
+        }
+        shared.shuffled = enabled
+        refresh()
+    }
+
+    /** Applies a permutation (list of current indices in their new order) using moves only, so playback continues. */
+    private fun reorder(c: MediaController, order: List<Int>) {
+        val positions = order.toMutableList()
+        // positions[i] = current index of the item that must end up at i.
+        for (target in positions.indices) {
+            val from = positions[target]
+            if (from != target) {
+                c.moveMediaItem(from, target)
+                for (k in target + 1 until positions.size) {
+                    val p = positions[k]
+                    if (p in target until from) positions[k] = p + 1
+                }
+                positions[target] = target
+            }
+        }
+    }
+
+    fun setPlaybackParameters(speed: Float, pitch: Float) = command { it.playbackParameters = PlaybackParameters(speed, pitch) }
+
+    fun setSleepTimer(minutes: Int?, finishCurrentSong: Boolean = false) {
+        shared.setSleepTimer(minutes?.let { SleepTimer(System.currentTimeMillis() + it * 60_000L, finishCurrentSong) })
+    }
+
+    private fun command(block: suspend (MediaController) -> Unit) {
+        scope.launch { block(ensureController()) }
+    }
+}
