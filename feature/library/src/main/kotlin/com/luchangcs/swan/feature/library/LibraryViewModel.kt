@@ -42,6 +42,7 @@ abstract class SongActionsViewModel(
     protected val library: LibraryRepository,
     protected val player: PlayerController,
     protected val playlistRepository: PlaylistRepository,
+    private val lyricsRepository: com.luchangcs.swan.core.data.repository.LyricsRepository,
 ) : ViewModel() {
     val currentSongId: StateFlow<Long?> = player.state.map { it.current?.id }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -64,6 +65,10 @@ abstract class SongActionsViewModel(
     }
 
     suspend fun artistIdByName(name: String): Long? = library.artistIdByName(name)
+
+    suspend fun shareLines(song: Song): List<com.luchangcs.swan.core.designsystem.component.ShareLine>? =
+        if (song.path.isEmpty()) null
+        else lyricsRepository.load(song)?.lyrics?.lines?.map { com.luchangcs.swan.core.designsystem.component.ShareLine(it.text, it.translation) }?.takeIf { it.isNotEmpty() }
 
     val playlists: StateFlow<List<Playlist>> = playlistRepository.playlists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -92,7 +97,8 @@ class LibraryViewModel @Inject constructor(
     settings: SettingsRepository,
     private val savedState: SavedStateHandle,
     playlistRepository: PlaylistRepository,
-) : SongActionsViewModel(library, player, playlistRepository) {
+    lyricsRepository: com.luchangcs.swan.core.data.repository.LyricsRepository,
+) : SongActionsViewModel(library, player, playlistRepository, lyricsRepository) {
     val songSort = MutableStateFlow(SongSort())
     val albumSort = MutableStateFlow(AlbumSort())
     val artistSort = MutableStateFlow(ArtistSort())

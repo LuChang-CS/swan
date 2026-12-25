@@ -191,7 +191,8 @@ class PlaylistViewModel @Inject constructor(
     player: PlayerController,
     savedState: SavedStateHandle,
     playlistRepository: PlaylistRepository,
-) : SongActionsViewModel(library, player, playlistRepository) {
+    lyricsRepository: com.luchangcs.swan.core.data.repository.LyricsRepository,
+) : SongActionsViewModel(library, player, playlistRepository, lyricsRepository) {
     val id: Long = savedState.get<String>("id")?.toLongOrNull() ?: -1
 
     val details: StateFlow<PlaylistDetails?> = playlistRepository.details(id)

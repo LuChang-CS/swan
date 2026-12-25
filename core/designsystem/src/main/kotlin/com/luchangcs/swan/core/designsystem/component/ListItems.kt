@@ -51,6 +51,13 @@ fun formatDuration(ms: Long): String {
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
 
+fun qualityLabel(song: Song): String = listOfNotNull(
+    song.format.takeIf { it.isNotBlank() },
+    song.bitDepth?.let { "$it bit" },
+    song.sampleRate?.let { if (it % 1000 == 0) "${it / 1000} kHz" else "%.1f kHz".format(it / 1000f) },
+    song.bitrate?.takeIf { !song.lossless }?.let { "$it kbps" },
+).joinToString(" · ")
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SongRow(

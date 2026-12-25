@@ -136,6 +136,8 @@ for name, content in [("ic_launcher_foreground.xml", foreground), ("ic_launcher_
                       ("ic_launcher_monochrome.xml", monochrome), ("media3_notification_small_icon.xml", notif)]:
     open(os.path.join(res, name), "w").write(content)
 open(os.path.join(root, "feature/widget/src/main/res/drawable/ic_tile.xml"), "w").write(notif)
+# Brand mark for in-app use (share cards); tinted at runtime.
+open(os.path.join(root, "core/designsystem/src/main/res/drawable/ds_swan_mark.xml"), "w").write(notif)
 
 # ---- SVG master (for README / store) ---------------------------------------------------------------------
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512">

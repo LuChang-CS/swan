@@ -15,6 +15,18 @@
     <string name="ds_shuffle">随机播放</string>
     <string name="ds_play">播放</string>
     <string name="ds_sort">排序</string>
+    <string name="ds_share">分享</string>
+    <string name="ds_share_style_cover">封面</string>
+    <string name="ds_share_style_lyrics">歌词</string>
+    <string name="ds_share_style_polaroid">拍立得</string>
+    <string name="ds_share_image">分享图片</string>
+    <string name="ds_save_image">保存到相册</string>
+    <string name="ds_share_file">分享音频文件</string>
+    <string name="ds_saved_to_gallery">已保存到 图片/Swan</string>
+    <string name="ds_share_pick_lines">选择歌词（最多 %1$d 行）</string>
+    <string name="ds_share_no_lyrics">这首歌没有歌词</string>
+    <string name="ds_share_failed">无法分享</string>
+    <string name="ds_share_listening">正在用 Swan 听</string>
     <plurals name="ds_songs">
         <item quantity="other">%d 首</item>
     </plurals>

@@ -2,7 +2,8 @@ package com.luchangcs.swan.feature.player
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -38,7 +41,7 @@ import kotlin.math.abs
 
 /** Apple Music style scrolling lyrics: the active line is large and bright, others dim and slightly blurred. */
 @Composable
-fun LyricsView(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
+fun LyricsView(viewModel: PlayerViewModel, modifier: Modifier = Modifier, onLongPressLine: (Int) -> Unit = {}) {
     val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()
     when (val l = lyricsState) {
         LyricsState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
@@ -48,18 +51,20 @@ fun LyricsView(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
                 Text(stringResource(R.string.player_no_lyrics_hint), color = Color.White.copy(alpha = 0.6f), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
             }
         }
-        is LyricsState.Ready -> SyncedLyrics(viewModel, l, modifier)
+        is LyricsState.Ready -> SyncedLyrics(viewModel, l, modifier, onLongPressLine)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, modifier: Modifier) {
+private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, modifier: Modifier, onLongPressLine: (Int) -> Unit) {
     val position by viewModel.position.collectAsStateWithLifecycle()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val size = ui.lyricsSize.sp
     val lyrics = state.lyrics
     val current = if (lyrics.synced) lyrics.indexAt(position) else -1
     val listState = rememberLazyListState()
+    val haptics = LocalHapticFeedback.current
     LaunchedEffect(current, lyrics) {
         if (current >= 0) listState.animateScrollToItem((current - 1).coerceAtLeast(0), scrollOffset = -80)
     }
@@ -78,7 +83,10 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
                     .fillMaxWidth()
                     .scale(scale)
                     .then(if (lyrics.synced && !active && distance > 0) Modifier.blur((distance.coerceAtMost(4) * 0.7f).dp) else Modifier)
-                    .clickable(enabled = lyrics.synced) { viewModel.seekTo(line.startMs) },
+                    .combinedClickable(
+                        onClick = { if (lyrics.synced) viewModel.seekTo(line.startMs) },
+                        onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressLine(i) },
+                    ),
             ) {
                 Text(
                     text = if (active && line.words.isNotEmpty()) karaoke(line, position) else AnnotatedString(line.text),

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
@@ -50,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -99,7 +101,8 @@ class CollectionViewModel @Inject constructor(
     player: PlayerController,
     savedState: SavedStateHandle,
     playlistRepository: com.luchangcs.swan.core.data.playlist.PlaylistRepository,
-) : SongActionsViewModel(library, player, playlistRepository) {
+    lyricsRepository: com.luchangcs.swan.core.data.repository.LyricsRepository,
+) : SongActionsViewModel(library, player, playlistRepository, lyricsRepository) {
     val kind: String = savedState["kind"] ?: "album"
     private val id: Long = savedState.get<String>("id")?.toLongOrNull() ?: -1
     val key: String = savedState["key"] ?: ""
@@ -257,8 +260,14 @@ fun SongActionsSheet(song: Song, viewModel: SongActionsViewModel, nav: LibraryNa
     val scope = rememberCoroutineScope()
     val favorite by viewModel.isFavorite(song.id).collectAsState(initial = false)
     var addTo by remember { mutableStateOf(false) }
+    var share by remember { mutableStateOf(false) }
     if (addTo) {
         AddToPlaylistFlow(listOf(song), viewModel, onDismiss)
+        return
+    }
+    if (share) {
+        val lines by produceState<List<com.luchangcs.swan.core.designsystem.component.ShareLine>?>(null, song.id) { value = viewModel.shareLines(song) }
+        com.luchangcs.swan.core.designsystem.component.SongShareSheet(song, lines, onDismiss = onDismiss)
         return
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -286,6 +295,7 @@ fun SongActionsSheet(song: Song, viewModel: SongActionsViewModel, nav: LibraryNa
             viewModel.setFavorite(song, !favorite)
         }
         song.albumId?.let { id -> action(Icons.Rounded.Album, R.string.action_go_album) { nav.openAlbum(id) } }
+        action(Icons.Rounded.Share, com.luchangcs.swan.core.designsystem.R.string.ds_share, dismiss = false) { share = true }
         action(Icons.Rounded.Edit, R.string.action_edit_tags) { nav.editTags(song.id) }
         if (song.artist.isNotBlank()) {
             action(Icons.Rounded.Person, R.string.action_go_artist) {

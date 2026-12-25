@@ -88,12 +88,13 @@ import com.luchangcs.swan.core.designsystem.component.SpectrumBars
 import com.luchangcs.swan.core.designsystem.component.SeekStyle
 import com.luchangcs.swan.core.designsystem.component.StyledSeekBar
 import com.luchangcs.swan.core.designsystem.component.formatDuration
+import com.luchangcs.swan.core.designsystem.component.qualityLabel
 import com.luchangcs.swan.core.designsystem.component.pseudoWaveform
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
 import com.luchangcs.swan.core.playback.RepeatMode
 
-private enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_TO_PLAYLIST, LYRICS_EDITOR, LOOK }
+private enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_TO_PLAYLIST, LYRICS_EDITOR, LOOK, SHARE }
 
 /** Full-screen immersive player with five layouts. */
 @Composable
@@ -108,6 +109,7 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
     }
     var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
     var showLyrics by rememberSaveable { mutableStateOf(false) }
+    var shareLine by rememberSaveable { mutableStateOf(-1) }
     val style = ui.nowPlayingStyle
     val ab by viewModel.abRepeat.collectAsStateWithLifecycle()
     val colors = LocalCoverColors.current
@@ -136,6 +138,7 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
                 onLyricsOffset = { sheet = Sheet.LYRICS_OFFSET },
                 onEditLyrics = { sheet = Sheet.LYRICS_EDITOR },
                 onLook = { sheet = Sheet.LOOK },
+                onShare = { shareLine = -1; sheet = Sheet.SHARE },
                 onAddToPlaylist = { sheet = Sheet.ADD_TO_PLAYLIST },
                 onAudioEffects = onOpenAudioEffects,
                 onEditTags = song.path.takeIf { it.isNotEmpty() }?.let { { onEditTags(song.id) } },
@@ -152,6 +155,7 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
             onQueue = { sheet = Sheet.QUEUE },
             onSleep = { sheet = Sheet.SLEEP },
             onLyrics = { showLyrics = !showLyrics },
+            onShareLine = { i -> shareLine = i; sheet = Sheet.SHARE },
         )
         when {
             showLyrics && style != NowPlayingStyle.LYRICS -> LyricsLayout(common, topBar)
@@ -171,6 +175,20 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
         Sheet.LYRICS_OFFSET -> LyricsOffsetSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.LYRICS_EDITOR -> LyricsEditorDialog(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.LOOK -> LookSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
+        Sheet.SHARE -> {
+            val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()
+            val position by viewModel.position.collectAsStateWithLifecycle()
+            val ready = lyricsState as? LyricsState.Ready
+            val lines = remember(ready) { ready?.lyrics?.lines?.map { com.luchangcs.swan.core.designsystem.component.ShareLine(it.text, it.translation) } }
+            val initial = remember(ready) {
+                when {
+                    shareLine >= 0 -> setOf(shareLine)
+                    ready?.lyrics?.synced == true -> ready.lyrics.indexAt(position).takeIf { it >= 0 }?.let { setOf(it) }.orEmpty()
+                    else -> emptySet()
+                }
+            }
+            com.luchangcs.swan.core.designsystem.component.SongShareSheet(song, lines, initial, onDismiss = { sheet = Sheet.NONE })
+        }
         Sheet.ADD_TO_PLAYLIST -> {
             val context = androidx.compose.ui.platform.LocalContext.current
             val playlists by viewModel.playlists.collectAsStateWithLifecycle()
@@ -203,6 +221,7 @@ private class NpCommon(
     val onQueue: () -> Unit,
     val onSleep: () -> Unit,
     val onLyrics: () -> Unit,
+    val onShareLine: (Int) -> Unit,
 )
 
 @Composable
@@ -215,6 +234,7 @@ private fun NpTopBar(
     onLyricsOffset: () -> Unit,
     onEditLyrics: () -> Unit,
     onLook: () -> Unit,
+    onShare: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onAudioEffects: () -> Unit,
     onEditTags: (() -> Unit)?,
@@ -268,6 +288,7 @@ private fun NpTopBar(
                 }
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_look)) }, onClick = { menu = false; onLook() })
                 HorizontalDivider()
+                DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_share)) }, onClick = { menu = false; onShare() })
                 DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist)) }, onClick = { menu = false; onAddToPlaylist() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_audio_effects)) }, onClick = { menu = false; onAudioEffects() })
                 DropdownMenuItem(
@@ -347,13 +368,6 @@ private fun NpSeek(c: NpCommon) {
         }
     }
 }
-
-fun qualityLabel(song: Song): String = listOfNotNull(
-    song.format.takeIf { it.isNotBlank() },
-    song.bitDepth?.let { "$it bit" },
-    song.sampleRate?.let { if (it % 1000 == 0) "${it / 1000} kHz" else "%.1f kHz".format(it / 1000f) },
-    song.bitrate?.takeIf { !song.lossless }?.let { "$it kbps" },
-).joinToString(" · ")
 
 @Composable
 private fun NpControls(c: NpCommon) {
@@ -554,7 +568,7 @@ private fun LyricsLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) 
             Icon(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null, tint = if (fav) Color(0xFFFF5C8A) else Color.White)
         }
     }
-    LyricsView(c.viewModel, Modifier.weight(1f).fillMaxWidth())
+    LyricsView(c.viewModel, Modifier.weight(1f).fillMaxWidth(), onLongPressLine = c.onShareLine)
     NpSeek(c)
     NpControls(c)
     NpBottomRow(c, lyricsActive = true)
