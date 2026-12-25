@@ -1,0 +1,73 @@
+package com.luchangcs.swan.core.model
+
+/** A song as shown in lists and queued for playback. */
+data class Song(
+    val id: Long,
+    val path: String,
+    /** content:// URI when known (MediaStore), otherwise a file:// URI. */
+    val uri: String,
+    val title: String,
+    val artist: String,
+    val album: String?,
+    val albumId: Long?,
+    val albumArtist: String?,
+    val durationMs: Long,
+    val trackNumber: Int?,
+    val discNumber: Int?,
+    val year: Int?,
+    val genre: String?,
+    val format: String,
+    val sampleRate: Int?,
+    val bitDepth: Int?,
+    val bitrate: Int?,
+    val lossless: Boolean,
+    val hasArt: Boolean,
+    val addedAt: Long,
+    val folder: String,
+    val sortBucket: String,
+)
+
+data class Album(
+    val id: Long,
+    val title: String,
+    val artist: String,
+    val year: Int?,
+    val songCount: Int,
+    val durationMs: Long,
+    /** Song whose embedded artwork represents the album. */
+    val coverSongId: Long?,
+    val sortBucket: String,
+)
+
+data class Artist(
+    val id: Long,
+    val name: String,
+    val songCount: Int,
+    val albumCount: Int,
+    val coverSongId: Long?,
+    val sortBucket: String,
+)
+
+data class Genre(val id: Long, val name: String, val songCount: Int, val coverSongId: Long?, val sortBucket: String)
+
+data class Folder(val path: String, val name: String, val songCount: Int, val coverSongId: Long?)
+
+enum class ArtistRole { ARTIST, ALBUM_ARTIST, COMPOSER, LYRICIST }
+
+enum class SortDirection { ASCENDING, DESCENDING }
+
+enum class SongSortField { TITLE, ARTIST, ALBUM, YEAR, DURATION, DATE_ADDED, PLAY_COUNT, LAST_PLAYED, TRACK }
+enum class AlbumSortField { TITLE, ARTIST, YEAR, SONG_COUNT, PLAY_COUNT, DATE_ADDED }
+enum class ArtistSortField { NAME, SONG_COUNT, ALBUM_COUNT, PLAY_COUNT }
+
+data class SongSort(val field: SongSortField = SongSortField.TITLE, val direction: SortDirection = SortDirection.ASCENDING)
+data class AlbumSort(val field: AlbumSortField = AlbumSortField.TITLE, val direction: SortDirection = SortDirection.ASCENDING)
+data class ArtistSort(val field: ArtistSortField = ArtistSortField.NAME, val direction: SortDirection = SortDirection.ASCENDING)
+
+/** Progress of a library scan. */
+sealed interface ScanState {
+    data object Idle : ScanState
+    data class Running(val processed: Int, val total: Int, val current: String?) : ScanState
+    data class Finished(val added: Int, val updated: Int, val removed: Int, val total: Int, val durationMs: Long) : ScanState
+    data class Failed(val message: String) : ScanState
+}

@@ -1,0 +1,120 @@
+package com.luchangcs.swan.core.data.settings
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+@Singleton
+class SettingsRepository @Inject constructor(@ApplicationContext context: Context) {
+    private val store = context.dataStore
+
+    private object Keys {
+        val separators = stringPreferencesKey("artist_separators")
+        val exceptions = stringPreferencesKey("artist_exceptions")
+        val featured = booleanPreferencesKey("featured_from_title")
+        val ignoreArticles = booleanPreferencesKey("ignore_articles")
+        val minDuration = intPreferencesKey("min_duration_sec")
+        val excluded = stringSetPreferencesKey("excluded_folders")
+        val included = stringSetPreferencesKey("included_folders")
+        val style = stringPreferencesKey("ui_style")
+        val theme = stringPreferencesKey("theme_mode")
+        val coverColors = booleanPreferencesKey("cover_colors")
+        val wallpaperColors = booleanPreferencesKey("wallpaper_colors")
+        val accent = longPreferencesKey("custom_accent")
+        val npStyle = stringPreferencesKey("now_playing_style")
+        val indexBar = booleanPreferencesKey("show_index_bar")
+        val bubble = stringPreferencesKey("scroller_bubble")
+        val lastScan = longPreferencesKey("last_scan_at")
+    }
+
+    // Lists are stored as text with one entry per line (entries may contain any symbol but newlines).
+    private fun List<String>.encode() = joinToString("\n")
+    private fun String.decodeList() = split('\n').filter { it.isNotEmpty() }
+
+    val library: Flow<LibrarySettings> = store.data.map { p ->
+        val d = LibrarySettings()
+        LibrarySettings(
+            artistSeparators = p[Keys.separators]?.decodeList() ?: d.artistSeparators,
+            artistExceptions = p[Keys.exceptions]?.decodeList() ?: d.artistExceptions,
+            featuredFromTitle = p[Keys.featured] ?: d.featuredFromTitle,
+            ignoreArticles = p[Keys.ignoreArticles] ?: d.ignoreArticles,
+            minDurationSec = p[Keys.minDuration] ?: d.minDurationSec,
+            excludedFolders = p[Keys.excluded] ?: d.excludedFolders,
+            includedFolders = p[Keys.included] ?: d.includedFolders,
+        )
+    }.distinctUntilChanged()
+
+    val ui: Flow<UiSettings> = store.data.map { p ->
+        val d = UiSettings()
+        UiSettings(
+            style = p[Keys.style]?.let { runCatching { UiStyle.valueOf(it) }.getOrNull() } ?: d.style,
+            themeMode = p[Keys.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: d.themeMode,
+            coverColors = p[Keys.coverColors] ?: d.coverColors,
+            wallpaperColors = p[Keys.wallpaperColors] ?: d.wallpaperColors,
+            customAccent = p[Keys.accent],
+            nowPlayingStyle = p[Keys.npStyle]?.let { runCatching { NowPlayingStyle.valueOf(it) }.getOrNull() } ?: d.nowPlayingStyle,
+            showIndexBar = p[Keys.indexBar] ?: d.showIndexBar,
+            scrollerBubble = p[Keys.bubble]?.let { runCatching { ScrollerBubble.valueOf(it) }.getOrNull() } ?: d.scrollerBubble,
+        )
+    }.distinctUntilChanged()
+
+    suspend fun currentLibrary(): LibrarySettings = library.first()
+
+    suspend fun updateLibrary(transform: (LibrarySettings) -> LibrarySettings) {
+        store.edit { p ->
+            val current = LibrarySettings(
+                artistSeparators = p[Keys.separators]?.decodeList() ?: LibrarySettings().artistSeparators,
+                artistExceptions = p[Keys.exceptions]?.decodeList() ?: LibrarySettings().artistExceptions,
+                featuredFromTitle = p[Keys.featured] ?: true,
+                ignoreArticles = p[Keys.ignoreArticles] ?: true,
+                minDurationSec = p[Keys.minDuration] ?: 30,
+                excludedFolders = p[Keys.excluded] ?: emptySet(),
+                includedFolders = p[Keys.included] ?: emptySet(),
+            )
+            val next = transform(current)
+            p[Keys.separators] = next.artistSeparators.encode()
+            p[Keys.exceptions] = next.artistExceptions.encode()
+            p[Keys.featured] = next.featuredFromTitle
+            p[Keys.ignoreArticles] = next.ignoreArticles
+            p[Keys.minDuration] = next.minDurationSec
+            p[Keys.excluded] = next.excludedFolders
+            p[Keys.included] = next.includedFolders
+        }
+    }
+
+    suspend fun updateUi(transform: (UiSettings) -> UiSettings) {
+        val next = transform(ui.first())
+        store.edit { p ->
+            p[Keys.style] = next.style.name
+            p[Keys.theme] = next.themeMode.name
+            p[Keys.coverColors] = next.coverColors
+            p[Keys.wallpaperColors] = next.wallpaperColors
+            next.customAccent?.let { p[Keys.accent] = it } ?: p.remove(Keys.accent)
+            p[Keys.npStyle] = next.nowPlayingStyle.name
+            p[Keys.indexBar] = next.showIndexBar
+            p[Keys.bubble] = next.scrollerBubble.name
+        }
+    }
+
+    val lastScanAt: Flow<Long?> = store.data.map { it[Keys.lastScan] }
+
+    suspend fun setLastScanAt(time: Long) {
+        store.edit { it[Keys.lastScan] = time }
+    }
+}

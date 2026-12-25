@@ -1,4 +1,4 @@
-package com.luchangcs.swan.prototype
+package com.luchangcs.swan.core.data.text
 
 import android.icu.text.Transliterator
 import com.luchangcs.swan.core.i18n.Transliteration

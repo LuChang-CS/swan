@@ -1,0 +1,73 @@
+package com.luchangcs.swan.core.data.scan
+
+import android.content.Context
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import com.luchangcs.swan.core.data.settings.LibrarySettings
+import java.io.File
+
+/** Lists candidate audio files from MediaStore, plus formats MediaStore ignores when all-files access is granted. */
+internal class MediaDiscovery(private val context: Context) {
+    fun discover(settings: LibrarySettings): List<DiscoveredFile> {
+        val found = LinkedHashMap<String, DiscoveredFile>()
+        queryMediaStore().forEach { found[it.path] = it }
+        if (hasAllFilesAccess()) walkExtraFormats(settings).forEach { found.putIfAbsent(it.path, it) }
+        return found.values.filter { f -> accept(f, settings) }
+    }
+
+    private fun accept(f: DiscoveredFile, s: LibrarySettings): Boolean {
+        if (s.excludedFolders.any { f.path.startsWith(it.trimEnd('/') + "/") }) return false
+        if (s.includedFolders.isNotEmpty() && s.includedFolders.none { f.path.startsWith(it.trimEnd('/') + "/") }) return false
+        val d = f.durationMs
+        return d == null || d <= 0 || d >= s.minDurationSec * 1000L
+    }
+
+    private fun queryMediaStore(): List<DiscoveredFile> {
+        val uri = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        val cols = arrayOf(
+            MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DATA, MediaStore.Audio.Media.SIZE,
+            MediaStore.Audio.Media.DATE_MODIFIED, MediaStore.Audio.Media.DATE_ADDED, MediaStore.Audio.Media.DURATION,
+        )
+        val selection = buildString {
+            append("${MediaStore.Audio.Media.IS_RINGTONE} = 0 AND ${MediaStore.Audio.Media.IS_NOTIFICATION} = 0 AND ${MediaStore.Audio.Media.IS_ALARM} = 0")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) append(" AND ${MediaStore.Audio.Media.IS_RECORDING} = 0")
+        }
+        val out = mutableListOf<DiscoveredFile>()
+        context.contentResolver.query(uri, cols, selection, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val path = c.getString(1) ?: continue
+                out += DiscoveredFile(
+                    path = path,
+                    mediaStoreId = c.getLong(0),
+                    size = c.getLong(2),
+                    modifiedAt = c.getLong(3) * 1000,
+                    addedAt = c.getLong(4) * 1000,
+                    durationMs = c.getLong(5).takeIf { it > 0 },
+                )
+            }
+        }
+        return out
+    }
+
+    private fun walkExtraFormats(settings: LibrarySettings): List<DiscoveredFile> {
+        val roots = settings.includedFolders.map(::File).ifEmpty {
+            listOf(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS))
+        }
+        val out = mutableListOf<DiscoveredFile>()
+        roots.filter { it.isDirectory }.forEach { root ->
+            root.walkTopDown()
+                .onEnter { dir -> !dir.name.startsWith('.') && !File(dir, ".nomedia").exists() }
+                .filter { it.isFile && it.extension.lowercase() in EXTRA_EXTENSIONS }
+                .forEach { f -> out += DiscoveredFile(f.absolutePath, null, f.length(), f.lastModified(), f.lastModified(), null) }
+        }
+        return out
+    }
+
+    companion object {
+        /** Formats MediaStore commonly does not index as audio. */
+        val EXTRA_EXTENSIONS = setOf("ape", "wv", "dsf", "dff", "tta", "mka")
+
+        fun hasAllFilesAccess(): Boolean = Environment.isExternalStorageManager()
+    }
+}

@@ -1,0 +1,37 @@
+package com.luchangcs.swan.core.database
+
+import androidx.room.Database
+import androidx.room.RoomDatabase
+import com.luchangcs.swan.core.database.dao.LibraryDao
+import com.luchangcs.swan.core.database.dao.UserDataDao
+import com.luchangcs.swan.core.database.entity.AlbumArtistEntity
+import com.luchangcs.swan.core.database.entity.AlbumEntity
+import com.luchangcs.swan.core.database.entity.ArtistEntity
+import com.luchangcs.swan.core.database.entity.FavoriteEntity
+import com.luchangcs.swan.core.database.entity.GenreEntity
+import com.luchangcs.swan.core.database.entity.LyricsSettingsEntity
+import com.luchangcs.swan.core.database.entity.PlayEventEntity
+import com.luchangcs.swan.core.database.entity.PlaylistEntity
+import com.luchangcs.swan.core.database.entity.PlaylistEntryEntity
+import com.luchangcs.swan.core.database.entity.SongArtistEntity
+import com.luchangcs.swan.core.database.entity.SongEntity
+import com.luchangcs.swan.core.database.entity.SongGenreEntity
+import com.luchangcs.swan.core.database.entity.SongStatsEntity
+
+@Database(
+    entities = [
+        SongEntity::class, ArtistEntity::class, SongArtistEntity::class, AlbumEntity::class, AlbumArtistEntity::class,
+        GenreEntity::class, SongGenreEntity::class, FavoriteEntity::class, PlaylistEntity::class, PlaylistEntryEntity::class,
+        PlayEventEntity::class, SongStatsEntity::class, LyricsSettingsEntity::class,
+    ],
+    version = 1,
+    exportSchema = true,
+)
+abstract class SwanDatabase : RoomDatabase() {
+    abstract fun libraryDao(): LibraryDao
+    abstract fun userDataDao(): UserDataDao
+
+    companion object {
+        const val NAME = "swan.db"
+    }
+}

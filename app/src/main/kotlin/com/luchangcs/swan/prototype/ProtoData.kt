@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.palette.graphics.Palette
 import com.luchangcs.swan.core.i18n.SortInfo
+import com.luchangcs.swan.core.data.text.AndroidTransliteration
 import com.luchangcs.swan.core.i18n.SortKeyGenerator
 import com.luchangcs.swan.core.i18n.TextKind
 import kotlinx.coroutines.Dispatchers
