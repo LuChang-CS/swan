@@ -1,0 +1,24 @@
+package com.luchangcs.swan.core.metadata
+
+import com.google.common.truth.Truth.assertThat
+import com.luchangcs.swan.core.metadata.lyrics.EditableLine
+import com.luchangcs.swan.core.metadata.lyrics.LrcWriter
+import com.luchangcs.swan.core.metadata.lyrics.LyricsParser
+import org.junit.Test
+
+class LrcWriterTest {
+    @Test fun writesTimestampsAndRoundTrips() {
+        val lines = listOf(EditableLine(1_230, "第一句"), EditableLine(65_005, "Second"), EditableLine(65_005, "第二句"))
+        val text = LrcWriter.write(lines, mapOf("ti" to "Song"))
+        assertThat(text).isEqualTo("[ti:Song]\n[00:01.23]第一句\n[01:05.00]Second\n[01:05.00]第二句\n")
+        val parsed = LyricsParser.parse(text)
+        assertThat(parsed.synced).isTrue()
+        assertThat(parsed.lines.map { it.startMs }).containsExactly(1_230L, 65_000L).inOrder()
+        assertThat(LrcWriter.toEditable(parsed)).containsExactly(EditableLine(1_230, "第一句"), EditableLine(65_000, "Second"), EditableLine(65_000, "第二句")).inOrder()
+    }
+
+    @Test fun plainTextStartsUnsynced() {
+        assertThat(LrcWriter.fromText("  a \n\n b ")).containsExactly(EditableLine(null, "a"), EditableLine(null, "b")).inOrder()
+        assertThat(LrcWriter.write(listOf(EditableLine(null, "a"), EditableLine(2_000, "b")))).isEqualTo("a\n[00:02.00]b\n")
+    }
+}

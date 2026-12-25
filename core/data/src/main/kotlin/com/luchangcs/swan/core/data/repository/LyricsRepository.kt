@@ -13,14 +13,16 @@ import com.luchangcs.swan.core.model.Song
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class LyricsSource { FILE, EMBEDDED }
+enum class LyricsSource { USER, FILE, EMBEDDED }
 
 data class LoadedLyrics(val lyrics: Lyrics, val source: LyricsSource, val file: File?)
 
@@ -28,15 +30,31 @@ data class LoadedLyrics(val lyrics: Lyrics, val source: LyricsSource, val file: 
 class LyricsRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     db: SwanDatabase,
+    private val settings: com.luchangcs.swan.core.data.settings.SettingsRepository,
 ) {
     private val dao = db.userDataDao()
+    private val _version = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    /** Bumped when lyrics are edited so open screens reload them. */
+    val version: kotlinx.coroutines.flow.StateFlow<Int> = _version
+
+    /** Reloads whenever the song's lyrics are edited. */
+    fun observe(song: Song): Flow<LoadedLyrics?> = kotlinx.coroutines.flow.combine(_version, settings.lyricsFolders) { _, folders -> folders }
+        .mapLatestCompat { folders -> load(song, folders) }
+
+    private fun <T, R> Flow<T>.mapLatestCompat(transform: suspend (T) -> R): Flow<R> =
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class) this.mapLatest(transform)
 
     /**
-     * Synced lyrics win over unsynced ones; among equals, a lyrics file next to the song (or in [extraFolders])
-     * wins over embedded lyrics because it is easier for users to fix.
+     * Lyrics edited in Swan win; then synced lyrics over unsynced ones; among equals, a lyrics file next to the song
+     * (or in [extraFolders]) wins over embedded lyrics because it is easier for users to fix.
      */
-    suspend fun load(song: Song, extraFolders: List<String> = emptyList()): LoadedLyrics? = withContext(Dispatchers.IO) {
-        val fromFile = lyricsFile(song.path, extraFolders)?.let { f ->
+    suspend fun load(song: Song, extraFolders: List<String>? = null): LoadedLyrics? = withContext(Dispatchers.IO) {
+        userFile(song.id).takeIf { it.canRead() }?.let { f ->
+            runCatching { LyricsParser.parse(f.readText()) }.getOrNull()?.takeIf { it.lines.isNotEmpty() }?.let { return@withContext LoadedLyrics(it, LyricsSource.USER, f) }
+        }
+        val folders = extraFolders ?: settings.lyricsFolders.first()
+        val fromFile = lyricsFile(song, folders)?.let { f ->
             runCatching { LyricsParser.parse(TextDecoding.decodeFile(f.readBytes())) }.getOrNull()
                 ?.takeIf { it.lines.isNotEmpty() }?.let { LoadedLyrics(it, LyricsSource.FILE, f) }
         }
@@ -50,18 +68,36 @@ class LyricsRepository @Inject constructor(
         }
     }
 
+    /** Saves lyrics edited in Swan (kept in app storage, so no file permission is needed). */
+    suspend fun saveUserLyrics(songId: Long, text: String) = withContext(Dispatchers.IO) {
+        userFile(songId).apply { parentFile?.mkdirs() }.writeText(text)
+        _version.value++
+    }
+
+    suspend fun deleteUserLyrics(songId: Long) = withContext(Dispatchers.IO) {
+        userFile(songId).delete()
+        _version.value++
+    }
+
+    fun hasUserLyrics(songId: Long): Boolean = userFile(songId).exists()
+
+    private fun userFile(songId: Long) = File(File(context.filesDir, "lyrics"), "$songId.lrc")
+
     fun offset(songId: Long): Flow<Long> = dao.observeLyricsSettings(songId).map { it?.offsetMs ?: 0L }
 
     suspend fun setOffset(songId: Long, offsetMs: Long) = dao.upsertLyricsSettings(LyricsSettingsEntity(songId, offsetMs))
 
-    private fun lyricsFile(path: String, extraFolders: List<String>): File? {
-        val file = File(path)
+    /** `<file name>.lrc` next to the song; in extra folders also `<artist> - <title>`, `<title> - <artist>` and `<title>`. */
+    private fun lyricsFile(song: Song, extraFolders: List<String>): File? {
+        val file = File(song.path)
         val base = file.nameWithoutExtension
-        val dirs = listOfNotNull(file.parentFile) + extraFolders.map(::File)
-        for (dir in dirs) {
-            for (ext in EXTENSIONS) {
-                val candidate = File(dir, "$base.$ext")
-                if (candidate.canRead()) return candidate
+        file.parentFile?.let { dir -> EXTENSIONS.map { File(dir, "$base.$it") }.firstOrNull { it.canRead() }?.let { return it } }
+        val artist = song.artist.substringBefore(" / ").trim()
+        val names = listOfNotNull(base, "$artist - ${song.title}".takeIf { artist.isNotEmpty() }, "${song.title} - $artist".takeIf { artist.isNotEmpty() }, song.title)
+            .map { it.replace(Regex("[\\\\/:*?\"<>|]"), "_") }
+        for (dir in extraFolders.map(::File)) {
+            for (name in names) {
+                EXTENSIONS.map { File(dir, "$name.$it") }.firstOrNull { it.canRead() }?.let { return it }
             }
         }
         return null

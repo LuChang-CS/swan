@@ -59,4 +59,18 @@
     <string name="player_ab_set_b">A-B repeat: set B</string>
     <string name="player_ab_clear">Turn off A-B repeat</string>
     <string name="player_edit_tags">Edit tags</string>
+    <string name="lyrics_editor_title">Edit lyrics</string>
+    <string name="lyrics_editor_sync">Sync</string>
+    <string name="lyrics_editor_text">Text</string>
+    <string name="lyrics_editor_tap">Tap at the start of the highlighted line</string>
+    <string name="lyrics_editor_stamp">Stamp line</string>
+    <string name="lyrics_editor_prev">Previous line</string>
+    <string name="lyrics_editor_back3">−3 s</string>
+    <string name="lyrics_editor_save">Save</string>
+    <string name="lyrics_editor_saved">Lyrics saved</string>
+    <string name="lyrics_editor_reset">Restore original</string>
+    <string name="lyrics_editor_empty">No lyrics yet. Paste them in the Text tab, then sync line by line here.</string>
+    <string name="lyrics_editor_hint">Paste lyrics (plain text or LRC)</string>
+    <string name="lyrics_editor_note">Edited lyrics are stored in Swan and take priority over files and tags.</string>
+    <string name="lyrics_editor_menu">Edit lyrics</string>
 </resources>

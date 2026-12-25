@@ -58,4 +58,18 @@
     <string name="player_ab_set_b">A-B 循环：设置 B 点</string>
     <string name="player_ab_clear">关闭 A-B 循环</string>
     <string name="player_edit_tags">编辑标签</string>
+    <string name="lyrics_editor_title">编辑歌词</string>
+    <string name="lyrics_editor_sync">打点</string>
+    <string name="lyrics_editor_text">文本</string>
+    <string name="lyrics_editor_tap">在高亮这句开始唱时点「打点」</string>
+    <string name="lyrics_editor_stamp">打点</string>
+    <string name="lyrics_editor_prev">上一句</string>
+    <string name="lyrics_editor_back3">−3 秒</string>
+    <string name="lyrics_editor_save">保存</string>
+    <string name="lyrics_editor_saved">歌词已保存</string>
+    <string name="lyrics_editor_reset">恢复原歌词</string>
+    <string name="lyrics_editor_empty">还没有歌词。先在「文本」里粘贴歌词，再回到这里逐句打点。</string>
+    <string name="lyrics_editor_hint">粘贴歌词（纯文本或 LRC）</string>
+    <string name="lyrics_editor_note">编辑后的歌词保存在 Swan 内，优先于歌词文件和标签。</string>
+    <string name="lyrics_editor_menu">编辑歌词</string>
 </resources>

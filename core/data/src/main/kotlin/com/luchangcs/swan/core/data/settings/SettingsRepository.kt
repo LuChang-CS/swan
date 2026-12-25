@@ -44,6 +44,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val onboarded = booleanPreferencesKey("onboarded")
         val lyricsDisplay = stringPreferencesKey("lyrics_display")
         val audio = stringPreferencesKey("audio")
+        val lyricsFolders = stringPreferencesKey("lyrics_folders")
     }
 
     // Lists are stored as text with one entry per line (entries may contain any symbol but newlines).
@@ -148,6 +149,13 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
                 }
             }
         }
+    }
+
+    /** Extra folders searched for .lrc files (besides the song's own folder). */
+    val lyricsFolders: Flow<List<String>> = store.data.map { p -> p[Keys.lyricsFolders]?.decodeList() ?: emptyList() }.distinctUntilChanged()
+
+    suspend fun setLyricsFolders(folders: List<String>) {
+        store.edit { it[Keys.lyricsFolders] = folders.encode() }
     }
 
     val audio: Flow<AudioSettings> = store.data.map { AudioSettings.decode(it[Keys.audio]) }.distinctUntilChanged()

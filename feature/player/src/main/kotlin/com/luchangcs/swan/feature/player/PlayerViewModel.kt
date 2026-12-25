@@ -65,10 +65,7 @@ class PlayerViewModel @Inject constructor(
             if (song == null || song.path.isEmpty()) {
                 flowOf(LyricsState.None)
             } else {
-                val loaded = flow {
-                    emit(null)
-                    emit(lyricsRepository.load(song) ?: NONE)
-                }
+                val loaded = kotlinx.coroutines.flow.merge(flowOf(null), lyricsRepository.observe(song).map { it ?: NONE })
                 combine(loaded, lyricsRepository.offset(song.id)) { l, offset ->
                     when (l) {
                         null -> LyricsState.Loading
@@ -123,6 +120,21 @@ class PlayerViewModel @Inject constructor(
         val id = state.value.current?.id ?: return
         viewModelScope.launch { playlistRepository.create(name, listOf(id)); onDone() }
     }
+
+    fun saveLyrics(text: String) {
+        val id = state.value.current?.id ?: return
+        viewModelScope.launch {
+            lyricsRepository.saveUserLyrics(id, text)
+            lyricsRepository.setOffset(id, 0)
+        }
+    }
+
+    fun resetLyrics() {
+        val id = state.value.current?.id ?: return
+        viewModelScope.launch { lyricsRepository.deleteUserLyrics(id) }
+    }
+
+    fun hasUserLyrics(): Boolean = state.value.current?.id?.let(lyricsRepository::hasUserLyrics) ?: false
 
     fun adjustLyricsOffset(deltaMs: Long?) {
         val id = state.value.current?.id ?: return

@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -57,7 +58,10 @@ class LyricsSettingsViewModel @Inject constructor(
     val desktop: DesktopLyricsController,
 ) : ViewModel() {
     val state: StateFlow<LyricsDisplaySettings> = settings.lyricsDisplay.stateIn(viewModelScope, SharingStarted.Eagerly, LyricsDisplaySettings())
+    val folders: StateFlow<List<String>> = settings.lyricsFolders.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     fun update(t: (LyricsDisplaySettings) -> LyricsDisplaySettings) = viewModelScope.launch { settings.updateLyricsDisplay(t) }
+    fun addFolder(path: String) = viewModelScope.launch { settings.setLyricsFolders((folders.value + path).distinct()) }
+    fun removeFolder(path: String) = viewModelScope.launch { settings.setLyricsFolders(folders.value - path) }
 }
 
 private val Swatches = listOf(0xFFFFC857, 0xFFFF5C8A, 0xFF7DD3FC, 0xFF86EFAC, 0xFFC4B5FD, 0xFFFFFFFF, 0xFF111111)
@@ -65,7 +69,11 @@ private val Swatches = listOf(0xFFFFC857, 0xFFFF5C8A, 0xFF7DD3FC, 0xFF86EFAC, 0x
 @Composable
 fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues) {
     val s by viewModel.state.collectAsStateWithLifecycle()
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val folderPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let { treePath(it) }?.let(viewModel::addFolder)
+    }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -98,6 +106,30 @@ fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit,
             }
         }
         item { Toggle(stringResource(R.string.lyrics_status_bar), stringResource(R.string.lyrics_status_bar_desc), s.statusBarEnabled) { v -> viewModel.update { it.copy(statusBarEnabled = v) } } }
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.lyrics_folders)) },
+                supportingContent = {
+                    Text(
+                        stringResource(R.string.lyrics_folders_desc) +
+                            if (!android.os.Environment.isExternalStorageManager()) "\n" + stringResource(R.string.lyrics_folders_permission) else "",
+                    )
+                },
+                trailingContent = { androidx.compose.material3.TextButton(onClick = { folderPicker.launch(null) }) { Text(stringResource(R.string.lyrics_folders_add)) } },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
+        folders.forEach { f ->
+            item(key = f) {
+                ListItem(
+                    headlineContent = { Text(f, style = MaterialTheme.typography.bodyMedium) },
+                    trailingContent = { IconButton(onClick = { viewModel.removeFolder(f) }) { Icon(androidx.compose.material.icons.Icons.Rounded.Close, stringResource(R.string.lyrics_folders_remove)) } },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.padding(start = 12.dp),
+                )
+            }
+        }
     }
 }
 
@@ -143,4 +175,14 @@ private fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: 
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable { onChange(!checked) }.padding(horizontal = 4.dp),
     )
+}
+
+/** File system path of a folder picked with the system picker (primary storage and SD cards). */
+private fun treePath(uri: android.net.Uri): String? {
+    val id = runCatching { android.provider.DocumentsContract.getTreeDocumentId(uri) }.getOrNull() ?: return null
+    if (id.startsWith("raw:")) return id.removePrefix("raw:")
+    val volume = id.substringBefore(':')
+    val relative = id.substringAfter(':', "")
+    val root = if (volume.equals("primary", ignoreCase = true)) "/storage/emulated/0" else "/storage/$volume"
+    return if (relative.isEmpty()) root else "$root/$relative"
 }

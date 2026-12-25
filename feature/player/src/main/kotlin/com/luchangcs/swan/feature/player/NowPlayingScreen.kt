@@ -91,7 +91,7 @@ import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
 import com.luchangcs.swan.core.playback.RepeatMode
 
-private enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_TO_PLAYLIST }
+private enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_TO_PLAYLIST, LYRICS_EDITOR }
 
 /** Full-screen immersive player with five layouts. */
 @Composable
@@ -132,6 +132,7 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
                 onInfo = { sheet = Sheet.INFO },
                 onSpeed = { sheet = Sheet.SPEED },
                 onLyricsOffset = { sheet = Sheet.LYRICS_OFFSET },
+                onEditLyrics = { sheet = Sheet.LYRICS_EDITOR },
                 onAddToPlaylist = { sheet = Sheet.ADD_TO_PLAYLIST },
                 onAudioEffects = onOpenAudioEffects,
                 onEditTags = song.path.takeIf { it.isNotEmpty() }?.let { { onEditTags(song.id) } },
@@ -165,6 +166,7 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
         Sheet.SPEED -> SpeedSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.INFO -> AudioInfoSheet(song, onDismiss = { sheet = Sheet.NONE })
         Sheet.LYRICS_OFFSET -> LyricsOffsetSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
+        Sheet.LYRICS_EDITOR -> LyricsEditorDialog(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.ADD_TO_PLAYLIST -> {
             val context = androidx.compose.ui.platform.LocalContext.current
             val playlists by viewModel.playlists.collectAsStateWithLifecycle()
@@ -207,6 +209,7 @@ private fun NpTopBar(
     onInfo: () -> Unit,
     onSpeed: () -> Unit,
     onLyricsOffset: () -> Unit,
+    onEditLyrics: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onAudioEffects: () -> Unit,
     onEditTags: (() -> Unit)?,
@@ -277,6 +280,7 @@ private fun NpTopBar(
                 )
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_speed)) }, onClick = { menu = false; onSpeed() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_lyrics_offset_menu)) }, onClick = { menu = false; onLyricsOffset() })
+                DropdownMenuItem(text = { Text(stringResource(R.string.lyrics_editor_menu)) }, onClick = { menu = false; onEditLyrics() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_audio_info)) }, onClick = { menu = false; onInfo() })
                 onEditTags?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_edit_tags)) }, onClick = { menu = false; it() }) }
                 onAlbum?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_go_album)) }, onClick = { menu = false; it() }) }

@@ -22,4 +22,9 @@
     <string name="lyrics_channel">Lyrics</string>
     <string name="lyrics_no_lyrics">♪</string>
     <string name="lyrics_close">Close</string>
+    <string name="lyrics_folders">Lyrics folders</string>
+    <string name="lyrics_folders_desc">Also look for .lrc files here, named like the song file or “Artist - Title”</string>
+    <string name="lyrics_folders_add">Add</string>
+    <string name="lyrics_folders_remove">Remove</string>
+    <string name="lyrics_folders_permission">Needs “All files access” (Settings) to read these folders.</string>
 </resources>

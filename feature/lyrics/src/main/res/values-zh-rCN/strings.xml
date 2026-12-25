@@ -22,4 +22,9 @@
     <string name="lyrics_channel">歌词</string>
     <string name="lyrics_no_lyrics">♪</string>
     <string name="lyrics_close">关闭</string>
+    <string name="lyrics_folders">歌词文件夹</string>
+    <string name="lyrics_folders_desc">也在这些文件夹里找 .lrc 文件（文件名与歌曲文件同名，或「歌手 - 歌名」）</string>
+    <string name="lyrics_folders_add">添加</string>
+    <string name="lyrics_folders_remove">移除</string>
+    <string name="lyrics_folders_permission">需要在设置里开启「所有文件访问权限」才能读取这些文件夹。</string>
 </resources>
