@@ -140,4 +140,28 @@
         <item quantity="one">Matches %d song</item>
         <item quantity="other">Matches %d songs</item>
     </plurals>
+    <string name="action_edit_tags">Edit tags</string>
+    <string name="tags_title">Edit tags</string>
+    <string name="tags_save">Save</string>
+    <string name="tags_saved">Tags saved</string>
+    <string name="tags_failed">Could not save: %1$s</string>
+    <string name="tags_unsupported">Editing %1$s files is not supported yet (FLAC and MP3 are).</string>
+    <string name="tags_cover_change">Change cover</string>
+    <string name="tags_cover_remove">Remove cover</string>
+    <string name="tags_field_title">Title</string>
+    <string name="tags_field_artists">Artists</string>
+    <string name="tags_field_album">Album</string>
+    <string name="tags_field_album_artists">Album artists</string>
+    <string name="tags_field_date">Year / date</string>
+    <string name="tags_field_track">Track</string>
+    <string name="tags_field_track_total">Total</string>
+    <string name="tags_field_disc">Disc</string>
+    <string name="tags_field_disc_total">Total</string>
+    <string name="tags_field_genres">Genres</string>
+    <string name="tags_field_composers">Composers</string>
+    <string name="tags_field_lyricists">Lyricists</string>
+    <string name="tags_field_comment">Comment</string>
+    <string name="tags_field_lyrics">Lyrics (LRC or plain text)</string>
+    <string name="tags_multi_hint">Separate several values with ;</string>
+    <string name="tags_file">File</string>
 </resources>

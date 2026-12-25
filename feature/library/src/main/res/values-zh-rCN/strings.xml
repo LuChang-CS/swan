@@ -137,4 +137,28 @@
     <plurals name="smart_preview">
         <item quantity="other">匹配 %d 首</item>
     </plurals>
+    <string name="action_edit_tags">编辑标签</string>
+    <string name="tags_title">编辑标签</string>
+    <string name="tags_save">保存</string>
+    <string name="tags_saved">标签已保存</string>
+    <string name="tags_failed">保存失败：%1$s</string>
+    <string name="tags_unsupported">暂不支持编辑 %1$s 文件（目前支持 FLAC 和 MP3）。</string>
+    <string name="tags_cover_change">更换封面</string>
+    <string name="tags_cover_remove">移除封面</string>
+    <string name="tags_field_title">标题</string>
+    <string name="tags_field_artists">歌手</string>
+    <string name="tags_field_album">专辑</string>
+    <string name="tags_field_album_artists">专辑艺术家</string>
+    <string name="tags_field_date">年份 / 日期</string>
+    <string name="tags_field_track">音轨号</string>
+    <string name="tags_field_track_total">总数</string>
+    <string name="tags_field_disc">碟号</string>
+    <string name="tags_field_disc_total">总数</string>
+    <string name="tags_field_genres">流派</string>
+    <string name="tags_field_composers">作曲</string>
+    <string name="tags_field_lyricists">作词</string>
+    <string name="tags_field_comment">备注</string>
+    <string name="tags_field_lyrics">歌词（LRC 或纯文本）</string>
+    <string name="tags_multi_hint">多个值用 ; 分隔</string>
+    <string name="tags_file">文件</string>
 </resources>

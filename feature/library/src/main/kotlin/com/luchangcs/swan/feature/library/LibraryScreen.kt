@@ -89,6 +89,7 @@ data class LibraryNav(
     val openSettings: () -> Unit,
     val openPlaylist: (Long) -> Unit = {},
     val openCollection: (String) -> Unit = {},
+    val editTags: (Long) -> Unit = {},
 )
 
 @Composable

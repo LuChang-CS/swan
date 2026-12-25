@@ -1,6 +1,9 @@
 package com.luchangcs.swan.feature.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Person
@@ -258,6 +262,7 @@ fun SongActionsSheet(song: Song, viewModel: SongActionsViewModel, nav: LibraryNa
         return
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
+      Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(12.dp), Modifier.size(56.dp))
             Spacer(Modifier.width(12.dp))
@@ -281,12 +286,14 @@ fun SongActionsSheet(song: Song, viewModel: SongActionsViewModel, nav: LibraryNa
             viewModel.setFavorite(song, !favorite)
         }
         song.albumId?.let { id -> action(Icons.Rounded.Album, R.string.action_go_album) { nav.openAlbum(id) } }
+        action(Icons.Rounded.Edit, R.string.action_edit_tags) { nav.editTags(song.id) }
         if (song.artist.isNotBlank()) {
             action(Icons.Rounded.Person, R.string.action_go_artist) {
                 scope.launch { viewModel.artistIdByName(song.artist.substringBefore(" / "))?.let(nav.openArtist) }
             }
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
+      }
     }
 }
 

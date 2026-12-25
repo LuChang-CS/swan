@@ -95,7 +95,7 @@ private enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_T
 
 /** Full-screen immersive player with five layouts. */
 @Composable
-fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenAlbum: (Long) -> Unit, onOpenArtist: (String) -> Unit, onOpenAudioEffects: () -> Unit = {}) {
+fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenAlbum: (Long) -> Unit, onOpenArtist: (String) -> Unit, onOpenAudioEffects: () -> Unit = {}, onEditTags: (Long) -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val song = state.current
@@ -134,6 +134,7 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
                 onLyricsOffset = { sheet = Sheet.LYRICS_OFFSET },
                 onAddToPlaylist = { sheet = Sheet.ADD_TO_PLAYLIST },
                 onAudioEffects = onOpenAudioEffects,
+                onEditTags = song.path.takeIf { it.isNotEmpty() }?.let { { onEditTags(song.id) } },
                 ab = ab,
                 onAb = viewModel::cycleAbRepeat,
                 onAbClear = viewModel::clearAbRepeat,
@@ -208,6 +209,7 @@ private fun NpTopBar(
     onLyricsOffset: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onAudioEffects: () -> Unit,
+    onEditTags: (() -> Unit)?,
     ab: com.luchangcs.swan.core.playback.AbRepeat?,
     onAb: () -> Unit,
     onAbClear: () -> Unit,
@@ -276,6 +278,7 @@ private fun NpTopBar(
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_speed)) }, onClick = { menu = false; onSpeed() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_lyrics_offset_menu)) }, onClick = { menu = false; onLyricsOffset() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_audio_info)) }, onClick = { menu = false; onInfo() })
+                onEditTags?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_edit_tags)) }, onClick = { menu = false; it() }) }
                 onAlbum?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_go_album)) }, onClick = { menu = false; it() }) }
                 onArtist?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_go_artist)) }, onClick = { menu = false; it() }) }
             }

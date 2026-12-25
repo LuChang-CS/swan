@@ -57,4 +57,5 @@
     <string name="player_ab_set_a">A-B 循环：设置 A 点</string>
     <string name="player_ab_set_b">A-B 循环：设置 B 点</string>
     <string name="player_ab_clear">关闭 A-B 循环</string>
+    <string name="player_edit_tags">编辑标签</string>
 </resources>

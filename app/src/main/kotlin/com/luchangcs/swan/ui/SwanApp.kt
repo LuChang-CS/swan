@@ -86,6 +86,7 @@ private object Routes {
     const val COLLECTION = "collection/{kind}?id={id}&key={key}&title={title}"
     const val PLAYLIST = "playlist/{id}"
     const val WRAPPED = "stats/wrapped/{period}"
+    const val TAGS = "tags/{id}"
     const val ACHIEVEMENTS = "stats/achievements"
 
     fun playlist(id: Long) = "playlist/$id"
@@ -156,6 +157,7 @@ private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayer
         openSettings = { nav.navigate(Routes.SETTINGS) },
         openPlaylist = { nav.navigate(Routes.playlist(it)) },
         openCollection = { kind -> nav.navigate(Routes.collection(kind)) },
+        editTags = { id -> nav.navigate("tags/$id") },
     )
     val openArtistByName: (String) -> Unit = { name -> scope.launch { libraryVm.artistIdByName(name)?.let(libraryNav.openArtist) } }
     val bg = MaterialTheme.colorScheme.surface
@@ -210,6 +212,9 @@ private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayer
                 }
                 composable(Routes.WRAPPED, arguments = listOf(navArgument("period") { type = NavType.StringType })) {
                     com.luchangcs.swan.feature.stats.WrappedScreen(hiltViewModel(), onClose = { nav.popBackStack() })
+                }
+                composable(Routes.TAGS, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
+                    com.luchangcs.swan.feature.library.TagEditorScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
                 }
                 composable(Routes.ACHIEVEMENTS) {
                     com.luchangcs.swan.feature.stats.AchievementsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
@@ -266,6 +271,7 @@ private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayer
                     onOpenAlbum = { id -> playerOpen = false; libraryNav.openAlbum(id) },
                     onOpenArtist = { name -> playerOpen = false; openArtistByName(name) },
                     onOpenAudioEffects = { playerOpen = false; nav.navigate(Routes.AUDIO_SETTINGS) },
+                    onEditTags = { id -> playerOpen = false; nav.navigate("tags/$id") },
                 )
             }
         }
