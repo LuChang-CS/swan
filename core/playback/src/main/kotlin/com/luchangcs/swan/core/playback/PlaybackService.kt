@@ -63,6 +63,8 @@ class PlaybackService : MediaLibraryService() {
     private var audioSettings = com.luchangcs.swan.core.data.settings.AudioSettings()
     private val replayGainSource = kotlinx.coroutines.flow.MutableStateFlow<Pair<com.luchangcs.swan.core.data.repository.ReplayGainInfo?, Boolean>>(null to false)
     private var fadeJob: Job? = null
+    private lateinit var crossfader: Crossfader
+    private var eqPreampDb = 0f
 
     override fun onCreate() {
         super.onCreate()
@@ -94,6 +96,26 @@ class PlaybackService : MediaLibraryService() {
                 .putExtra(android.media.audiofx.AudioEffect.EXTRA_PACKAGE_NAME, packageName)
                 .putExtra(android.media.audiofx.AudioEffect.EXTRA_CONTENT_TYPE, android.media.audiofx.AudioEffect.CONTENT_TYPE_MUSIC),
         )
+        crossfader = Crossfader(
+            context = this, main = player, scope = scope,
+            config = {
+                CrossfadeConfig(
+                    durationMs = audioSettings.crossfadeSec * 1_000L,
+                    keepAlbumsGapless = audioSettings.crossfadeKeepAlbums,
+                    allowed = shared.abRepeat.value == null && !pauseAtTransition,
+                )
+            },
+            paramsFor = { item ->
+                val info = MediaItems.songId(item)?.let { library.replayGain(it) }
+                effects.params.copy(gainDb = eqPreampDb + com.luchangcs.swan.core.playback.audio.ReplayGain.gainDb(audioSettings, info, false))
+            },
+            isSameAlbumInOrder = { a, b ->
+                val album = a.mediaMetadata.albumTitle?.toString()
+                !shared.shuffled && !album.isNullOrBlank() && album == b.mediaMetadata.albumTitle?.toString() &&
+                    (a.mediaMetadata.albumArtist ?: a.mediaMetadata.artist)?.toString() == (b.mediaMetadata.albumArtist ?: b.mediaMetadata.artist)?.toString()
+            },
+        )
+        crossfader.start()
         statsTracker = PlayStatsTracker(player, scope, library, stats)
         player.addListener(statsTracker)
         player.addListener(persistListener)
@@ -135,6 +157,7 @@ class PlaybackService : MediaLibraryService() {
         )
         plugins.forEach { it.onServiceStopped() }
         statsTracker.release()
+        crossfader.release()
         session.release()
         player.release()
         scope.cancel()
@@ -224,6 +247,7 @@ class PlaybackService : MediaLibraryService() {
             .collect { (a, out, rg) ->
                 audioSettings = a
                 val eq = a.profileFor(out.key)
+                eqPreampDb = if (eq.enabled) eq.preampDb else 0f
                 effects.params = com.luchangcs.swan.core.playback.audio.EffectsParams(
                     eqGainsDb = if (eq.enabled) eq.gainsDb.toFloatArray() else null,
                     gainDb = (if (eq.enabled) eq.preampDb else 0f) + com.luchangcs.swan.core.playback.audio.ReplayGain.gainDb(a, rg.first, rg.second),

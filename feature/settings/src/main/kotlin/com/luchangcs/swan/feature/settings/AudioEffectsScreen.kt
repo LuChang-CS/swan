@@ -231,6 +231,15 @@ fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, con
         if (audio.fadeOnPause) {
             item { LabeledSlider(stringResource(R.string.audio_fade_length), audio.fadeMs.toFloat(), 100f..1_000f, "${audio.fadeMs} ms") { v -> viewModel.update { it.copy(fadeMs = (v / 50).roundToInt() * 50) } } }
         }
+        item {
+            LabeledSlider(
+                stringResource(R.string.audio_crossfade), audio.crossfadeSec.toFloat(), 0f..12f,
+                if (audio.crossfadeSec == 0) stringResource(R.string.audio_crossfade_off) else stringResource(R.string.audio_crossfade_seconds, audio.crossfadeSec),
+            ) { v -> viewModel.update { it.copy(crossfadeSec = v.roundToInt()) } }
+        }
+        if (audio.crossfadeSec > 0) {
+            item { ToggleRow(stringResource(R.string.audio_crossfade_albums), stringResource(R.string.audio_crossfade_albums_desc), audio.crossfadeKeepAlbums) { v -> viewModel.update { it.copy(crossfadeKeepAlbums = v) } } }
+        }
         item { ToggleRow(stringResource(R.string.audio_skip_silence), stringResource(R.string.audio_skip_silence_desc), audio.skipSilence) { v -> viewModel.update { it.copy(skipSilence = v) } } }
         item { ToggleRow(stringResource(R.string.audio_mono), stringResource(R.string.audio_mono_desc), audio.mono) { v -> viewModel.update { it.copy(mono = v) } } }
         item {

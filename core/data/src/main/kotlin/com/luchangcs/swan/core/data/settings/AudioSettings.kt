@@ -30,6 +30,9 @@ data class AudioSettings(
     val balance: Float = 0f,
     val resumeLongAudio: Boolean = true,
     val longAudioMinutes: Int = 20,
+    /** Overlap between tracks in seconds; 0 = off (gapless). */
+    val crossfadeSec: Int = 0,
+    val crossfadeKeepAlbums: Boolean = true,
 ) {
     fun profileFor(outputKey: String): EqProfile =
         (if (perDevice) profiles[outputKey] else null) ?: profiles[DEFAULT_PROFILE] ?: EqProfile()

@@ -84,6 +84,11 @@
     <string name="audio_fade">Fade on play / pause</string>
     <string name="audio_fade_desc">Smooth volume ramp instead of an abrupt stop</string>
     <string name="audio_fade_length">Fade length</string>
+    <string name="audio_crossfade">Crossfade between songs</string>
+    <string name="audio_crossfade_off">Off (gapless)</string>
+    <string name="audio_crossfade_seconds">%1$d s</string>
+    <string name="audio_crossfade_albums">Keep albums gapless</string>
+    <string name="audio_crossfade_albums_desc">Don’t crossfade consecutive tracks of the same album when playing in order (live albums, classical, DJ mixes)</string>
     <string name="audio_skip_silence">Skip silence</string>
     <string name="audio_skip_silence_desc">Jump over silent parts (useful for audiobooks and live recordings)</string>
     <string name="audio_mono">Mono audio</string>

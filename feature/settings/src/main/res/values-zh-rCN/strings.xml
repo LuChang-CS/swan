@@ -84,6 +84,11 @@
     <string name="audio_fade">播放 / 暂停时淡入淡出</string>
     <string name="audio_fade_desc">音量平滑过渡，不会戛然而止</string>
     <string name="audio_fade_length">淡入淡出时长</string>
+    <string name="audio_crossfade">歌曲间交叉淡化</string>
+    <string name="audio_crossfade_off">关闭（无缝播放）</string>
+    <string name="audio_crossfade_seconds">%1$d 秒</string>
+    <string name="audio_crossfade_albums">同一专辑保持无缝</string>
+    <string name="audio_crossfade_albums_desc">按顺序播放同一张专辑的连续曲目时不做淡化（现场专辑、古典乐、DJ 混音）</string>
     <string name="audio_skip_silence">跳过静音</string>
     <string name="audio_skip_silence_desc">自动跳过无声片段（适合有声书、现场录音）</string>
     <string name="audio_mono">单声道</string>
