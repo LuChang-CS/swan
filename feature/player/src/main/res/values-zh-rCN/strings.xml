@@ -72,7 +72,7 @@
     <string name="lyrics_editor_hint">粘贴歌词（纯文本或 LRC）</string>
     <string name="lyrics_editor_note">编辑后的歌词保存在 Swan 内，优先于歌词文件和标签。</string>
     <string name="lyrics_editor_menu">编辑歌词</string>
-    <string name="player_look">进度条与歌词字号</string>
+    <string name="player_look">播放页外观</string>
     <string name="player_seek_style">进度条样式</string>
     <string name="player_lyrics_size">歌词字号</string>
     <string name="player_lyrics_small">小</string>
@@ -84,4 +84,14 @@
     <string name="seek_pill">胶囊</string>
     <string name="seek_dots">光点</string>
     <string name="seek_glow">彗星</string>
+    <string name="player_background">背景</string>
+    <string name="player_visualizer_style">可视化样式（可视化播放页里点中间也能切换）</string>
+    <string name="bg_flow">流光</string>
+    <string name="bg_blur">模糊封面</string>
+    <string name="bg_solid">纯色</string>
+    <string name="vis_ring">环形频谱</string>
+    <string name="vis_bars">倒影频谱</string>
+    <string name="vis_scope">示波器</string>
+    <string name="vis_particles">粒子</string>
+    <string name="vis_nebula">星云</string>
 </resources>

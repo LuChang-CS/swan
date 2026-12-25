@@ -40,6 +40,7 @@ class PlayerViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val spectrum: com.luchangcs.swan.core.playback.audio.SpectrumAnalyzer,
     private val playlistRepository: com.luchangcs.swan.core.data.playlist.PlaylistRepository,
+    private val waveforms: com.luchangcs.swan.core.data.repository.WaveformRepository,
 ) : ViewModel() {
     init {
         controller.connect()
@@ -77,8 +78,14 @@ class PlayerViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LyricsState.Loading)
 
+    /** Real loudness envelope of the current song (null while loading or when the format can't be decoded). */
+    val waveform: StateFlow<FloatArray?> = state.map { it.current }.distinctUntilChanged { a, b -> a?.id == b?.id }
+        .flatMapLatest { song -> kotlinx.coroutines.flow.flow { emit(null); if (song != null) emit(waveforms.load(song)) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val spectrumBands: StateFlow<FloatArray> = spectrum.bands
     val bass: StateFlow<Float> = spectrum.bass
+    val wave: StateFlow<FloatArray> = spectrum.wave
 
     fun startVisualizer() = spectrum.start()
     fun stopVisualizer() = spectrum.stop()

@@ -130,4 +130,14 @@
     <string name="settings_lyrics_small">Small</string>
     <string name="settings_lyrics_medium">Medium</string>
     <string name="settings_lyrics_large">Large</string>
+    <string name="settings_np_background">Now Playing background</string>
+    <string name="settings_visualizer">Visualizer style</string>
+    <string name="settings_bg_flow">Flowing colors</string>
+    <string name="settings_bg_blur">Blurred cover</string>
+    <string name="settings_bg_solid">Solid</string>
+    <string name="settings_vis_ring">Ring</string>
+    <string name="settings_vis_bars">Reflected bars</string>
+    <string name="settings_vis_scope">Oscilloscope</string>
+    <string name="settings_vis_particles">Particles</string>
+    <string name="settings_vis_nebula">Nebula (Android 13+)</string>
 </resources>

@@ -46,6 +46,10 @@ class SpectrumAnalyzer @Inject constructor() {
     private val _bass = MutableStateFlow(0f)
     val bass: StateFlow<Float> = _bass.asStateFlow()
 
+    private val _wave = MutableStateFlow(FloatArray(WAVE_POINTS))
+    /** Latest time-domain snippet (−1..1), aligned to a rising zero crossing so an oscilloscope stays steady. */
+    val wave: StateFlow<FloatArray> = _wave.asStateFlow()
+
     val processor: AudioProcessor = Processor()
 
     @Synchronized
@@ -65,6 +69,7 @@ class SpectrumAnalyzer @Inject constructor() {
             job = null
             _bands.value = FloatArray(BANDS)
             _bass.value = 0f
+            _wave.value = FloatArray(WAVE_POINTS)
         }
     }
 
@@ -85,6 +90,7 @@ class SpectrumAnalyzer @Inject constructor() {
             if (wp == lastWrite) silentFrames++ else silentFrames = 0
             lastWrite = wp
             if (silentFrames > 2) java.util.Arrays.fill(window, 0f)
+            _wave.value = scopeSnippet(window)
             fft.magnitudes(window, mags)
             val sr = sampleRate
             for (b in 0 until BANDS) {
@@ -101,6 +107,16 @@ class SpectrumAnalyzer @Inject constructor() {
             _bass.value = (smooth[0] + smooth[1] + smooth[2]) / 3f
             delay(FRAME_MS)
         }
+    }
+
+    private fun scopeSnippet(window: FloatArray): FloatArray {
+        val span = WAVE_POINTS * WAVE_STEP
+        var start = window.size - span
+        for (i in window.size - span - 1 downTo window.size - span - 1024) {
+            if (i < 1) break
+            if (window[i - 1] < 0f && window[i] >= 0f) { start = i; break }
+        }
+        return FloatArray(WAVE_POINTS) { window[start + it * WAVE_STEP] }
     }
 
     /** Log-spaced FFT bin boundaries from 40 Hz to 16 kHz. */
@@ -160,5 +176,7 @@ class SpectrumAnalyzer @Inject constructor() {
         private const val FFT_SIZE = 2048
         private const val RING = 8192
         private const val FRAME_MS = 16L
+        const val WAVE_POINTS = 256
+        private const val WAVE_STEP = 2
     }
 }

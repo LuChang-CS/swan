@@ -130,4 +130,14 @@
     <string name="settings_lyrics_small">小</string>
     <string name="settings_lyrics_medium">中</string>
     <string name="settings_lyrics_large">大</string>
+    <string name="settings_np_background">播放页背景</string>
+    <string name="settings_visualizer">可视化样式</string>
+    <string name="settings_bg_flow">流光</string>
+    <string name="settings_bg_blur">模糊封面</string>
+    <string name="settings_bg_solid">纯色</string>
+    <string name="settings_vis_ring">环形频谱</string>
+    <string name="settings_vis_bars">倒影频谱</string>
+    <string name="settings_vis_scope">示波器</string>
+    <string name="settings_vis_particles">粒子</string>
+    <string name="settings_vis_nebula">星云（Android 13+）</string>
 </resources>

@@ -18,6 +18,10 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK, BLACK }
 enum class NowPlayingStyle { CARD, VINYL, FULLBLEED, VISUALIZER, LYRICS }
 enum class ScrollerBubble { FOLLOW_STYLE, TEARDROP, CIRCLE, SQUIRCLE }
 enum class SeekBarStyle { WAVEFORM, CLASSIC, SQUIGGLE, PILL, DOTS, GLOW }
+/** Center visual of the "visualizer" Now Playing layout; NEBULA needs AGSL (Android 13+). */
+enum class VisualizerStyle { RING, BARS, SCOPE, PARTICLES, NEBULA }
+/** Now Playing backdrop: flowing cover colors, blurred cover, or a flat cover tone. */
+enum class NpBackground { FLOW, BLUR, SOLID }
 /** Now Playing lyrics size in sp. */
 enum class LyricsSize(val sp: Int) { SMALL(18), MEDIUM(22), LARGE(26) }
 
@@ -32,6 +36,8 @@ data class UiSettings(
     val scrollerBubble: ScrollerBubble = ScrollerBubble.FOLLOW_STYLE,
     val seekBarStyle: SeekBarStyle = SeekBarStyle.WAVEFORM,
     val lyricsSize: LyricsSize = LyricsSize.MEDIUM,
+    val visualizerStyle: VisualizerStyle = VisualizerStyle.RING,
+    val npBackground: NpBackground = NpBackground.FLOW,
 )
 
 /** Desktop (floating) and status bar lyrics. Colors are ARGB. */

@@ -73,7 +73,7 @@
     <string name="lyrics_editor_hint">Paste lyrics (plain text or LRC)</string>
     <string name="lyrics_editor_note">Edited lyrics are stored in Swan and take priority over files and tags.</string>
     <string name="lyrics_editor_menu">Edit lyrics</string>
-    <string name="player_look">Progress bar &amp; lyrics size</string>
+    <string name="player_look">Now Playing look</string>
     <string name="player_seek_style">Progress bar</string>
     <string name="player_lyrics_size">Lyrics size</string>
     <string name="player_lyrics_small">Small</string>
@@ -85,4 +85,14 @@
     <string name="seek_pill">Pill</string>
     <string name="seek_dots">Dots</string>
     <string name="seek_glow">Comet</string>
+    <string name="player_background">Background</string>
+    <string name="player_visualizer_style">Visualizer (tap it to switch)</string>
+    <string name="bg_flow">Flowing colors</string>
+    <string name="bg_blur">Blurred cover</string>
+    <string name="bg_solid">Solid</string>
+    <string name="vis_ring">Ring</string>
+    <string name="vis_bars">Reflected bars</string>
+    <string name="vis_scope">Oscilloscope</string>
+    <string name="vis_particles">Particles</string>
+    <string name="vis_nebula">Nebula</string>
 </resources>

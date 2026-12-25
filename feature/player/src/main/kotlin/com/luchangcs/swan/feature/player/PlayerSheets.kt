@@ -258,6 +258,15 @@ fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     val waveform = remember { com.luchangcs.swan.core.designsystem.component.pseudoWaveform(7) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
+            Text(stringResource(R.string.player_background), style = MaterialTheme.typography.titleMedium)
+            ChipRow(com.luchangcs.swan.core.data.settings.NpBackground.entries, ui.npBackground, { backgroundLabel(it) }) { v -> viewModel.updateUi { it.copy(npBackground = v) } }
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.player_visualizer_style), style = MaterialTheme.typography.titleMedium)
+            ChipRow(
+                com.luchangcs.swan.core.data.settings.VisualizerStyle.entries.filter { it != com.luchangcs.swan.core.data.settings.VisualizerStyle.NEBULA || com.luchangcs.swan.core.designsystem.component.shadersSupported },
+                ui.visualizerStyle, { visualizerLabel(it) },
+            ) { v -> viewModel.updateUi { it.copy(visualizerStyle = v, nowPlayingStyle = com.luchangcs.swan.core.data.settings.NowPlayingStyle.VISUALIZER) } }
+            Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.player_seek_style), style = MaterialTheme.typography.titleMedium)
             com.luchangcs.swan.core.data.settings.SeekBarStyle.entries.forEach { st ->
                 val selected = ui.seekBarStyle == st
@@ -310,5 +319,38 @@ fun seekStyleLabel(st: com.luchangcs.swan.core.data.settings.SeekBarStyle) = str
         com.luchangcs.swan.core.data.settings.SeekBarStyle.PILL -> R.string.seek_pill
         com.luchangcs.swan.core.data.settings.SeekBarStyle.DOTS -> R.string.seek_dots
         com.luchangcs.swan.core.data.settings.SeekBarStyle.GLOW -> R.string.seek_glow
+    },
+)
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun <T> ChipRow(options: List<T>, selected: T, label: @Composable (T) -> String, onPick: (T) -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEach { o ->
+            androidx.compose.material3.FilterChip(selected = o == selected, onClick = { onPick(o) }, label = { Text(label(o)) })
+        }
+    }
+}
+
+@Composable
+fun backgroundLabel(b: com.luchangcs.swan.core.data.settings.NpBackground) = stringResource(
+    when (b) {
+        com.luchangcs.swan.core.data.settings.NpBackground.FLOW -> R.string.bg_flow
+        com.luchangcs.swan.core.data.settings.NpBackground.BLUR -> R.string.bg_blur
+        com.luchangcs.swan.core.data.settings.NpBackground.SOLID -> R.string.bg_solid
+    },
+)
+
+@Composable
+fun visualizerLabel(v: com.luchangcs.swan.core.data.settings.VisualizerStyle) = stringResource(
+    when (v) {
+        com.luchangcs.swan.core.data.settings.VisualizerStyle.RING -> R.string.vis_ring
+        com.luchangcs.swan.core.data.settings.VisualizerStyle.BARS -> R.string.vis_bars
+        com.luchangcs.swan.core.data.settings.VisualizerStyle.SCOPE -> R.string.vis_scope
+        com.luchangcs.swan.core.data.settings.VisualizerStyle.PARTICLES -> R.string.vis_particles
+        com.luchangcs.swan.core.data.settings.VisualizerStyle.NEBULA -> R.string.vis_nebula
     },
 )

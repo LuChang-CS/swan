@@ -103,7 +103,7 @@ class SettingsViewModel @Inject constructor(
     fun scan(force: Boolean) = viewModelScope.launch { scanner.scan(force) }
 }
 
-private enum class Picker { NONE, STYLE, THEME, BUBBLE, LANGUAGE, MIN_DURATION, SEPARATORS, EXCEPTIONS, EXCLUDED, PLAYER, SEEK, LYRICS_SIZE }
+private enum class Picker { NONE, STYLE, THEME, BUBBLE, LANGUAGE, MIN_DURATION, SEPARATORS, EXCEPTIONS, EXCLUDED, PLAYER, SEEK, LYRICS_SIZE, NP_BACKGROUND, VISUALIZER }
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, versionName: String, onOpenLyrics: () -> Unit = {}, onOpenAudio: () -> Unit = {}) {
@@ -134,6 +134,8 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
         item { Entry(stringResource(R.string.settings_player_style), playerLabel(ui.nowPlayingStyle)) { picker = Picker.PLAYER } }
         item { Entry(stringResource(R.string.settings_seek_style), seekLabel(ui.seekBarStyle)) { picker = Picker.SEEK } }
         item { Entry(stringResource(R.string.settings_lyrics_size), lyricsSizeLabel(ui.lyricsSize)) { picker = Picker.LYRICS_SIZE } }
+        item { Entry(stringResource(R.string.settings_np_background), npBackgroundLabel(ui.npBackground)) { picker = Picker.NP_BACKGROUND } }
+        item { Entry(stringResource(R.string.settings_visualizer), visualizerLabel(ui.visualizerStyle)) { picker = Picker.VISUALIZER } }
         item { Entry(stringResource(R.string.settings_audio), stringResource(R.string.settings_audio_desc)) { onOpenAudio() } }
         item { Entry(stringResource(R.string.settings_lyrics), stringResource(R.string.settings_lyrics_desc)) { onOpenLyrics() } }
         item { Entry(stringResource(R.string.settings_language), languageLabel(languageTag)) { picker = Picker.LANGUAGE } }
@@ -215,6 +217,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
             viewModel.scan(false)
         }
         Picker.SEEK -> Choice(stringResource(R.string.settings_seek_style), com.luchangcs.swan.core.data.settings.SeekBarStyle.entries, ui.seekBarStyle, { seekLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(seekBarStyle = v) } }
+        Picker.NP_BACKGROUND -> Choice(stringResource(R.string.settings_np_background), com.luchangcs.swan.core.data.settings.NpBackground.entries, ui.npBackground, { npBackgroundLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(npBackground = v) } }
+        Picker.VISUALIZER -> Choice(
+            stringResource(R.string.settings_visualizer),
+            com.luchangcs.swan.core.data.settings.VisualizerStyle.entries.filter { it != com.luchangcs.swan.core.data.settings.VisualizerStyle.NEBULA || com.luchangcs.swan.core.designsystem.component.shadersSupported },
+            ui.visualizerStyle, { visualizerLabel(it) }, { picker = Picker.NONE },
+        ) { v -> viewModel.updateUi { it.copy(visualizerStyle = v) } }
         Picker.LYRICS_SIZE -> Choice(stringResource(R.string.settings_lyrics_size), com.luchangcs.swan.core.data.settings.LyricsSize.entries, ui.lyricsSize, { lyricsSizeLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(lyricsSize = v) } }
         Picker.NONE -> Unit
     }
@@ -354,3 +362,23 @@ private fun ListEditor(title: String, values: List<String>, onDismiss: () -> Uni
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )
 }
+
+@Composable
+private fun npBackgroundLabel(b: com.luchangcs.swan.core.data.settings.NpBackground) = stringResource(
+    when (b) {
+        com.luchangcs.swan.core.data.settings.NpBackground.FLOW -> R.string.settings_bg_flow
+        com.luchangcs.swan.core.data.settings.NpBackground.BLUR -> R.string.settings_bg_blur
+        com.luchangcs.swan.core.data.settings.NpBackground.SOLID -> R.string.settings_bg_solid
+    },
+)
+
+@Composable
+private fun visualizerLabel(v: com.luchangcs.swan.core.data.settings.VisualizerStyle) = stringResource(
+    when (v) {
+        com.luchangcs.swan.core.data.settings.VisualizerStyle.RING -> R.string.settings_vis_ring
+        com.luchangcs.swan.core.data.settings.VisualizerStyle.BARS -> R.string.settings_vis_bars
+        com.luchangcs.swan.core.data.settings.VisualizerStyle.SCOPE -> R.string.settings_vis_scope
+        com.luchangcs.swan.core.data.settings.VisualizerStyle.PARTICLES -> R.string.settings_vis_particles
+        com.luchangcs.swan.core.data.settings.VisualizerStyle.NEBULA -> R.string.settings_vis_nebula
+    },
+)

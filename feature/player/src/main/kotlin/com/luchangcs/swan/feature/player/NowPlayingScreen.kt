@@ -81,6 +81,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
+import com.luchangcs.swan.core.data.settings.NpBackground
+import com.luchangcs.swan.core.data.settings.VisualizerStyle
+import com.luchangcs.swan.core.designsystem.component.FlowBackground
+import com.luchangcs.swan.core.designsystem.component.NebulaShader
+import com.luchangcs.swan.core.designsystem.component.Oscilloscope
+import com.luchangcs.swan.core.designsystem.component.ParticleField
+import com.luchangcs.swan.core.designsystem.component.ReflectedBars
+import com.luchangcs.swan.core.designsystem.component.shadersSupported
 import com.luchangcs.swan.core.designsystem.component.CoverImage
 import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
 import com.luchangcs.swan.core.designsystem.component.RingSpectrum
@@ -89,7 +97,6 @@ import com.luchangcs.swan.core.designsystem.component.SeekStyle
 import com.luchangcs.swan.core.designsystem.component.StyledSeekBar
 import com.luchangcs.swan.core.designsystem.component.formatDuration
 import com.luchangcs.swan.core.designsystem.component.qualityLabel
-import com.luchangcs.swan.core.designsystem.component.pseudoWaveform
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
 import com.luchangcs.swan.core.playback.RepeatMode
@@ -114,6 +121,12 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
     val ab by viewModel.abRepeat.collectAsStateWithLifecycle()
     val colors = LocalCoverColors.current
     val base = colors?.darkMuted ?: Color(0xFF1B1B21)
+    // PCM analysis runs only while something on screen reacts to the music.
+    val analyze = style == NowPlayingStyle.VISUALIZER || (ui.npBackground == NpBackground.FLOW && style != NowPlayingStyle.FULLBLEED)
+    DisposableEffect(analyze) {
+        if (analyze) viewModel.startVisualizer()
+        onDispose { if (analyze) viewModel.stopVisualizer() }
+    }
 
     Box(
         Modifier.fillMaxSize().background(base).pointerInput(Unit) {
@@ -125,8 +138,17 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
         },
     ) {
         if (style != NowPlayingStyle.FULLBLEED) {
-            CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize().blur(80.dp), sizePx = 200)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.6f)))))
+            when (ui.npBackground) {
+                NpBackground.FLOW -> {
+                    val bass by viewModel.bass.collectAsStateWithLifecycle()
+                    FlowBackground(colors, bass, Modifier.fillMaxSize())
+                }
+                NpBackground.BLUR -> {
+                    CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize().blur(80.dp), sizePx = 200)
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.6f)))))
+                }
+                NpBackground.SOLID -> Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(lerp(base, Color.White, 0.08f), lerp(base, Color.Black, 0.25f)))))
+            }
         }
         val topBar: @Composable () -> Unit = {
             NpTopBar(
@@ -346,7 +368,14 @@ private fun NpSeek(c: NpCommon) {
     val position by c.viewModel.position.collectAsStateWithLifecycle()
     val duration = state.durationMs.coerceAtLeast(1)
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
-    val waveform = remember(c.song.id) { pseudoWaveform(c.song.id) }
+    val real by c.viewModel.waveform.collectAsStateWithLifecycle()
+    // Low placeholder bars rise into the real envelope once it has been computed (cached after the first play).
+    val placeholder = remember { FloatArray(com.luchangcs.swan.core.data.repository.WaveformRepository.POINTS) { 0.12f } }
+    val mix = remember(c.song.id) { Animatable(0f) }
+    LaunchedEffect(c.song.id, real) { if (real != null) mix.animateTo(1f, tween(700)) }
+    val target = real
+    val waveform = if (target == null || target.size != placeholder.size) placeholder
+    else FloatArray(placeholder.size) { placeholder[it] + (target[it] - placeholder[it]) * mix.value }
     val accent = LocalCoverColors.current?.vibrant
     Column(Modifier.padding(top = 14.dp)) {
         StyledSeekBar(
@@ -532,26 +561,82 @@ private fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Colo
 
 @Composable
 private fun VisualizerLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
-    DisposableEffect(Unit) {
-        c.viewModel.startVisualizer()
-        onDispose { c.viewModel.stopVisualizer() }
-    }
+    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     val bands by c.viewModel.spectrumBands.collectAsStateWithLifecycle()
     val bass by c.viewModel.bass.collectAsStateWithLifecycle()
-    val accent = LocalCoverColors.current?.vibrant ?: Color(0xFFB9A8FF)
+    val cover = LocalCoverColors.current
+    val accent = cover?.vibrant ?: Color(0xFFB9A8FF)
+    val styles = remember { VisualizerStyle.entries.filter { it != VisualizerStyle.NEBULA || shadersSupported } }
+    val vis = ui.visualizerStyle.takeIf { it in styles } ?: VisualizerStyle.RING
+    var labelShown by remember { mutableStateOf(false) }
+    LaunchedEffect(vis, labelShown) { if (labelShown) { kotlinx.coroutines.delay(1400); labelShown = false } }
     Spacer(Modifier.weight(0.5f))
-    BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().aspectRatio(1f).clickable(
+            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
+        ) {
+            val next = styles[(styles.indexOf(vis) + 1) % styles.size]
+            c.viewModel.updateUi { it.copy(visualizerStyle = next) }
+            labelShown = true
+        },
+        contentAlignment = Alignment.Center,
+    ) {
         val d = maxWidth
-        RingSpectrum(bands.copyOfRange(0, bands.size.coerceAtMost(40)), accent, Modifier.fillMaxSize())
-        CoverImage(c.song.artwork, c.song.album ?: c.song.title, CircleShape, Modifier.size(d * 0.6f).scale(1f + bass * 0.06f).shadow(20.dp, CircleShape), sizePx = 800)
+        val mid = remember(bands) { bands.avg(10, 28) }
+        val treble = remember(bands) { bands.avg(30, bands.size) }
+        // Bright tones only: dark particles read as dust on the dark backdrop.
+        val palette = listOf(lerp(accent, Color.White, 0.15f), cover?.lightMuted ?: Color.White, lerp(cover?.dominant ?: Color(0xFFF0507C), Color.White, 0.35f))
+        val coverSize = when (vis) {
+            VisualizerStyle.BARS -> 0.5f
+            VisualizerStyle.SCOPE, VisualizerStyle.NEBULA -> 0.46f
+            else -> 0.56f
+        }
+        when (vis) {
+            VisualizerStyle.RING -> RingSpectrum(bands.copyOfRange(0, bands.size.coerceAtMost(40)), accent, Modifier.fillMaxSize())
+            VisualizerStyle.BARS -> ReflectedBars(bands.copyOfRange(0, bands.size.coerceAtMost(32)), accent, Modifier.fillMaxSize())
+            VisualizerStyle.SCOPE -> {
+                val wave by c.viewModel.wave.collectAsStateWithLifecycle()
+                Oscilloscope(wave, accent, Modifier.fillMaxWidth().height(d * 0.7f))
+            }
+            VisualizerStyle.PARTICLES -> ParticleField(bass, treble, palette, Modifier.fillMaxSize(), innerRatio = coverSize * 0.98f)
+            VisualizerStyle.NEBULA -> if (shadersSupported) {
+                val neb = listOf(accent, cover?.dominant ?: Color(0xFF6C4BFF), lerp(accent, Color.White, 0.4f))
+                NebulaShader(bass, mid, treble, neb, Modifier.fillMaxSize())
+            }
+        }
+        if (vis != VisualizerStyle.BARS) {
+            CoverImage(
+                c.song.artwork, c.song.album ?: c.song.title, CircleShape,
+                Modifier.size(d * coverSize).scale(1f + bass * 0.06f).shadow(20.dp, CircleShape), sizePx = 800,
+            )
+        } else {
+            CoverImage(
+                c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(20.dp),
+                Modifier.align(Alignment.TopCenter).padding(top = d * 0.04f).size(d * 0.34f).scale(1f + bass * 0.05f).shadow(16.dp, RoundedCornerShape(20.dp)), sizePx = 600,
+            )
+        }
+        androidx.compose.animation.AnimatedVisibility(labelShown, Modifier.align(Alignment.BottomCenter), enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+            Text(
+                visualizerLabel(vis), style = MaterialTheme.typography.labelLarge, color = Color.White,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 14.dp, vertical = 6.dp),
+            )
+        }
     }
     Spacer(Modifier.weight(0.5f))
     NpInfo(c)
-    SpectrumBars(bands, accent, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
+    if (vis != VisualizerStyle.BARS) SpectrumBars(bands, accent, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
     NpSeek(c)
     NpControls(c)
     Spacer(Modifier.weight(0.3f))
     NpBottomRow(c)
+}
+
+private fun FloatArray.avg(from: Int, to: Int): Float {
+    val end = to.coerceAtMost(size)
+    if (end <= from) return 0f
+    var sum = 0f
+    for (i in from until end) sum += this[i]
+    return sum / (end - from)
 }
 
 @Composable
