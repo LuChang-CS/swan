@@ -52,6 +52,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -94,7 +95,7 @@ private enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_T
 
 /** Full-screen immersive player with five layouts. */
 @Composable
-fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenAlbum: (Long) -> Unit, onOpenArtist: (String) -> Unit) {
+fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenAlbum: (Long) -> Unit, onOpenArtist: (String) -> Unit, onOpenAudioEffects: () -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val song = state.current
@@ -106,6 +107,7 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
     var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     val style = ui.nowPlayingStyle
+    val ab by viewModel.abRepeat.collectAsStateWithLifecycle()
     val colors = LocalCoverColors.current
     val base = colors?.darkMuted ?: Color(0xFF1B1B21)
 
@@ -131,6 +133,10 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
                 onSpeed = { sheet = Sheet.SPEED },
                 onLyricsOffset = { sheet = Sheet.LYRICS_OFFSET },
                 onAddToPlaylist = { sheet = Sheet.ADD_TO_PLAYLIST },
+                onAudioEffects = onOpenAudioEffects,
+                ab = ab,
+                onAb = viewModel::cycleAbRepeat,
+                onAbClear = viewModel::clearAbRepeat,
                 onAlbum = song.albumId?.let { id -> { onOpenAlbum(id) } },
                 onArtist = song.artist.takeIf { it.isNotBlank() }?.let { a -> { onOpenArtist(a.substringBefore(" / ")) } },
             )
@@ -201,19 +207,40 @@ private fun NpTopBar(
     onSpeed: () -> Unit,
     onLyricsOffset: () -> Unit,
     onAddToPlaylist: () -> Unit,
+    onAudioEffects: () -> Unit,
+    ab: com.luchangcs.swan.core.playback.AbRepeat?,
+    onAb: () -> Unit,
+    onAbClear: () -> Unit,
     onAlbum: (() -> Unit)?,
     onArtist: (() -> Unit)?,
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onCollapse) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.player_close), tint = Color.White, modifier = Modifier.size(32.dp)) }
-        Text(
-            stringResource(R.string.player_now_playing),
-            style = MaterialTheme.typography.labelLarge,
-            color = Color.White.copy(alpha = 0.85f),
-            modifier = Modifier.weight(1f),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
+        if (ab != null) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.18f)).clickable(onClick = onAb).padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "A ${formatDuration(ab.startMs)} → B ${ab.endMs?.let { formatDuration(it) } ?: "…"}",
+                        style = MaterialTheme.typography.labelLarge, color = Color.White,
+                    )
+                    IconButton(onClick = onAbClear, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Rounded.Close, stringResource(R.string.player_ab_clear), tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        } else {
+            Text(
+                stringResource(R.string.player_now_playing),
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.weight(1f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.player_more), tint = Color.White) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -231,6 +258,21 @@ private fun NpTopBar(
                 }
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist)) }, onClick = { menu = false; onAddToPlaylist() })
+                DropdownMenuItem(text = { Text(stringResource(R.string.player_audio_effects)) }, onClick = { menu = false; onAudioEffects() })
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                when {
+                                    ab == null -> R.string.player_ab_set_a
+                                    ab.endMs == null -> R.string.player_ab_set_b
+                                    else -> R.string.player_ab_clear
+                                },
+                            ),
+                        )
+                    },
+                    onClick = { menu = false; onAb() },
+                )
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_speed)) }, onClick = { menu = false; onSpeed() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_lyrics_offset_menu)) }, onClick = { menu = false; onLyricsOffset() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_audio_info)) }, onClick = { menu = false; onInfo() })

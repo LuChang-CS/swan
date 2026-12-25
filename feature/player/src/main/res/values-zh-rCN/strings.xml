@@ -53,4 +53,8 @@
     <plurals name="player_queue_count">
         <item quantity="other">%1$d 首 · %2$s</item>
     </plurals>
+    <string name="player_audio_effects">音效与均衡器</string>
+    <string name="player_ab_set_a">A-B 循环：设置 A 点</string>
+    <string name="player_ab_set_b">A-B 循环：设置 B 点</string>
+    <string name="player_ab_clear">关闭 A-B 循环</string>
 </resources>

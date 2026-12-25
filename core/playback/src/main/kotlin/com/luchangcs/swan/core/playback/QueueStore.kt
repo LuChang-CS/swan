@@ -29,6 +29,32 @@ data class SavedQueue(
     val pitch: Float = 1f,
 )
 
+/** Remembers where long tracks (audiobooks, mixes, podcasts) were left off. */
+@Singleton
+class LongAudioPositions @Inject constructor(@ApplicationContext context: Context) {
+    private val store = context.playbackStore
+    private val key = stringPreferencesKey("long_audio_positions")
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private suspend fun all(): Map<Long, Long> =
+        store.data.first()[key]?.let { runCatching { json.decodeFromString<Map<Long, Long>>(it) }.getOrNull() } ?: emptyMap()
+
+    suspend fun get(songId: Long): Long? = all()[songId]
+
+    suspend fun set(songId: Long, positionMs: Long?) {
+        store.edit { p ->
+            val current = p[key]?.let { runCatching { json.decodeFromString<Map<Long, Long>>(it) }.getOrNull() } ?: emptyMap()
+            val updated = LinkedHashMap(current).apply {
+                remove(songId)
+                if (positionMs != null) put(songId, positionMs)
+            }
+            // Keep the 200 most recent.
+            val trimmed = updated.entries.toList().takeLast(200).associate { it.key to it.value }
+            p[key] = json.encodeToString<Map<Long, Long>>(trimmed)
+        }
+    }
+}
+
 @Singleton
 class QueueStore @Inject constructor(@ApplicationContext context: Context) {
     private val store = context.playbackStore

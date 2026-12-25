@@ -276,6 +276,29 @@ class PlayerController @Inject constructor(
 
     fun setPlaybackParameters(speed: Float, pitch: Float) = command { it.playbackParameters = PlaybackParameters(speed, pitch) }
 
+    val abRepeat: StateFlow<AbRepeat?> = shared.abRepeat
+
+    /** Player audio session, for system / third-party equalizers. */
+    val audioSessionId: Int get() = shared.audioSessionId
+
+    /** Cycles A-B repeat: set A at the current position → set B → off. */
+    fun cycleAbRepeat() {
+        val id = _state.value.current?.id ?: return
+        val pos = currentPosition
+        val ab = shared.abRepeat.value
+        shared.setAbRepeat(
+            when {
+                ab == null || ab.songId != id -> AbRepeat(id, pos, null)
+                ab.endMs == null && pos > ab.startMs + 500 -> ab.copy(endMs = pos)
+                ab.endMs == null -> AbRepeat(id, pos, null)
+                else -> null
+            },
+        )
+        if (shared.abRepeat.value?.endMs != null) seekTo(ab!!.startMs)
+    }
+
+    fun clearAbRepeat() = shared.setAbRepeat(null)
+
     fun setSleepTimer(minutes: Int?, finishCurrentSong: Boolean = false) {
         shared.setSleepTimer(minutes?.let { SleepTimer(System.currentTimeMillis() + it * 60_000L, finishCurrentSong) })
     }

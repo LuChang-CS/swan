@@ -85,7 +85,7 @@ class SettingsViewModel @Inject constructor(
 private enum class Picker { NONE, STYLE, THEME, BUBBLE, LANGUAGE, MIN_DURATION, SEPARATORS, EXCEPTIONS, EXCLUDED, PLAYER }
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, versionName: String, onOpenLyrics: () -> Unit = {}) {
+fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, versionName: String, onOpenLyrics: () -> Unit = {}, onOpenAudio: () -> Unit = {}) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val lib by viewModel.library.collectAsStateWithLifecycle()
     val lastScan by viewModel.lastScan.collectAsStateWithLifecycle()
@@ -96,7 +96,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, null) }
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back)) }
                 Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall)
             }
         }
@@ -105,6 +105,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
         item { Entry(stringResource(R.string.settings_theme), themeLabel(ui.themeMode)) { picker = Picker.THEME } }
         item { Toggle(stringResource(R.string.settings_cover_colors), stringResource(R.string.settings_cover_colors_desc), ui.coverColors) { v -> viewModel.updateUi { it.copy(coverColors = v) } } }
         item { Entry(stringResource(R.string.settings_player_style), playerLabel(ui.nowPlayingStyle)) { picker = Picker.PLAYER } }
+        item { Entry(stringResource(R.string.settings_audio), stringResource(R.string.settings_audio_desc)) { onOpenAudio() } }
         item { Entry(stringResource(R.string.settings_lyrics), stringResource(R.string.settings_lyrics_desc)) { onOpenLyrics() } }
         item { Entry(stringResource(R.string.settings_language), languageLabel(languageTag)) { picker = Picker.LANGUAGE } }
         item {

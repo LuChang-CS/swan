@@ -36,6 +36,8 @@ import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
+data class ReplayGainInfo(val trackGain: Float?, val trackPeak: Float?, val albumGain: Float?, val albumPeak: Float?, val albumId: Long?)
+
 /** Library rows with the sort-dependent index label for the fast scroller. */
 data class SongItem(val song: Song, val playCount: Int, val favorite: Boolean)
 
@@ -69,6 +71,9 @@ class LibraryRepository @Inject constructor(private val db: SwanDatabase) {
     }
 
     suspend fun songByPath(path: String): Song? = dao.songByPath(path)?.let(::toSong)
+
+    suspend fun replayGain(songId: Long): ReplayGainInfo? =
+        dao.songEntity(songId)?.let { ReplayGainInfo(it.trackGain, it.trackPeak, it.albumGain, it.albumPeak, it.albumId) }
 
     fun albums(sort: AlbumSort = AlbumSort()): Flow<List<Album>> = dao.observeAlbums().map { rows ->
         val sorted = when (sort.field) {

@@ -82,6 +82,7 @@ private object Routes {
     const val STATS = "stats"
     const val SETTINGS = "settings"
     const val LYRICS_SETTINGS = "settings/lyrics"
+    const val AUDIO_SETTINGS = "settings/audio"
     const val COLLECTION = "collection/{kind}?id={id}&key={key}&title={title}"
     const val PLAYLIST = "playlist/{id}"
 
@@ -201,7 +202,11 @@ private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayer
                     SettingsScreen(
                         hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, versionName = versionName(),
                         onOpenLyrics = { nav.navigate(Routes.LYRICS_SETTINGS) },
+                        onOpenAudio = { nav.navigate(Routes.AUDIO_SETTINGS) },
                     )
+                }
+                composable(Routes.AUDIO_SETTINGS) {
+                    com.luchangcs.swan.feature.settings.AudioEffectsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
                 }
                 composable(Routes.LYRICS_SETTINGS) {
                     com.luchangcs.swan.feature.lyrics.LyricsSettingsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
@@ -244,6 +249,7 @@ private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayer
                     onCollapse = { playerOpen = false },
                     onOpenAlbum = { id -> playerOpen = false; libraryNav.openAlbum(id) },
                     onOpenArtist = { name -> playerOpen = false; openArtistByName(name) },
+                    onOpenAudioEffects = { playerOpen = false; nav.navigate(Routes.AUDIO_SETTINGS) },
                 )
             }
         }

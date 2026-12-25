@@ -27,6 +27,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
@@ -47,6 +48,10 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var shared: SharedPlaybackState
     @Inject lateinit var spectrum: com.luchangcs.swan.core.playback.audio.SpectrumAnalyzer
     @Inject lateinit var plugins: Set<@JvmSuppressWildcards PlaybackPlugin>
+    @Inject lateinit var effects: com.luchangcs.swan.core.playback.audio.AudioEffects
+    @Inject lateinit var outputs: AudioOutputTracker
+    @Inject lateinit var settings: com.luchangcs.swan.core.data.settings.SettingsRepository
+    @Inject lateinit var longPositions: LongAudioPositions
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var player: ExoPlayer
@@ -55,6 +60,9 @@ class PlaybackService : MediaLibraryService() {
     private var restored = false
     private var sleepJob: Job? = null
     private var pauseAtTransition = false
+    private var audioSettings = com.luchangcs.swan.core.data.settings.AudioSettings()
+    private val replayGainSource = kotlinx.coroutines.flow.MutableStateFlow<Pair<com.luchangcs.swan.core.data.repository.ReplayGainInfo?, Boolean>>(null to false)
+    private var fadeJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -65,7 +73,7 @@ class PlaybackService : MediaLibraryService() {
                 enableAudioTrackPlaybackParams: Boolean,
             ): androidx.media3.exoplayer.audio.AudioSink =
                 androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
-                    .setAudioProcessors(arrayOf(spectrum.processor))
+                    .setAudioProcessors(arrayOf(effects.processor, spectrum.processor))
                     .setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .build()
@@ -78,6 +86,14 @@ class PlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+        shared.audioSessionId = player.audioSessionId
+        // Lets system and third-party equalizers attach to Swan's session.
+        sendBroadcast(
+            Intent(android.media.audiofx.AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
+                .putExtra(android.media.audiofx.AudioEffect.EXTRA_AUDIO_SESSION, player.audioSessionId)
+                .putExtra(android.media.audiofx.AudioEffect.EXTRA_PACKAGE_NAME, packageName)
+                .putExtra(android.media.audiofx.AudioEffect.EXTRA_CONTENT_TYPE, android.media.audiofx.AudioEffect.CONTENT_TYPE_MUSIC),
+        )
         statsTracker = PlayStatsTracker(player, scope, library, stats)
         player.addListener(statsTracker)
         player.addListener(persistListener)
@@ -86,7 +102,7 @@ class PlaybackService : MediaLibraryService() {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(EXTRA_OPEN_PLAYER, true)
         }
-        val builder = MediaLibrarySession.Builder(this, player, LibraryCallback())
+        val builder = MediaLibrarySession.Builder(this, FadingPlayer(player), LibraryCallback())
             .setBitmapLoader(ArtworkBitmapLoader(this))
         launch?.let {
             builder.setSessionActivity(PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
@@ -98,6 +114,9 @@ class PlaybackService : MediaLibraryService() {
         scope.launch { restoreQueue() }
         scope.launch { savePositionPeriodically() }
         scope.launch { shared.sleepTimer.collect { scheduleSleep(it) } }
+        scope.launch { applyAudioSettings() }
+        scope.launch { runAbRepeat() }
+        scope.launch { trackLongAudio() }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession = session
@@ -108,6 +127,12 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         runBlocking { saveQueue() }
+        saveLongAudioPosition()
+        sendBroadcast(
+            Intent(android.media.audiofx.AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
+                .putExtra(android.media.audiofx.AudioEffect.EXTRA_AUDIO_SESSION, player.audioSessionId)
+                .putExtra(android.media.audiofx.AudioEffect.EXTRA_PACKAGE_NAME, packageName),
+        )
         plugins.forEach { it.onServiceStopped() }
         statsTracker.release()
         session.release()
@@ -122,6 +147,18 @@ class PlaybackService : MediaLibraryService() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (pauseAtTransition && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) stopForSleep()
             updateButtons()
+            updateReplayGainSource()
+            val id = MediaItems.songId(mediaItem)
+            if (shared.abRepeat.value?.songId != id) shared.setAbRepeat(null)
+            onLongAudioTransition(id, mediaItem, reason)
+        }
+
+        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+            updateReplayGainSource()
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (!isPlaying) saveLongAudioPosition()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -178,6 +215,142 @@ class PlaybackService : MediaLibraryService() {
         shared.shuffled = saved.shuffled
         shared.originalOrder = saved.originalOrder
         restored = true
+    }
+
+    // ---------- audio effects ----------
+
+    private suspend fun applyAudioSettings() {
+        kotlinx.coroutines.flow.combine(settings.audio, outputs.output, replayGainSource) { a, out, rg -> Triple(a, out, rg) }
+            .collect { (a, out, rg) ->
+                audioSettings = a
+                val eq = a.profileFor(out.key)
+                effects.params = com.luchangcs.swan.core.playback.audio.EffectsParams(
+                    eqGainsDb = if (eq.enabled) eq.gainsDb.toFloatArray() else null,
+                    gainDb = (if (eq.enabled) eq.preampDb else 0f) + com.luchangcs.swan.core.playback.audio.ReplayGain.gainDb(a, rg.first, rg.second),
+                    balance = a.balance,
+                    mono = a.mono,
+                )
+                if (player.skipSilenceEnabled != a.skipSilence) player.skipSilenceEnabled = a.skipSilence
+            }
+    }
+
+    private var replayGainJob: Job? = null
+
+    private fun updateReplayGainSource() {
+        replayGainJob?.cancel()
+        val id = MediaItems.songId(player.currentMediaItem)
+        val neighbours = listOf(player.previousMediaItemIndex, player.nextMediaItemIndex)
+            .filter { it != C.INDEX_UNSET }
+            .mapNotNull { MediaItems.songId(player.getMediaItemAt(it)) }
+        replayGainJob = scope.launch {
+            val info = id?.let { library.replayGain(it) }
+            val album = info?.albumId
+            val sameAlbum = album != null && !shared.shuffled && neighbours.any { library.replayGain(it)?.albumId == album }
+            replayGainSource.value = info to sameAlbum
+        }
+    }
+
+    /** Pause / resume with a short volume ramp (Settings › Audio). */
+    private inner class FadingPlayer(private val exo: ExoPlayer) : androidx.media3.common.ForwardingPlayer(exo) {
+        private fun fadeMs(): Int = if (audioSettings.fadeOnPause) audioSettings.fadeMs else 0
+
+        override fun play() {
+            val ms = fadeMs()
+            val fadingOut = fadeJob?.isActive == true
+            fadeJob?.cancel()
+            if (ms <= 0) {
+                exo.volume = 1f
+                super.play()
+                return
+            }
+            val from = if (exo.isPlaying || fadingOut) exo.volume else 0f
+            exo.volume = from
+            super.play()
+            fadeJob = scope.launch { ramp(from, 1f, ms) }
+        }
+
+        override fun pause() {
+            val ms = fadeMs()
+            fadeJob?.cancel()
+            if (ms <= 0 || !exo.isPlaying) {
+                super.pause()
+                exo.volume = 1f
+                return
+            }
+            fadeJob = scope.launch {
+                ramp(exo.volume, 0f, ms)
+                exo.pause()
+                exo.volume = 1f
+            }
+        }
+
+        private suspend fun ramp(from: Float, to: Float, ms: Int) {
+            val steps = (ms / 15).coerceAtLeast(1)
+            for (i in 1..steps) {
+                exo.volume = from + (to - from) * i / steps
+                delay(ms.toLong() / steps)
+            }
+        }
+    }
+
+    // ---------- A-B repeat ----------
+
+    private suspend fun runAbRepeat() {
+        shared.abRepeat.collectLatest { ab ->
+            val end = ab?.endMs ?: return@collectLatest
+            while (true) {
+                if (MediaItems.songId(player.currentMediaItem) != ab.songId) break
+                if (player.currentPosition >= end) player.seekTo(ab.startMs)
+                delay(30)
+            }
+        }
+    }
+
+    // ---------- long audio memory ----------
+
+    private var longId: Long? = null
+    private var longPos = 0L
+    private var longDuration = 0L
+
+    private fun durationOf(item: MediaItem?): Long =
+        player.duration.takeIf { it > 0 && item == player.currentMediaItem } ?: item?.mediaMetadata?.durationMs ?: 0L
+
+    private fun isLong(durationMs: Long) = audioSettings.resumeLongAudio && durationMs >= audioSettings.longAudioMinutes * 60_000L
+
+    private suspend fun trackLongAudio() {
+        while (true) {
+            delay(1_000)
+            val item = player.currentMediaItem
+            val id = MediaItems.songId(item)
+            val duration = durationOf(item)
+            if (id != null && isLong(duration)) {
+                longId = id
+                longPos = player.currentPosition
+                longDuration = duration
+            }
+        }
+    }
+
+    private fun saveLongAudioPosition() {
+        val id = longId ?: return
+        val item = player.currentMediaItem
+        if (MediaItems.songId(item) == id) longPos = player.currentPosition
+        persistLong(id, longPos, longDuration)
+    }
+
+    private fun persistLong(id: Long, pos: Long, duration: Long) {
+        val keep = pos > 10_000 && pos < duration - 15_000
+        scope.launch { longPositions.set(id, if (keep) pos else null) }
+    }
+
+    private fun onLongAudioTransition(newId: Long?, item: MediaItem?, reason: Int) {
+        longId?.let { prev -> if (prev != newId) persistLong(prev, longPos, longDuration) }
+        longId = null
+        if (newId == null || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT || !isLong(durationOf(item))) return
+        scope.launch {
+            val saved = longPositions.get(newId) ?: return@launch
+            if (saved > 5_000 && MediaItems.songId(player.currentMediaItem) == newId && player.currentPosition < 5_000) player.seekTo(saved)
+        }
     }
 
     // ---------- notification buttons ----------

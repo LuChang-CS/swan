@@ -43,6 +43,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val lastScan = longPreferencesKey("last_scan_at")
         val onboarded = booleanPreferencesKey("onboarded")
         val lyricsDisplay = stringPreferencesKey("lyrics_display")
+        val audio = stringPreferencesKey("audio")
     }
 
     // Lists are stored as text with one entry per line (entries may contain any symbol but newlines).
@@ -119,6 +120,12 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     val lyricsDisplay: Flow<LyricsDisplaySettings> = store.data.map { p ->
         p[Keys.lyricsDisplay]?.let { decodeLyrics(it) } ?: LyricsDisplaySettings()
     }.distinctUntilChanged()
+
+    val audio: Flow<AudioSettings> = store.data.map { AudioSettings.decode(it[Keys.audio]) }.distinctUntilChanged()
+
+    suspend fun updateAudio(transform: (AudioSettings) -> AudioSettings) {
+        store.edit { p -> p[Keys.audio] = transform(AudioSettings.decode(p[Keys.audio])).encode() }
+    }
 
     suspend fun updateLyricsDisplay(transform: (LyricsDisplaySettings) -> LyricsDisplaySettings) {
         store.edit { p ->

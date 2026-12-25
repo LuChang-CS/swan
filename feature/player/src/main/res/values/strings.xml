@@ -54,4 +54,8 @@
         <item quantity="one">%1$d song · %2$s</item>
         <item quantity="other">%1$d songs · %2$s</item>
     </plurals>
+    <string name="player_audio_effects">Sound &amp; EQ</string>
+    <string name="player_ab_set_a">A-B repeat: set A</string>
+    <string name="player_ab_set_b">A-B repeat: set B</string>
+    <string name="player_ab_clear">Turn off A-B repeat</string>
 </resources>

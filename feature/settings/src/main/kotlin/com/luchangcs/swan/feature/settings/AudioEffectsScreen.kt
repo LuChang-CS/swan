@@ -1,0 +1,433 @@
+package com.luchangcs.swan.feature.settings
+
+import android.content.Intent
+import android.media.audiofx.AudioEffect
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.luchangcs.swan.core.data.settings.AudioSettings
+import com.luchangcs.swan.core.data.settings.EqPresets
+import com.luchangcs.swan.core.data.settings.EqProfile
+import com.luchangcs.swan.core.data.settings.ReplayGainMode
+import com.luchangcs.swan.core.data.settings.SettingsRepository
+import com.luchangcs.swan.core.playback.AudioOutput
+import com.luchangcs.swan.core.playback.AudioOutputTracker
+import com.luchangcs.swan.core.playback.OutputKind
+import com.luchangcs.swan.core.playback.PlayerController
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+@HiltViewModel
+class AudioEffectsViewModel @Inject constructor(
+    private val settings: SettingsRepository,
+    outputs: AudioOutputTracker,
+    private val player: PlayerController,
+) : ViewModel() {
+    val audio: StateFlow<AudioSettings> = settings.audio.stateIn(viewModelScope, SharingStarted.Eagerly, AudioSettings())
+    val output: StateFlow<AudioOutput> = outputs.output
+
+    /** Unsaved EQ edits for an output key; shown immediately while DataStore catches up. */
+    private val draft = MutableStateFlow<Pair<String, EqProfile>?>(null)
+
+    val profile: StateFlow<EqProfile> = combine(audio, output, draft) { a, o, d ->
+        d?.takeIf { it.first == o.key }?.second ?: a.profileFor(o.key)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, EqProfile())
+
+    val audioSessionId: Int get() = player.audioSessionId
+
+    init {
+        outputs.refresh()
+        viewModelScope.launch {
+            draft.filterNotNull().conflate().collect { (key, p) -> settings.updateAudio { it.withProfile(key, p) } }
+        }
+    }
+
+    fun updateProfile(transform: (EqProfile) -> EqProfile) {
+        draft.value = output.value.key to transform(profile.value)
+    }
+
+    fun update(transform: (AudioSettings) -> AudioSettings) = viewModelScope.launch { settings.updateAudio(transform) }
+}
+
+@Composable
+fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, contentPadding: PaddingValues) {
+    val audio by viewModel.audio.collectAsStateWithLifecycle()
+    val output by viewModel.output.collectAsStateWithLifecycle()
+    val eq by viewModel.profile.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val systemPanel = remember {
+        Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).takeIf { it.resolveActivity(context.packageManager) != null }
+    }
+
+    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back)) }
+                Text(stringResource(R.string.audio_title), style = MaterialTheme.typography.headlineSmall)
+            }
+        }
+        item { OutputCard(output, audio.perDevice) { v -> viewModel.update { it.copy(perDevice = v) } } }
+
+        // ---- equalizer
+        item {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.audio_eq), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Switch(checked = eq.enabled, onCheckedChange = { v -> viewModel.updateProfile { it.copy(enabled = v) } })
+            }
+        }
+        item {
+            Column(Modifier.alpha(if (eq.enabled) 1f else 0.45f)) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    EqPresets.ALL.forEach { (id, gains) ->
+                        FilterChip(
+                            selected = eq.preset == id,
+                            onClick = { viewModel.updateProfile { it.copy(enabled = true, preset = id, gainsDb = gains) } },
+                            label = { Text(presetLabel(id)) },
+                        )
+                    }
+                    if (eq.preset == EqPresets.CUSTOM) FilterChip(selected = true, onClick = {}, label = { Text(presetLabel(EqPresets.CUSTOM)) })
+                }
+                EqCurveEditor(
+                    gains = eq.gainsDb,
+                    enabled = eq.enabled,
+                    onChange = { band, db ->
+                        viewModel.updateProfile { p ->
+                            val g = p.gainsDb.toMutableList().also { it[band] = db }
+                            p.copy(enabled = true, gainsDb = g, preset = EqPresets.ALL.firstOrNull { it.second == g }?.first ?: EqPresets.CUSTOM)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(260.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+                LabeledSlider(
+                    stringResource(R.string.audio_preamp), eq.preampDb, -12f..6f, db(eq.preampDb),
+                    onChange = { v -> viewModel.updateProfile { it.copy(preampDb = (v * 2).roundToInt() / 2f) } },
+                )
+                Row(Modifier.padding(horizontal = 12.dp)) {
+                    TextButton(onClick = { viewModel.updateProfile { it.copy(preset = EqPresets.FLAT, gainsDb = List(EqPresets.BANDS) { 0f }, preampDb = 0f) } }) {
+                        Text(stringResource(R.string.audio_reset))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (systemPanel != null) {
+                        TextButton(onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(systemPanel)
+                                        .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, viewModel.audioSessionId)
+                                        .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
+                                        .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC),
+                                )
+                            }
+                        }) { Text(stringResource(R.string.audio_system_eq)) }
+                    }
+                }
+            }
+        }
+
+        // ---- ReplayGain
+        item { SectionHeader(stringResource(R.string.audio_replaygain)) }
+        item {
+            Text(stringResource(R.string.audio_replaygain_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp))
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                val modes = listOf(
+                    ReplayGainMode.OFF to R.string.audio_rg_off, ReplayGainMode.TRACK to R.string.audio_rg_track,
+                    ReplayGainMode.ALBUM to R.string.audio_rg_album, ReplayGainMode.SMART to R.string.audio_rg_smart,
+                )
+                modes.forEachIndexed { i, (m, label) ->
+                    SegmentedButton(selected = audio.replayGain == m, onClick = { viewModel.update { it.copy(replayGain = m) } }, shape = SegmentedButtonDefaults.itemShape(i, modes.size)) {
+                        Text(stringResource(label), maxLines = 1)
+                    }
+                }
+            }
+        }
+        if (audio.replayGain != ReplayGainMode.OFF) {
+            item {
+                LabeledSlider(stringResource(R.string.audio_rg_preamp), audio.rgPreampDb, -6f..6f, db(audio.rgPreampDb)) { v -> viewModel.update { it.copy(rgPreampDb = (v * 2).roundToInt() / 2f) } }
+                LabeledSlider(stringResource(R.string.audio_rg_untagged), audio.noRgPreampDb, -12f..0f, db(audio.noRgPreampDb)) { v -> viewModel.update { it.copy(noRgPreampDb = (v * 2).roundToInt() / 2f) } }
+                ToggleRow(stringResource(R.string.audio_rg_clipping), stringResource(R.string.audio_rg_clipping_desc), audio.preventClipping) { v -> viewModel.update { it.copy(preventClipping = v) } }
+            }
+        }
+
+        // ---- playback
+        item { SectionHeader(stringResource(R.string.audio_playback)) }
+        item { ToggleRow(stringResource(R.string.audio_fade), stringResource(R.string.audio_fade_desc), audio.fadeOnPause) { v -> viewModel.update { it.copy(fadeOnPause = v) } } }
+        if (audio.fadeOnPause) {
+            item { LabeledSlider(stringResource(R.string.audio_fade_length), audio.fadeMs.toFloat(), 100f..1_000f, "${audio.fadeMs} ms") { v -> viewModel.update { it.copy(fadeMs = (v / 50).roundToInt() * 50) } } }
+        }
+        item { ToggleRow(stringResource(R.string.audio_skip_silence), stringResource(R.string.audio_skip_silence_desc), audio.skipSilence) { v -> viewModel.update { it.copy(skipSilence = v) } } }
+        item { ToggleRow(stringResource(R.string.audio_mono), stringResource(R.string.audio_mono_desc), audio.mono) { v -> viewModel.update { it.copy(mono = v) } } }
+        item {
+            val label = when {
+                abs(audio.balance) < 0.02f -> stringResource(R.string.audio_balance_center)
+                audio.balance < 0 -> "L ${(-audio.balance * 100).roundToInt()}%"
+                else -> "R ${(audio.balance * 100).roundToInt()}%"
+            }
+            LabeledSlider(stringResource(R.string.audio_balance), audio.balance, -1f..1f, label) { v ->
+                viewModel.update { it.copy(balance = if (abs(v) < 0.04f) 0f else (v * 50).roundToInt() / 50f) }
+            }
+        }
+        item { ToggleRow(stringResource(R.string.audio_long_audio), stringResource(R.string.audio_long_audio_desc, audio.longAudioMinutes), audio.resumeLongAudio) { v -> viewModel.update { it.copy(resumeLongAudio = v) } } }
+        if (audio.resumeLongAudio) {
+            item {
+                Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(10, 20, 30, 60).forEach { m ->
+                        FilterChip(selected = audio.longAudioMinutes == m, onClick = { viewModel.update { it.copy(longAudioMinutes = m) } }, label = { Text(stringResource(R.string.audio_minutes, m)) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun db(v: Float): String = (if (v > 0) "+" else "") + (if (v == v.toInt().toFloat()) v.toInt().toString() else "%.1f".format(v)) + " dB"
+
+@Composable
+private fun OutputCard(output: AudioOutput, perDevice: Boolean, onPerDevice: (Boolean) -> Unit) {
+    val (icon, name) = when (output.kind) {
+        OutputKind.SPEAKER -> Icons.Rounded.PhoneAndroid to stringResource(R.string.audio_output_speaker)
+        OutputKind.WIRED -> Icons.Rounded.Headphones to stringResource(R.string.audio_output_wired)
+        OutputKind.BLUETOOTH -> Icons.Rounded.Bluetooth to (output.name ?: stringResource(R.string.audio_output_bluetooth))
+        OutputKind.USB -> Icons.Rounded.Usb to (output.name ?: stringResource(R.string.audio_output_usb))
+        OutputKind.OTHER -> Icons.Rounded.Speaker to (output.name ?: stringResource(R.string.audio_output_other))
+    }
+    Column(
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.tertiaryContainer)))
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimary)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.audio_output_now), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+        }
+        Row(Modifier.padding(top = 8.dp).clickable { onPerDevice(!perDevice) }, verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.audio_per_device), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.weight(1f))
+            Switch(checked = perDevice, onCheckedChange = onPerDevice)
+        }
+    }
+}
+
+/** Ten draggable band knobs joined by a smooth curve; ±12 dB, snapping to 0.5 dB. */
+@Composable
+private fun EqCurveEditor(gains: List<Float>, enabled: Boolean, onChange: (Int, Float) -> Unit, modifier: Modifier = Modifier) {
+    val primary = MaterialTheme.colorScheme.primary
+    val grid = MaterialTheme.colorScheme.outlineVariant
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val currentGains by rememberUpdatedState(gains)
+    val currentOnChange by rememberUpdatedState(onChange)
+    var active by remember { mutableIntStateOf(-1) }
+    val labels = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
+    val maxDb = 12f
+    Column(modifier) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Canvas(
+                Modifier.fillMaxSize()
+                    .pointerInput(Unit) {
+                        val pad = 20.dp.toPx()
+                        fun band(x: Float) = (((x - pad) / (size.width - 2 * pad)) * (currentGains.size - 1)).roundToInt().coerceIn(0, currentGains.size - 1)
+                        fun dbAt(y: Float): Float {
+                            val half = size.height / 2f - pad
+                            val raw = ((size.height / 2f - y) / half * maxDb).coerceIn(-maxDb, maxDb)
+                            return (raw * 2).roundToInt() / 2f
+                        }
+                        detectDragGestures(
+                            onDragStart = { o -> active = band(o.x); currentOnChange(active, dbAt(o.y)) },
+                            onDragEnd = { active = -1 },
+                            onDragCancel = { active = -1 },
+                        ) { change, _ ->
+                            if (active >= 0) currentOnChange(active, dbAt(change.position.y))
+                            change.consume()
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        val pad = 20.dp.toPx()
+                        detectTapGestures { o ->
+                            val b = (((o.x - pad) / (size.width - 2 * pad)) * (currentGains.size - 1)).roundToInt().coerceIn(0, currentGains.size - 1)
+                            val half = size.height / 2f - pad
+                            currentOnChange(b, (((size.height / 2f - o.y) / half * maxDb).coerceIn(-maxDb, maxDb) * 2).roundToInt() / 2f)
+                        }
+                    },
+            ) {
+                val pad = 20.dp.toPx()
+                val half = size.height / 2f - pad
+                fun x(i: Int) = pad + i * (size.width - 2 * pad) / (gains.size - 1)
+                fun y(db: Float) = size.height / 2f - db / maxDb * half
+                listOf(-12f, -6f, 0f, 6f, 12f).forEach { d ->
+                    drawLine(
+                        grid, Offset(0f, y(d)), Offset(size.width, y(d)), strokeWidth = if (d == 0f) 2f else 1f,
+                        pathEffect = if (d == 0f) null else PathEffect.dashPathEffect(floatArrayOf(8f, 8f)),
+                    )
+                }
+                val points = gains.mapIndexed { i, g -> Offset(x(i), y(g)) }
+                val curve = Path().apply {
+                    moveTo(points.first().x, points.first().y)
+                    for (i in 0 until points.size - 1) {
+                        val p0 = points.getOrElse(i - 1) { points[i] }
+                        val p1 = points[i]
+                        val p2 = points[i + 1]
+                        val p3 = points.getOrElse(i + 2) { p2 }
+                        cubicTo(
+                            p1.x + (p2.x - p0.x) / 6f, p1.y + (p2.y - p0.y) / 6f,
+                            p2.x - (p3.x - p1.x) / 6f, p2.y - (p3.y - p1.y) / 6f,
+                            p2.x, p2.y,
+                        )
+                    }
+                }
+                val fill = Path().apply {
+                    addPath(curve)
+                    lineTo(points.last().x, y(0f))
+                    lineTo(points.first().x, y(0f))
+                    close()
+                }
+                val color = if (enabled) primary else labelColor
+                drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.35f), color.copy(alpha = 0.05f), color.copy(alpha = 0.35f))))
+                drawPath(curve, color, style = Stroke(width = 3.dp.toPx()))
+                points.forEachIndexed { i, p ->
+                    val r = if (i == active) 11.dp.toPx() else 7.dp.toPx()
+                    drawCircle(Color.White, r + 2.dp.toPx(), p)
+                    drawCircle(color, r, p)
+                }
+            }
+            if (active >= 0) {
+                Text(
+                    db(gains[active]),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.align(Alignment.TopCenter).clip(RoundedCornerShape(50)).background(primary).padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            labels.forEach { l ->
+                Text(l, style = MaterialTheme.typography.labelSmall, color = labelColor, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LabeledSlider(title: String, value: Float, range: ClosedFloatingPointRange<Float>, valueLabel: String, onChange: (Float) -> Unit) {
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+        Row {
+            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(valueLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
+        Slider(value = value, onValueChange = onChange, valueRange = range)
+    }
+}
+
+@Composable
+private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = { Text(subtitle) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable { onChange(!checked) }.padding(horizontal = 4.dp),
+    )
+}
+
+@Composable
+private fun SectionHeader(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 4.dp))
+}
+
+@Composable
+private fun presetLabel(id: String) = stringResource(
+    when (id) {
+        "bass" -> R.string.eq_bass
+        "treble" -> R.string.eq_treble
+        "vocal" -> R.string.eq_vocal
+        "pop" -> R.string.eq_pop
+        "rock" -> R.string.eq_rock
+        "jazz" -> R.string.eq_jazz
+        "classical" -> R.string.eq_classical
+        "electronic" -> R.string.eq_electronic
+        "acoustic" -> R.string.eq_acoustic
+        "night" -> R.string.eq_night
+        EqPresets.CUSTOM -> R.string.eq_custom
+        else -> R.string.eq_flat
+    },
+)

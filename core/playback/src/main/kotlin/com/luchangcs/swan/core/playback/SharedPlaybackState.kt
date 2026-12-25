@@ -14,6 +14,7 @@ import javax.inject.Singleton
 class SharedPlaybackState @Inject constructor() {
     @Volatile var shuffled: Boolean = false
     @Volatile var originalOrder: List<Long> = emptyList()
+    @Volatile var audioSessionId: Int = 0
 
     private val _sleepTimer = MutableStateFlow<SleepTimer?>(null)
     val sleepTimer: StateFlow<SleepTimer?> = _sleepTimer.asStateFlow()
@@ -21,7 +22,17 @@ class SharedPlaybackState @Inject constructor() {
     fun setSleepTimer(timer: SleepTimer?) {
         _sleepTimer.value = timer
     }
+
+    private val _abRepeat = MutableStateFlow<AbRepeat?>(null)
+    val abRepeat: StateFlow<AbRepeat?> = _abRepeat.asStateFlow()
+
+    fun setAbRepeat(value: AbRepeat?) {
+        _abRepeat.value = value
+    }
 }
+
+/** Loop between [startMs] and [endMs] of one song; [endMs] is null while only A is set. */
+data class AbRepeat(val songId: Long, val startMs: Long, val endMs: Long?)
 
 /**
  * @param endsAt wall clock time (ms) when playback should stop.

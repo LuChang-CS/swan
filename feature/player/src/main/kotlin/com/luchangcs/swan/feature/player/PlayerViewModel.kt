@@ -105,6 +105,10 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch { library.setFavorite(id, !fav) }
     }
 
+    val abRepeat = controller.abRepeat
+    fun cycleAbRepeat() = controller.cycleAbRepeat()
+    fun clearAbRepeat() = controller.clearAbRepeat()
+
     val playlists: StateFlow<List<com.luchangcs.swan.core.model.Playlist>> = playlistRepository.playlists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
