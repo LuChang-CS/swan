@@ -1,0 +1,282 @@
+package com.luchangcs.swan.feature.widget
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.view.KeyEvent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
+import androidx.glance.action.Action
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.action.actionStartService
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
+import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import androidx.palette.graphics.Palette
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.toBitmap
+import com.luchangcs.swan.core.data.repository.LibraryRepository
+import com.luchangcs.swan.core.model.Song
+import com.luchangcs.swan.core.model.artwork
+import com.luchangcs.swan.core.playback.PlaybackService
+import com.luchangcs.swan.core.playback.PlayerController
+import com.luchangcs.swan.core.playback.QueueStore
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface WidgetEntryPoint {
+    fun controller(): PlayerController
+    fun library(): LibraryRepository
+    fun queueStore(): QueueStore
+}
+
+/** Snapshot rendered by the widget. */
+internal data class WidgetData(
+    val song: Song?,
+    val playing: Boolean,
+    val favorite: Boolean,
+    val cover: Bitmap?,
+    val background: Color,
+    val accent: Color,
+) {
+    companion object {
+        private val DEFAULT_BG = Color(0xFF2A2320)
+        private val DEFAULT_ACCENT = Color(0xFFFFC857)
+
+        suspend fun load(context: Context): WidgetData {
+            val ep = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
+            val state = ep.controller().state.value
+            var song = state.current?.takeIf { it.path.isNotEmpty() }
+            if (song == null) {
+                val saved = ep.queueStore().load()
+                song = saved.songIds.getOrNull(saved.index)?.let { ep.library().songsByIds(listOf(it)).firstOrNull() }
+            }
+            val favorite = song?.let { ep.library().isFavorite(it.id).first() } ?: false
+            val cover = song?.let { loadCover(context, it) }
+            val palette = cover?.let { Palette.from(it).maximumColorCount(16).generate() }
+            val bg = palette?.let { p -> (p.darkMutedSwatch ?: p.darkVibrantSwatch ?: p.mutedSwatch)?.rgb?.let { Color(it) } } ?: DEFAULT_BG
+            val accent = palette?.let { p -> (p.lightVibrantSwatch ?: p.vibrantSwatch ?: p.lightMutedSwatch)?.rgb?.let { Color(it) } } ?: DEFAULT_ACCENT
+            return WidgetData(song, state.isPlaying && state.current?.id == song?.id, favorite, cover, darken(bg), accent)
+        }
+
+        /** Re-renders while a Glance session is open; [NowPlayingWidget.refresh] starts a new session when needed. */
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+        fun updates(context: Context): kotlinx.coroutines.flow.Flow<WidgetData> {
+            val ep = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
+            return ep.controller().state
+                .map { it.current?.id to it.isPlaying }
+                .distinctUntilChanged()
+                .flatMapLatest { (id, playing) -> (id?.let { ep.library().isFavorite(it) } ?: flowOf(false)).map { Triple(id, playing, it) } }
+                .distinctUntilChanged()
+                .mapLatest { load(context) }
+        }
+
+        private suspend fun loadCover(context: Context, song: Song): Bitmap? = runCatching {
+            val request = ImageRequest.Builder(context).data(song.artwork).size(360).allowHardware(false).build()
+            SingletonImageLoader.get(context).execute(request).image?.toBitmap()
+        }.getOrNull()
+
+        /** Keeps white text readable on any cover color. */
+        private fun darken(c: Color): Color {
+            val l = 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
+            if (l < 0.35f) return c
+            val f = 0.35f / l
+            return Color(c.red * f, c.green * f, c.blue * f, 1f)
+        }
+    }
+}
+
+class NowPlayingWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Responsive(setOf(SMALL, MEDIUM, SQUARE, LARGE))
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val initial = WidgetData.load(context)
+        provideContent {
+            val data by remember { WidgetData.updates(context) }.collectAsState(initial)
+            WidgetContent(context, data)
+        }
+    }
+
+    companion object {
+        val SMALL = DpSize(110.dp, 48.dp)
+        val MEDIUM = DpSize(250.dp, 64.dp)
+        val SQUARE = DpSize(150.dp, 150.dp)
+        val LARGE = DpSize(250.dp, 140.dp)
+
+        suspend fun refresh(context: Context) = NowPlayingWidget().updateAll(context)
+    }
+}
+
+class NowPlayingWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = NowPlayingWidget()
+}
+
+class ToggleFavoriteAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val ep = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
+        val id = WidgetData.load(context).song?.id ?: return
+        ep.library().setFavorite(id, !ep.library().isFavorite(id).first())
+        NowPlayingWidget.refresh(context)
+    }
+}
+
+/** Media button intent handled by Media3's MediaSessionService; starting it from a widget tap is allowed in the background. */
+private fun mediaKey(context: Context, keyCode: Int): Action = actionStartService(
+    Intent(Intent.ACTION_MEDIA_BUTTON)
+        .setComponent(ComponentName(context, PlaybackService::class.java))
+        .setData(Uri.parse("swan-widget://key/$keyCode"))
+        .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, keyCode)),
+    isForegroundService = true,
+)
+
+private fun openPlayer(context: Context): Action {
+    val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+        .putExtra(PlaybackService.EXTRA_OPEN_PLAYER, true)
+        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    return actionStartActivity(intent)
+}
+
+@Composable
+private fun WidgetContent(context: Context, d: WidgetData) {
+    val size = LocalSize.current
+    val white = ColorProvider(Color.White)
+    val dim = ColorProvider(Color.White.copy(alpha = 0.72f))
+    val playAction = mediaKey(context, if (d.playing) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY)
+    val title = d.song?.title ?: context.getString(R.string.widget_nothing)
+    val artist = d.song?.artist.orEmpty()
+
+    @Composable
+    fun Cover(sizeDp: Int) {
+        if (d.cover != null) {
+            Image(
+                ImageProvider(d.cover), d.song?.album ?: title, contentScale = ContentScale.Crop,
+                modifier = GlanceModifier.size(sizeDp.dp).cornerRadius(14.dp).clickable(openPlayer(context)),
+            )
+        } else {
+            Box(GlanceModifier.size(sizeDp.dp).cornerRadius(14.dp).background(ColorProvider(d.accent)).clickable(openPlayer(context)), contentAlignment = Alignment.Center) {
+                Image(ImageProvider(R.drawable.ic_w_note), null, colorFilter = ColorFilter.tint(ColorProvider(d.background)), modifier = GlanceModifier.size((sizeDp / 2).dp))
+            }
+        }
+    }
+
+    @Composable
+    fun Button(icon: Int, label: Int, action: Action, big: Boolean = false, tint: ColorProvider = white) {
+        val box = if (big) 48 else 40
+        Box(
+            GlanceModifier.size(box.dp).cornerRadius((box / 2).dp)
+                .background(if (big) ColorProvider(d.accent) else ColorProvider(Color.Transparent))
+                .clickable(action),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                ImageProvider(icon), context.getString(label),
+                colorFilter = ColorFilter.tint(if (big) ColorProvider(d.background) else tint),
+                modifier = GlanceModifier.size(if (big) 28.dp else 24.dp),
+            )
+        }
+    }
+
+    @Composable
+    fun Controls(favorite: Boolean) {
+        if (favorite) {
+            Button(
+                if (d.favorite) R.drawable.ic_w_heart else R.drawable.ic_w_heart_border, R.string.widget_favorite,
+                actionRunCallback<ToggleFavoriteAction>(), tint = if (d.favorite) ColorProvider(d.accent) else white,
+            )
+            Spacer(GlanceModifier.width(4.dp))
+        }
+        Button(R.drawable.ic_w_prev, R.string.widget_previous, mediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS))
+        Spacer(GlanceModifier.width(4.dp))
+        Button(if (d.playing) R.drawable.ic_w_pause else R.drawable.ic_w_play, if (d.playing) R.string.widget_pause else R.string.widget_play, playAction, big = true)
+        Spacer(GlanceModifier.width(4.dp))
+        Button(R.drawable.ic_w_next, R.string.widget_next, mediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT))
+    }
+
+    val bg = GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ColorProvider(d.background))
+    when {
+        // Square: big cover with a control strip.
+        size.width < 220.dp && size.height >= 130.dp -> Column(bg.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(GlanceModifier.defaultWeight().fillMaxWidth(), contentAlignment = Alignment.Center) { Cover(((size.height.value - 70).toInt()).coerceAtMost(size.width.value.toInt() - 20)) }
+            Spacer(GlanceModifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) { Controls(favorite = false) }
+        }
+        // Small: cover + play.
+        size.width < 220.dp -> Row(bg.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Cover(((size.height.value - 12).toInt()).coerceIn(36, 64))
+            Spacer(GlanceModifier.defaultWeight())
+            Button(if (d.playing) R.drawable.ic_w_pause else R.drawable.ic_w_play, R.string.widget_play, playAction, big = true)
+        }
+        // Large: cover, text and all controls.
+        size.height >= 130.dp -> Row(bg.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Cover(((size.height.value - 28).toInt()).coerceAtMost(160))
+            Spacer(GlanceModifier.width(14.dp))
+            Column(GlanceModifier.defaultWeight().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, maxLines = 2, style = TextStyle(color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold))
+                if (artist.isNotEmpty()) Text(artist, maxLines = 1, style = TextStyle(color = dim, fontSize = 14.sp))
+                Spacer(GlanceModifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) { Controls(favorite = true) }
+            }
+        }
+        // Medium: one row.
+        else -> Row(bg.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Cover(((size.height.value - 12).toInt()).coerceIn(40, 72))
+            Spacer(GlanceModifier.width(10.dp))
+            Column(GlanceModifier.defaultWeight()) {
+                Text(title, maxLines = 1, style = TextStyle(color = white, fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                if (artist.isNotEmpty()) Text(artist, maxLines = 1, style = TextStyle(color = dim, fontSize = 13.sp))
+            }
+            Controls(favorite = false)
+        }
+    }
+}

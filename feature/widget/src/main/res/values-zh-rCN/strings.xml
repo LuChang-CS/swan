@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Swan · 正在播放</string>
+    <string name="widget_description">封面、歌曲和播放控制，可以从小到大自由调整尺寸。</string>
+    <string name="widget_preview_title">伴君常开花一朵</string>
+    <string name="widget_preview_artist">潘军</string>
+    <string name="widget_nothing">点一下开始听歌</string>
+    <string name="widget_play">播放</string>
+    <string name="widget_pause">暂停</string>
+    <string name="widget_next">下一首</string>
+    <string name="widget_previous">上一首</string>
+    <string name="widget_favorite">收藏</string>
+    <string name="tile_label">Swan</string>
+    <string name="tile_idle">播放音乐</string>
+</resources>
