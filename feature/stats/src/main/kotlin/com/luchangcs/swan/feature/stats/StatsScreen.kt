@@ -89,6 +89,9 @@ data class LibraryProfile(
 
 @HiltViewModel
 class StatsViewModel @Inject constructor(stats: StatsRepository, library: LibraryRepository) : ViewModel() {
+    val achievements: StateFlow<List<com.luchangcs.swan.core.data.repository.Achievement>> = stats.achievements()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val range = MutableStateFlow(StatsRange.MONTH)
     val summary: StateFlow<StatsSummary?> = range.flatMapLatest { stats.summary(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -112,7 +115,14 @@ class StatsViewModel @Inject constructor(stats: StatsRepository, library: Librar
 }
 
 @Composable
-fun StatsScreen(viewModel: StatsViewModel, contentPadding: PaddingValues, onOpenArtist: (String) -> Unit = {}) {
+fun StatsScreen(
+    viewModel: StatsViewModel,
+    contentPadding: PaddingValues,
+    onOpenArtist: (String) -> Unit = {},
+    onOpenWrapped: (com.luchangcs.swan.core.data.repository.WrappedPeriod) -> Unit = {},
+    onOpenAchievements: () -> Unit = {},
+) {
+    val achievements by viewModel.achievements.collectAsStateWithLifecycle()
     val range by viewModel.range.collectAsStateWithLifecycle()
     val summary by viewModel.summary.collectAsStateWithLifecycle()
     val songs by viewModel.songIndex.collectAsStateWithLifecycle()
@@ -149,6 +159,20 @@ fun StatsScreen(viewModel: StatsViewModel, contentPadding: PaddingValues, onOpen
                     MiniStat(Icons.Rounded.Person, "${s.distinctArtists}", stringResource(R.string.stats_artists), Color(0xFFE5487D), style, Modifier.weight(1f))
                 }
             }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    WrappedBanner(
+                        stringResource(R.string.stats_wrapped_year, java.time.Year.now().toString()), stringResource(R.string.stats_wrapped_sub),
+                        listOf(Color(0xFF6750F5), Color(0xFFE5487D)), onClick = { onOpenWrapped(com.luchangcs.swan.core.data.repository.WrappedPeriod.YEAR) }, modifier = Modifier.weight(1f),
+                    )
+                    WrappedBanner(
+                        stringResource(R.string.stats_wrapped_month), stringResource(R.string.stats_wrapped_sub),
+                        listOf(Color(0xFF0EA5E9), Color(0xFF10B981)), onClick = { onOpenWrapped(com.luchangcs.swan.core.data.repository.WrappedPeriod.MONTH) }, modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            if (achievements.isNotEmpty()) item { AchievementsPreview(achievements, style, onOpenAchievements) }
+            item { InsightsCard(s.insights, style) }
             item { Card(style, stringResource(R.string.stats_calendar), stringResource(R.string.stats_calendar_sub)) { Heatmap(s.daily) } }
             if (s.topArtists.isNotEmpty()) item {
                 Card(style, stringResource(R.string.stats_top_artists), null) {
@@ -245,7 +269,7 @@ private fun MiniStat(icon: ImageVector, value: String, label: String, accent: Co
 }
 
 @Composable
-private fun Card(style: SwanStyle, title: String, subtitle: String?, content: @Composable () -> Unit) {
+internal fun Card(style: SwanStyle, title: String, subtitle: String?, content: @Composable () -> Unit) {
     val metrics = LocalSwanMetrics.current
     val bg = when (style) {
         SwanStyle.EXPRESSIVE -> MaterialTheme.colorScheme.surfaceContainerLow

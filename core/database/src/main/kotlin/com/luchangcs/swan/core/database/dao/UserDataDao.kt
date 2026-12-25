@@ -34,6 +34,12 @@ interface UserDataDao {
     @Query("SELECT * FROM play_events WHERE startedAt >= :from AND startedAt < :to ORDER BY startedAt")
     fun observeEvents(from: Long, to: Long): Flow<List<PlayEventEntity>>
 
+    @Query("SELECT COUNT(*) FROM favorites")
+    fun observeFavoriteCount(): Flow<Int>
+
+    @Query("SELECT id FROM songs WHERE lossless = 1 AND (sampleRate > 48000 OR bitDepth > 16)")
+    fun observeHiResSongIds(): Flow<List<Long>>
+
     @Query("SELECT * FROM lyrics_settings WHERE songId = :songId")
     fun observeLyricsSettings(songId: Long): Flow<LyricsSettingsEntity?>
 

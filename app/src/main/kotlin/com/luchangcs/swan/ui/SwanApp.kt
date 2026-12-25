@@ -85,6 +85,8 @@ private object Routes {
     const val AUDIO_SETTINGS = "settings/audio"
     const val COLLECTION = "collection/{kind}?id={id}&key={key}&title={title}"
     const val PLAYLIST = "playlist/{id}"
+    const val WRAPPED = "stats/wrapped/{period}"
+    const val ACHIEVEMENTS = "stats/achievements"
 
     fun playlist(id: Long) = "playlist/$id"
 
@@ -167,6 +169,8 @@ private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayer
         Scaffold(
             containerColor = Color.Transparent,
             bottomBar = {
+                val route = nav.currentBackStackEntryAsState().value?.destination?.route
+                if (route == Routes.WRAPPED) return@Scaffold
                 Column(
                     Modifier.background(
                         when (style) {
@@ -197,7 +201,19 @@ private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayer
                 }
                 composable(Routes.LIBRARY) { LibraryScreen(libraryVm, libraryNav, padding) }
                 composable(Routes.SEARCH) { SearchScreen(libraryVm, libraryNav, padding) }
-                composable(Routes.STATS) { StatsScreen(hiltViewModel(), padding, onOpenArtist = openArtistByName) }
+                composable(Routes.STATS) {
+                    StatsScreen(
+                        hiltViewModel(), padding, onOpenArtist = openArtistByName,
+                        onOpenWrapped = { nav.navigate("stats/wrapped/${it.name}") },
+                        onOpenAchievements = { nav.navigate(Routes.ACHIEVEMENTS) },
+                    )
+                }
+                composable(Routes.WRAPPED, arguments = listOf(navArgument("period") { type = NavType.StringType })) {
+                    com.luchangcs.swan.feature.stats.WrappedScreen(hiltViewModel(), onClose = { nav.popBackStack() })
+                }
+                composable(Routes.ACHIEVEMENTS) {
+                    com.luchangcs.swan.feature.stats.AchievementsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
+                }
                 composable(Routes.SETTINGS) {
                     SettingsScreen(
                         hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, versionName = versionName(),

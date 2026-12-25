@@ -9,7 +9,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
-import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -59,11 +58,24 @@ class StatsRepository @Inject constructor(private val db: SwanDatabase) {
             dao.observeEvents(prevStart, start),
             dao.observeEvents(0, Long.MAX_VALUE),
         ) { events, previous, all ->
-            val zone = ZoneId.systemDefault()
-            val days = all.mapTo(HashSet()) { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() }
-            StatsCalculator.summarize(range, events, if (range == StatsRange.ALL) emptyList() else previous, days, now, zone)
+            StatsCalculator.summarize(range, events, if (range == StatsRange.ALL) emptyList() else previous, all, now, ZoneId.systemDefault())
         }.flowOn(Dispatchers.Default)
     }
+
+    /** Year or month in review; [offset] 0 is the current period, 1 the previous one… */
+    fun wrapped(period: WrappedPeriod, offset: Int = 0, now: Long = System.currentTimeMillis()): Flow<Wrapped> {
+        val zone = ZoneId.systemDefault()
+        val (from, to, label) = WrappedCalculator.bounds(period, offset, now, zone)
+        return combine(dao.observeEvents(from, to), dao.observeEvents(0, Long.MAX_VALUE)) { events, all ->
+            WrappedCalculator.build(period, label, events, all, zone)
+        }.flowOn(Dispatchers.Default)
+    }
+
+    fun achievements(): Flow<List<Achievement>> = combine(
+        dao.observeEvents(0, Long.MAX_VALUE), dao.observeFavoriteCount(), db.playlistDao().observePlaylists(), dao.observeHiResSongIds(),
+    ) { events, favorites, playlists, hiRes ->
+        AchievementCalculator.compute(events, favorites, playlists.count { it.smartRules == null }, hiRes.toHashSet(), ZoneId.systemDefault())
+    }.flowOn(Dispatchers.Default)
 
     companion object {
         const val MIN_RECORD_MS = 3_000L
