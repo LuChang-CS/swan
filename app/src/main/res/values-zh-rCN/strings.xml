@@ -4,6 +4,11 @@
     <string name="nav_library">曲库</string>
     <string name="nav_search">搜索</string>
     <string name="nav_stats">统计</string>
+    <string name="icon_default">天鹅紫</string>
+    <string name="icon_sunset">日落</string>
+    <string name="icon_forest">森林</string>
+    <string name="icon_night">夜空</string>
+    <string name="icon_sakura">樱花</string>
     <string name="playback_needs_pack">《%1$s》需要安装「Swan 解码扩展包」才能播放（设置 › 解码扩展包），已跳过</string>
     <string name="playback_failed">无法播放《%1$s》，已跳过</string>
     <plurals name="playback_needs_pack_many">

@@ -1,0 +1,45 @@
+package com.luchangcs.swan.core.data
+
+import com.google.common.truth.Truth.assertThat
+import com.luchangcs.swan.core.data.settings.CornerStyle
+import com.luchangcs.swan.core.data.settings.NowPlayingStyle
+import com.luchangcs.swan.core.data.settings.ThemeMode
+import com.luchangcs.swan.core.data.settings.UiSettings
+import com.luchangcs.swan.core.data.settings.UiStyle
+import com.luchangcs.swan.core.data.skin.Skin
+import org.junit.Test
+
+class SkinTest {
+    @Test
+    fun `a skin only changes what it mentions`() {
+        val ui = UiSettings(nowPlayingStyle = NowPlayingStyle.LYRICS, cornerStyle = CornerStyle.SMALL)
+        val out = Skin("x", "X", theme = "dark", accent = "#c8893a").applyTo(ui)
+        assertThat(out.themeMode).isEqualTo(ThemeMode.DARK)
+        assertThat(out.customAccent).isEqualTo(0xFFC8893AL)
+        assertThat(out.coverColors).isFalse()
+        assertThat(out.nowPlayingStyle).isEqualTo(NowPlayingStyle.LYRICS)
+        assertThat(out.cornerStyle).isEqualTo(CornerStyle.SMALL)
+    }
+
+    @Test
+    fun `exported skin round-trips and matches the look it came from`() {
+        val ui = Skin.BUILT_IN.first { it.id == "vinyl" }.applyTo(UiSettings())
+        val text = Skin.json.encodeToString(Skin.serializer(), Skin.from(ui, "mine", "Mine", "sunset"))
+        val back = Skin.json.decodeFromString(Skin.serializer(), text)
+        assertThat(back.matches(ui)).isTrue()
+        assertThat(back.icon).isEqualTo("sunset")
+        assertThat(Skin.BUILT_IN.first { it.id == "neon" }.matches(ui)).isFalse()
+    }
+
+    @Test
+    fun `unknown fields and values from newer versions are ignored`() {
+        val skin = Skin.json.decodeFromString(
+            Skin.serializer(),
+            """{"id":"n","name":"New","format":9,"style":"HOLOGRAPHIC","sparkles":true,"accent":"not-a-color","theme":"LIGHT"}""",
+        )
+        val out = skin.applyTo(UiSettings(style = UiStyle.MINIMAL))
+        assertThat(out.style).isEqualTo(UiStyle.MINIMAL)
+        assertThat(out.themeMode).isEqualTo(ThemeMode.LIGHT)
+        assertThat(out.customAccent).isNull()
+    }
+}

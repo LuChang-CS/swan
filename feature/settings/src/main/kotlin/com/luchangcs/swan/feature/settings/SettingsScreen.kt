@@ -67,7 +67,29 @@ class SettingsViewModel @Inject constructor(
     private val scanner: LibraryScanner,
     private val backup: com.luchangcs.swan.core.data.backup.BackupManager,
     private val decoderPack: com.luchangcs.swan.core.playback.pack.DecoderPack,
+    private val skinRepository: com.luchangcs.swan.core.data.skin.SkinRepository,
 ) : ViewModel() {
+    val builtInSkins = skinRepository.builtIn
+    val importedSkins: StateFlow<List<com.luchangcs.swan.core.data.skin.Skin>> =
+        skinRepository.imported.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun applySkin(skin: com.luchangcs.swan.core.data.skin.Skin) = updateUi { skin.applyTo(it) }
+
+    fun importSkin(context: android.content.Context, uri: android.net.Uri, onImported: (com.luchangcs.swan.core.data.skin.Skin) -> Unit) = viewModelScope.launch {
+        skinRepository.import(uri).fold(
+            onSuccess = onImported,
+            onFailure = { android.widget.Toast.makeText(context, R.string.skin_import_failed, android.widget.Toast.LENGTH_LONG).show() },
+        )
+    }
+
+    fun exportSkin(context: android.content.Context, uri: android.net.Uri, icon: String) = viewModelScope.launch {
+        val skin = com.luchangcs.swan.core.data.skin.Skin.from(ui.value, "my-skin", context.getString(R.string.skin_my_skin), icon)
+        val ok = runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { skinRepository.export(it, skin) } }.isSuccess
+        android.widget.Toast.makeText(context, if (ok) R.string.skin_exported else R.string.skin_export_failed, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    fun deleteSkin(id: String) = viewModelScope.launch { skinRepository.delete(id) }
+
     val packStatus = kotlinx.coroutines.flow.MutableStateFlow<com.luchangcs.swan.core.playback.pack.PackStatus?>(null)
 
     fun refreshPack() = viewModelScope.launch { packStatus.value = decoderPack.status() }

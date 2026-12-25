@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -91,10 +92,20 @@ private val Swatches = listOf(
     0xFFC6B43A, 0xFF5DAA4E, 0xFF2FA37E, 0xFF20A2A8, 0xFF2D8CDB, 0xFF3F68E0, 0xFF5A6377, 0xFF8D6E63,
 )
 
+/** A launcher icon variant; drawables come from the app module, which owns the manifest aliases. */
+data class AppIconOption(val id: String, val label: String, @androidx.annotation.DrawableRes val background: Int, @androidx.annotation.DrawableRes val foreground: Int)
+
 /** Everything about how Swan looks, applied live as the user taps. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AppearanceScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues) {
+fun AppearanceScreen(
+    viewModel: SettingsViewModel,
+    onBack: () -> Unit,
+    contentPadding: PaddingValues,
+    icons: List<AppIconOption> = emptyList(),
+    currentIcon: String = "default",
+    onIcon: (String) -> Unit = {},
+) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { viewModel.importFont(context, it) } }
@@ -107,6 +118,8 @@ fun AppearanceScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPa
                 Text(stringResource(R.string.appearance_title), style = MaterialTheme.typography.headlineSmall)
             }
         }
+        item { SkinsSection(viewModel, ui, currentIcon, onIcon) }
+        if (icons.isNotEmpty()) item { IconSection(icons, currentIcon, onIcon) }
         item {
             Section(stringResource(R.string.settings_style)) {
                 Chips(UiStyle.entries, ui.style, { styleLabel(it) }) { v -> update { it.copy(style = v) } }
@@ -328,5 +341,120 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 private fun <T> Chips(options: List<T>, selected: T, label: @Composable (T) -> String, onPick: (T) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { o -> FilterChip(selected = o == selected, onClick = { onPick(o) }, label = { Text(label(o)) }) }
+    }
+}
+
+@Composable
+private fun SkinsSection(viewModel: SettingsViewModel, ui: UiSettings, currentIcon: String, onIcon: (String) -> Unit) {
+    val context = LocalContext.current
+    val imported by viewModel.importedSkins.collectAsStateWithLifecycle()
+    val chinese = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "zh"
+    val apply: (com.luchangcs.swan.core.data.skin.Skin) -> Unit = { skin ->
+        viewModel.applySkin(skin)
+        skin.icon?.let { if (it != currentIcon) onIcon(it) }
+    }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { viewModel.importSkin(context, it, apply) }
+    }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        uri?.let { viewModel.exportSkin(context, it, currentIcon) }
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Text(
+            stringResource(R.string.skin_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 20.dp, bottom = 8.dp),
+        )
+        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(viewModel.builtInSkins.size) { i ->
+                val skin = viewModel.builtInSkins[i]
+                SkinCard(skin, skin.displayName(chinese), skin.matches(ui), onClick = { apply(skin) })
+            }
+            items(imported.size) { i ->
+                val skin = imported[i]
+                SkinCard(skin, skin.displayName(chinese), skin.matches(ui), onClick = { apply(skin) }, onDelete = { viewModel.deleteSkin(skin.id) })
+            }
+        }
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+            TextButton(onClick = { importer.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.skin_import)) }
+            TextButton(onClick = { exporter.launch("my-skin.${com.luchangcs.swan.core.data.skin.Skin.EXTENSION}") }) { Text(stringResource(R.string.skin_export)) }
+        }
+    }
+}
+
+/** A tiny mock of the Now Playing card in the skin's colors and corner style. */
+@Composable
+private fun SkinCard(skin: com.luchangcs.swan.core.data.skin.Skin, name: String, selected: Boolean, onClick: () -> Unit, onDelete: (() -> Unit)? = null) {
+    val accent = skin.accentArgb?.let { Color(it.toInt()) } ?: when (skin.accent?.lowercase()) {
+        "none" -> Color(0xFF5A5A66)
+        "wallpaper" -> MaterialTheme.colorScheme.primary
+        else -> Color(0xFF8E5CF7)
+    }
+    val dark = when (skin.theme?.uppercase()) {
+        "DARK", "BLACK" -> true
+        "LIGHT" -> false
+        else -> androidx.compose.foundation.isSystemInDarkTheme()
+    }
+    val surface = when (skin.theme?.uppercase()) {
+        "BLACK" -> Color.Black
+        else -> if (dark) Color(0xFF1C1B22) else Color(0xFFF7F4FB)
+    }
+    val radius = when (skin.corners?.uppercase()) { "SMALL" -> 6.dp; "LARGE" -> 18.dp; else -> 12.dp }
+    val shape = RoundedCornerShape(radius + 4.dp)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(104.dp)) {
+        Box(
+            Modifier.size(width = 104.dp, height = 132.dp).clip(shape).background(surface)
+                .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
+                .clickable(onClick = onClick),
+        ) {
+            Column(Modifier.fillMaxSize().padding(10.dp)) {
+                Box(
+                    Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(radius))
+                        .background(Brush.linearGradient(listOf(accent, androidx.compose.ui.graphics.lerp(accent, if (dark) Color.Black else Color.White, 0.45f)))),
+                )
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth(0.8f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (dark) Color.White.copy(alpha = 0.8f) else Color.Black.copy(alpha = 0.75f)))
+                Spacer(Modifier.height(5.dp))
+                Box(Modifier.fillMaxWidth(0.5f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(if (dark) Color.White.copy(alpha = 0.4f) else Color.Black.copy(alpha = 0.35f)))
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.align(Alignment.CenterHorizontally).size(22.dp).clip(RoundedCornerShape(radius.coerceAtMost(11.dp))).background(accent))
+            }
+            if (onDelete != null) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(4.dp).size(24.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)).clickable(onClick = onDelete),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.Close, stringResource(R.string.skin_delete), tint = Color.White, modifier = Modifier.size(14.dp)) }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun IconSection(icons: List<AppIconOption>, current: String, onIcon: (String) -> Unit) {
+    Section(stringResource(R.string.icon_title)) {
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            items(icons.size) { i ->
+                val icon = icons[i]
+                val selected = icon.id == current
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onIcon(icon.id) }) {
+                    // Adaptive icons show the middle 72/108 of their layers.
+                    Box(
+                        Modifier.size(56.dp).clip(CircleShape)
+                            .border(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(icon.background), null, Modifier.requiredSize(84.dp))
+                        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(icon.foreground), null, Modifier.requiredSize(84.dp))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(icon.label, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+        Text(
+            stringResource(R.string.icon_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+        )
     }
 }

@@ -288,7 +288,14 @@ private fun MainScaffold(
                         )
                     }
                     composable(Routes.APPEARANCE) {
-                        com.luchangcs.swan.feature.settings.AppearanceScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
+                        val context = LocalContext.current
+                        var icon by androidx.compose.runtime.remember { mutableStateOf(AppIcons.current(context)) }
+                        com.luchangcs.swan.feature.settings.AppearanceScreen(
+                            hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding,
+                            icons = androidx.compose.runtime.remember { AppIcons.options(context) },
+                            currentIcon = icon,
+                            onIcon = { AppIcons.set(context, it); icon = AppIcons.current(context) },
+                        )
                     }
                     composable(Routes.AUDIO_SETTINGS) {
                         com.luchangcs.swan.feature.settings.AudioEffectsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
