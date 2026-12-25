@@ -55,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -86,13 +87,15 @@ data class LibraryNav(
     val openFolder: (String) -> Unit,
     val openSearch: () -> Unit,
     val openSettings: () -> Unit,
+    val openPlaylist: (Long) -> Unit = {},
+    val openCollection: (String) -> Unit = {},
 )
 
 @Composable
 fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues, initialTab: Int? = null) {
     val tabs = listOf(
         R.string.library_tab_songs, R.string.library_tab_albums, R.string.library_tab_artists,
-        R.string.library_tab_genres, R.string.library_tab_folders,
+        R.string.library_tab_playlists, R.string.library_tab_genres, R.string.library_tab_folders,
     )
     val pager = rememberPagerState(initialPage = initialTab ?: viewModel.selectedTab) { tabs.size }
     val scope = rememberCoroutineScope()
@@ -106,8 +109,8 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
                 style = if (LocalSwanMetrics.current.style == SwanStyle.MINIMAL) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = nav.openSearch) { Icon(Icons.Rounded.Search, null) }
-            IconButton(onClick = nav.openSettings) { Icon(Icons.Rounded.Settings, null) }
+            IconButton(onClick = nav.openSearch) { Icon(Icons.Rounded.Search, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_search)) }
+            IconButton(onClick = nav.openSettings) { Icon(Icons.Rounded.Settings, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_settings)) }
         }
         TabsRow(tabs.map { stringResource(it) }, pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
         (scan as? ScanState.Running)?.let { s ->
@@ -121,7 +124,8 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
                 0 -> SongsPage(viewModel, nav, contentPadding)
                 1 -> AlbumsPage(viewModel, nav, contentPadding)
                 2 -> ArtistsPage(viewModel, nav, contentPadding)
-                3 -> GenresPage(viewModel, nav, contentPadding)
+                3 -> PlaylistsPage(viewModel, nav, contentPadding)
+                4 -> GenresPage(viewModel, nav, contentPadding)
                 else -> FoldersPage(viewModel, nav, contentPadding)
             }
         }
@@ -286,7 +290,7 @@ internal fun ListToolbar(count: Int, onShuffle: () -> Unit, sortLabel: String, m
         ) {
             Icon(Icons.Rounded.Shuffle, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.library_shuffle_count, count), style = MaterialTheme.typography.labelLarge)
+            Text(pluralStringResource(R.plurals.library_shuffle_count, count, count), style = MaterialTheme.typography.labelLarge)
         }
         Spacer(Modifier.weight(1f))
         Box {
@@ -437,7 +441,7 @@ private fun LazyListScope.artistItems(list: List<com.luchangcs.swan.core.model.A
         item(key = artist.id) {
             ArtistRow(
                 artist,
-                subtitle = stringResource(R.string.library_albums_songs, artist.albumCount, artist.songCount),
+                subtitle = "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_albums, artist.albumCount, artist.albumCount)} · ${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, artist.songCount, artist.songCount)}",
                 onClick = { nav.openArtist(artist.id) },
             )
         }
@@ -450,7 +454,7 @@ private fun GenresPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
         (genres ?: emptyList()).forEach { g ->
             item(key = g.id) {
-                SimpleRow(g.name, stringResource(R.string.library_songs_count, g.songCount), onClick = { nav.openGenre(g.id, g.name) }, cover = g.cover, icon = Icons.Rounded.Category)
+                SimpleRow(g.name, pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, g.songCount, g.songCount), onClick = { nav.openGenre(g.id, g.name) }, cover = g.cover, icon = Icons.Rounded.Category)
             }
         }
     }
@@ -462,7 +466,7 @@ private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
         (folders ?: emptyList()).forEach { f ->
             item(key = f.path) {
-                SimpleRow(f.name, "${stringResource(R.string.library_songs_count, f.songCount)} · ${f.path}", onClick = { nav.openFolder(f.path) }, icon = Icons.Rounded.Folder)
+                SimpleRow(f.name, "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, f.songCount, f.songCount)} · ${f.path}", onClick = { nav.openFolder(f.path) }, icon = Icons.Rounded.Folder)
             }
         }
     }

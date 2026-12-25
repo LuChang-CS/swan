@@ -83,6 +83,9 @@ private object Routes {
     const val SETTINGS = "settings"
     const val LYRICS_SETTINGS = "settings/lyrics"
     const val COLLECTION = "collection/{kind}?id={id}&key={key}&title={title}"
+    const val PLAYLIST = "playlist/{id}"
+
+    fun playlist(id: Long) = "playlist/$id"
 
     fun collection(kind: String, id: Long? = null, key: String = "", title: String = "") =
         "collection/$kind?id=${id ?: ""}&key=${Uri.encode(key)}&title=${Uri.encode(title)}"
@@ -148,6 +151,8 @@ private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayer
         openFolder = { path -> nav.navigate(Routes.collection("folder", key = path, title = path.substringAfterLast('/'))) },
         openSearch = { nav.navigateTab(Routes.SEARCH) },
         openSettings = { nav.navigate(Routes.SETTINGS) },
+        openPlaylist = { nav.navigate(Routes.playlist(it)) },
+        openCollection = { kind -> nav.navigate(Routes.collection(kind)) },
     )
     val openArtistByName: (String) -> Unit = { name -> scope.launch { libraryVm.artistIdByName(name)?.let(libraryNav.openArtist) } }
     val bg = MaterialTheme.colorScheme.surface
@@ -217,10 +222,14 @@ private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayer
                             "recent" -> stringResource(R.string.recently_played)
                             "added" -> stringResource(R.string.recently_added)
                             "most" -> stringResource(R.string.most_played)
+                            "never" -> stringResource(R.string.never_played)
                             else -> ""
                         }
                     }
                     CollectionScreen(hiltViewModel(), libraryNav, title, onBack = { nav.popBackStack() }, contentPadding = padding)
+                }
+                composable(Routes.PLAYLIST, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
+                    com.luchangcs.swan.feature.library.PlaylistScreen(hiltViewModel(), libraryNav, onBack = { nav.popBackStack() }, contentPadding = padding)
                 }
             }
         }

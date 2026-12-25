@@ -20,4 +20,5 @@
     <string name="recently_played">最近播放</string>
     <string name="recently_added">最近添加</string>
     <string name="most_played">最常播放</string>
+    <string name="never_played">从未播放</string>
 </resources>

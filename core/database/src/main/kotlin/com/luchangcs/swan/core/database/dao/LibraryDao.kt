@@ -14,17 +14,6 @@ import com.luchangcs.swan.core.database.entity.SongEntity
 import com.luchangcs.swan.core.database.entity.SongGenreEntity
 import kotlinx.coroutines.flow.Flow
 
-private const val SONG_ROW = """
-    SELECT s.id, s.path, s.mediaStoreId, s.folder, s.title, s.titleKey, s.titleBucket, s.artistText, s.artistKey,
-           s.albumArtistText, s.album, s.albumKey, s.albumId, s.genreText, s.year, s.trackNumber, s.discNumber,
-           s.durationMs, s.format, s.sampleRate, s.bitDepth, s.bitrate, s.lossless, s.hasArt, s.addedAt, s.searchText,
-           st.playCount AS playCount, st.lastPlayedAt AS lastPlayedAt,
-           (f.songId IS NOT NULL) AS favorite
-    FROM songs s
-    LEFT JOIN song_stats st ON st.songId = s.id
-    LEFT JOIN favorites f ON f.songId = s.id
-"""
-
 @Dao
 interface LibraryDao {
     // ---------- songs ----------

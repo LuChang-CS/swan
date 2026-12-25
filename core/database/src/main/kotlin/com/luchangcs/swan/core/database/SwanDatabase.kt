@@ -3,6 +3,7 @@ package com.luchangcs.swan.core.database
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import com.luchangcs.swan.core.database.dao.LibraryDao
+import com.luchangcs.swan.core.database.dao.PlaylistDao
 import com.luchangcs.swan.core.database.dao.UserDataDao
 import com.luchangcs.swan.core.database.entity.AlbumArtistEntity
 import com.luchangcs.swan.core.database.entity.AlbumEntity
@@ -30,6 +31,7 @@ import com.luchangcs.swan.core.database.entity.SongStatsEntity
 abstract class SwanDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
     abstract fun userDataDao(): UserDataDao
+    abstract fun playlistDao(): PlaylistDao
 
     companion object {
         const val NAME = "swan.db"

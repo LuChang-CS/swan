@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Favorite
@@ -53,7 +55,12 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import android.widget.Toast
+import com.luchangcs.swan.core.designsystem.R as DsR
+import com.luchangcs.swan.core.designsystem.component.AddToPlaylistSheet
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
@@ -87,7 +94,8 @@ class CollectionViewModel @Inject constructor(
     library: LibraryRepository,
     player: PlayerController,
     savedState: SavedStateHandle,
-) : SongActionsViewModel(library, player) {
+    playlistRepository: com.luchangcs.swan.core.data.playlist.PlaylistRepository,
+) : SongActionsViewModel(library, player, playlistRepository) {
     val kind: String = savedState["kind"] ?: "album"
     private val id: Long = savedState.get<String>("id")?.toLongOrNull() ?: -1
     val key: String = savedState["key"] ?: ""
@@ -101,6 +109,7 @@ class CollectionViewModel @Inject constructor(
         "recent" -> library.recentlyPlayed(200)
         "added" -> library.recentlyAdded(200)
         "most" -> library.mostPlayed(200)
+        "never" -> library.neverPlayed()
         else -> emptyFlow()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -123,15 +132,16 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
     val current by viewModel.currentSongId.collectAsStateWithLifecycle()
     val list = songs ?: emptyList()
     var actions by remember { mutableStateOf<Song?>(null) }
+    var addAll by remember { mutableStateOf(false) }
     val headerTitle = when (viewModel.kind) {
         "album" -> album?.title ?: title
         "artist" -> artistName ?: title
         else -> title
     }
     val subtitle = when (viewModel.kind) {
-        "album" -> listOfNotNull(album?.artist?.ifBlank { null }, album?.year?.toString(), stringResource(R.string.library_songs_count, list.size), formatDuration(list.sumOf { it.durationMs })).joinToString(" · ")
-        "artist" -> stringResource(R.string.library_albums_songs, albums.size, list.size)
-        else -> "${stringResource(R.string.library_songs_count, list.size)} · ${formatDuration(list.sumOf { it.durationMs })}"
+        "album" -> listOfNotNull(album?.artist?.ifBlank { null }, album?.year?.toString(), pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, list.size, list.size), formatDuration(list.sumOf { it.durationMs })).joinToString(" · ")
+        "artist" -> "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_albums, albums.size, albums.size)} · ${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, list.size, list.size)}"
+        else -> "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, list.size, list.size)} · ${formatDuration(list.sumOf { it.durationMs })}"
     }
     val cover: ArtworkRef? = album?.cover ?: list.firstOrNull { it.hasArt }?.artwork
     val multiDisc = viewModel.kind == "album" && list.mapNotNull { it.discNumber }.distinct().size > 1
@@ -146,6 +156,11 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
                 onBack = onBack,
                 onPlay = { viewModel.play(list, 0) },
                 onShuffle = { viewModel.shuffle(list) },
+                actions = {
+                    if (list.isNotEmpty()) {
+                        IconButton(onClick = { addAll = true }) { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.action_add_to_playlist)) }
+                    }
+                },
             )
         }
         if (viewModel.kind == "artist" && albums.isNotEmpty()) {
@@ -183,10 +198,11 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
         }
     }
     actions?.let { SongActionsSheet(it, viewModel, nav, onDismiss = { actions = null }) }
+    if (addAll) AddToPlaylistFlow(list, viewModel, onDismiss = { addAll = false })
 }
 
 @Composable
-private fun CollectionHeader(
+internal fun CollectionHeader(
     title: String,
     subtitle: String,
     cover: ArtworkRef?,
@@ -194,6 +210,7 @@ private fun CollectionHeader(
     onBack: () -> Unit,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
+    actions: @Composable () -> Unit = {},
 ) {
     Box(Modifier.fillMaxWidth()) {
         CoverImage(cover, title, RoundedCornerShape(0.dp), Modifier.matchParentSize().blur(60.dp), sizePx = 200)
@@ -203,8 +220,10 @@ private fun CollectionHeader(
             ),
         )
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().padding(4.dp)) {
+            Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
+                Spacer(Modifier.weight(1f))
+                actions()
             }
             val shape = if (circle) CircleShape else RoundedCornerShape(LocalSwanMetrics.current.cardRadius)
             CoverImage(cover, title, shape, Modifier.size(220.dp), sizePx = 720)
@@ -230,9 +249,14 @@ private fun CollectionHeader(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SongActionsSheet(song: Song, viewModel: SongActionsViewModel, nav: LibraryNav, onDismiss: () -> Unit) {
+fun SongActionsSheet(song: Song, viewModel: SongActionsViewModel, nav: LibraryNav, onDismiss: () -> Unit, onRemoveFromPlaylist: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val favorite by viewModel.isFavorite(song.id).collectAsState(initial = false)
+    var addTo by remember { mutableStateOf(false) }
+    if (addTo) {
+        AddToPlaylistFlow(listOf(song), viewModel, onDismiss)
+        return
+    }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(12.dp), Modifier.size(56.dp))
@@ -243,14 +267,16 @@ fun SongActionsSheet(song: Song, viewModel: SongActionsViewModel, nav: LibraryNa
             }
         }
         @Composable
-        fun action(icon: ImageVector, label: Int, onClick: () -> Unit) = ListItem(
+        fun action(icon: ImageVector, label: Int, dismiss: Boolean = true, onClick: () -> Unit) = ListItem(
             headlineContent = { Text(stringResource(label)) },
             leadingContent = { Icon(icon, null) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier.clickable { onClick(); onDismiss() },
+            modifier = Modifier.clickable { onClick(); if (dismiss) onDismiss() },
         )
-        action(Icons.AutoMirrored.Rounded.PlaylistAdd, R.string.action_play_next) { viewModel.playNext(song) }
+        action(Icons.AutoMirrored.Rounded.PlaylistPlay, R.string.action_play_next) { viewModel.playNext(song) }
         action(Icons.AutoMirrored.Rounded.QueueMusic, R.string.action_add_to_queue) { viewModel.addToQueue(song) }
+        action(Icons.AutoMirrored.Rounded.PlaylistAdd, R.string.action_add_to_playlist, dismiss = false) { addTo = true }
+        onRemoveFromPlaylist?.let { remove -> action(Icons.Rounded.PlaylistRemove, R.string.action_remove_from_playlist) { remove() } }
         action(if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (favorite) R.string.action_unfavorite else R.string.action_favorite) {
             viewModel.setFavorite(song, !favorite)
         }
@@ -262,4 +288,28 @@ fun SongActionsSheet(song: Song, viewModel: SongActionsViewModel, nav: LibraryNa
         }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+/** Playlist picker for one or more songs, with a toast reporting the outcome. */
+@Composable
+fun AddToPlaylistFlow(songs: List<Song>, viewModel: SongActionsViewModel, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val containing by remember(songs) {
+        songs.singleOrNull()?.let { viewModel.playlistsContaining(it.id) } ?: kotlinx.coroutines.flow.flowOf(emptySet())
+    }.collectAsState(initial = emptySet())
+    AddToPlaylistSheet(
+        playlists = playlists,
+        containing = containing,
+        onPick = { p ->
+            viewModel.addToPlaylist(p, songs) { added ->
+                val msg = if (added == 0) context.getString(DsR.string.ds_already_in, p.name) else context.getString(DsR.string.ds_added_to, added, p.name)
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            }
+        },
+        onCreate = { name ->
+            viewModel.createPlaylist(name, songs) { Toast.makeText(context, context.getString(DsR.string.ds_added_to, songs.size, name), Toast.LENGTH_SHORT).show() }
+        },
+        onDismiss = onDismiss,
+    )
 }

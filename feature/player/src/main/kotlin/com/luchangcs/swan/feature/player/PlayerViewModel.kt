@@ -39,6 +39,7 @@ class PlayerViewModel @Inject constructor(
     private val lyricsRepository: LyricsRepository,
     private val settings: SettingsRepository,
     private val spectrum: com.luchangcs.swan.core.playback.audio.SpectrumAnalyzer,
+    private val playlistRepository: com.luchangcs.swan.core.data.playlist.PlaylistRepository,
 ) : ViewModel() {
     init {
         controller.connect()
@@ -102,6 +103,21 @@ class PlayerViewModel @Inject constructor(
         val id = state.value.current?.id ?: return
         val fav = isFavorite.value
         viewModelScope.launch { library.setFavorite(id, !fav) }
+    }
+
+    val playlists: StateFlow<List<com.luchangcs.swan.core.model.Playlist>> = playlistRepository.playlists()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun playlistsContaining(songId: Long) = playlistRepository.playlistsContaining(songId)
+
+    fun addCurrentToPlaylist(playlistId: Long, onResult: (Int) -> Unit) {
+        val id = state.value.current?.id ?: return
+        viewModelScope.launch { onResult(playlistRepository.add(playlistId, listOf(id))) }
+    }
+
+    fun createPlaylistWithCurrent(name: String, onDone: () -> Unit) {
+        val id = state.value.current?.id ?: return
+        viewModelScope.launch { playlistRepository.create(name, listOf(id)); onDone() }
     }
 
     fun adjustLyricsOffset(deltaMs: Long?) {

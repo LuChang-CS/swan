@@ -3,6 +3,7 @@ package com.luchangcs.swan.feature.library
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.luchangcs.swan.core.data.playlist.PlaylistRepository
 import com.luchangcs.swan.core.data.repository.LibraryRepository
 import com.luchangcs.swan.core.data.repository.SearchResults
 import com.luchangcs.swan.core.data.repository.SongItem
@@ -16,6 +17,7 @@ import com.luchangcs.swan.core.model.ArtistRole
 import com.luchangcs.swan.core.model.ArtistSort
 import com.luchangcs.swan.core.model.Folder
 import com.luchangcs.swan.core.model.Genre
+import com.luchangcs.swan.core.model.Playlist
 import com.luchangcs.swan.core.model.ScanState
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.SongSort
@@ -39,6 +41,7 @@ import javax.inject.Inject
 abstract class SongActionsViewModel(
     protected val library: LibraryRepository,
     protected val player: PlayerController,
+    protected val playlistRepository: PlaylistRepository,
 ) : ViewModel() {
     val currentSongId: StateFlow<Long?> = player.state.map { it.current?.id }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -61,9 +64,23 @@ abstract class SongActionsViewModel(
     }
 
     suspend fun artistIdByName(name: String): Long? = library.artistIdByName(name)
+
+    val playlists: StateFlow<List<Playlist>> = playlistRepository.playlists()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun playlistsContaining(songId: Long): Flow<Set<Long>> = playlistRepository.playlistsContaining(songId)
+
+    /** Adds songs and reports how many were new through [onResult]. */
+    fun addToPlaylist(playlist: Playlist, songs: List<Song>, onResult: (Int) -> Unit = {}) {
+        viewModelScope.launch { onResult(playlistRepository.add(playlist.id, songs.map { it.id })) }
+    }
+
+    fun createPlaylist(name: String, songs: List<Song> = emptyList(), onCreated: (Long) -> Unit = {}) {
+        viewModelScope.launch { onCreated(playlistRepository.create(name, songs.map { it.id })) }
+    }
 }
 
-enum class LibraryTab { SONGS, ALBUMS, ARTISTS, GENRES, FOLDERS }
+enum class LibraryTab { SONGS, ALBUMS, ARTISTS, PLAYLISTS, GENRES, FOLDERS }
 enum class ArtistListMode { ARTISTS, ALBUM_ARTISTS, COMPOSERS }
 
 @OptIn(FlowPreview::class)
@@ -74,7 +91,8 @@ class LibraryViewModel @Inject constructor(
     private val scanner: LibraryScanner,
     settings: SettingsRepository,
     private val savedState: SavedStateHandle,
-) : SongActionsViewModel(library, player) {
+    playlistRepository: PlaylistRepository,
+) : SongActionsViewModel(library, player, playlistRepository) {
     val songSort = MutableStateFlow(SongSort())
     val albumSort = MutableStateFlow(AlbumSort())
     val artistSort = MutableStateFlow(ArtistSort())
@@ -104,6 +122,16 @@ class LibraryViewModel @Inject constructor(
     var selectedTab: Int
         get() = savedState["tab"] ?: 0
         set(value) { savedState["tab"] = value }
+
+    fun importM3u(name: String, bytes: ByteArray, baseDir: String?, onResult: (com.luchangcs.swan.core.data.playlist.M3uImportResult) -> Unit) {
+        viewModelScope.launch { onResult(playlistRepository.importM3u(name, bytes, baseDir)) }
+    }
+
+    fun createSmartPlaylist(name: String, rules: com.luchangcs.swan.core.data.playlist.SmartRules, onCreated: (Long) -> Unit) {
+        viewModelScope.launch { onCreated(playlistRepository.create(name, rules = rules)) }
+    }
+
+    suspend fun previewRules(rules: com.luchangcs.swan.core.data.playlist.SmartRules): Int = playlistRepository.preview(rules)
 
     fun scan(force: Boolean = false) {
         viewModelScope.launch { scanner.scan(force) }

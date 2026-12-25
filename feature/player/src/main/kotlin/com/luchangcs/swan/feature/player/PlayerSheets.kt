@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,7 +82,7 @@ fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.player_queue), style = MaterialTheme.typography.titleLarge)
                         Text(
-                            stringResource(R.string.player_queue_count, items.size, formatDuration(items.sumOf { it.song?.durationMs ?: 0 })),
+                            pluralStringResource(R.plurals.player_queue_count, items.size, items.size, formatDuration(items.sumOf { it.song?.durationMs ?: 0 })),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

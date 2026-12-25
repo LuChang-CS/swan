@@ -1,0 +1,363 @@
+package com.luchangcs.swan.feature.library
+
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FileOpen
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.LibraryAdd
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.luchangcs.swan.core.data.playlist.PlaylistDetails
+import com.luchangcs.swan.core.data.playlist.PlaylistRepository
+import com.luchangcs.swan.core.data.playlist.SmartRules
+import com.luchangcs.swan.core.data.repository.LibraryRepository
+import com.luchangcs.swan.core.designsystem.component.EmptyState
+import com.luchangcs.swan.core.designsystem.component.NameDialog
+import com.luchangcs.swan.core.designsystem.component.SimpleRow
+import com.luchangcs.swan.core.designsystem.component.SongRow
+import com.luchangcs.swan.core.designsystem.component.formatDuration
+import com.luchangcs.swan.core.model.PlaylistSong
+import com.luchangcs.swan.core.model.Song
+import com.luchangcs.swan.core.model.artwork
+import com.luchangcs.swan.core.playback.PlayerController
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
+import javax.inject.Inject
+import com.luchangcs.swan.core.designsystem.R as DsR
+
+// ---------------------------------------------------------------- list tab
+
+@Composable
+internal fun PlaylistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues) {
+    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var creating by remember { mutableStateOf(false) }
+    var creatingSmart by remember { mutableStateOf(false) }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() ?: return@rememberLauncherForActivityResult
+        val name = displayName(context, uri)?.substringBeforeLast('.') ?: "Playlist"
+        viewModel.importM3u(name, bytes, documentDirectory(uri)) { r ->
+            val msg = if (r.missing.isEmpty()) context.resources.getQuantityString(R.plurals.playlist_imported, r.matched, r.matched)
+            else context.getString(R.string.playlist_imported_missing, r.matched, r.missing.size)
+            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            nav.openPlaylist(r.playlistId)
+        }
+    }
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+        item(key = "actions") {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AssistChip(onClick = { creating = true }, label = { Text(stringResource(R.string.playlist_new)) }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(AssistChipDefaults.IconSize)) })
+                AssistChip(onClick = { creatingSmart = true }, label = { Text(stringResource(R.string.playlist_new_smart)) }, leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(AssistChipDefaults.IconSize)) })
+                AssistChip(
+                    onClick = { importLauncher.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/x-mpegurl", "application/vnd.apple.mpegurl", "application/octet-stream", "text/plain")) },
+                    label = { Text(stringResource(R.string.playlist_import)) },
+                    leadingIcon = { Icon(Icons.Rounded.FileOpen, null, Modifier.size(AssistChipDefaults.IconSize)) },
+                )
+            }
+        }
+        item(key = "auto_title") { SectionTitle(stringResource(R.string.playlists_auto)) }
+        val auto = listOf(
+            AutoList("favorites", R.string.auto_favorites, R.string.auto_favorites_desc, Icons.Rounded.Favorite, Color(0xFFE5487D)),
+            AutoList("added", R.string.auto_recently_added, R.string.auto_recently_added_desc, Icons.Rounded.LibraryAdd, Color(0xFF10B981)),
+            AutoList("most", R.string.auto_most_played, R.string.auto_most_played_desc, Icons.AutoMirrored.Rounded.TrendingUp, Color(0xFFF97316)),
+            AutoList("recent", R.string.auto_recently_played, R.string.auto_recently_played_desc, Icons.Rounded.History, Color(0xFF3B82F6)),
+            AutoList("never", R.string.auto_never_played, R.string.auto_never_played_desc, Icons.Rounded.VisibilityOff, Color(0xFF8B5CF6)),
+        )
+        items(auto, key = { "auto_${it.kind}" }) { a ->
+            SimpleRow(stringResource(a.title), stringResource(a.subtitle), onClick = { nav.openCollection(a.kind) }, icon = a.icon, accent = a.accent)
+        }
+        item(key = "mine_title") { SectionTitle(stringResource(R.string.playlists_mine) + if (playlists.isNotEmpty()) " · ${playlists.size}" else "") }
+        if (playlists.isEmpty()) {
+            item(key = "empty") {
+                Text(
+                    stringResource(R.string.playlists_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                )
+            }
+        }
+        items(playlists, key = { it.id }) { p ->
+            val subtitle = buildString {
+                if (p.smart) append(stringResource(R.string.playlist_smart_label)).append(" · ")
+                append(pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, p.songCount, p.songCount))
+                if (p.durationMs > 0) append(" · ").append(formatDuration(p.durationMs))
+            }
+            SimpleRow(
+                p.name, subtitle, onClick = { nav.openPlaylist(p.id) }, cover = p.cover,
+                icon = if (p.smart) Icons.Rounded.AutoAwesome else Icons.AutoMirrored.Rounded.QueueMusic,
+            )
+        }
+    }
+
+    if (creating) {
+        NameDialog(stringResource(R.string.playlist_new), "", stringResource(DsR.string.ds_create), onConfirm = { name ->
+            creating = false
+            viewModel.createPlaylist(name) { nav.openPlaylist(it) }
+        }, onDismiss = { creating = false })
+    }
+    if (creatingSmart) {
+        SmartPlaylistEditor(
+            initialName = "",
+            initial = null,
+            preview = viewModel::previewRules,
+            onSave = { name, rules ->
+                creatingSmart = false
+                viewModel.createSmartPlaylist(name, rules) { nav.openPlaylist(it) }
+            },
+            onDismiss = { creatingSmart = false },
+        )
+    }
+}
+
+private data class AutoList(val kind: String, val title: Int, val subtitle: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector, val accent: Color)
+
+@Composable
+internal fun SectionTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
+}
+
+// ---------------------------------------------------------------- detail
+
+@HiltViewModel
+class PlaylistViewModel @Inject constructor(
+    library: LibraryRepository,
+    player: PlayerController,
+    savedState: SavedStateHandle,
+    playlistRepository: PlaylistRepository,
+) : SongActionsViewModel(library, player, playlistRepository) {
+    val id: Long = savedState.get<String>("id")?.toLongOrNull() ?: -1
+
+    val details: StateFlow<PlaylistDetails?> = playlistRepository.details(id)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val songs: StateFlow<List<PlaylistSong>?> = playlistRepository.songs(id)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun rename(name: String) = viewModelScope.launch { playlistRepository.rename(id, name) }
+    fun updateRules(name: String, rules: SmartRules) = viewModelScope.launch {
+        playlistRepository.rename(id, name)
+        playlistRepository.updateRules(id, rules)
+    }
+    fun delete(onDone: () -> Unit) = viewModelScope.launch { playlistRepository.delete(id); onDone() }
+    fun remove(entryId: Long) = viewModelScope.launch { playlistRepository.remove(id, listOf(entryId)) }
+    fun move(from: Int, to: Int) = viewModelScope.launch { playlistRepository.move(id, from, to) }
+    suspend fun preview(rules: SmartRules): Int = playlistRepository.preview(rules)
+
+    fun export(context: Context, uri: Uri) = viewModelScope.launch {
+        val (_, text) = playlistRepository.exportM3u(id) ?: return@launch
+        val ok = withContext(Dispatchers.IO) {
+            runCatching { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } != null }.getOrDefault(false)
+        }
+        if (ok) Toast.makeText(context, context.getString(R.string.playlist_exported), Toast.LENGTH_SHORT).show()
+    }
+}
+
+@Composable
+fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> Unit, contentPadding: PaddingValues) {
+    val details by viewModel.details.collectAsStateWithLifecycle()
+    val songs by viewModel.songs.collectAsStateWithLifecycle()
+    val current by viewModel.currentSongId.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val d = details ?: return
+    val smart = d.rules != null
+    // Local copy so drags feel instant; the database is updated on drop.
+    var items by remember { mutableStateOf(songs ?: emptyList()) }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(songs) { if (!dragging) songs?.let { items = it } }
+    val plain: List<Song> = remember(items) { items.map { it.song } }
+    var actions by remember { mutableStateOf<PlaylistSong?>(null) }
+    var renaming by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
+        uri?.let { viewModel.export(context, it) }
+    }
+    val listState = rememberLazyListState()
+    var dragFrom by remember { mutableStateOf(-1) }
+    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+        val f = items.indexOfFirst { it.entryId == from.key }
+        val t = items.indexOfFirst { it.entryId == to.key }
+        if (f >= 0 && t >= 0) items = items.toMutableList().apply { add(t, removeAt(f)) }
+    }
+
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+        item(key = "header") {
+            val subtitle = listOfNotNull(
+                if (smart) stringResource(R.string.playlist_smart_label) else null,
+                pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, items.size, items.size),
+                formatDuration(items.sumOf { it.song.durationMs }),
+            ).joinToString(" · ")
+            CollectionHeader(
+                title = d.playlist.name,
+                subtitle = subtitle,
+                cover = plain.firstOrNull { it.hasArt }?.artwork,
+                circle = false,
+                onBack = onBack,
+                onPlay = { if (plain.isNotEmpty()) viewModel.play(plain, 0) },
+                onShuffle = { if (plain.isNotEmpty()) viewModel.shuffle(plain) },
+                actions = {
+                    if (smart) IconButton(onClick = { editing = true }) { Icon(Icons.Rounded.Tune, stringResource(R.string.playlist_edit_rules)) }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(DsR.string.ds_more)) }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.playlist_rename)) }, onClick = { menu = false; renaming = true })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.playlist_export)) }, onClick = { menu = false; exportLauncher.launch("${d.playlist.name}.m3u8") })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.playlist_delete)) }, onClick = { menu = false; deleting = true })
+                        }
+                    }
+                },
+            )
+        }
+        if (songs?.isEmpty() == true) {
+            item(key = "empty") {
+                EmptyState(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.playlist_empty_title), if (smart) "" else stringResource(R.string.playlist_empty_message))
+            }
+        }
+        items(items, key = { it.entryId }) { entry ->
+            val index = items.indexOf(entry)
+            ReorderableItem(reorderState, key = entry.entryId, enabled = !smart) { isDragging ->
+                SongRow(
+                    song = entry.song,
+                    playing = entry.song.id == current,
+                    onClick = { viewModel.play(plain, index) },
+                    onMore = { actions = entry },
+                    trailingEndPadding = false,
+                    modifier = if (isDragging) Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest) else Modifier,
+                    trailing = if (smart) null else {
+                        {
+                            Icon(
+                                Icons.Rounded.DragHandle, stringResource(R.string.playlist_drag),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.draggableHandle(
+                                    onDragStarted = { dragging = true; dragFrom = index },
+                                    onDragStopped = {
+                                        dragging = false
+                                        val to = items.indexOfFirst { it.entryId == entry.entryId }
+                                        if (dragFrom >= 0 && to >= 0 && dragFrom != to) viewModel.move(dragFrom, to)
+                                        dragFrom = -1
+                                    },
+                                ).padding(12.dp),
+                            )
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    actions?.let { entry ->
+        SongActionsSheet(
+            entry.song, viewModel, nav, onDismiss = { actions = null },
+            onRemoveFromPlaylist = if (smart) null else ({ viewModel.remove(entry.entryId) }),
+        )
+    }
+    if (renaming) {
+        NameDialog(stringResource(R.string.playlist_rename), d.playlist.name, stringResource(DsR.string.ds_save), onConfirm = { renaming = false; viewModel.rename(it) }, onDismiss = { renaming = false })
+    }
+    if (editing && d.rules != null) {
+        SmartPlaylistEditor(
+            initialName = d.playlist.name, initial = d.rules, preview = viewModel::preview,
+            onSave = { name, rules -> editing = false; viewModel.updateRules(name, rules) },
+            onDismiss = { editing = false },
+        )
+    }
+    if (deleting) {
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text(stringResource(R.string.playlist_delete)) },
+            text = { Text(stringResource(R.string.playlist_delete_confirm, d.playlist.name)) },
+            confirmButton = { TextButton(onClick = { deleting = false; viewModel.delete(onBack) }) { Text(stringResource(R.string.playlist_delete)) } },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(DsR.string.ds_cancel)) } },
+        )
+    }
+}
+
+// ---------------------------------------------------------------- SAF helpers
+
+private fun displayName(context: Context, uri: Uri): String? = runCatching {
+    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+        if (c.moveToFirst()) c.getString(0) else null
+    }
+}.getOrNull()
+
+/** Best-effort file system folder of a picked document, used to resolve relative paths inside an M3U. */
+internal fun documentDirectory(uri: Uri): String? {
+    val id = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull() ?: return null
+    return when {
+        id.startsWith("raw:") -> id.removePrefix("raw:").substringBeforeLast('/')
+        uri.authority == "com.android.externalstorage.documents" && ':' in id -> {
+            val volume = id.substringBefore(':')
+            val relative = id.substringAfter(':')
+            val root = if (volume.equals("primary", ignoreCase = true)) "/storage/emulated/0" else "/storage/$volume"
+            "$root/$relative".substringBeforeLast('/')
+        }
+        else -> null
+    }
+}

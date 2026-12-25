@@ -23,7 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -150,7 +151,7 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
                         style = MaterialTheme.typography.displaySmall,
                     )
                     Text(
-                        if (today > 60_000) stringResource(R.string.home_today, durationText(today)) else stringResource(R.string.home_summary, count),
+                        if (today > 60_000) stringResource(R.string.home_today, durationText(today)) else pluralStringResource(R.plurals.home_summary, count, count),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -162,9 +163,9 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
         item {
             QuickTiles(
                 listOf(
-                    Tile(Icons.Rounded.Favorite, stringResource(R.string.home_favorites), stringResource(R.string.home_songs, favorites), Color(0xFFE5487D)) { nav.openCollection("favorites") },
+                    Tile(Icons.Rounded.Favorite, stringResource(R.string.home_favorites), pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, favorites, favorites), Color(0xFFE5487D)) { nav.openCollection("favorites") },
                     Tile(Icons.Rounded.History, stringResource(R.string.home_recent), "", Color(0xFF3B82F6)) { nav.openCollection("recent") },
-                    Tile(Icons.Rounded.NewReleases, stringResource(R.string.home_added), "", Color(0xFF10B981)) { nav.openCollection("added") },
+                    Tile(Icons.Rounded.LibraryAdd, stringResource(R.string.home_added), "", Color(0xFF10B981)) { nav.openCollection("added") },
                     Tile(Icons.Rounded.Shuffle, stringResource(R.string.home_shuffle), stringResource(R.string.home_all_songs), Color(0xFFF59E0B)) { viewModel.shuffleAll() },
                 ),
             )

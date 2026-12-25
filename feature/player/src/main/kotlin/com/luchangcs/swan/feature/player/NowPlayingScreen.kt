@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -89,7 +90,7 @@ import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
 import com.luchangcs.swan.core.playback.RepeatMode
 
-private enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET }
+private enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_TO_PLAYLIST }
 
 /** Full-screen immersive player with five layouts. */
 @Composable
@@ -129,6 +130,7 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
                 onInfo = { sheet = Sheet.INFO },
                 onSpeed = { sheet = Sheet.SPEED },
                 onLyricsOffset = { sheet = Sheet.LYRICS_OFFSET },
+                onAddToPlaylist = { sheet = Sheet.ADD_TO_PLAYLIST },
                 onAlbum = song.albumId?.let { id -> { onOpenAlbum(id) } },
                 onArtist = song.artist.takeIf { it.isNotBlank() }?.let { a -> { onOpenArtist(a.substringBefore(" / ")) } },
             )
@@ -156,6 +158,28 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
         Sheet.SPEED -> SpeedSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.INFO -> AudioInfoSheet(song, onDismiss = { sheet = Sheet.NONE })
         Sheet.LYRICS_OFFSET -> LyricsOffsetSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
+        Sheet.ADD_TO_PLAYLIST -> {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+            val containing by remember(song.id) { viewModel.playlistsContaining(song.id) }.collectAsStateWithLifecycle(emptySet())
+            com.luchangcs.swan.core.designsystem.component.AddToPlaylistSheet(
+                playlists = playlists,
+                containing = containing,
+                onPick = { p ->
+                    viewModel.addCurrentToPlaylist(p.id) { added ->
+                        val res = com.luchangcs.swan.core.designsystem.R.string.ds_already_in
+                        val msg = if (added == 0) context.getString(res, p.name) else context.getString(com.luchangcs.swan.core.designsystem.R.string.ds_added_to, added, p.name)
+                        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onCreate = { name ->
+                    viewModel.createPlaylistWithCurrent(name) {
+                        android.widget.Toast.makeText(context, context.getString(com.luchangcs.swan.core.designsystem.R.string.ds_added_to, 1, name), android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onDismiss = { sheet = Sheet.NONE },
+            )
+        }
         Sheet.NONE -> Unit
     }
 }
@@ -176,6 +200,7 @@ private fun NpTopBar(
     onInfo: () -> Unit,
     onSpeed: () -> Unit,
     onLyricsOffset: () -> Unit,
+    onAddToPlaylist: () -> Unit,
     onAlbum: (() -> Unit)?,
     onArtist: (() -> Unit)?,
 ) {
@@ -204,6 +229,8 @@ private fun NpTopBar(
                         onClick = { menu = false; onStyle(s) },
                     )
                 }
+                HorizontalDivider()
+                DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist)) }, onClick = { menu = false; onAddToPlaylist() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_speed)) }, onClick = { menu = false; onSpeed() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_lyrics_offset_menu)) }, onClick = { menu = false; onLyricsOffset() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_audio_info)) }, onClick = { menu = false; onInfo() })

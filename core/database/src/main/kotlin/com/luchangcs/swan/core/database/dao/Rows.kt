@@ -1,5 +1,23 @@
 package com.luchangcs.swan.core.database.dao
 
+import androidx.room.Embedded
+
+internal const val SONG_COLUMNS = """
+    SELECT s.id, s.path, s.mediaStoreId, s.folder, s.title, s.titleKey, s.titleBucket, s.artistText, s.artistKey,
+           s.albumArtistText, s.album, s.albumKey, s.albumId, s.genreText, s.year, s.trackNumber, s.discNumber,
+           s.durationMs, s.format, s.sampleRate, s.bitDepth, s.bitrate, s.lossless, s.hasArt, s.addedAt, s.searchText,
+           st.playCount AS playCount, st.lastPlayedAt AS lastPlayedAt,
+           (f.songId IS NOT NULL) AS favorite
+"""
+
+internal const val SONG_FROM = """
+    FROM songs s
+    LEFT JOIN song_stats st ON st.songId = s.id
+    LEFT JOIN favorites f ON f.songId = s.id
+"""
+
+internal const val SONG_ROW = SONG_COLUMNS + SONG_FROM
+
 /** Lightweight projections used by lists. */
 data class SongRow(
     val id: Long,
@@ -70,3 +88,24 @@ data class GenreRow(val id: Long, val name: String, val bucket: String, val sort
 data class FolderRow(val folder: String, val songCount: Int, val coverSongId: Long?, val coverPath: String?, val coverMediaStoreId: Long?)
 
 data class ScanIndexRow(val id: Long, val path: String, val size: Long, val modifiedAt: Long)
+
+data class PlaylistRow(
+    val id: Long,
+    val name: String,
+    val sortKey: String,
+    val bucket: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val smartRules: String?,
+    val songCount: Int,
+    val durationMs: Long,
+    val coverSongId: Long?,
+    val coverPath: String?,
+    val coverMediaStoreId: Long?,
+)
+
+data class PlaylistSongRow(
+    val entryId: Long,
+    val position: Int,
+    @Embedded val song: SongRow,
+)

@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.swan.android.library)
     alias(libs.plugins.swan.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -17,5 +18,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.coil.core)
     implementation(libs.room.ktx)
+    implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.icu4j)
 }

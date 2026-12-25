@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -66,7 +67,7 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
                 if (results.artists.isNotEmpty()) {
                     item { SectionLabel(stringResource(R.string.search_artists)) }
                     items(results.artists.take(5), key = { "ar${it.id}" }) { a ->
-                        ArtistRow(a, stringResource(R.string.library_albums_songs, a.albumCount, a.songCount), onClick = { nav.openArtist(a.id) })
+                        ArtistRow(a, "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_albums, a.albumCount, a.albumCount)} · ${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, a.songCount, a.songCount)}", onClick = { nav.openArtist(a.id) })
                     }
                 }
                 if (results.albums.isNotEmpty()) {

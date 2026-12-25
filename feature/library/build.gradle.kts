@@ -11,4 +11,5 @@ dependencies {
     implementation(projects.core.playback)
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.reorderable)
 }

@@ -30,6 +30,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.luchangcs.swan.core.designsystem.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -61,6 +63,7 @@ fun SongRow(
     leading: (@Composable () -> Unit)? = null,
     trailingEndPadding: Boolean = true,
     subtitle: String = listOf(song.artist, song.album.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val metrics = LocalSwanMetrics.current
     val style = metrics.style
@@ -110,6 +113,7 @@ fun SongRow(
                 }
             }
             when {
+                trailing != null -> trailing()
                 playing -> Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp).size(22.dp))
                 style == SwanStyle.MINIMAL -> Text(
                     formatDuration(song.durationMs),
@@ -118,7 +122,7 @@ fun SongRow(
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
                 else -> IconButton(onClick = onMore) {
-                    Icon(Icons.Rounded.MoreVert, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.MoreVert, stringResource(R.string.ds_more), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -210,6 +214,7 @@ fun SimpleRow(
     modifier: Modifier = Modifier,
     cover: ArtworkRef? = null,
     icon: ImageVector = Icons.Rounded.Folder,
+    accent: Color? = null,
 ) {
     val metrics = LocalSwanMetrics.current
     Column(modifier) {
@@ -224,9 +229,10 @@ fun SimpleRow(
                 CoverImage(cover, title, RoundedCornerShape(metrics.listCoverRadius), Modifier.size(metrics.listCoverSize))
             } else {
                 Box(
-                    Modifier.size(metrics.listCoverSize).clip(RoundedCornerShape(metrics.listCoverRadius)).background(MaterialTheme.colorScheme.secondaryContainer),
+                    Modifier.size(metrics.listCoverSize).clip(RoundedCornerShape(metrics.listCoverRadius))
+                        .background(accent ?: MaterialTheme.colorScheme.secondaryContainer),
                     contentAlignment = Alignment.Center,
-                ) { Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+                ) { Icon(icon, null, tint = if (accent != null) Color.White else MaterialTheme.colorScheme.onSecondaryContainer) }
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {

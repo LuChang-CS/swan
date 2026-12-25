@@ -76,3 +76,16 @@ sealed interface ScanState {
 data class ArtworkRef(val songId: Long, val path: String, val uri: String)
 
 val Song.artwork: ArtworkRef get() = ArtworkRef(id, path, uri)
+
+data class Playlist(
+    val id: Long,
+    val name: String,
+    val songCount: Int,
+    val durationMs: Long,
+    val cover: ArtworkRef?,
+    val smart: Boolean,
+    val updatedAt: Long,
+)
+
+/** A song inside a playlist; [entryId] identifies duplicates and is negative for smart playlists. */
+data class PlaylistSong(val entryId: Long, val song: Song)

@@ -2,7 +2,6 @@
 <resources>
     <string name="player_now_playing">正在播放</string>
     <string name="player_queue">播放队列</string>
-    <string name="player_queue_count">%1$d 首 · %2$s</string>
     <string name="player_queue_clear">清空后续</string>
     <string name="player_lyrics">歌词</string>
     <string name="player_no_lyrics">暂无歌词</string>
@@ -51,4 +50,7 @@
     <string name="player_lyrics_offset_menu">歌词偏移</string>
     <string name="player_go_album">查看专辑</string>
     <string name="player_go_artist">查看歌手</string>
+    <plurals name="player_queue_count">
+        <item quantity="other">%1$d 首 · %2$s</item>
+    </plurals>
 </resources>
