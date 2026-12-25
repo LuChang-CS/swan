@@ -1,0 +1,248 @@
+package com.luchangcs.swan.feature.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.luchangcs.swan.core.designsystem.component.CoverImage
+import com.luchangcs.swan.core.designsystem.component.formatDuration
+import com.luchangcs.swan.core.model.Song
+import com.luchangcs.swan.core.model.artwork
+import kotlinx.coroutines.delay
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
+
+/** BlackPlayer-style editable queue: drag to reorder, tap to jump, ✕ to remove. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // Local copy so drags feel instant; the controller is updated when the item is dropped.
+    var items by remember { mutableStateOf(state.queue) }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(state.queue) { if (!dragging) items = state.queue }
+    val listState = rememberLazyListState()
+    var dragFrom by remember { mutableStateOf(-1) }
+    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+        items = items.toMutableList().apply { add(to.index - 1, removeAt(from.index - 1)) }
+    }
+    LaunchedEffect(Unit) { if (state.currentIndex > 1) listState.scrollToItem(state.currentIndex) }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+            item(key = "header") {
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.player_queue), style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            stringResource(R.string.player_queue_count, items.size, formatDuration(items.sumOf { it.song?.durationMs ?: 0 })),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(onClick = viewModel::clearUpcoming) { Text(stringResource(R.string.player_queue_clear)) }
+                }
+            }
+            items(items, key = { "${it.songId}-${it.index}" }) { entry ->
+                val index = items.indexOf(entry)
+                ReorderableItem(reorderState, key = "${entry.songId}-${entry.index}") { isDragging ->
+                    val current = entry.index == state.currentIndex
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(
+                                when {
+                                    isDragging -> MaterialTheme.colorScheme.surfaceContainerHighest
+                                    current -> MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                                    else -> MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                            )
+                            .clickable { viewModel.skipTo(entry.index) }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Rounded.DragHandle, null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.draggableHandle(
+                                onDragStarted = { dragging = true; dragFrom = index },
+                                onDragStopped = {
+                                    dragging = false
+                                    val to = items.indexOfFirst { it == entry }
+                                    if (dragFrom >= 0 && to >= 0 && dragFrom != to) viewModel.moveQueueItem(dragFrom, to)
+                                    dragFrom = -1
+                                },
+                            ).padding(8.dp),
+                        )
+                        val song = entry.song
+                        CoverImage(song?.artwork, song?.album ?: song?.title.orEmpty(), RoundedCornerShape(10.dp), Modifier.size(44.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                song?.title.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(song?.artist.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                        if (current) {
+                            Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp))
+                        } else {
+                            IconButton(onClick = { viewModel.removeQueueItem(entry.index) }) { Icon(Icons.Rounded.Close, null) }
+                        }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun SleepTimerSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
+    val timer by viewModel.sleepTimer.collectAsStateWithLifecycle()
+    var finishSong by remember { mutableStateOf(timer?.finishCurrentSong ?: false) }
+    val remaining by produceState(0L, timer) {
+        while (true) {
+            value = ((timer?.endsAt ?: 0L) - System.currentTimeMillis()).coerceAtLeast(0)
+            delay(1000)
+        }
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
+            Text(stringResource(R.string.player_sleep_timer), style = MaterialTheme.typography.titleLarge)
+            if (timer != null) {
+                Text(stringResource(R.string.player_sleep_remaining, formatDuration(remaining)), color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
+            }
+            Spacer(Modifier.height(16.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(10, 15, 20, 30, 45, 60, 90, 120).forEach { m ->
+                    FilterChip(selected = false, onClick = { viewModel.setSleepTimer(m, finishSong); onDismiss() }, label = { Text(stringResource(R.string.player_sleep_minutes, m)) })
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.player_sleep_finish_song), modifier = Modifier.weight(1f))
+                Switch(checked = finishSong, onCheckedChange = { finishSong = it })
+            }
+            if (timer != null) {
+                OutlinedButton(onClick = { viewModel.setSleepTimer(null, false); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.player_sleep_off))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SpeedSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var speed by remember { mutableFloatStateOf(state.speed) }
+    var pitch by remember { mutableFloatStateOf(state.pitch) }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
+            Text(stringResource(R.string.player_speed), style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.player_speed_value, speed))
+            Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.5f..2f, steps = 29, onValueChangeFinished = { viewModel.setPlaybackParameters(speed, pitch) })
+            Text(stringResource(R.string.player_pitch_value, pitch))
+            Slider(value = pitch, onValueChange = { pitch = it }, valueRange = 0.5f..2f, steps = 29, onValueChangeFinished = { viewModel.setPlaybackParameters(speed, pitch) })
+            OutlinedButton(onClick = { speed = 1f; pitch = 1f; viewModel.setPlaybackParameters(1f, 1f) }) { Text(stringResource(R.string.player_reset)) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LyricsOffsetSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
+    val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
+    val offset = (lyrics as? LyricsState.Ready)?.offsetMs ?: 0L
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.player_lyrics_offset, "%+.1f".format(offset / 1000f)), style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = { viewModel.adjustLyricsOffset(500) }) { Text(stringResource(R.string.player_lyrics_earlier) + " 0.5s") }
+                OutlinedButton(onClick = { viewModel.adjustLyricsOffset(null) }) { Text(stringResource(R.string.player_lyrics_reset)) }
+                OutlinedButton(onClick = { viewModel.adjustLyricsOffset(-500) }) { Text(stringResource(R.string.player_lyrics_later) + " 0.5s") }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AudioInfoSheet(song: Song, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CoverImage(song.artwork, song.title, RoundedCornerShape(12.dp), Modifier.size(56.dp))
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(song.title, style = MaterialTheme.typography.titleMedium)
+                    Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            val rows = listOfNotNull(
+                R.string.player_info_format to song.format + if (song.lossless) " (lossless)" else "",
+                song.sampleRate?.let { R.string.player_info_sample_rate to "%,d Hz".format(it) },
+                song.bitDepth?.let { R.string.player_info_bit_depth to "$it bit" },
+                song.bitrate?.let { R.string.player_info_bitrate to "$it kbps" },
+                R.string.player_info_duration to formatDuration(song.durationMs),
+                R.string.player_info_path to song.path,
+            )
+            rows.forEach { (label, value) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                    Text(stringResource(label), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(96.dp))
+                    Text(value, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}

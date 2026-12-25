@@ -1,0 +1,111 @@
+package com.luchangcs.swan.feature.player
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.luchangcs.swan.core.metadata.lyrics.LyricsLine
+import kotlin.math.abs
+
+/** Apple Music style scrolling lyrics: the active line is large and bright, others dim and slightly blurred. */
+@Composable
+fun LyricsView(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
+    val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()
+    when (val l = lyricsState) {
+        LyricsState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
+        LyricsState.None -> Box(modifier.padding(24.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.player_no_lyrics), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.player_no_lyrics_hint), color = Color.White.copy(alpha = 0.6f), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+        is LyricsState.Ready -> SyncedLyrics(viewModel, l, modifier)
+    }
+}
+
+@Composable
+private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, modifier: Modifier) {
+    val position by viewModel.position.collectAsStateWithLifecycle()
+    val lyrics = state.lyrics
+    val current = if (lyrics.synced) lyrics.indexAt(position) else -1
+    val listState = rememberLazyListState()
+    LaunchedEffect(current, lyrics) {
+        if (current >= 0) listState.animateScrollToItem((current - 1).coerceAtLeast(0), scrollOffset = -80)
+    }
+    LazyColumn(
+        state = listState,
+        modifier = modifier,
+        contentPadding = PaddingValues(top = 24.dp, bottom = 240.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        itemsIndexed(lyrics.lines, key = { i, l -> "$i-${l.startMs}" }) { i, line ->
+            val active = i == current
+            val distance = if (current < 0) 0 else abs(i - current)
+            val scale by animateFloatAsState(if (active) 1f else 0.94f, tween(300), label = "lineScale")
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .scale(scale)
+                    .then(if (lyrics.synced && !active && distance > 0) Modifier.blur((distance.coerceAtMost(4) * 0.7f).dp) else Modifier)
+                    .clickable(enabled = lyrics.synced) { viewModel.seekTo(line.startMs) },
+            ) {
+                Text(
+                    text = if (active && line.words.isNotEmpty()) karaoke(line, position) else AnnotatedString(line.text),
+                    fontSize = 28.sp,
+                    lineHeight = 36.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (active || !lyrics.synced) Color.White else Color.White.copy(alpha = 0.35f),
+                )
+                line.translation?.let {
+                    Text(it, fontSize = 17.sp, lineHeight = 24.sp, color = Color.White.copy(alpha = if (active) 0.8f else 0.3f), modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+    }
+}
+
+/** Word-timed line: sung characters bright, upcoming characters dim, the current word fading in. */
+private fun karaoke(line: LyricsLine, position: Long): AnnotatedString = buildAnnotatedString {
+    val prefixLen = line.text.length - line.words.sumOf { it.text.length }
+    if (prefixLen > 0) withStyle(SpanStyle(color = Color.White)) { append(line.text.take(prefixLen)) }
+    line.words.forEach { w ->
+        val end = w.endMs ?: (w.startMs + 400)
+        val p = ((position - w.startMs).toFloat() / (end - w.startMs).coerceAtLeast(1)).coerceIn(0f, 1f)
+        if (p >= 1f || p <= 0f) {
+            withStyle(SpanStyle(color = Color.White.copy(alpha = if (p >= 1f) 1f else 0.4f))) { append(w.text) }
+        } else {
+            val cut = (w.text.length * p).toInt().coerceIn(0, w.text.length)
+            withStyle(SpanStyle(color = Color.White)) { append(w.text.take(cut)) }
+            withStyle(SpanStyle(color = Color.White.copy(alpha = 0.4f + 0.6f * p))) { append(w.text.drop(cut)) }
+        }
+    }
+}

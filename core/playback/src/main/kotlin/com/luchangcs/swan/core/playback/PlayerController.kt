@@ -160,6 +160,19 @@ class PlayerController @Inject constructor(
 
     fun shuffleAll(songs: List<Song>) = play(songs, startIndex = -1, shuffle = true)
 
+    /** Plays a file that is not in the library (e.g. opened from a file manager). */
+    fun playUri(uri: String, title: String) = command { c ->
+        shared.shuffled = false
+        val item = MediaItem.Builder()
+            .setMediaId("uri:$uri")
+            .setUri(uri)
+            .setMediaMetadata(androidx.media3.common.MediaMetadata.Builder().setTitle(title.substringAfterLast('/')).build())
+            .build()
+        c.setMediaItem(item)
+        c.prepare()
+        c.play()
+    }
+
     fun playNext(songs: List<Song>) = command { c ->
         if (songs.isEmpty()) return@command
         cache(songs)

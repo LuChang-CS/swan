@@ -1,0 +1,158 @@
+package com.luchangcs.swan.feature.player
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.luchangcs.swan.core.designsystem.component.CoverImage
+import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
+import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
+import com.luchangcs.swan.core.designsystem.theme.SwanStyle
+import com.luchangcs.swan.core.model.Song
+import com.luchangcs.swan.core.model.artwork
+import kotlin.math.abs
+
+/** Docked mini player: tap or swipe up to expand, swipe left / right to change songs. */
+@Composable
+fun MiniPlayer(viewModel: PlayerViewModel, onExpand: () -> Unit, modifier: Modifier = Modifier) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val position by viewModel.position.collectAsStateWithLifecycle()
+    val song = state.current ?: return
+    val progress = if (state.durationMs > 0) (position.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
+    val style = LocalSwanMetrics.current.style
+    val colors = LocalCoverColors.current
+    val gestures = Modifier.pointerInput(Unit) {
+        var dx = 0f
+        var dy = 0f
+        var fired = false
+        detectDragGestures(
+            onDragStart = { dx = 0f; dy = 0f; fired = false },
+            onDrag = { change, amount ->
+                change.consume()
+                dx += amount.x
+                dy += amount.y
+                if (!fired) {
+                    when {
+                        dy < -60 && abs(dy) > abs(dx) -> { fired = true; onExpand() }
+                        dx > 140 -> { fired = true; viewModel.previous() }
+                        dx < -140 -> { fired = true; viewModel.next() }
+                    }
+                }
+            },
+        )
+    }
+
+    val content: @Composable (Color, Shape) -> Unit = { fg, coverShape ->
+        MiniRow(song, state.isPlaying, fg, coverShape, viewModel::togglePlay, viewModel::next)
+    }
+
+    when (style) {
+        SwanStyle.MINIMAL -> Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.then(gestures).clickable(onClick = onExpand)) {
+            Column {
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(2.dp), drawStopIndicator = {}, gapSize = 0.dp)
+                Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) { content(MaterialTheme.colorScheme.onSurface, RoundedCornerShape(6.dp)) }
+            }
+        }
+        SwanStyle.EXPRESSIVE -> Surface(
+            color = MaterialTheme.colorScheme.primaryContainer,
+            shape = RoundedCornerShape(26.dp),
+            modifier = modifier.padding(horizontal = 10.dp, vertical = 6.dp).then(gestures).clip(RoundedCornerShape(26.dp)).clickable(onClick = onExpand),
+        ) {
+            Box {
+                Box(Modifier.padding(8.dp)) { content(MaterialTheme.colorScheme.onPrimaryContainer, RoundedCornerShape(14.dp)) }
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp).fillMaxWidth().height(3.dp),
+                    drawStopIndicator = {},
+                )
+            }
+        }
+        SwanStyle.VIVID -> {
+            val a = colors?.darkMuted ?: Color(0xFF2A2440)
+            val b = colors?.vibrant ?: Color(0xFF6750F5)
+            Box(
+                modifier.padding(horizontal = 10.dp, vertical = 6.dp).then(gestures)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Brush.horizontalGradient(listOf(a, lerp(a, b, 0.55f))))
+                    .clickable(onClick = onExpand),
+            ) {
+                Box(Modifier.padding(8.dp)) { content(Color.White, RoundedCornerShape(16.dp)) }
+                Box(
+                    Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 3.dp)
+                        .fillMaxWidth(progress).height(2.dp).background(Color.White.copy(alpha = 0.9f), CircleShape),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniRow(song: Song, playing: Boolean, fg: Color, coverShape: Shape, onToggle: () -> Unit, onNext: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        CoverImage(song.artwork, song.album ?: song.title, coverShape, Modifier.size(46.dp))
+        Spacer(Modifier.width(12.dp))
+        AnimatedContent(
+            targetState = song,
+            transitionSpec = { (slideInHorizontally { it / 3 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 3 } + fadeOut()) },
+            contentKey = { it.id },
+            modifier = Modifier.weight(1f),
+            label = "miniTitle",
+        ) { s ->
+            Column {
+                Text(s.title, style = MaterialTheme.typography.titleSmall, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    s.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
+                    style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        IconButton(onClick = onToggle) {
+            Icon(
+                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                stringResource(if (playing) R.string.player_pause else R.string.player_play),
+                tint = fg, modifier = Modifier.size(30.dp),
+            )
+        }
+        IconButton(onClick = onNext) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), tint = fg, modifier = Modifier.size(28.dp)) }
+    }
+}

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_title">统计</string>
+    <string name="stats_week">本周</string>
+    <string name="stats_month">本月</string>
+    <string name="stats_year">今年</string>
+    <string name="stats_all">全部</string>
+    <string name="stats_listening_time">听歌时长</string>
+    <string name="stats_hours_minutes">%1$d 小时 %2$d 分</string>
+    <string name="stats_vs_previous_up">比上一周期多 %1$d%%</string>
+    <string name="stats_vs_previous_down">比上一周期少 %1$d%%</string>
+    <string name="stats_plays">播放次数</string>
+    <string name="stats_streak">连续听歌天数</string>
+    <string name="stats_songs">听过的歌曲</string>
+    <string name="stats_artists">听过的歌手</string>
+    <string name="stats_calendar">听歌日历</string>
+    <string name="stats_calendar_sub">近 26 周</string>
+    <string name="stats_top_artists">最常听的歌手</string>
+    <string name="stats_top_songs">最常听的歌曲</string>
+    <string name="stats_top_albums">最常听的专辑</string>
+    <string name="stats_hours">一天中的时段</string>
+    <string name="stats_peak_hour">%1$d 点前后最常听歌</string>
+    <string name="stats_plays_count">%1$d 次</string>
+    <string name="stats_library">曲库画像</string>
+    <string name="stats_library_summary">%1$d 首 · %2$d 张专辑 · %3$s</string>
+    <string name="stats_formats">格式</string>
+    <string name="stats_quality">音质</string>
+    <string name="stats_decades">年代</string>
+    <string name="stats_empty_title">还没有听歌记录</string>
+    <string name="stats_empty_message">去听几首歌吧——播放超过一半（或 4 分钟）才算一次。</string>
+    <string name="stats_skip_rate">跳过率 %1$d%%</string>
+    <string name="stats_hires">高解析</string>
+    <string name="stats_lossless">无损</string>
+    <string name="stats_lossy">有损</string>
+</resources>

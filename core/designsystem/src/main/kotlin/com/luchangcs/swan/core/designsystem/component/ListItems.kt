@@ -1,0 +1,263 @@
+package com.luchangcs.swan.core.designsystem.component
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
+import com.luchangcs.swan.core.designsystem.theme.SwanStyle
+import com.luchangcs.swan.core.model.Album
+import com.luchangcs.swan.core.model.Artist
+import com.luchangcs.swan.core.model.ArtworkRef
+import com.luchangcs.swan.core.model.Song
+import com.luchangcs.swan.core.model.artwork
+
+fun formatDuration(ms: Long): String {
+    val s = (ms / 1000).coerceAtLeast(0)
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun SongRow(
+    song: Song,
+    playing: Boolean,
+    onClick: () -> Unit,
+    onMore: () -> Unit,
+    modifier: Modifier = Modifier,
+    favorite: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+    trailingEndPadding: Boolean = true,
+    subtitle: String = listOf(song.artist, song.album.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
+) {
+    val metrics = LocalSwanMetrics.current
+    val style = metrics.style
+    Column(modifier) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(metrics.listRowHeight)
+                .padding(start = 12.dp, end = if (trailingEndPadding) 26.dp else 8.dp)
+                .clip(RoundedCornerShape(metrics.cardRadius / 1.6f))
+                .then(if (playing && style != SwanStyle.MINIMAL) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.09f)) else Modifier)
+                .combinedClickable(onClick = onClick, onLongClick = onMore)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (leading != null) {
+                leading()
+            } else {
+                CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(metrics.listCoverRadius), Modifier.size(metrics.listCoverSize))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    song.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (favorite) {
+                        Icon(Icons.Rounded.Favorite, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    if (song.lossless && style != SwanStyle.MINIMAL) {
+                        QualityBadge(if ((song.sampleRate ?: 0) > 48_000 || (song.bitDepth ?: 0) > 16) "Hi-Res" else "SQ")
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            when {
+                playing -> Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp).size(22.dp))
+                style == SwanStyle.MINIMAL -> Text(
+                    formatDuration(song.durationMs),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+                else -> IconButton(onClick = onMore) {
+                    Icon(Icons.Rounded.MoreVert, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+        if (metrics.useDividers) {
+            HorizontalDivider(Modifier.padding(start = 20.dp + metrics.listCoverSize + 14.dp, end = 26.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        }
+    }
+}
+
+@Composable
+fun QualityBadge(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.tertiary,
+        modifier = Modifier
+            .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f), RoundedCornerShape(4.dp))
+            .padding(horizontal = 4.dp),
+    )
+}
+
+@Composable
+fun IndexHeader(label: String, modifier: Modifier = Modifier) {
+    val style = LocalSwanMetrics.current.style
+    val bg = if (style == SwanStyle.VIVID) Color.Transparent else MaterialTheme.colorScheme.surface
+    Box(modifier.fillMaxWidth().background(bg).padding(start = 20.dp, top = 10.dp, bottom = 4.dp)) {
+        when (style) {
+            SwanStyle.EXPRESSIVE -> Box(
+                Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label.take(4), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            else -> Text(
+                label,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (style == SwanStyle.MINIMAL) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: () -> Unit = {}) {
+    val metrics = LocalSwanMetrics.current
+    Column(modifier.clip(RoundedCornerShape(metrics.cardRadius * 0.6f)).combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(6.dp)) {
+        CoverImage(album.cover, album.title, RoundedCornerShape(metrics.cardRadius * 0.6f), Modifier.fillMaxWidth().aspectRatio(1f), sizePx = 420)
+        Spacer(Modifier.height(8.dp))
+        Text(album.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            listOfNotNull(album.artist.ifBlank { null }, album.year?.toString()).joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+fun ArtistRow(artist: Artist, subtitle: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val metrics = LocalSwanMetrics.current
+    Column(modifier) {
+        Row(
+            Modifier.fillMaxWidth().height(metrics.listRowHeight + 4.dp).padding(start = 12.dp, end = 26.dp)
+                .clip(RoundedCornerShape(metrics.cardRadius / 1.6f))
+                .combinedClickableCompat(onClick)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CoverImage(artist.cover, artist.name, CircleShape, Modifier.size(metrics.listCoverSize + 4.dp))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(artist.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+        if (metrics.useDividers) HorizontalDivider(Modifier.padding(start = 20.dp + metrics.listCoverSize + 18.dp, end = 26.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+@Composable
+fun SimpleRow(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    cover: ArtworkRef? = null,
+    icon: ImageVector = Icons.Rounded.Folder,
+) {
+    val metrics = LocalSwanMetrics.current
+    Column(modifier) {
+        Row(
+            Modifier.fillMaxWidth().height(metrics.listRowHeight).padding(start = 12.dp, end = 26.dp)
+                .clip(RoundedCornerShape(metrics.cardRadius / 1.6f))
+                .combinedClickableCompat(onClick)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (cover != null) {
+                CoverImage(cover, title, RoundedCornerShape(metrics.listCoverRadius), Modifier.size(metrics.listCoverSize))
+            } else {
+                Box(
+                    Modifier.size(metrics.listCoverSize).clip(RoundedCornerShape(metrics.listCoverRadius)).background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (metrics.useDividers) HorizontalDivider(Modifier.padding(start = 20.dp + metrics.listCoverSize + 14.dp, end = 26.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.combinedClickableCompat(onClick: () -> Unit): Modifier = this.combinedClickable(onClick = onClick)
+
+@Composable
+fun EmptyState(icon: ImageVector, title: String, message: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
+    Column(
+        modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(Modifier.size(88.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(40.dp))
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(title, style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(6.dp))
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (action != null) {
+            Spacer(Modifier.height(16.dp))
+            action()
+        }
+    }
+}

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_home">首页</string>
+    <string name="nav_library">曲库</string>
+    <string name="nav_search">搜索</string>
+    <string name="nav_stats">统计</string>
+    <string name="onboarding_title">欢迎使用 Swan</string>
+    <string name="onboarding_subtitle">好看又注重隐私的本地音乐播放器。无广告、无追踪，完全离线可用。</string>
+    <string name="onboarding_audio">访问你的音乐</string>
+    <string name="onboarding_audio_desc">必需：用来找到这台设备上的歌曲。</string>
+    <string name="onboarding_notifications">播放通知</string>
+    <string name="onboarding_notifications_desc">在通知栏和锁屏上控制播放。</string>
+    <string name="onboarding_files">所有文件访问（推荐）</string>
+    <string name="onboarding_files_desc">用来读取歌曲旁边的 .lrc 歌词文件，以及系统没有收录的音频格式。</string>
+    <string name="onboarding_grant">允许</string>
+    <string name="onboarding_granted">已允许</string>
+    <string name="onboarding_start">扫描我的音乐</string>
+    <string name="onboarding_skip">稍后</string>
+    <string name="favorites">我的收藏</string>
+    <string name="recently_played">最近播放</string>
+    <string name="recently_added">最近添加</string>
+    <string name="most_played">最常播放</string>
+</resources>

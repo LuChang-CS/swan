@@ -104,7 +104,7 @@ private val SwanTypography = Typography().run {
 }
 
 /**
- * @param seedScheme a color scheme derived from the current cover (cover-based theming); null = default colors.
+ * @param seedColor color extracted from the current cover (cover-based theming) or a custom accent; null = defaults.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -112,7 +112,7 @@ fun SwanTheme(
     style: SwanStyle = SwanStyle.EXPRESSIVE,
     darkMode: DarkMode = DarkMode.SYSTEM,
     dynamicColor: Boolean = false,
-    seedScheme: ColorScheme? = null,
+    seedColor: Color? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -122,7 +122,13 @@ fun SwanTheme(
         DarkMode.DARK, DarkMode.BLACK -> true
     }
     var scheme = when {
-        seedScheme != null -> seedScheme
+        style == SwanStyle.MINIMAL && seedColor == null -> if (dark) minimalDark() else minimalLight()
+        seedColor != null -> com.materialkolor.rememberDynamicColorScheme(
+            seedColor = seedColor,
+            isDark = dark,
+            isAmoled = darkMode == DarkMode.BLACK,
+            style = if (style == SwanStyle.VIVID) com.materialkolor.PaletteStyle.Vibrant else com.materialkolor.PaletteStyle.TonalSpot,
+        )
         style == SwanStyle.MINIMAL -> if (dark) minimalDark() else minimalLight()
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)

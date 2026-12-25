@@ -1,0 +1,117 @@
+package com.luchangcs.swan.feature.library
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.luchangcs.swan.core.data.repository.LibraryRepository
+import com.luchangcs.swan.core.data.repository.SearchResults
+import com.luchangcs.swan.core.data.repository.SongItem
+import com.luchangcs.swan.core.data.scan.LibraryScanner
+import com.luchangcs.swan.core.data.settings.SettingsRepository
+import com.luchangcs.swan.core.data.settings.UiSettings
+import com.luchangcs.swan.core.model.Album
+import com.luchangcs.swan.core.model.AlbumSort
+import com.luchangcs.swan.core.model.Artist
+import com.luchangcs.swan.core.model.ArtistRole
+import com.luchangcs.swan.core.model.ArtistSort
+import com.luchangcs.swan.core.model.Folder
+import com.luchangcs.swan.core.model.Genre
+import com.luchangcs.swan.core.model.ScanState
+import com.luchangcs.swan.core.model.Song
+import com.luchangcs.swan.core.model.SongSort
+import com.luchangcs.swan.core.playback.PlayerController
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/** Shared song actions used by every list screen. */
+abstract class SongActionsViewModel(
+    protected val library: LibraryRepository,
+    protected val player: PlayerController,
+) : ViewModel() {
+    val currentSongId: StateFlow<Long?> = player.state.map { it.current?.id }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    init {
+        player.connect()
+    }
+
+    fun play(songs: List<Song>, index: Int) = player.play(songs, index)
+    fun shuffle(songs: List<Song>) = player.shuffleAll(songs)
+    fun playNext(song: Song) = player.playNext(listOf(song))
+    fun addToQueue(song: Song) = player.addToQueue(listOf(song))
+    fun playNext(songs: List<Song>) = player.playNext(songs)
+    fun addToQueue(songs: List<Song>) = player.addToQueue(songs)
+
+    fun isFavorite(songId: Long): Flow<Boolean> = library.isFavorite(songId)
+
+    fun setFavorite(song: Song, favorite: Boolean) {
+        viewModelScope.launch { library.setFavorite(song.id, favorite) }
+    }
+
+    suspend fun artistIdByName(name: String): Long? = library.artistIdByName(name)
+}
+
+enum class LibraryTab { SONGS, ALBUMS, ARTISTS, GENRES, FOLDERS }
+enum class ArtistListMode { ARTISTS, ALBUM_ARTISTS, COMPOSERS }
+
+@OptIn(FlowPreview::class)
+@HiltViewModel
+class LibraryViewModel @Inject constructor(
+    library: LibraryRepository,
+    player: PlayerController,
+    private val scanner: LibraryScanner,
+    settings: SettingsRepository,
+    private val savedState: SavedStateHandle,
+) : SongActionsViewModel(library, player) {
+    val songSort = MutableStateFlow(SongSort())
+    val albumSort = MutableStateFlow(AlbumSort())
+    val artistSort = MutableStateFlow(ArtistSort())
+    val artistMode = MutableStateFlow(ArtistListMode.ARTISTS)
+
+    val ui: StateFlow<UiSettings> = settings.ui.stateIn(viewModelScope, SharingStarted.Eagerly, UiSettings())
+
+    val songs: StateFlow<List<SongItem>?> = songSort.flatMapLatest { library.songs(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val albums: StateFlow<List<Album>?> = albumSort.flatMapLatest { library.albums(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val artists: StateFlow<List<Artist>?> = kotlinx.coroutines.flow.combine(artistMode, artistSort) { m, s -> m to s }
+        .flatMapLatest { (mode, sort) ->
+            val role = when (mode) {
+                ArtistListMode.ARTISTS -> ArtistRole.ARTIST
+                ArtistListMode.ALBUM_ARTISTS -> ArtistRole.ALBUM_ARTIST
+                ArtistListMode.COMPOSERS -> ArtistRole.COMPOSER
+            }
+            library.artists(role, sort)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val genres: StateFlow<List<Genre>?> = library.genres().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val folders: StateFlow<List<Folder>?> = library.folders().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val scanState: StateFlow<ScanState> = scanner.state
+
+    var selectedTab: Int
+        get() = savedState["tab"] ?: 0
+        set(value) { savedState["tab"] = value }
+
+    fun scan(force: Boolean = false) {
+        viewModelScope.launch { scanner.scan(force) }
+    }
+
+    // ---------- search ----------
+    val query = MutableStateFlow("")
+    val searchResults: StateFlow<SearchResults> = query.debounce(120).distinctUntilChanged()
+        .flatMapLatest { q -> if (q.isBlank()) flowOf(SearchResults()) else library.search(q) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchResults())
+}

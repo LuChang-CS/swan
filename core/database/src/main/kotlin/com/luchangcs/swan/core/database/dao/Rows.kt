@@ -47,6 +47,8 @@ data class AlbumRow(
     val coverSongId: Long?,
     val addedAt: Long,
     val playCount: Int?,
+    val coverPath: String?,
+    val coverMediaStoreId: Long?,
 )
 
 data class ArtistRow(
@@ -59,10 +61,12 @@ data class ArtistRow(
     val albumCount: Int,
     val coverSongId: Long?,
     val playCount: Int?,
+    val coverPath: String?,
+    val coverMediaStoreId: Long?,
 )
 
-data class GenreRow(val id: Long, val name: String, val bucket: String, val sortKey: String, val songCount: Int, val coverSongId: Long?)
+data class GenreRow(val id: Long, val name: String, val bucket: String, val sortKey: String, val songCount: Int, val coverSongId: Long?, val coverPath: String?, val coverMediaStoreId: Long?)
 
-data class FolderRow(val folder: String, val songCount: Int, val coverSongId: Long?)
+data class FolderRow(val folder: String, val songCount: Int, val coverSongId: Long?, val coverPath: String?, val coverMediaStoreId: Long?)
 
 data class ScanIndexRow(val id: Long, val path: String, val size: Long, val modifiedAt: Long)

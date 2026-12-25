@@ -1,0 +1,469 @@
+package com.luchangcs.swan.feature.library
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SecondaryScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.luchangcs.swan.core.data.settings.ScrollerBubble
+import com.luchangcs.swan.core.designsystem.component.AlbumCard
+import com.luchangcs.swan.core.designsystem.component.ArtistRow
+import com.luchangcs.swan.core.designsystem.component.BubbleShape
+import com.luchangcs.swan.core.designsystem.component.EmptyState
+import com.luchangcs.swan.core.designsystem.component.FastScroller
+import com.luchangcs.swan.core.designsystem.component.IndexHeader
+import com.luchangcs.swan.core.designsystem.component.IndexSections
+import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
+import com.luchangcs.swan.core.designsystem.component.SimpleRow
+import com.luchangcs.swan.core.designsystem.component.SongRow
+import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
+import com.luchangcs.swan.core.designsystem.theme.SwanStyle
+import com.luchangcs.swan.core.model.AlbumSortField
+import com.luchangcs.swan.core.model.ArtistSortField
+import com.luchangcs.swan.core.model.ScanState
+import com.luchangcs.swan.core.model.SongSortField
+import com.luchangcs.swan.core.model.SortDirection
+import kotlinx.coroutines.launch
+
+data class LibraryNav(
+    val openAlbum: (Long) -> Unit,
+    val openArtist: (Long) -> Unit,
+    val openGenre: (Long, String) -> Unit,
+    val openFolder: (String) -> Unit,
+    val openSearch: () -> Unit,
+    val openSettings: () -> Unit,
+)
+
+@Composable
+fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues, initialTab: Int? = null) {
+    val tabs = listOf(
+        R.string.library_tab_songs, R.string.library_tab_albums, R.string.library_tab_artists,
+        R.string.library_tab_genres, R.string.library_tab_folders,
+    )
+    val pager = rememberPagerState(initialPage = initialTab ?: viewModel.selectedTab) { tabs.size }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(pager.currentPage) { viewModel.selectedTab = pager.currentPage }
+    val scan by viewModel.scanState.collectAsStateWithLifecycle()
+
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.library_title),
+                style = if (LocalSwanMetrics.current.style == SwanStyle.MINIMAL) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = nav.openSearch) { Icon(Icons.Rounded.Search, null) }
+            IconButton(onClick = nav.openSettings) { Icon(Icons.Rounded.Settings, null) }
+        }
+        TabsRow(tabs.map { stringResource(it) }, pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
+        (scan as? ScanState.Running)?.let { s ->
+            LinearProgressIndicator(
+                progress = { if (s.total > 0) s.processed.toFloat() / s.total else 0f },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+        }
+        HorizontalPager(pager, modifier = Modifier.weight(1f), beyondViewportPageCount = 1) { page ->
+            when (page) {
+                0 -> SongsPage(viewModel, nav, contentPadding)
+                1 -> AlbumsPage(viewModel, nav, contentPadding)
+                2 -> ArtistsPage(viewModel, nav, contentPadding)
+                3 -> GenresPage(viewModel, nav, contentPadding)
+                else -> FoldersPage(viewModel, nav, contentPadding)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabsRow(titles: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    val style = LocalSwanMetrics.current.style
+    if (style == SwanStyle.MINIMAL) {
+        SecondaryScrollableTabRow(
+            selectedTabIndex = selected, edgePadding = 12.dp, containerColor = Color.Transparent,
+            divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) },
+        ) {
+            titles.forEachIndexed { i, t ->
+                Tab(selected = i == selected, onClick = { onSelect(i) }, text = { Text(t, fontWeight = if (i == selected) FontWeight.Bold else FontWeight.Normal) })
+            }
+        }
+        return
+    }
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        titles.forEachIndexed { i, t ->
+            val sel = i == selected
+            val bg = when {
+                sel -> MaterialTheme.colorScheme.primary
+                style == SwanStyle.VIVID -> MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
+                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+            }
+            Box(Modifier.clip(RoundedCornerShape(50)).background(bg).clickable { onSelect(i) }.padding(horizontal = 18.dp, vertical = 9.dp)) {
+                Text(t, style = MaterialTheme.typography.labelLarge, color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun bubbleFor(setting: ScrollerBubble): Pair<BubbleShape, Brush?> {
+    val style = LocalSwanMetrics.current.style
+    val colors = LocalCoverColors.current
+    val shape = when (setting) {
+        ScrollerBubble.TEARDROP -> BubbleShape.TEARDROP
+        ScrollerBubble.CIRCLE -> BubbleShape.CIRCLE
+        ScrollerBubble.SQUIRCLE -> BubbleShape.SQUIRCLE
+        ScrollerBubble.FOLLOW_STYLE -> when (style) {
+            SwanStyle.EXPRESSIVE -> BubbleShape.TEARDROP
+            SwanStyle.MINIMAL -> BubbleShape.CIRCLE
+            SwanStyle.VIVID -> BubbleShape.SQUIRCLE
+        }
+    }
+    val brush = if (style == SwanStyle.VIVID) {
+        Brush.linearGradient(listOf(colors?.vibrant ?: MaterialTheme.colorScheme.primary, colors?.darkMuted ?: MaterialTheme.colorScheme.tertiary))
+    } else null
+    return shape to brush
+}
+
+@Composable
+private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues) {
+    val items by viewModel.songs.collectAsStateWithLifecycle()
+    val sort by viewModel.songSort.collectAsStateWithLifecycle()
+    val current by viewModel.currentSongId.collectAsStateWithLifecycle()
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val list = items ?: return
+    if (list.isEmpty()) {
+        ScanEmptyState(viewModel)
+        return
+    }
+    val songs = remember(list) { list.map { it.song } }
+    var actions by remember { mutableStateOf<com.luchangcs.swan.core.model.Song?>(null) }
+    val grouped = sort.field in setOf(SongSortField.TITLE, SongSortField.ARTIST, SongSortField.ALBUM, SongSortField.YEAR, SongSortField.DATE_ADDED)
+    // Lazy items: [toolbar] + (header + songs)…
+    val rows = remember(list, grouped) {
+        buildList<Any> {
+            var last: String? = null
+            list.forEachIndexed { i, item ->
+                if (grouped && item.song.sortBucket != last) {
+                    add(item.song.sortBucket)
+                    last = item.song.sortBucket
+                }
+                add(i)
+            }
+        }
+    }
+    val sections = remember(rows) {
+        IndexSections(listOf(list.firstOrNull()?.song?.sortBucket) + rows.map { if (it is String) it else list[it as Int].song.sortBucket })
+    }
+    val alphabet = remember(sections, sort) {
+        if (sort.field == SongSortField.TITLE || sort.field == SongSortField.ARTIST || sort.field == SongSortField.ALBUM) {
+            com.luchangcs.swan.core.designsystem.component.DefaultIndexAlphabet
+        } else sections.starts.keys.toList()
+    }
+    val listState = rememberLazyListState()
+    val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+            item(key = "toolbar") {
+                ListToolbar(
+                    count = list.size,
+                    onShuffle = { viewModel.shuffle(songs) },
+                    sortLabel = stringResource(sortLabel(sort.field)) + if (sort.direction == SortDirection.DESCENDING) " ↓" else "",
+                ) { dismiss ->
+                    SongSortField.entries.filter { it != SongSortField.TRACK }.forEach { f ->
+                        DropdownMenuItem(
+                            text = { Text((if (f == sort.field) "● " else "    ") + stringResource(sortLabel(f))) },
+                            onClick = { viewModel.songSort.value = sort.copy(field = f); dismiss() },
+                        )
+                    }
+                    DescendingItem(sort.direction == SortDirection.DESCENDING) {
+                        viewModel.songSort.value = sort.copy(direction = if (it) SortDirection.DESCENDING else SortDirection.ASCENDING)
+                    }
+                }
+            }
+            rows.forEach { row ->
+                if (row is String) {
+                    stickyHeader(key = "h_$row") { IndexHeader(row) }
+                } else {
+                    val i = row as Int
+                    val item = list[i]
+                    item(key = item.song.id) {
+                        SongRow(
+                            song = item.song,
+                            playing = item.song.id == current,
+                            favorite = item.favorite,
+                            onClick = { viewModel.play(songs, i) },
+                            onMore = { actions = item.song },
+                            trailingEndPadding = ui.showIndexBar,
+                        )
+                    }
+                }
+            }
+        }
+        if (grouped) {
+            FastScroller(
+                listState = listState,
+                sections = sections,
+                alphabet = alphabet,
+                showIndexBar = ui.showIndexBar && alphabet.size <= 30,
+                bubbleShape = bubbleShape,
+                bubbleBrush = bubbleBrush,
+                modifier = Modifier.padding(top = 56.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
+            )
+        }
+    }
+    actions?.let { song ->
+        SongActionsSheet(song, viewModel, nav, onDismiss = { actions = null })
+    }
+}
+
+@Composable
+internal fun ListToolbar(count: Int, onShuffle: () -> Unit, sortLabel: String, menu: @Composable (dismiss: () -> Unit) -> Unit) {
+    val style = LocalSwanMetrics.current.style
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.clip(RoundedCornerShape(50))
+                .background(if (style == SwanStyle.MINIMAL) Color.Transparent else MaterialTheme.colorScheme.secondaryContainer)
+                .clickable(onClick = onShuffle)
+                .padding(horizontal = if (style == SwanStyle.MINIMAL) 4.dp else 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.Shuffle, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.library_shuffle_count, count), style = MaterialTheme.typography.labelLarge)
+        }
+        Spacer(Modifier.weight(1f))
+        Box {
+            Row(Modifier.clip(RoundedCornerShape(50)).clickable { open = true }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.AutoMirrored.Rounded.Sort, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(6.dp))
+                Text(sortLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) { menu { open = false } }
+        }
+    }
+}
+
+@Composable
+internal fun DescendingItem(checked: Boolean, onChange: (Boolean) -> Unit) {
+    HorizontalDivider()
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.library_sort_descending)) },
+        trailingIcon = { Checkbox(checked = checked, onCheckedChange = null) },
+        onClick = { onChange(!checked) },
+    )
+}
+
+private fun sortLabel(f: SongSortField) = when (f) {
+    SongSortField.TITLE -> R.string.library_sort_title
+    SongSortField.ARTIST -> R.string.library_sort_artist
+    SongSortField.ALBUM -> R.string.library_sort_album
+    SongSortField.YEAR -> R.string.library_sort_year
+    SongSortField.DURATION -> R.string.library_sort_duration
+    SongSortField.DATE_ADDED -> R.string.library_sort_date_added
+    SongSortField.PLAY_COUNT -> R.string.library_sort_play_count
+    SongSortField.LAST_PLAYED -> R.string.library_sort_last_played
+    SongSortField.TRACK -> R.string.library_sort_title
+}
+
+@Composable
+private fun ScanEmptyState(viewModel: LibraryViewModel) {
+    val scan by viewModel.scanState.collectAsStateWithLifecycle()
+    EmptyState(
+        Icons.Rounded.LibraryMusic,
+        stringResource(R.string.library_empty_title),
+        (scan as? ScanState.Running)?.let { stringResource(R.string.library_scanning, it.processed, it.total) } ?: stringResource(R.string.library_empty_message),
+    ) {
+        Button(onClick = { viewModel.scan() }) { Text(stringResource(R.string.library_scan)) }
+    }
+}
+
+@Composable
+private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues) {
+    val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val sort by viewModel.albumSort.collectAsStateWithLifecycle()
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val list = albums ?: return
+    val columns = 2
+    val rows = remember(list) { list.chunked(columns) }
+    val grouped = sort.field in setOf(AlbumSortField.TITLE, AlbumSortField.ARTIST, AlbumSortField.YEAR)
+    val sections = remember(rows) { IndexSections(listOf(rows.firstOrNull()?.first()?.sortBucket) + rows.map { it.first().sortBucket }) }
+    val listState = rememberLazyListState()
+    val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+            item(key = "toolbar") {
+                val labels = mapOf(
+                    AlbumSortField.TITLE to R.string.library_sort_title, AlbumSortField.ARTIST to R.string.library_sort_artist,
+                    AlbumSortField.YEAR to R.string.library_sort_year, AlbumSortField.SONG_COUNT to R.string.library_sort_song_count,
+                    AlbumSortField.PLAY_COUNT to R.string.library_sort_play_count, AlbumSortField.DATE_ADDED to R.string.library_sort_date_added,
+                )
+                ListToolbar(list.sumOf { it.songCount }, onShuffle = {}, sortLabel = stringResource(labels.getValue(sort.field))) { dismiss ->
+                    labels.forEach { (f, l) ->
+                        DropdownMenuItem(text = { Text((if (f == sort.field) "● " else "    ") + stringResource(l)) }, onClick = { viewModel.albumSort.value = sort.copy(field = f); dismiss() })
+                    }
+                    DescendingItem(sort.direction == SortDirection.DESCENDING) {
+                        viewModel.albumSort.value = sort.copy(direction = if (it) SortDirection.DESCENDING else SortDirection.ASCENDING)
+                    }
+                }
+            }
+            rows.forEach { row ->
+                item(key = "row_${row.first().id}") {
+                    Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = if (ui.showIndexBar && grouped) 26.dp else 10.dp)) {
+                        row.forEach { album -> AlbumCard(album, onClick = { nav.openAlbum(album.id) }, modifier = Modifier.weight(1f)) }
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+        if (grouped) {
+            FastScroller(
+                listState, sections,
+                alphabet = if (sort.field == AlbumSortField.YEAR) sections.starts.keys.toList() else com.luchangcs.swan.core.designsystem.component.DefaultIndexAlphabet,
+                showIndexBar = ui.showIndexBar && sort.field != AlbumSortField.YEAR,
+                bubbleShape = bubbleShape, bubbleBrush = bubbleBrush,
+                modifier = Modifier.padding(top = 56.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues) {
+    val artists by viewModel.artists.collectAsStateWithLifecycle()
+    val mode by viewModel.artistMode.collectAsStateWithLifecycle()
+    val sort by viewModel.artistSort.collectAsStateWithLifecycle()
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val list = artists ?: return
+    val grouped = sort.field == ArtistSortField.NAME
+    val sections = remember(list) { IndexSections(listOf(list.firstOrNull()?.sortBucket) + list.map { it.sortBucket }) }
+    val listState = rememberLazyListState()
+    val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+            item(key = "toolbar") {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    listOf(
+                        ArtistListMode.ARTISTS to R.string.library_tab_artists,
+                        ArtistListMode.ALBUM_ARTISTS to R.string.library_tab_album_artists,
+                        ArtistListMode.COMPOSERS to R.string.library_tab_composers,
+                    ).forEach { (m, l) -> FilterChip(selected = m == mode, onClick = { viewModel.artistMode.value = m }, label = { Text(stringResource(l)) }) }
+                    var open by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, null) }
+                        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                            listOf(
+                                ArtistSortField.NAME to R.string.library_sort_name, ArtistSortField.SONG_COUNT to R.string.library_sort_song_count,
+                                ArtistSortField.ALBUM_COUNT to R.string.library_sort_album_count, ArtistSortField.PLAY_COUNT to R.string.library_sort_play_count,
+                            ).forEach { (f, l) ->
+                                DropdownMenuItem(text = { Text((if (f == sort.field) "● " else "    ") + stringResource(l)) }, onClick = { viewModel.artistSort.value = sort.copy(field = f); open = false })
+                            }
+                            DescendingItem(sort.direction == SortDirection.DESCENDING) {
+                                viewModel.artistSort.value = sort.copy(direction = if (it) SortDirection.DESCENDING else SortDirection.ASCENDING)
+                            }
+                        }
+                    }
+                }
+            }
+            artistItems(list, grouped, nav)
+        }
+        if (grouped) {
+            FastScroller(
+                listState, sections, showIndexBar = ui.showIndexBar, bubbleShape = bubbleShape, bubbleBrush = bubbleBrush,
+                modifier = Modifier.padding(top = 56.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
+            )
+        }
+    }
+}
+
+private fun LazyListScope.artistItems(list: List<com.luchangcs.swan.core.model.Artist>, grouped: Boolean, nav: LibraryNav) {
+    list.forEach { artist ->
+        item(key = artist.id) {
+            ArtistRow(
+                artist,
+                subtitle = stringResource(R.string.library_albums_songs, artist.albumCount, artist.songCount),
+                onClick = { nav.openArtist(artist.id) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun GenresPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues) {
+    val genres by viewModel.genres.collectAsStateWithLifecycle()
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+        (genres ?: emptyList()).forEach { g ->
+            item(key = g.id) {
+                SimpleRow(g.name, stringResource(R.string.library_songs_count, g.songCount), onClick = { nav.openGenre(g.id, g.name) }, cover = g.cover, icon = Icons.Rounded.Category)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues) {
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+        (folders ?: emptyList()).forEach { f ->
+            item(key = f.path) {
+                SimpleRow(f.name, "${stringResource(R.string.library_songs_count, f.songCount)} · ${f.path}", onClick = { nav.openFolder(f.path) }, icon = Icons.Rounded.Folder)
+            }
+        }
+    }
+}

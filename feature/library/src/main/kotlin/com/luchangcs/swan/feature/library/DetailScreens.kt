@@ -1,0 +1,265 @@
+package com.luchangcs.swan.feature.library
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.luchangcs.swan.core.data.repository.LibraryRepository
+import com.luchangcs.swan.core.designsystem.component.AlbumCard
+import com.luchangcs.swan.core.designsystem.component.CoverImage
+import com.luchangcs.swan.core.designsystem.component.IndexHeader
+import com.luchangcs.swan.core.designsystem.component.SongRow
+import com.luchangcs.swan.core.designsystem.component.formatDuration
+import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
+import com.luchangcs.swan.core.model.Album
+import com.luchangcs.swan.core.model.ArtistRole
+import com.luchangcs.swan.core.model.ArtworkRef
+import com.luchangcs.swan.core.model.Song
+import com.luchangcs.swan.core.model.artwork
+import com.luchangcs.swan.core.playback.PlayerController
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/** Detail screens share one ViewModel; the route decides what is loaded. */
+@HiltViewModel
+class CollectionViewModel @Inject constructor(
+    library: LibraryRepository,
+    player: PlayerController,
+    savedState: SavedStateHandle,
+) : SongActionsViewModel(library, player) {
+    val kind: String = savedState["kind"] ?: "album"
+    private val id: Long = savedState.get<String>("id")?.toLongOrNull() ?: -1
+    val key: String = savedState["key"] ?: ""
+
+    val songs: StateFlow<List<Song>?> = when (kind) {
+        "album" -> library.albumSongs(id)
+        "artist" -> library.artistSongs(id, ArtistRole.ARTIST)
+        "genre" -> library.genreSongs(id)
+        "folder" -> library.folderSongs(key)
+        "favorites" -> library.favorites()
+        "recent" -> library.recentlyPlayed(200)
+        "added" -> library.recentlyAdded(200)
+        "most" -> library.mostPlayed(200)
+        else -> emptyFlow()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val album: StateFlow<Album?> = flow { if (kind == "album") emit(library.album(id)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val artistAlbums: StateFlow<List<Album>> = (if (kind == "artist") library.artistAlbums(id) else emptyFlow())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val artistName: StateFlow<String?> = flow { if (kind == "artist") emit(library.artistName(id)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+}
+
+@Composable
+fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: String, onBack: () -> Unit, contentPadding: PaddingValues) {
+    val songs by viewModel.songs.collectAsStateWithLifecycle()
+    val album by viewModel.album.collectAsStateWithLifecycle()
+    val artistName by viewModel.artistName.collectAsStateWithLifecycle()
+    val albums by viewModel.artistAlbums.collectAsStateWithLifecycle()
+    val current by viewModel.currentSongId.collectAsStateWithLifecycle()
+    val list = songs ?: emptyList()
+    var actions by remember { mutableStateOf<Song?>(null) }
+    val headerTitle = when (viewModel.kind) {
+        "album" -> album?.title ?: title
+        "artist" -> artistName ?: title
+        else -> title
+    }
+    val subtitle = when (viewModel.kind) {
+        "album" -> listOfNotNull(album?.artist?.ifBlank { null }, album?.year?.toString(), stringResource(R.string.library_songs_count, list.size), formatDuration(list.sumOf { it.durationMs })).joinToString(" · ")
+        "artist" -> stringResource(R.string.library_albums_songs, albums.size, list.size)
+        else -> "${stringResource(R.string.library_songs_count, list.size)} · ${formatDuration(list.sumOf { it.durationMs })}"
+    }
+    val cover: ArtworkRef? = album?.cover ?: list.firstOrNull { it.hasArt }?.artwork
+    val multiDisc = viewModel.kind == "album" && list.mapNotNull { it.discNumber }.distinct().size > 1
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+        item(key = "header") {
+            CollectionHeader(
+                title = headerTitle,
+                subtitle = subtitle,
+                cover = cover,
+                circle = viewModel.kind == "artist",
+                onBack = onBack,
+                onPlay = { viewModel.play(list, 0) },
+                onShuffle = { viewModel.shuffle(list) },
+            )
+        }
+        if (viewModel.kind == "artist" && albums.isNotEmpty()) {
+            item(key = "albums") {
+                Text(stringResource(R.string.artist_albums), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 4.dp))
+                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    items(albums, key = { it.id }) { a -> AlbumCard(a, onClick = { nav.openAlbum(a.id) }, modifier = Modifier.width(150.dp)) }
+                }
+                Text(stringResource(R.string.artist_songs), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp))
+            }
+        }
+        var lastDisc: Int? = null
+        list.forEachIndexed { i, song ->
+            if (multiDisc && song.discNumber != lastDisc) {
+                lastDisc = song.discNumber
+                item(key = "disc_${song.discNumber}") { IndexHeader(stringResource(R.string.album_disc, song.discNumber ?: 1)) }
+            }
+            item(key = song.id) {
+                SongRow(
+                    song = song,
+                    playing = song.id == current,
+                    onClick = { viewModel.play(list, i) },
+                    onMore = { actions = song },
+                    trailingEndPadding = false,
+                    leading = if (viewModel.kind == "album") {
+                        {
+                            Box(Modifier.size(LocalSwanMetrics.current.listCoverSize), contentAlignment = Alignment.Center) {
+                                Text((song.trackNumber ?: (i + 1)).toString(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    } else null,
+                    subtitle = if (viewModel.kind == "album") song.artist else listOf(song.artist, song.album.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
+                )
+            }
+        }
+    }
+    actions?.let { SongActionsSheet(it, viewModel, nav, onDismiss = { actions = null }) }
+}
+
+@Composable
+private fun CollectionHeader(
+    title: String,
+    subtitle: String,
+    cover: ArtworkRef?,
+    circle: Boolean,
+    onBack: () -> Unit,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+) {
+    Box(Modifier.fillMaxWidth()) {
+        CoverImage(cover, title, RoundedCornerShape(0.dp), Modifier.matchParentSize().blur(60.dp), sizePx = 200)
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surface.copy(alpha = 0.3f), MaterialTheme.colorScheme.surface)),
+            ),
+        )
+        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth().padding(4.dp)) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
+            }
+            val shape = if (circle) CircleShape else RoundedCornerShape(LocalSwanMetrics.current.cardRadius)
+            CoverImage(cover, title, shape, Modifier.size(220.dp), sizePx = 720)
+            Spacer(Modifier.height(16.dp))
+            Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp))
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = onPlay) {
+                    Icon(Icons.Rounded.PlayArrow, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.library_play_all))
+                }
+                FilledTonalButton(onClick = onShuffle) {
+                    Icon(Icons.Rounded.Shuffle, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.library_shuffle))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SongActionsSheet(song: Song, viewModel: SongActionsViewModel, nav: LibraryNav, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val favorite by viewModel.isFavorite(song.id).collectAsState(initial = false)
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(12.dp), Modifier.size(56.dp))
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+        @Composable
+        fun action(icon: ImageVector, label: Int, onClick: () -> Unit) = ListItem(
+            headlineContent = { Text(stringResource(label)) },
+            leadingContent = { Icon(icon, null) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.clickable { onClick(); onDismiss() },
+        )
+        action(Icons.AutoMirrored.Rounded.PlaylistAdd, R.string.action_play_next) { viewModel.playNext(song) }
+        action(Icons.AutoMirrored.Rounded.QueueMusic, R.string.action_add_to_queue) { viewModel.addToQueue(song) }
+        action(if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (favorite) R.string.action_unfavorite else R.string.action_favorite) {
+            viewModel.setFavorite(song, !favorite)
+        }
+        song.albumId?.let { id -> action(Icons.Rounded.Album, R.string.action_go_album) { nav.openAlbum(id) } }
+        if (song.artist.isNotBlank()) {
+            action(Icons.Rounded.Person, R.string.action_go_artist) {
+                scope.launch { viewModel.artistIdByName(song.artist.substringBefore(" / "))?.let(nav.openArtist) }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}

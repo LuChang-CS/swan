@@ -18,6 +18,7 @@ import com.luchangcs.swan.core.model.Artist
 import com.luchangcs.swan.core.model.ArtistRole
 import com.luchangcs.swan.core.model.ArtistSort
 import com.luchangcs.swan.core.model.ArtistSortField
+import com.luchangcs.swan.core.model.ArtworkRef
 import com.luchangcs.swan.core.model.Folder
 import com.luchangcs.swan.core.model.Genre
 import com.luchangcs.swan.core.model.Song
@@ -102,11 +103,11 @@ class LibraryRepository @Inject constructor(private val db: SwanDatabase) {
         }.flowOn(Dispatchers.Default)
 
     fun genres(): Flow<List<Genre>> = dao.observeGenres().map { rows ->
-        rows.map { Genre(it.id, it.name, it.songCount, it.coverSongId, it.bucket) }
+        rows.map { Genre(it.id, it.name, it.songCount, cover(it.coverSongId, it.coverPath, it.coverMediaStoreId), it.bucket) }
     }
 
     fun folders(): Flow<List<Folder>> = dao.observeFolders().map { rows ->
-        rows.map { Folder(it.folder, it.folder.substringAfterLast('/').ifEmpty { "/" }, it.songCount, it.coverSongId) }
+        rows.map { Folder(it.folder, it.folder.substringAfterLast('/').ifEmpty { "/" }, it.songCount, cover(it.coverSongId, it.coverPath, it.coverMediaStoreId)) }
     }
 
     fun search(query: String): Flow<SearchResults> {
@@ -122,6 +123,22 @@ class LibraryRepository @Inject constructor(private val db: SwanDatabase) {
             )
         }.flowOn(Dispatchers.Default)
     }
+
+    suspend fun artistIdByName(name: String): Long? = dao.artistByKey(SongIndexer.nameKey(name))?.id
+
+    suspend fun artistName(id: Long): String? = dao.artistName(id)
+
+    suspend fun album(id: Long): Album? = dao.albumRow(id)?.let(::toAlbum)
+
+    fun favorites(): Flow<List<Song>> = dao.observeFavorites().map { it.map(::toSong) }
+
+    fun recentlyAdded(limit: Int = 50): Flow<List<Song>> = dao.observeRecentlyAdded(limit).map { it.map(::toSong) }
+
+    fun mostPlayed(limit: Int = 50): Flow<List<Song>> = dao.observeMostPlayed(limit).map { it.map(::toSong) }
+
+    fun recentlyPlayed(limit: Int = 50): Flow<List<Song>> = dao.observeRecentlyPlayed(limit).map { it.map(::toSong) }
+
+    fun neverPlayed(): Flow<List<Song>> = dao.observeNeverPlayed().map { it.map(::toSong) }
 
     fun isFavorite(songId: Long): Flow<Boolean> = userDao.observeIsFavorite(songId)
 
@@ -176,8 +193,16 @@ class LibraryRepository @Inject constructor(private val db: SwanDatabase) {
             addedAt = r.addedAt, folder = r.folder, sortBucket = r.titleBucket,
         )
 
-        fun toAlbum(r: AlbumRow) = Album(r.id, r.title, r.artistText, r.year, r.songCount, r.durationMs, r.coverSongId, r.bucket)
+        fun cover(songId: Long?, path: String?, mediaStoreId: Long?): ArtworkRef? =
+            if (songId == null || path == null) null else ArtworkRef(songId, path, uriFor(mediaStoreId, path))
 
-        fun toArtist(r: ArtistRow) = Artist(r.id, r.name, r.songCount, r.albumCount, r.coverSongId, r.bucket)
+        fun toAlbum(r: AlbumRow) = Album(
+            r.id, r.title, r.artistText.replace(SongIndexer.UNKNOWN_ARTIST, ""), r.year, r.songCount, r.durationMs,
+            cover(r.coverSongId, r.coverPath, r.coverMediaStoreId), r.bucket,
+        )
+
+        fun toArtist(r: ArtistRow) = Artist(
+            r.id, r.name, r.songCount, r.albumCount, cover(r.coverSongId, r.coverPath, r.coverMediaStoreId), r.bucket,
+        )
     }
 }

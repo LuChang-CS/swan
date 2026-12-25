@@ -19,6 +19,7 @@ coil = "3.7.0"
 coroutines = "1.11.0"
 serialization = "1.13.0"
 reorderable = "3.1.0"
+materialKolor = "5.0.1"
 # Tests
 junit = "4.13.2"
 truth = "1.4.5"
@@ -80,6 +81,7 @@ kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-t
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
+material-kolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
 truth = { module = "com.google.truth:truth", version.ref = "truth" }

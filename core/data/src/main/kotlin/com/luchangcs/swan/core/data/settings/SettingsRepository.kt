@@ -41,6 +41,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val indexBar = booleanPreferencesKey("show_index_bar")
         val bubble = stringPreferencesKey("scroller_bubble")
         val lastScan = longPreferencesKey("last_scan_at")
+        val onboarded = booleanPreferencesKey("onboarded")
     }
 
     // Lists are stored as text with one entry per line (entries may contain any symbol but newlines).
@@ -113,6 +114,12 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     }
 
     val lastScanAt: Flow<Long?> = store.data.map { it[Keys.lastScan] }
+
+    val onboarded: Flow<Boolean> = store.data.map { it[Keys.onboarded] ?: false }
+
+    suspend fun setOnboarded() {
+        store.edit { it[Keys.onboarded] = true }
+    }
 
     suspend fun setLastScanAt(time: Long) {
         store.edit { it[Keys.lastScan] = time }

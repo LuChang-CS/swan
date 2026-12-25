@@ -1,0 +1,276 @@
+package com.luchangcs.swan.ui
+
+import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.luchangcs.swan.R
+import com.luchangcs.swan.core.data.settings.ThemeMode
+import com.luchangcs.swan.core.data.settings.UiStyle
+import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
+import com.luchangcs.swan.core.designsystem.component.rememberCoverColors
+import com.luchangcs.swan.core.designsystem.theme.DarkMode
+import com.luchangcs.swan.core.designsystem.theme.SwanStyle
+import com.luchangcs.swan.core.designsystem.theme.SwanTheme
+import com.luchangcs.swan.core.model.artwork
+import com.luchangcs.swan.feature.home.HomeNav
+import com.luchangcs.swan.feature.home.HomeScreen
+import com.luchangcs.swan.feature.library.CollectionScreen
+import com.luchangcs.swan.feature.library.LibraryNav
+import com.luchangcs.swan.feature.library.LibraryScreen
+import com.luchangcs.swan.feature.library.LibraryViewModel
+import com.luchangcs.swan.feature.library.SearchScreen
+import com.luchangcs.swan.feature.player.MiniPlayer
+import com.luchangcs.swan.feature.player.NowPlayingScreen
+import com.luchangcs.swan.feature.player.PlayerViewModel
+import com.luchangcs.swan.feature.settings.SettingsScreen
+import com.luchangcs.swan.feature.stats.StatsScreen
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+private object Routes {
+    const val HOME = "home"
+    const val LIBRARY = "library"
+    const val SEARCH = "search"
+    const val STATS = "stats"
+    const val SETTINGS = "settings"
+    const val COLLECTION = "collection/{kind}?id={id}&key={key}&title={title}"
+
+    fun collection(kind: String, id: Long? = null, key: String = "", title: String = "") =
+        "collection/$kind?id=${id ?: ""}&key=${Uri.encode(key)}&title=${Uri.encode(title)}"
+}
+
+@Composable
+fun SwanApp(openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) {
+    val appVm: AppViewModel = hiltViewModel()
+    val playerVm: PlayerViewModel = hiltViewModel()
+    val ui by appVm.ui.collectAsStateWithLifecycle()
+    val onboarded by appVm.onboarded.collectAsStateWithLifecycle()
+    val playerState by playerVm.state.collectAsStateWithLifecycle()
+    val coverColors = rememberCoverColors(playerState.current?.takeIf { it.path.isNotEmpty() }?.artwork)
+    val style = when (ui.style) {
+        UiStyle.EXPRESSIVE -> SwanStyle.EXPRESSIVE
+        UiStyle.MINIMAL -> SwanStyle.MINIMAL
+        UiStyle.VIVID -> SwanStyle.VIVID
+    }
+    val seed = when {
+        ui.customAccent != null -> Color(ui.customAccent!!.toInt())
+        ui.coverColors && style != SwanStyle.MINIMAL -> coverColors?.let { if (style == SwanStyle.VIVID) it.vibrant else it.dominant }
+        else -> null
+    }
+    SwanTheme(
+        style = style,
+        darkMode = when (ui.themeMode) {
+            ThemeMode.SYSTEM -> DarkMode.SYSTEM
+            ThemeMode.LIGHT -> DarkMode.LIGHT
+            ThemeMode.DARK -> DarkMode.DARK
+            ThemeMode.BLACK -> DarkMode.BLACK
+        },
+        dynamicColor = ui.wallpaperColors,
+        seedColor = seed,
+    ) {
+        CompositionLocalProvider(LocalCoverColors provides coverColors, LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+            when (onboarded) {
+                null -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
+                false -> OnboardingScreen(onDone = appVm::finishOnboarding)
+                true -> MainScaffold(style, playerVm, openPlayerRequests, onPlayerOpened)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) {
+    val nav = rememberNavController()
+    var playerOpen by rememberSaveable { mutableStateOf(false) }
+    val openRequest by openPlayerRequests.collectAsState()
+    LaunchedEffect(openRequest) {
+        if (openRequest) {
+            playerOpen = true
+            onPlayerOpened()
+        }
+    }
+    val playerState by playerVm.state.collectAsStateWithLifecycle()
+    val libraryVm: LibraryViewModel = hiltViewModel()
+    val scope = rememberCoroutineScope()
+    val libraryNav = LibraryNav(
+        openAlbum = { nav.navigate(Routes.collection("album", it)) },
+        openArtist = { nav.navigate(Routes.collection("artist", it)) },
+        openGenre = { id, name -> nav.navigate(Routes.collection("genre", id, title = name)) },
+        openFolder = { path -> nav.navigate(Routes.collection("folder", key = path, title = path.substringAfterLast('/'))) },
+        openSearch = { nav.navigateTab(Routes.SEARCH) },
+        openSettings = { nav.navigate(Routes.SETTINGS) },
+    )
+    val openArtistByName: (String) -> Unit = { name -> scope.launch { libraryVm.artistIdByName(name)?.let(libraryNav.openArtist) } }
+    val bg = MaterialTheme.colorScheme.surface
+    val tint = LocalCoverColors.current?.vibrant ?: MaterialTheme.colorScheme.primary
+    Box(
+        Modifier.fillMaxSize().background(
+            if (style == SwanStyle.VIVID) Brush.verticalGradient(0f to lerp(bg, tint, 0.30f), 0.45f to lerp(bg, tint, 0.08f), 1f to bg)
+            else Brush.verticalGradient(listOf(bg, bg)),
+        ),
+    ) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            bottomBar = {
+                Column(
+                    Modifier.background(
+                        when (style) {
+                            SwanStyle.EXPRESSIVE -> MaterialTheme.colorScheme.surfaceContainer
+                            SwanStyle.MINIMAL -> MaterialTheme.colorScheme.surface
+                            SwanStyle.VIVID -> MaterialTheme.colorScheme.surfaceContainerLow
+                        },
+                    ),
+                ) {
+                    if (playerState.current != null) MiniPlayer(playerVm, onExpand = { playerOpen = true })
+                    BottomBar(nav, style)
+                }
+            },
+        ) { padding ->
+            NavHost(nav, startDestination = Routes.HOME) {
+                composable(Routes.HOME) {
+                    HomeScreen(
+                        hiltViewModel(),
+                        HomeNav(
+                            openCollection = { kind -> nav.navigate(Routes.collection(kind)) },
+                            openAlbum = libraryNav.openAlbum,
+                            openArtist = libraryNav.openArtist,
+                            openSettings = libraryNav.openSettings,
+                            openPlayer = { playerOpen = true },
+                        ),
+                        padding,
+                    )
+                }
+                composable(Routes.LIBRARY) { LibraryScreen(libraryVm, libraryNav, padding) }
+                composable(Routes.SEARCH) { SearchScreen(libraryVm, libraryNav, padding) }
+                composable(Routes.STATS) { StatsScreen(hiltViewModel(), padding, onOpenArtist = openArtistByName) }
+                composable(Routes.SETTINGS) {
+                    SettingsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, versionName = versionName())
+                }
+                composable(
+                    Routes.COLLECTION,
+                    arguments = listOf(
+                        navArgument("kind") { type = NavType.StringType },
+                        navArgument("id") { type = NavType.StringType; defaultValue = "" },
+                        navArgument("key") { type = NavType.StringType; defaultValue = "" },
+                        navArgument("title") { type = NavType.StringType; defaultValue = "" },
+                    ),
+                ) { entry ->
+                    val kind = entry.arguments?.getString("kind").orEmpty()
+                    val title = entry.arguments?.getString("title").orEmpty().ifEmpty {
+                        when (kind) {
+                            "favorites" -> stringResource(R.string.favorites)
+                            "recent" -> stringResource(R.string.recently_played)
+                            "added" -> stringResource(R.string.recently_added)
+                            "most" -> stringResource(R.string.most_played)
+                            else -> ""
+                        }
+                    }
+                    CollectionScreen(hiltViewModel(), libraryNav, title, onBack = { nav.popBackStack() }, contentPadding = padding)
+                }
+            }
+        }
+        AnimatedVisibility(
+            visible = playerOpen && playerState.current != null,
+            enter = slideInVertically(tween(380)) { it } + fadeIn(),
+            exit = slideOutVertically(tween(320)) { it } + fadeOut(),
+        ) {
+            Surface(Modifier.fillMaxSize(), color = Color.Black) {
+                NowPlayingScreen(
+                    playerVm,
+                    onCollapse = { playerOpen = false },
+                    onOpenAlbum = { id -> playerOpen = false; libraryNav.openAlbum(id) },
+                    onOpenArtist = { name -> playerOpen = false; openArtistByName(name) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun versionName(): String {
+    val context = LocalContext.current
+    return runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
+}
+
+private fun NavHostController.navigateTab(route: String) = navigate(route) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
+@Composable
+private fun BottomBar(nav: NavHostController, style: SwanStyle) {
+    val entry by nav.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    val items = listOf(
+        Triple(Routes.HOME, Icons.Rounded.Home, R.string.nav_home),
+        Triple(Routes.LIBRARY, Icons.Rounded.LibraryMusic, R.string.nav_library),
+        Triple(Routes.SEARCH, Icons.Rounded.Search, R.string.nav_search),
+        Triple(Routes.STATS, Icons.Rounded.BarChart, R.string.nav_stats),
+    )
+    NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
+        items.forEach { (r, icon, label) ->
+            NavigationBarItem(
+                selected = route == r,
+                onClick = { nav.navigateTab(r) },
+                icon = { Icon(icon, null) },
+                label = { Text(stringResource(label)) },
+                colors = if (style == SwanStyle.MINIMAL) {
+                    NavigationBarItemDefaults.colors(
+                        indicatorColor = Color.Transparent,
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                    )
+                } else NavigationBarItemDefaults.colors(),
+            )
+        }
+    }
+}

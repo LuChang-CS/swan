@@ -43,6 +43,38 @@ interface LibraryDao {
     @Query("$SONG_ROW WHERE s.folder = :folder ORDER BY s.titleKey")
     fun observeFolderSongs(folder: String): Flow<List<SongRow>>
 
+    @Query("$SONG_ROW WHERE f.songId IS NOT NULL ORDER BY f.addedAt DESC")
+    fun observeFavorites(): Flow<List<SongRow>>
+
+    @Query("$SONG_ROW ORDER BY s.addedAt DESC LIMIT :limit")
+    fun observeRecentlyAdded(limit: Int): Flow<List<SongRow>>
+
+    @Query("$SONG_ROW WHERE st.playCount > 0 ORDER BY st.playCount DESC, st.lastPlayedAt DESC LIMIT :limit")
+    fun observeMostPlayed(limit: Int): Flow<List<SongRow>>
+
+    @Query("$SONG_ROW WHERE st.lastPlayedAt IS NOT NULL ORDER BY st.lastPlayedAt DESC LIMIT :limit")
+    fun observeRecentlyPlayed(limit: Int): Flow<List<SongRow>>
+
+    @Query("$SONG_ROW WHERE st.playCount IS NULL OR st.playCount = 0 ORDER BY s.titleKey")
+    fun observeNeverPlayed(): Flow<List<SongRow>>
+
+    @Query("SELECT name FROM artists WHERE id = :id")
+    suspend fun artistName(id: Long): String?
+
+    @Query(
+        """
+        SELECT x.*, c.path AS coverPath, c.mediaStoreId AS coverMediaStoreId FROM (
+        SELECT a.id, a.title, a.artistText, a.year, a.bucket, a.sortKey, a.artistKey, a.searchText,
+               COUNT(s.id) AS songCount, SUM(s.durationMs) AS durationMs,
+               MIN(CASE WHEN s.hasArt THEN s.id END) AS coverSongId,
+               MAX(s.addedAt) AS addedAt, SUM(st.playCount) AS playCount
+        FROM albums a JOIN songs s ON s.albumId = a.id LEFT JOIN song_stats st ON st.songId = s.id
+        WHERE a.id = :id GROUP BY a.id
+        ) x LEFT JOIN songs c ON c.id = x.coverSongId
+        """,
+    )
+    suspend fun albumRow(id: Long): AlbumRow?
+
     @Query("$SONG_ROW WHERE s.id IN (:ids)")
     suspend fun songsByIds(ids: List<Long>): List<SongRow>
 
@@ -91,6 +123,7 @@ interface LibraryDao {
 
     @Query(
         """
+        SELECT x.*, c.path AS coverPath, c.mediaStoreId AS coverMediaStoreId FROM (
         SELECT ar.id, ar.name, ar.bucket, ar.sortKey, ar.searchText,
                COUNT(DISTINCT sa.songId) AS songCount, COUNT(DISTINCT s.albumId) AS albumCount,
                MAX(CASE WHEN s.hasArt THEN s.id END) AS coverSongId,
@@ -100,7 +133,8 @@ interface LibraryDao {
         JOIN songs s ON s.id = sa.songId
         LEFT JOIN song_stats st ON st.songId = s.id
         GROUP BY ar.id
-        ORDER BY ar.sortKey
+        ) x LEFT JOIN songs c ON c.id = x.coverSongId
+        ORDER BY x.sortKey
         """,
     )
     fun observeArtists(role: Int): Flow<List<ArtistRow>>
@@ -129,6 +163,7 @@ interface LibraryDao {
 
     @Query(
         """
+        SELECT x.*, c.path AS coverPath, c.mediaStoreId AS coverMediaStoreId FROM (
         SELECT a.id, a.title, a.artistText, a.year, a.bucket, a.sortKey, a.artistKey, a.searchText,
                COUNT(s.id) AS songCount, SUM(s.durationMs) AS durationMs,
                MIN(CASE WHEN s.hasArt THEN s.id END) AS coverSongId,
@@ -138,13 +173,15 @@ interface LibraryDao {
         JOIN songs s ON s.albumId = a.id
         LEFT JOIN song_stats st ON st.songId = s.id
         GROUP BY a.id
-        ORDER BY a.sortKey
+        ) x LEFT JOIN songs c ON c.id = x.coverSongId
+        ORDER BY x.sortKey
         """,
     )
     fun observeAlbums(): Flow<List<AlbumRow>>
 
     @Query(
         """
+        SELECT x.*, c.path AS coverPath, c.mediaStoreId AS coverMediaStoreId FROM (
         SELECT a.id, a.title, a.artistText, a.year, a.bucket, a.sortKey, a.artistKey, a.searchText,
                COUNT(s.id) AS songCount, SUM(s.durationMs) AS durationMs,
                MIN(CASE WHEN s.hasArt THEN s.id END) AS coverSongId,
@@ -155,7 +192,8 @@ interface LibraryDao {
         WHERE a.id IN (SELECT albumId FROM album_artists WHERE artistId = :artistId)
            OR a.id IN (SELECT s2.albumId FROM songs s2 JOIN song_artists sa ON sa.songId = s2.id WHERE sa.artistId = :artistId)
         GROUP BY a.id
-        ORDER BY a.year DESC, a.sortKey
+        ) x LEFT JOIN songs c ON c.id = x.coverSongId
+        ORDER BY x.year DESC, x.sortKey
         """,
     )
     fun observeArtistAlbums(artistId: Long): Flow<List<AlbumRow>>
@@ -178,10 +216,12 @@ interface LibraryDao {
 
     @Query(
         """
+        SELECT x.*, c.path AS coverPath, c.mediaStoreId AS coverMediaStoreId FROM (
         SELECT g.id, g.name, g.bucket, g.sortKey, COUNT(sg.songId) AS songCount,
                MAX(CASE WHEN s.hasArt THEN s.id END) AS coverSongId
         FROM genres g JOIN song_genres sg ON sg.genreId = g.id JOIN songs s ON s.id = sg.songId
-        GROUP BY g.id ORDER BY g.sortKey
+        GROUP BY g.id
+        ) x LEFT JOIN songs c ON c.id = x.coverSongId ORDER BY x.sortKey
         """,
     )
     fun observeGenres(): Flow<List<GenreRow>>
@@ -190,6 +230,12 @@ interface LibraryDao {
     suspend fun deleteOrphanGenres()
 
     // ---------- folders ----------
-    @Query("SELECT folder, COUNT(*) AS songCount, MAX(CASE WHEN hasArt THEN id END) AS coverSongId FROM songs GROUP BY folder ORDER BY folder")
+    @Query(
+        """
+        SELECT x.*, c.path AS coverPath, c.mediaStoreId AS coverMediaStoreId FROM (
+        SELECT folder, COUNT(*) AS songCount, MAX(CASE WHEN hasArt THEN id END) AS coverSongId FROM songs GROUP BY folder
+        ) x LEFT JOIN songs c ON c.id = x.coverSongId ORDER BY x.folder
+        """,
+    )
     fun observeFolders(): Flow<List<FolderRow>>
 }

@@ -8,6 +8,9 @@ android {
 }
 
 dependencies {
+    api(projects.core.model)
+    api(libs.coil.compose)
+    implementation(libs.material.kolor)
     api(libs.compose.material3)
     api(libs.compose.material.icons.extended)
     api(libs.compose.animation)

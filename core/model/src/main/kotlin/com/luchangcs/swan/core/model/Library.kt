@@ -34,8 +34,8 @@ data class Album(
     val year: Int?,
     val songCount: Int,
     val durationMs: Long,
-    /** Song whose embedded artwork represents the album. */
-    val coverSongId: Long?,
+    /** Artwork of a song representing the album. */
+    val cover: ArtworkRef?,
     val sortBucket: String,
 )
 
@@ -44,13 +44,13 @@ data class Artist(
     val name: String,
     val songCount: Int,
     val albumCount: Int,
-    val coverSongId: Long?,
+    val cover: ArtworkRef?,
     val sortBucket: String,
 )
 
-data class Genre(val id: Long, val name: String, val songCount: Int, val coverSongId: Long?, val sortBucket: String)
+data class Genre(val id: Long, val name: String, val songCount: Int, val cover: ArtworkRef?, val sortBucket: String)
 
-data class Folder(val path: String, val name: String, val songCount: Int, val coverSongId: Long?)
+data class Folder(val path: String, val name: String, val songCount: Int, val cover: ArtworkRef?)
 
 enum class ArtistRole { ARTIST, ALBUM_ARTIST, COMPOSER, LYRICIST }
 
@@ -71,3 +71,8 @@ sealed interface ScanState {
     data class Finished(val added: Int, val updated: Int, val removed: Int, val total: Int, val durationMs: Long) : ScanState
     data class Failed(val message: String) : ScanState
 }
+
+/** Reference to a song's artwork, loaded by the image loader from embedded tags or folder images. */
+data class ArtworkRef(val songId: Long, val path: String, val uri: String)
+
+val Song.artwork: ArtworkRef get() = ArtworkRef(id, path, uri)

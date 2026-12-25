@@ -5,6 +5,12 @@ import com.luchangcs.swan.core.database.SwanDatabase
 import com.luchangcs.swan.core.database.entity.PlayEventEntity
 import com.luchangcs.swan.core.database.entity.SongStatsEntity
 import com.luchangcs.swan.core.model.Song
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import java.time.Instant
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -40,6 +46,23 @@ class StatsRepository @Inject constructor(private val db: SwanDatabase) {
                 ),
             )
         }
+    }
+
+    fun summary(range: StatsRange, now: Long = System.currentTimeMillis()): Flow<StatsSummary> {
+        val start = StatsCalculator.rangeStart(range, now)
+        val prevStart = when (range) {
+            StatsRange.ALL -> 0L
+            else -> start - (now - start)
+        }
+        return combine(
+            dao.observeEvents(start, Long.MAX_VALUE),
+            dao.observeEvents(prevStart, start),
+            dao.observeEvents(0, Long.MAX_VALUE),
+        ) { events, previous, all ->
+            val zone = ZoneId.systemDefault()
+            val days = all.mapTo(HashSet()) { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() }
+            StatsCalculator.summarize(range, events, if (range == StatsRange.ALL) emptyList() else previous, days, now, zone)
+        }.flowOn(Dispatchers.Default)
     }
 
     companion object {

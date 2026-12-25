@@ -12,14 +12,13 @@ import coil3.key.Keyer
 import coil3.request.Options
 import com.luchangcs.swan.core.metadata.io.FileChannelSource
 import com.luchangcs.swan.core.metadata.tags.TagReader
+import com.luchangcs.swan.core.model.ArtworkRef
 import okio.Buffer
 import java.io.File
 import java.io.FileInputStream
 
-/** Coil model for a song's artwork: embedded picture, else `cover.jpg` / `folder.jpg` next to the file. */
-data class SongArtwork(val songId: Long, val path: String, val uri: String)
-
-class SongArtworkFetcher(private val data: SongArtwork, private val options: Options, private val context: Context) : Fetcher {
+/** Loads [ArtworkRef]s: embedded picture, else `cover.jpg` / `folder.jpg` next to the file. */
+class SongArtworkFetcher(private val data: ArtworkRef, private val options: Options, private val context: Context) : Fetcher {
     override suspend fun fetch(): FetchResult? {
         val (bytes, mime) = embedded() ?: folderImage() ?: return null
         return SourceFetchResult(
@@ -48,13 +47,13 @@ class SongArtworkFetcher(private val data: SongArtwork, private val options: Opt
         return runCatching { candidate.readBytes() to mime }.getOrNull()
     }
 
-    class Factory(private val context: Context) : Fetcher.Factory<SongArtwork> {
-        override fun create(data: SongArtwork, options: Options, imageLoader: ImageLoader): Fetcher =
+    class Factory(private val context: Context) : Fetcher.Factory<ArtworkRef> {
+        override fun create(data: ArtworkRef, options: Options, imageLoader: ImageLoader): Fetcher =
             SongArtworkFetcher(data, options, context)
     }
 
-    object ArtworkKeyer : Keyer<SongArtwork> {
-        override fun key(data: SongArtwork, options: Options): String = "art:${data.songId}:${data.path}"
+    object ArtworkKeyer : Keyer<ArtworkRef> {
+        override fun key(data: ArtworkRef, options: Options): String = "art:${data.songId}:${data.path}"
     }
 
     private companion object {

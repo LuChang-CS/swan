@@ -1,0 +1,121 @@
+package com.luchangcs.swan.feature.player
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.luchangcs.swan.core.data.repository.LibraryRepository
+import com.luchangcs.swan.core.data.repository.LoadedLyrics
+import com.luchangcs.swan.core.data.repository.LyricsRepository
+import com.luchangcs.swan.core.data.settings.NowPlayingStyle
+import com.luchangcs.swan.core.data.settings.SettingsRepository
+import com.luchangcs.swan.core.data.settings.UiSettings
+import com.luchangcs.swan.core.metadata.lyrics.Lyrics
+import com.luchangcs.swan.core.playback.PlayerController
+import com.luchangcs.swan.core.playback.PlayerState
+import com.luchangcs.swan.core.playback.SleepTimer
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+sealed interface LyricsState {
+    data object Loading : LyricsState
+    data object None : LyricsState
+    data class Ready(val lyrics: Lyrics, val offsetMs: Long, val source: LoadedLyrics) : LyricsState
+}
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@HiltViewModel
+class PlayerViewModel @Inject constructor(
+    private val controller: PlayerController,
+    private val library: LibraryRepository,
+    private val lyricsRepository: LyricsRepository,
+    private val settings: SettingsRepository,
+    private val spectrum: com.luchangcs.swan.core.playback.audio.SpectrumAnalyzer,
+) : ViewModel() {
+    init {
+        controller.connect()
+    }
+
+    val state: StateFlow<PlayerState> = controller.state
+
+    val position: StateFlow<Long> = controller.positionUpdates(200)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), 0L)
+
+    val sleepTimer: StateFlow<SleepTimer?> = controller.sleepTimer
+
+    val ui: StateFlow<UiSettings> = settings.ui.stateIn(viewModelScope, SharingStarted.Eagerly, UiSettings())
+
+    private val currentId = state.map { it.current?.id }.distinctUntilChanged()
+
+    val isFavorite: StateFlow<Boolean> = currentId
+        .flatMapLatest { id -> id?.let(library::isFavorite) ?: flowOf(false) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    val lyrics: StateFlow<LyricsState> = state.map { it.current }.distinctUntilChanged { a, b -> a?.id == b?.id && a?.path == b?.path }
+        .flatMapLatest { song ->
+            if (song == null || song.path.isEmpty()) {
+                flowOf(LyricsState.None)
+            } else {
+                val loaded = flow {
+                    emit(null)
+                    emit(lyricsRepository.load(song) ?: NONE)
+                }
+                combine(loaded, lyricsRepository.offset(song.id)) { l, offset ->
+                    when (l) {
+                        null -> LyricsState.Loading
+                        NONE -> LyricsState.None
+                        else -> LyricsState.Ready(l.lyrics.shifted(offset), offset, l)
+                    }
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LyricsState.Loading)
+
+    val spectrumBands: StateFlow<FloatArray> = spectrum.bands
+    val bass: StateFlow<Float> = spectrum.bass
+
+    fun startVisualizer() = spectrum.start()
+    fun stopVisualizer() = spectrum.stop()
+
+    fun togglePlay() = controller.togglePlay()
+    fun next() = controller.next()
+    fun previous() = controller.previous()
+    fun seekTo(ms: Long) = controller.seekTo(ms)
+    fun toggleShuffle() = controller.setShuffle(!state.value.shuffled)
+    fun cycleRepeat() = controller.cycleRepeat()
+    fun skipTo(index: Int) = controller.skipTo(index)
+    fun moveQueueItem(from: Int, to: Int) = controller.moveQueueItem(from, to)
+    fun removeQueueItem(index: Int) = controller.removeQueueItem(index)
+    fun clearUpcoming() = controller.clearQueueExceptCurrent()
+    fun setSleepTimer(minutes: Int?, finishSong: Boolean) = controller.setSleepTimer(minutes, finishSong)
+    fun setPlaybackParameters(speed: Float, pitch: Float) = controller.setPlaybackParameters(speed, pitch)
+
+    fun toggleFavorite() {
+        val id = state.value.current?.id ?: return
+        val fav = isFavorite.value
+        viewModelScope.launch { library.setFavorite(id, !fav) }
+    }
+
+    fun adjustLyricsOffset(deltaMs: Long?) {
+        val id = state.value.current?.id ?: return
+        val current = (lyrics.value as? LyricsState.Ready)?.offsetMs ?: 0L
+        viewModelScope.launch { lyricsRepository.setOffset(id, if (deltaMs == null) 0 else current + deltaMs) }
+    }
+
+    fun setNowPlayingStyle(style: NowPlayingStyle) {
+        viewModelScope.launch { settings.updateUi { it.copy(nowPlayingStyle = style) } }
+    }
+
+    private companion object {
+        /** Marker for "looked, found nothing". */
+        val NONE = LoadedLyrics(Lyrics(emptyList(), false), com.luchangcs.swan.core.data.repository.LyricsSource.FILE, null)
+    }
+}

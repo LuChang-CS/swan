@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_morning">早上好</string>
+    <string name="home_afternoon">下午好</string>
+    <string name="home_evening">晚上好</string>
+    <string name="home_night">夜深了</string>
+    <string name="home_summary">曲库共 %1$d 首歌</string>
+    <string name="home_today">今天已听 %1$s</string>
+    <string name="home_continue">继续播放</string>
+    <string name="home_favorites">我的收藏</string>
+    <string name="home_recent">最近播放</string>
+    <string name="home_added">最近添加</string>
+    <string name="home_shuffle">随机播放</string>
+    <string name="home_most_played">最常播放</string>
+    <string name="home_all_songs">全部歌曲</string>
+    <string name="home_new_albums">最近添加的专辑</string>
+    <string name="home_top_artists">常听歌手</string>
+    <string name="home_rediscover">重温一下</string>
+    <string name="home_songs">%1$d 首</string>
+    <string name="home_empty">曲库还是空的，去「曲库」页扫描你的音乐吧。</string>
+</resources>

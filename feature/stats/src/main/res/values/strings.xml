@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_title">Statistics</string>
+    <string name="stats_week">Week</string>
+    <string name="stats_month">Month</string>
+    <string name="stats_year">Year</string>
+    <string name="stats_all">All time</string>
+    <string name="stats_listening_time">Listening time</string>
+    <string name="stats_hours_minutes">%1$d h %2$d min</string>
+    <string name="stats_vs_previous_up">%1$d%% more than the previous period</string>
+    <string name="stats_vs_previous_down">%1$d%% less than the previous period</string>
+    <string name="stats_plays">Plays</string>
+    <string name="stats_streak">Day streak</string>
+    <string name="stats_songs">Songs played</string>
+    <string name="stats_artists">Artists played</string>
+    <string name="stats_calendar">Listening calendar</string>
+    <string name="stats_calendar_sub">Last 26 weeks</string>
+    <string name="stats_top_artists">Top artists</string>
+    <string name="stats_top_songs">Top songs</string>
+    <string name="stats_top_albums">Top albums</string>
+    <string name="stats_hours">Time of day</string>
+    <string name="stats_peak_hour">Most active around %1$d:00</string>
+    <string name="stats_plays_count">%1$d plays</string>
+    <string name="stats_library">Your library</string>
+    <string name="stats_library_summary">%1$d songs · %2$d albums · %3$s</string>
+    <string name="stats_formats">Formats</string>
+    <string name="stats_quality">Quality</string>
+    <string name="stats_decades">Decades</string>
+    <string name="stats_empty_title">No listening history yet</string>
+    <string name="stats_empty_message">Play some music — Swan counts a play after half of a song (or 4 minutes).</string>
+    <string name="stats_skip_rate">Skip rate %1$d%%</string>
+    <string name="stats_hires">Hi-Res</string>
+    <string name="stats_lossless">Lossless</string>
+    <string name="stats_lossy">Lossy</string>
+</resources>

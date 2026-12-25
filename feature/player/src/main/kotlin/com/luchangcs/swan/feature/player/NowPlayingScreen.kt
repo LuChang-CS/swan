@@ -1,0 +1,475 @@
+package com.luchangcs.swan.feature.player
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.isActive
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.luchangcs.swan.core.data.settings.NowPlayingStyle
+import com.luchangcs.swan.core.designsystem.component.CoverImage
+import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
+import com.luchangcs.swan.core.designsystem.component.RingSpectrum
+import com.luchangcs.swan.core.designsystem.component.SpectrumBars
+import com.luchangcs.swan.core.designsystem.component.WaveformSeekBar
+import com.luchangcs.swan.core.designsystem.component.formatDuration
+import com.luchangcs.swan.core.designsystem.component.pseudoWaveform
+import com.luchangcs.swan.core.model.Song
+import com.luchangcs.swan.core.model.artwork
+import com.luchangcs.swan.core.playback.RepeatMode
+
+private enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET }
+
+/** Full-screen immersive player with five layouts. */
+@Composable
+fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenAlbum: (Long) -> Unit, onOpenArtist: (String) -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val song = state.current
+    BackHandler(onBack = onCollapse)
+    if (song == null) {
+        Box(Modifier.fillMaxSize().background(Color.Black))
+        return
+    }
+    var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
+    var showLyrics by rememberSaveable { mutableStateOf(false) }
+    val style = ui.nowPlayingStyle
+    val colors = LocalCoverColors.current
+    val base = colors?.darkMuted ?: Color(0xFF1B1B21)
+
+    Box(
+        Modifier.fillMaxSize().background(base).pointerInput(Unit) {
+            var total = 0f
+            detectVerticalDragGestures(onDragStart = { total = 0f }, onDragEnd = { if (total > 180) onCollapse() }) { change, dy ->
+                total += dy
+                change.consume()
+            }
+        },
+    ) {
+        if (style != NowPlayingStyle.FULLBLEED) {
+            CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize().blur(80.dp), sizePx = 200)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.6f)))))
+        }
+        val topBar: @Composable () -> Unit = {
+            NpTopBar(
+                onCollapse = onCollapse,
+                style = style,
+                onStyle = viewModel::setNowPlayingStyle,
+                onInfo = { sheet = Sheet.INFO },
+                onSpeed = { sheet = Sheet.SPEED },
+                onLyricsOffset = { sheet = Sheet.LYRICS_OFFSET },
+                onAlbum = song.albumId?.let { id -> { onOpenAlbum(id) } },
+                onArtist = song.artist.takeIf { it.isNotBlank() }?.let { a -> { onOpenArtist(a.substringBefore(" / ")) } },
+            )
+        }
+        val common = NpCommon(
+            viewModel = viewModel,
+            song = song,
+            onQueue = { sheet = Sheet.QUEUE },
+            onSleep = { sheet = Sheet.SLEEP },
+            onLyrics = { showLyrics = !showLyrics },
+        )
+        when {
+            showLyrics && style != NowPlayingStyle.LYRICS -> LyricsLayout(common, topBar)
+            style == NowPlayingStyle.CARD -> CardLayout(common, topBar)
+            style == NowPlayingStyle.VINYL -> VinylLayout(common, topBar)
+            style == NowPlayingStyle.FULLBLEED -> FullBleedLayout(common, topBar, base)
+            style == NowPlayingStyle.VISUALIZER -> VisualizerLayout(common, topBar)
+            else -> LyricsLayout(common, topBar)
+        }
+    }
+
+    when (sheet) {
+        Sheet.QUEUE -> QueueSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
+        Sheet.SLEEP -> SleepTimerSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
+        Sheet.SPEED -> SpeedSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
+        Sheet.INFO -> AudioInfoSheet(song, onDismiss = { sheet = Sheet.NONE })
+        Sheet.LYRICS_OFFSET -> LyricsOffsetSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
+        Sheet.NONE -> Unit
+    }
+}
+
+private class NpCommon(
+    val viewModel: PlayerViewModel,
+    val song: Song,
+    val onQueue: () -> Unit,
+    val onSleep: () -> Unit,
+    val onLyrics: () -> Unit,
+)
+
+@Composable
+private fun NpTopBar(
+    onCollapse: () -> Unit,
+    style: NowPlayingStyle,
+    onStyle: (NowPlayingStyle) -> Unit,
+    onInfo: () -> Unit,
+    onSpeed: () -> Unit,
+    onLyricsOffset: () -> Unit,
+    onAlbum: (() -> Unit)?,
+    onArtist: (() -> Unit)?,
+) {
+    var menu by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onCollapse) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.player_close), tint = Color.White, modifier = Modifier.size(32.dp)) }
+        Text(
+            stringResource(R.string.player_now_playing),
+            style = MaterialTheme.typography.labelLarge,
+            color = Color.White.copy(alpha = 0.85f),
+            modifier = Modifier.weight(1f),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Box {
+            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.player_more), tint = Color.White) }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                listOf(
+                    NowPlayingStyle.CARD to R.string.player_style_card,
+                    NowPlayingStyle.VINYL to R.string.player_style_vinyl,
+                    NowPlayingStyle.FULLBLEED to R.string.player_style_fullbleed,
+                    NowPlayingStyle.VISUALIZER to R.string.player_style_visualizer,
+                    NowPlayingStyle.LYRICS to R.string.player_style_lyrics,
+                ).forEach { (s, label) ->
+                    DropdownMenuItem(
+                        text = { Text((if (s == style) "● " else "    ") + stringResource(label)) },
+                        onClick = { menu = false; onStyle(s) },
+                    )
+                }
+                DropdownMenuItem(text = { Text(stringResource(R.string.player_speed)) }, onClick = { menu = false; onSpeed() })
+                DropdownMenuItem(text = { Text(stringResource(R.string.player_lyrics_offset_menu)) }, onClick = { menu = false; onLyricsOffset() })
+                DropdownMenuItem(text = { Text(stringResource(R.string.player_audio_info)) }, onClick = { menu = false; onInfo() })
+                onAlbum?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_go_album)) }, onClick = { menu = false; it() }) }
+                onArtist?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_go_artist)) }, onClick = { menu = false; it() }) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NpInfo(c: NpCommon) {
+    val fav by c.viewModel.isFavorite.collectAsStateWithLifecycle()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(c.song.title, style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                c.song.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
+                style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = c.viewModel::toggleFavorite) {
+            Icon(
+                if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                stringResource(R.string.player_favorite),
+                tint = if (fav) Color(0xFFFF5C8A) else Color.White,
+                modifier = Modifier.size(28.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun NpSeek(c: NpCommon) {
+    val state by c.viewModel.state.collectAsStateWithLifecycle()
+    val position by c.viewModel.position.collectAsStateWithLifecycle()
+    val duration = state.durationMs.coerceAtLeast(1)
+    val waveform = remember(c.song.id) { pseudoWaveform(c.song.id) }
+    Column(Modifier.padding(top = 14.dp)) {
+        WaveformSeekBar(
+            amplitudes = waveform,
+            progress = (position.toFloat() / duration).coerceIn(0f, 1f),
+            onSeek = { c.viewModel.seekTo((it * duration).toLong()) },
+            height = 40.dp,
+            playedColor = Color.White,
+            remainingColor = Color.White.copy(alpha = 0.28f),
+        )
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            Text(formatDuration(position), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
+            Spacer(Modifier.weight(1f))
+            Text(qualityLabel(c.song), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.55f))
+            Spacer(Modifier.weight(1f))
+            Text(formatDuration(duration), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
+        }
+    }
+}
+
+fun qualityLabel(song: Song): String = listOfNotNull(
+    song.format.takeIf { it.isNotBlank() },
+    song.bitDepth?.let { "$it bit" },
+    song.sampleRate?.let { if (it % 1000 == 0) "${it / 1000} kHz" else "%.1f kHz".format(it / 1000f) },
+    song.bitrate?.takeIf { !song.lossless }?.let { "$it kbps" },
+).joinToString(" · ")
+
+@Composable
+private fun NpControls(c: NpCommon) {
+    val state by c.viewModel.state.collectAsStateWithLifecycle()
+    val playScale by animateFloatAsState(if (state.isPlaying) 1f else 0.92f, label = "playScale")
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = c.viewModel::toggleShuffle) {
+            Icon(Icons.Rounded.Shuffle, stringResource(R.string.player_shuffle), tint = if (state.shuffled) Color.White else Color.White.copy(alpha = 0.45f))
+        }
+        IconButton(onClick = c.viewModel::previous, modifier = Modifier.size(56.dp)) {
+            Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_previous), tint = Color.White, modifier = Modifier.size(40.dp))
+        }
+        Box(
+            Modifier.size(80.dp).scale(playScale).clip(RoundedCornerShape(if (state.isPlaying) 28.dp else 40.dp)).background(Color.White)
+                .clickable(onClick = c.viewModel::togglePlay),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
+                tint = Color.Black, modifier = Modifier.size(44.dp),
+            )
+        }
+        IconButton(onClick = c.viewModel::next, modifier = Modifier.size(56.dp)) {
+            Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), tint = Color.White, modifier = Modifier.size(40.dp))
+        }
+        IconButton(onClick = c.viewModel::cycleRepeat) {
+            Icon(
+                if (state.repeat == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                stringResource(R.string.player_repeat),
+                tint = if (state.repeat == RepeatMode.OFF) Color.White.copy(alpha = 0.45f) else Color.White,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NpBottomRow(c: NpCommon, lyricsActive: Boolean = false) {
+    val sleep by c.viewModel.sleepTimer.collectAsStateWithLifecycle()
+    val device = rememberOutputDeviceName()
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = c.onLyrics) {
+            Icon(Icons.Rounded.Lyrics, stringResource(R.string.player_lyrics), tint = if (lyricsActive) Color.White else Color.White.copy(alpha = 0.8f))
+        }
+        Row(
+            Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.Speaker, null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(device, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(IntrinsicWidthLimit))
+        }
+        IconButton(onClick = c.onSleep) {
+            Icon(Icons.Rounded.Timer, stringResource(R.string.player_sleep_timer), tint = if (sleep != null) Color(0xFFFFC857) else Color.White.copy(alpha = 0.8f))
+        }
+        IconButton(onClick = c.onQueue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.player_queue), tint = Color.White.copy(alpha = 0.8f)) }
+    }
+}
+
+private val IntrinsicWidthLimit = 150.dp
+
+// ---------------- layouts ----------------
+
+@Composable
+private fun Shell(top: @Composable () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)) {
+        top()
+        content()
+    }
+}
+
+@Composable
+private fun CardLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
+    val state by c.viewModel.state.collectAsStateWithLifecycle()
+    val coverScale by animateFloatAsState(if (state.isPlaying) 1f else 0.86f, tween(400), label = "cover")
+    Spacer(Modifier.weight(0.6f))
+    CoverImage(
+        c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(28.dp),
+        Modifier.fillMaxWidth().aspectRatio(1f).scale(coverScale).shadow(24.dp, RoundedCornerShape(28.dp)),
+        sizePx = 1080,
+    )
+    Spacer(Modifier.weight(0.7f))
+    NpInfo(c)
+    NpSeek(c)
+    NpControls(c)
+    Spacer(Modifier.weight(0.4f))
+    NpBottomRow(c)
+}
+
+@Composable
+private fun VinylLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
+    val state by c.viewModel.state.collectAsStateWithLifecycle()
+    Spacer(Modifier.weight(0.4f))
+    Vinyl(c.song, state.isPlaying)
+    Spacer(Modifier.weight(0.6f))
+    NpInfo(c)
+    NpSeek(c)
+    NpControls(c)
+    Spacer(Modifier.weight(0.4f))
+    NpBottomRow(c)
+}
+
+@Composable
+private fun Vinyl(song: Song, playing: Boolean) {
+    val spin = remember { Animatable(0f) }
+    LaunchedEffect(playing) {
+        while (playing && isActive) {
+            spin.animateTo(spin.value + 360f, tween(24_000, easing = LinearEasing))
+            spin.snapTo(spin.value % 360f)
+        }
+    }
+    val rotation = spin.value
+    val armAngle by animateFloatAsState(if (playing) 0f else -22f, tween(600), label = "arm")
+    BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f)) {
+        val d = maxWidth * 0.9f
+        Box(Modifier.align(Alignment.Center).size(d).rotate(rotation), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize().shadow(30.dp, CircleShape)) {
+                drawCircle(Brush.radialGradient(listOf(Color(0xFF2A2A2E), Color(0xFF0B0B0D))))
+                val r = size.minDimension / 2
+                var rr = r * 0.97f
+                while (rr > r * 0.42f) {
+                    drawCircle(Color.White.copy(alpha = 0.035f), radius = rr, style = Stroke(width = 1f))
+                    rr -= r * 0.022f
+                }
+                drawArc(
+                    Brush.sweepGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.10f), Color.Transparent, Color.White.copy(alpha = 0.08f), Color.Transparent)),
+                    0f, 360f, true,
+                )
+            }
+            CoverImage(song.artwork, song.album ?: song.title, CircleShape, Modifier.size(d * 0.62f), sizePx = 800)
+            Box(Modifier.size(12.dp).clip(CircleShape).background(Color(0xFF111111)))
+        }
+        Canvas(Modifier.align(Alignment.TopEnd).offset(x = (-8).dp).size(width = 90.dp, height = 200.dp).rotate(armAngle)) {
+            val pivot = Offset(size.width * 0.72f, size.height * 0.08f)
+            val tip = Offset(size.width * 0.18f, size.height * 0.9f)
+            drawLine(Color(0xFFDADADF), pivot, tip, strokeWidth = 7.dp.toPx(), cap = StrokeCap.Round)
+            drawCircle(Color(0xFFEDEDF2), radius = 16.dp.toPx(), center = pivot)
+            drawCircle(Color(0xFF9A9AA2), radius = 7.dp.toPx(), center = pivot)
+            drawRoundRect(Color(0xFFBDBDC4), topLeft = Offset(tip.x - 12.dp.toPx(), tip.y - 6.dp.toPx()), size = Size(24.dp.toPx(), 26.dp.toPx()), cornerRadius = CornerRadius(4.dp.toPx()))
+        }
+    }
+}
+
+@Composable
+private fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Color) {
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().aspectRatio(0.86f)) {
+            CoverImage(c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize(), sizePx = 1080)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.25f to Color.Transparent, 0.7f to Color.Transparent, 1f to base)))
+        }
+        Shell(top) {
+            Spacer(Modifier.weight(1f))
+            Text(c.song.title, style = MaterialTheme.typography.displaySmall, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(c.song.artist, style = MaterialTheme.typography.titleLarge, color = Color.White.copy(alpha = 0.72f), maxLines = 1)
+            NpSeek(c)
+            NpControls(c)
+            Spacer(Modifier.height(16.dp))
+            NpBottomRow(c)
+        }
+    }
+}
+
+@Composable
+private fun VisualizerLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
+    DisposableEffect(Unit) {
+        c.viewModel.startVisualizer()
+        onDispose { c.viewModel.stopVisualizer() }
+    }
+    val bands by c.viewModel.spectrumBands.collectAsStateWithLifecycle()
+    val bass by c.viewModel.bass.collectAsStateWithLifecycle()
+    val accent = LocalCoverColors.current?.vibrant ?: Color(0xFFB9A8FF)
+    Spacer(Modifier.weight(0.5f))
+    BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+        val d = maxWidth
+        RingSpectrum(bands.copyOfRange(0, bands.size.coerceAtMost(40)), accent, Modifier.fillMaxSize())
+        CoverImage(c.song.artwork, c.song.album ?: c.song.title, CircleShape, Modifier.size(d * 0.6f).scale(1f + bass * 0.06f).shadow(20.dp, CircleShape), sizePx = 800)
+    }
+    Spacer(Modifier.weight(0.5f))
+    NpInfo(c)
+    SpectrumBars(bands, accent, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
+    NpSeek(c)
+    NpControls(c)
+    Spacer(Modifier.weight(0.3f))
+    NpBottomRow(c)
+}
+
+@Composable
+private fun LyricsLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
+    val fav by c.viewModel.isFavorite.collectAsStateWithLifecycle()
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
+        CoverImage(c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(12.dp), Modifier.size(56.dp).clickable(onClick = c.onLyrics))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(c.song.title, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(c.song.artist, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
+        }
+        IconButton(onClick = c.viewModel::toggleFavorite) {
+            Icon(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null, tint = if (fav) Color(0xFFFF5C8A) else Color.White)
+        }
+    }
+    LyricsView(c.viewModel, Modifier.weight(1f).fillMaxWidth())
+    NpSeek(c)
+    NpControls(c)
+    NpBottomRow(c, lyricsActive = true)
+}
