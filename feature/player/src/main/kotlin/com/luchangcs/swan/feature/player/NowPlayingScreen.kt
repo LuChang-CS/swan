@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -188,13 +189,23 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
             onSheet = { s -> if (s == Sheet.SHARE) shareLine = -1; sheet = s },
             onAudioEffects = onOpenAudioEffects,
         )
-        when {
-            showLyrics && style != NowPlayingStyle.LYRICS -> LyricsLayout(common, topBar)
-            style == NowPlayingStyle.CARD -> CardLayout(common, topBar)
-            style == NowPlayingStyle.VINYL -> VinylLayout(common, topBar)
-            style == NowPlayingStyle.FULLBLEED -> FullBleedLayout(common, topBar, base)
-            style == NowPlayingStyle.VISUALIZER -> VisualizerLayout(common, topBar)
-            else -> LyricsLayout(common, topBar)
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            // Landscape phones, tablets and unfolded foldables get a two-pane player.
+            if (maxWidth > maxHeight && maxWidth >= 560.dp) {
+                WideLayout(common, topBar, style, showLyrics || style == NowPlayingStyle.LYRICS || maxWidth >= 1000.dp)
+            } else {
+                // Tall tablets: keep the phone layout but don't stretch it edge to edge.
+                Box(Modifier.widthIn(max = 600.dp).fillMaxHeight()) {
+                    when {
+                        showLyrics && style != NowPlayingStyle.LYRICS -> LyricsLayout(common, topBar)
+                        style == NowPlayingStyle.CARD -> CardLayout(common, topBar)
+                        style == NowPlayingStyle.VINYL -> VinylLayout(common, topBar)
+                        style == NowPlayingStyle.FULLBLEED -> FullBleedLayout(common, topBar, base)
+                        style == NowPlayingStyle.VISUALIZER -> VisualizerLayout(common, topBar)
+                        else -> LyricsLayout(common, topBar)
+                    }
+                }
+            }
         }
     }
 
@@ -604,6 +615,23 @@ private fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Colo
 private fun VisualizerLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     val bands by c.viewModel.spectrumBands.collectAsStateWithLifecycle()
+    val accent = LocalCoverColors.current?.vibrant ?: Color(0xFFB9A8FF)
+    Spacer(Modifier.weight(0.5f))
+    VisualizerStage(c, Modifier.fillMaxWidth().aspectRatio(1f))
+    Spacer(Modifier.weight(0.5f))
+    NpInfo(c)
+    if (ui.visualizerStyle != VisualizerStyle.BARS) SpectrumBars(bands, accent, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
+    NpSeek(c)
+    NpControls(c)
+    Spacer(Modifier.weight(0.3f))
+    NpBottomRow(c)
+}
+
+/** The square visual of the visualizer layout: selected effect plus the pulsing cover; tap to cycle effects. */
+@Composable
+private fun VisualizerStage(c: NpCommon, modifier: Modifier) {
+    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
+    val bands by c.viewModel.spectrumBands.collectAsStateWithLifecycle()
     val bass by c.viewModel.bass.collectAsStateWithLifecycle()
     val cover = LocalCoverColors.current
     val accent = cover?.vibrant ?: Color(0xFFB9A8FF)
@@ -611,9 +639,8 @@ private fun VisualizerLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(t
     val vis = ui.visualizerStyle.takeIf { it in styles } ?: VisualizerStyle.RING
     var labelShown by remember { mutableStateOf(false) }
     LaunchedEffect(vis, labelShown) { if (labelShown) { kotlinx.coroutines.delay(1400); labelShown = false } }
-    Spacer(Modifier.weight(0.5f))
     BoxWithConstraints(
-        Modifier.fillMaxWidth().aspectRatio(1f).clickable(
+        modifier.clickable(
             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
         ) {
             val next = styles[(styles.indexOf(vis) + 1) % styles.size]
@@ -663,13 +690,6 @@ private fun VisualizerLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(t
             )
         }
     }
-    Spacer(Modifier.weight(0.5f))
-    NpInfo(c)
-    if (vis != VisualizerStyle.BARS) SpectrumBars(bands, accent, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
-    NpSeek(c)
-    NpControls(c)
-    Spacer(Modifier.weight(0.3f))
-    NpBottomRow(c)
 }
 
 private fun FloatArray.avg(from: Int, to: Int): Float {
@@ -678,6 +698,43 @@ private fun FloatArray.avg(from: Int, to: Int): Float {
     var sum = 0f
     for (i in from until end) sum += this[i]
     return sum / (end - from)
+}
+
+@Composable
+private fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlayingStyle, lyricsPane: Boolean) {
+    val state by c.viewModel.state.collectAsStateWithLifecycle()
+    Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            val side = minOf(maxWidth, maxHeight) * 0.9f
+            when (style) {
+                NowPlayingStyle.VINYL -> Box(Modifier.size(side)) { Vinyl(c.song, state.isPlaying) }
+                NowPlayingStyle.VISUALIZER -> VisualizerStage(c, Modifier.size(side))
+                else -> {
+                    val coverScale by animateFloatAsState(if (state.isPlaying) 1f else 0.9f, tween(400), label = "cover")
+                    CoverImage(
+                        c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(28.dp),
+                        Modifier.size(side).scale(coverScale).shadow(24.dp, RoundedCornerShape(28.dp)).clickable(onClick = c.onLyrics),
+                        sizePx = 1080,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.width(32.dp))
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            top()
+            if (lyricsPane) {
+                NpInfo(c)
+                LyricsView(c.viewModel, Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp), onLongPressLine = c.onShareLine)
+            } else {
+                Spacer(Modifier.weight(1f))
+                NpInfo(c)
+            }
+            NpSeek(c)
+            NpControls(c)
+            Spacer(Modifier.height(4.dp))
+            NpBottomRow(c, lyricsActive = lyricsPane)
+        }
+    }
 }
 
 @Composable

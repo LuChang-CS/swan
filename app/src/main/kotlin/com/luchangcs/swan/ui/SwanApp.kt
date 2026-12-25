@@ -10,7 +10,13 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Home
@@ -39,6 +45,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -165,104 +172,111 @@ private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayer
     val openArtistByName: (String) -> Unit = { name -> scope.launch { libraryVm.artistIdByName(name)?.let(libraryNav.openArtist) } }
     val bg = MaterialTheme.colorScheme.surface
     val tint = LocalCoverColors.current?.vibrant ?: MaterialTheme.colorScheme.primary
-    Box(
-        Modifier.fillMaxSize().background(
-            if (style == SwanStyle.VIVID) Brush.verticalGradient(0f to lerp(bg, tint, 0.30f), 0.45f to lerp(bg, tint, 0.08f), 1f to bg)
-            else Brush.verticalGradient(listOf(bg, bg)),
-        ),
-    ) {
-        Scaffold(
-            containerColor = Color.Transparent,
-            bottomBar = {
-                val route = nav.currentBackStackEntryAsState().value?.destination?.route
-                if (route == Routes.WRAPPED) return@Scaffold
-                Column(
-                    Modifier.background(
-                        when (style) {
-                            SwanStyle.EXPRESSIVE -> MaterialTheme.colorScheme.surfaceContainer
-                            SwanStyle.MINIMAL -> MaterialTheme.colorScheme.surface
-                            SwanStyle.VIVID -> MaterialTheme.colorScheme.surfaceContainerLow
-                        },
-                    ),
-                ) {
-                    if (playerState.current != null) MiniPlayer(playerVm, onExpand = { playerOpen = true })
-                    BottomBar(nav, style)
-                }
-            },
-        ) { padding ->
-            NavHost(nav, startDestination = Routes.HOME) {
-                composable(Routes.HOME) {
-                    HomeScreen(
-                        hiltViewModel(),
-                        HomeNav(
-                            openCollection = { kind -> nav.navigate(Routes.collection(kind)) },
-                            openAlbum = libraryNav.openAlbum,
-                            openArtist = libraryNav.openArtist,
-                            openSettings = libraryNav.openSettings,
-                            openPlayer = { playerOpen = true },
+    // Tablets, landscape phones and unfolded foldables use a side rail instead of the bottom bar.
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    val route = nav.currentBackStackEntryAsState().value?.destination?.route
+    Box(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxSize().background(
+                if (style == SwanStyle.VIVID) Brush.verticalGradient(0f to lerp(bg, tint, 0.30f), 0.45f to lerp(bg, tint, 0.08f), 1f to bg)
+                else Brush.verticalGradient(listOf(bg, bg)),
+            ),
+        ) {
+            if (wide && route != Routes.WRAPPED) SideRail(nav, style)
+            Scaffold(
+                modifier = Modifier.weight(1f),
+                containerColor = Color.Transparent,
+                bottomBar = {
+                    if (route == Routes.WRAPPED) return@Scaffold
+                    Column(
+                        Modifier.background(
+                            when (style) {
+                                SwanStyle.EXPRESSIVE -> MaterialTheme.colorScheme.surfaceContainer
+                                SwanStyle.MINIMAL -> MaterialTheme.colorScheme.surface
+                                SwanStyle.VIVID -> MaterialTheme.colorScheme.surfaceContainerLow
+                            },
                         ),
-                        padding,
-                    )
-                }
-                composable(Routes.LIBRARY) { LibraryScreen(libraryVm, libraryNav, padding) }
-                composable(Routes.SEARCH) { SearchScreen(libraryVm, libraryNav, padding) }
-                composable(Routes.STATS) {
-                    StatsScreen(
-                        hiltViewModel(), padding, onOpenArtist = openArtistByName,
-                        onOpenWrapped = { nav.navigate("stats/wrapped/${it.name}") },
-                        onOpenAchievements = { nav.navigate(Routes.ACHIEVEMENTS) },
-                    )
-                }
-                composable(Routes.WRAPPED, arguments = listOf(navArgument("period") { type = NavType.StringType })) {
-                    com.luchangcs.swan.feature.stats.WrappedScreen(hiltViewModel(), onClose = { nav.popBackStack() })
-                }
-                composable(Routes.TAGS, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
-                    com.luchangcs.swan.feature.library.TagEditorScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
-                }
-                composable(Routes.ACHIEVEMENTS) {
-                    com.luchangcs.swan.feature.stats.AchievementsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
-                }
-                composable(Routes.SETTINGS) {
-                    SettingsScreen(
-                        hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, versionName = versionName(),
-                        onOpenLyrics = { nav.navigate(Routes.LYRICS_SETTINGS) },
-                        onOpenAudio = { nav.navigate(Routes.AUDIO_SETTINGS) },
-                        onOpenAppearance = { nav.navigate(Routes.APPEARANCE) },
-                    )
-                }
-                composable(Routes.APPEARANCE) {
-                    com.luchangcs.swan.feature.settings.AppearanceScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
-                }
-                composable(Routes.AUDIO_SETTINGS) {
-                    com.luchangcs.swan.feature.settings.AudioEffectsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
-                }
-                composable(Routes.LYRICS_SETTINGS) {
-                    com.luchangcs.swan.feature.lyrics.LyricsSettingsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
-                }
-                composable(
-                    Routes.COLLECTION,
-                    arguments = listOf(
-                        navArgument("kind") { type = NavType.StringType },
-                        navArgument("id") { type = NavType.StringType; defaultValue = "" },
-                        navArgument("key") { type = NavType.StringType; defaultValue = "" },
-                        navArgument("title") { type = NavType.StringType; defaultValue = "" },
-                    ),
-                ) { entry ->
-                    val kind = entry.arguments?.getString("kind").orEmpty()
-                    val title = entry.arguments?.getString("title").orEmpty().ifEmpty {
-                        when (kind) {
-                            "favorites" -> stringResource(R.string.favorites)
-                            "recent" -> stringResource(R.string.recently_played)
-                            "added" -> stringResource(R.string.recently_added)
-                            "most" -> stringResource(R.string.most_played)
-                            "never" -> stringResource(R.string.never_played)
-                            else -> ""
-                        }
+                    ) {
+                        if (playerState.current != null) MiniPlayer(playerVm, onExpand = { playerOpen = true })
+                        if (!wide) BottomBar(nav, style)
+                        else Spacer(Modifier.navigationBarsPadding())
                     }
-                    CollectionScreen(hiltViewModel(), libraryNav, title, onBack = { nav.popBackStack() }, contentPadding = padding)
-                }
-                composable(Routes.PLAYLIST, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
-                    com.luchangcs.swan.feature.library.PlaylistScreen(hiltViewModel(), libraryNav, onBack = { nav.popBackStack() }, contentPadding = padding)
+                },
+            ) { padding ->
+                NavHost(nav, startDestination = Routes.HOME) {
+                    composable(Routes.HOME) {
+                        HomeScreen(
+                            hiltViewModel(),
+                            HomeNav(
+                                openCollection = { kind -> nav.navigate(Routes.collection(kind)) },
+                                openAlbum = libraryNav.openAlbum,
+                                openArtist = libraryNav.openArtist,
+                                openSettings = libraryNav.openSettings,
+                                openPlayer = { playerOpen = true },
+                            ),
+                            padding,
+                        )
+                    }
+                    composable(Routes.LIBRARY) { LibraryScreen(libraryVm, libraryNav, padding) }
+                    composable(Routes.SEARCH) { SearchScreen(libraryVm, libraryNav, padding) }
+                    composable(Routes.STATS) {
+                        StatsScreen(
+                            hiltViewModel(), padding, onOpenArtist = openArtistByName,
+                            onOpenWrapped = { nav.navigate("stats/wrapped/${it.name}") },
+                            onOpenAchievements = { nav.navigate(Routes.ACHIEVEMENTS) },
+                        )
+                    }
+                    composable(Routes.WRAPPED, arguments = listOf(navArgument("period") { type = NavType.StringType })) {
+                        com.luchangcs.swan.feature.stats.WrappedScreen(hiltViewModel(), onClose = { nav.popBackStack() })
+                    }
+                    composable(Routes.TAGS, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
+                        com.luchangcs.swan.feature.library.TagEditorScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
+                    }
+                    composable(Routes.ACHIEVEMENTS) {
+                        com.luchangcs.swan.feature.stats.AchievementsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
+                    }
+                    composable(Routes.SETTINGS) {
+                        SettingsScreen(
+                            hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, versionName = versionName(),
+                            onOpenLyrics = { nav.navigate(Routes.LYRICS_SETTINGS) },
+                            onOpenAudio = { nav.navigate(Routes.AUDIO_SETTINGS) },
+                            onOpenAppearance = { nav.navigate(Routes.APPEARANCE) },
+                        )
+                    }
+                    composable(Routes.APPEARANCE) {
+                        com.luchangcs.swan.feature.settings.AppearanceScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
+                    }
+                    composable(Routes.AUDIO_SETTINGS) {
+                        com.luchangcs.swan.feature.settings.AudioEffectsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
+                    }
+                    composable(Routes.LYRICS_SETTINGS) {
+                        com.luchangcs.swan.feature.lyrics.LyricsSettingsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
+                    }
+                    composable(
+                        Routes.COLLECTION,
+                        arguments = listOf(
+                            navArgument("kind") { type = NavType.StringType },
+                            navArgument("id") { type = NavType.StringType; defaultValue = "" },
+                            navArgument("key") { type = NavType.StringType; defaultValue = "" },
+                            navArgument("title") { type = NavType.StringType; defaultValue = "" },
+                        ),
+                    ) { entry ->
+                        val kind = entry.arguments?.getString("kind").orEmpty()
+                        val title = entry.arguments?.getString("title").orEmpty().ifEmpty {
+                            when (kind) {
+                                "favorites" -> stringResource(R.string.favorites)
+                                "recent" -> stringResource(R.string.recently_played)
+                                "added" -> stringResource(R.string.recently_added)
+                                "most" -> stringResource(R.string.most_played)
+                                "never" -> stringResource(R.string.never_played)
+                                else -> ""
+                            }
+                        }
+                        CollectionScreen(hiltViewModel(), libraryNav, title, onBack = { nav.popBackStack() }, contentPadding = padding)
+                    }
+                    composable(Routes.PLAYLIST, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
+                        com.luchangcs.swan.feature.library.PlaylistScreen(hiltViewModel(), libraryNav, onBack = { nav.popBackStack() }, contentPadding = padding)
+                    }
                 }
             }
         }
@@ -297,16 +311,48 @@ private fun NavHostController.navigateTab(route: String) = navigate(route) {
     restoreState = true
 }
 
+private val TopLevel = listOf(
+    Triple(Routes.HOME, Icons.Rounded.Home, R.string.nav_home),
+    Triple(Routes.LIBRARY, Icons.Rounded.LibraryMusic, R.string.nav_library),
+    Triple(Routes.SEARCH, Icons.Rounded.Search, R.string.nav_search),
+    Triple(Routes.STATS, Icons.Rounded.BarChart, R.string.nav_stats),
+)
+
+@Composable
+private fun SideRail(nav: NavHostController, style: SwanStyle) {
+    val route = nav.currentBackStackEntryAsState().value?.destination?.route
+    androidx.compose.material3.NavigationRail(
+        containerColor = Color.Transparent,
+        modifier = Modifier.statusBarsPadding(),
+        header = {
+            Icon(painterResource(R.drawable.media3_notification_small_icon), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 12.dp).size(28.dp))
+        },
+    ) {
+        Spacer(Modifier.weight(1f))
+        TopLevel.forEach { (r, icon, label) ->
+            androidx.compose.material3.NavigationRailItem(
+                selected = route == r,
+                onClick = { nav.navigateTab(r) },
+                icon = { Icon(icon, null) },
+                label = { Text(stringResource(label)) },
+                colors = if (style == SwanStyle.MINIMAL) {
+                    androidx.compose.material3.NavigationRailItemDefaults.colors(
+                        indicatorColor = Color.Transparent,
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                    )
+                } else androidx.compose.material3.NavigationRailItemDefaults.colors(),
+            )
+        }
+        Spacer(Modifier.weight(1f))
+    }
+}
+
 @Composable
 private fun BottomBar(nav: NavHostController, style: SwanStyle) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    val items = listOf(
-        Triple(Routes.HOME, Icons.Rounded.Home, R.string.nav_home),
-        Triple(Routes.LIBRARY, Icons.Rounded.LibraryMusic, R.string.nav_library),
-        Triple(Routes.SEARCH, Icons.Rounded.Search, R.string.nav_search),
-        Triple(Routes.STATS, Icons.Rounded.BarChart, R.string.nav_stats),
-    )
+    val items = TopLevel
     NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
         items.forEach { (r, icon, label) ->
             NavigationBarItem(

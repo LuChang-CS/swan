@@ -345,8 +345,8 @@ private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
     val sort by viewModel.albumSort.collectAsStateWithLifecycle()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val list = albums ?: return
-    val columns = 2
-    val rows = remember(list) { list.chunked(columns) }
+    val columns = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 180).coerceIn(2, 8)
+    val rows = remember(list, columns) { list.chunked(columns) }
     val grouped = sort.field in setOf(AlbumSortField.TITLE, AlbumSortField.ARTIST, AlbumSortField.YEAR)
     val sections = remember(rows) { IndexSections(listOf(rows.firstOrNull()?.first()?.sortBucket) + rows.map { it.first().sortBucket }) }
     val listState = rememberLazyListState()
