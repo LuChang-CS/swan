@@ -68,3 +68,6 @@ object EqPresets {
 
     fun gains(preset: String): List<Float>? = ALL.firstOrNull { it.first == preset }?.second
 }
+
+@Serializable
+data class PrefEntry(val key: String, val type: String, val values: List<String>)

@@ -10,6 +10,11 @@ import dagger.hilt.android.HiltAndroidApp
 
 @HiltAndroidApp
 class SwanApplication : Application(), SingletonImageLoader.Factory {
+    override fun onCreate() {
+        super.onCreate()
+        com.luchangcs.swan.core.data.backup.CrashLog.install(this, runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty())
+    }
+
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
         .components {
             add(SongArtworkFetcher.Factory(this@SwanApplication))

@@ -72,6 +72,12 @@ interface PlaylistDao {
     @Query("UPDATE playlist_entries SET position = :position WHERE id = :id")
     suspend fun setPosition(id: Long, position: Int)
 
+    @Query("SELECT * FROM playlist_entries ORDER BY playlistId, position")
+    suspend fun allEntries(): List<PlaylistEntryEntity>
+
+    @Query("DELETE FROM playlists")
+    suspend fun clearAll()
+
     @Query("SELECT playlistId FROM playlist_entries WHERE songId = :songId")
     fun observePlaylistsContaining(songId: Long): Flow<List<Long>>
 }

@@ -105,4 +105,18 @@
     <string name="eq_acoustic">Acoustic</string>
     <string name="eq_night">Late night</string>
     <string name="eq_custom">Custom</string>
+    <string name="settings_data">Data</string>
+    <string name="settings_backup">Back up</string>
+    <string name="settings_backup_desc">Favorites, playlists, listening history, statistics and settings to a file</string>
+    <string name="settings_restore">Restore</string>
+    <string name="settings_restore_desc">Replace current favorites, playlists, history and settings with a backup</string>
+    <string name="settings_restore_confirm">This replaces your current favorites, playlists, listening history and settings. Continue?</string>
+    <string name="settings_backup_done">Backed up %1$d favorites, %2$d playlists, %3$d plays</string>
+    <string name="settings_restore_done">Restored %1$d favorites, %2$d playlists, %3$d plays (%4$d songs not found)</string>
+    <string name="settings_backup_failed">Failed: %1$s</string>
+    <string name="settings_crash_logs">Crash logs</string>
+    <string name="settings_crash_logs_desc">%1$d saved on this device · tap to share the latest</string>
+    <string name="settings_crash_none">No crashes recorded 🎉</string>
+    <string name="settings_crash_clear">Clear</string>
+    <string name="settings_continue">Continue</string>
 </resources>

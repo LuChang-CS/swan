@@ -121,6 +121,35 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         p[Keys.lyricsDisplay]?.let { decodeLyrics(it) } ?: LyricsDisplaySettings()
     }.distinctUntilChanged()
 
+    /** Raw preferences for backups (everything except bookkeeping such as the last scan time). */
+    suspend fun exportPreferences(): List<PrefEntry> = store.data.first().asMap().mapNotNull { (k, v) ->
+        if (k.name == "last_scan_at") return@mapNotNull null
+        when (v) {
+            is String -> PrefEntry(k.name, "s", listOf(v))
+            is Boolean -> PrefEntry(k.name, "b", listOf(v.toString()))
+            is Int -> PrefEntry(k.name, "i", listOf(v.toString()))
+            is Long -> PrefEntry(k.name, "l", listOf(v.toString()))
+            is Float -> PrefEntry(k.name, "f", listOf(v.toString()))
+            is Set<*> -> PrefEntry(k.name, "set", v.map { it.toString() })
+            else -> null
+        }
+    }
+
+    suspend fun importPreferences(entries: List<PrefEntry>) {
+        store.edit { p ->
+            entries.forEach { e ->
+                when (e.type) {
+                    "s" -> p[stringPreferencesKey(e.key)] = e.values.first()
+                    "b" -> p[booleanPreferencesKey(e.key)] = e.values.first().toBoolean()
+                    "i" -> e.values.first().toIntOrNull()?.let { p[intPreferencesKey(e.key)] = it }
+                    "l" -> e.values.first().toLongOrNull()?.let { p[longPreferencesKey(e.key)] = it }
+                    "f" -> e.values.first().toFloatOrNull()?.let { p[androidx.datastore.preferences.core.floatPreferencesKey(e.key)] = it }
+                    "set" -> p[stringSetPreferencesKey(e.key)] = e.values.toSet()
+                }
+            }
+        }
+    }
+
     val audio: Flow<AudioSettings> = store.data.map { AudioSettings.decode(it[Keys.audio]) }.distinctUntilChanged()
 
     suspend fun updateAudio(transform: (AudioSettings) -> AudioSettings) {

@@ -105,4 +105,18 @@
     <string name="eq_acoustic">原声乐器</string>
     <string name="eq_night">深夜</string>
     <string name="eq_custom">自定义</string>
+    <string name="settings_data">数据</string>
+    <string name="settings_backup">备份</string>
+    <string name="settings_backup_desc">把收藏、歌单、听歌记录、统计和设置保存到一个文件</string>
+    <string name="settings_restore">恢复</string>
+    <string name="settings_restore_desc">用备份文件替换当前的收藏、歌单、听歌记录和设置</string>
+    <string name="settings_restore_confirm">将用备份替换当前的收藏、歌单、听歌记录和设置，确定继续吗？</string>
+    <string name="settings_backup_done">已备份 %1$d 首收藏、%2$d 个歌单、%3$d 条播放记录</string>
+    <string name="settings_restore_done">已恢复 %1$d 首收藏、%2$d 个歌单、%3$d 条播放记录（%4$d 首歌在曲库中找不到）</string>
+    <string name="settings_backup_failed">失败：%1$s</string>
+    <string name="settings_crash_logs">崩溃日志</string>
+    <string name="settings_crash_logs_desc">本机保存了 %1$d 份 · 点按分享最新一份</string>
+    <string name="settings_crash_none">没有崩溃记录 🎉</string>
+    <string name="settings_crash_clear">清除</string>
+    <string name="settings_continue">继续</string>
 </resources>

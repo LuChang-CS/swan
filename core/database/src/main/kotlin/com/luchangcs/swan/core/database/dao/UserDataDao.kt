@@ -40,6 +40,20 @@ interface UserDataDao {
     @Query("SELECT id FROM songs WHERE lossless = 1 AND (sampleRate > 48000 OR bitDepth > 16)")
     fun observeHiResSongIds(): Flow<List<Long>>
 
+    // ---------- backup ----------
+    @Query("SELECT * FROM favorites") suspend fun allFavorites(): List<FavoriteEntity>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertFavorites(list: List<FavoriteEntity>)
+    @Query("DELETE FROM favorites") suspend fun clearFavorites()
+    @Query("SELECT * FROM play_events ORDER BY startedAt") suspend fun allEvents(): List<PlayEventEntity>
+    @Insert suspend fun insertEvents(list: List<PlayEventEntity>)
+    @Query("DELETE FROM play_events") suspend fun clearEvents()
+    @Query("SELECT * FROM song_stats") suspend fun allStats(): List<SongStatsEntity>
+    @Upsert suspend fun upsertStatsList(list: List<SongStatsEntity>)
+    @Query("DELETE FROM song_stats") suspend fun clearStats()
+    @Query("SELECT * FROM lyrics_settings") suspend fun allLyricsSettings(): List<LyricsSettingsEntity>
+    @Upsert suspend fun upsertLyricsSettingsList(list: List<LyricsSettingsEntity>)
+    @Query("DELETE FROM lyrics_settings") suspend fun clearLyricsSettings()
+
     @Query("SELECT * FROM lyrics_settings WHERE songId = :songId")
     fun observeLyricsSettings(songId: Long): Flow<LyricsSettingsEntity?>
 

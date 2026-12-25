@@ -65,7 +65,28 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val scanner: LibraryScanner,
+    private val backup: com.luchangcs.swan.core.data.backup.BackupManager,
 ) : ViewModel() {
+    fun backup(context: android.content.Context, uri: android.net.Uri, version: String) = viewModelScope.launch {
+        val msg = runCatching {
+            context.contentResolver.openOutputStream(uri, "wt")!!.use { backup.export(it, version) }
+        }.fold(
+            { context.getString(R.string.settings_backup_done, it.favorites, it.playlists, it.events) },
+            { context.getString(R.string.settings_backup_failed, it.message ?: it.javaClass.simpleName) },
+        )
+        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    fun restore(context: android.content.Context, uri: android.net.Uri) = viewModelScope.launch {
+        val msg = runCatching {
+            context.contentResolver.openInputStream(uri)!!.use { backup.restore(it) }
+        }.fold(
+            { context.getString(R.string.settings_restore_done, it.favorites, it.playlists, it.events, it.unmatched) },
+            { context.getString(R.string.settings_backup_failed, it.message ?: it.javaClass.simpleName) },
+        )
+        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+    }
+
     val ui: StateFlow<UiSettings> = settings.ui.stateIn(viewModelScope, SharingStarted.Eagerly, UiSettings())
     val library: StateFlow<LibrarySettings> = settings.library.stateIn(viewModelScope, SharingStarted.Eagerly, LibrarySettings())
     val lastScan: StateFlow<Long?> = settings.lastScanAt.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -92,6 +113,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
     val context = LocalContext.current
     var picker by rememberSaveable { mutableStateOf(Picker.NONE) }
     val languageTag = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+    val backupLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        uri?.let { viewModel.backup(context, it, versionName) }
+    }
+    var restoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val restoreLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> restoreUri = uri }
+    var crashes by remember { mutableStateOf(com.luchangcs.swan.core.data.backup.CrashLog.list(context)) }
 
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
         item {
@@ -134,8 +161,37 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
         item { Entry(stringResource(R.string.settings_excluded), lib.excludedFolders.joinToString().ifEmpty { "—" }) { picker = Picker.EXCLUDED } }
         item { Entry(stringResource(R.string.settings_full_rescan), stringResource(R.string.settings_full_rescan_desc)) { viewModel.scan(true) } }
 
+        item { Header(stringResource(R.string.settings_data)) }
+        item {
+            Entry(stringResource(R.string.settings_backup), stringResource(R.string.settings_backup_desc)) {
+                backupLauncher.launch("swan-backup-${java.time.LocalDate.now()}.zip")
+            }
+        }
+        item { Entry(stringResource(R.string.settings_restore), stringResource(R.string.settings_restore_desc)) { restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream")) } }
+        item {
+            Entry(
+                stringResource(R.string.settings_crash_logs),
+                if (crashes.isEmpty()) stringResource(R.string.settings_crash_none) else stringResource(R.string.settings_crash_logs_desc, crashes.size),
+            ) {
+                crashes.firstOrNull()?.let { com.luchangcs.swan.core.designsystem.component.shareFile(context, it, "text/plain", context.getString(R.string.settings_crash_logs)) }
+            }
+        }
+        if (crashes.isNotEmpty()) {
+            item { Entry(stringResource(R.string.settings_crash_clear), "") { com.luchangcs.swan.core.data.backup.CrashLog.clear(context); crashes = emptyList() } }
+        }
+
         item { Header(stringResource(R.string.settings_about)) }
         item { Entry("Swan", stringResource(R.string.settings_version, versionName) + " · " + stringResource(R.string.settings_license)) {} }
+    }
+
+    restoreUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { restoreUri = null },
+            title = { Text(stringResource(R.string.settings_restore)) },
+            text = { Text(stringResource(R.string.settings_restore_confirm)) },
+            confirmButton = { TextButton(onClick = { restoreUri = null; viewModel.restore(context, uri) }) { Text(stringResource(R.string.settings_continue)) } },
+            dismissButton = { TextButton(onClick = { restoreUri = null }) { Text(stringResource(R.string.settings_cancel)) } },
+        )
     }
 
     when (picker) {
