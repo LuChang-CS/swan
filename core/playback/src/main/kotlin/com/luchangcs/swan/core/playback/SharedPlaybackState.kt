@@ -29,6 +29,18 @@ class SharedPlaybackState @Inject constructor() {
     fun setAbRepeat(value: AbRepeat?) {
         _abRepeat.value = value
     }
+
+    private val _issues = kotlinx.coroutines.flow.MutableSharedFlow<PlaybackIssue>(extraBufferCapacity = 4)
+    /** One-off problems for the UI to show (a song that couldn't be played and was skipped). */
+    val issues: kotlinx.coroutines.flow.SharedFlow<PlaybackIssue> = _issues
+
+    fun report(issue: PlaybackIssue) {
+        _issues.tryEmit(issue)
+    }
+}
+
+data class PlaybackIssue(val title: String, val kind: Kind) {
+    enum class Kind { NEEDS_DECODER_PACK, FAILED }
 }
 
 /** Loop between [startMs] and [endMs] of one song; [endMs] is null while only A is set. */

@@ -52,6 +52,7 @@ class PlayerViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), 0L)
 
     val sleepTimer: StateFlow<SleepTimer?> = controller.sleepTimer
+    val issues = controller.issues
 
     val ui: StateFlow<UiSettings> = settings.ui.stateIn(viewModelScope, SharingStarted.Eagerly, UiSettings())
 

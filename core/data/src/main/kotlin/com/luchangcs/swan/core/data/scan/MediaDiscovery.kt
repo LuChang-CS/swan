@@ -66,7 +66,7 @@ internal class MediaDiscovery(private val context: Context) {
 
     companion object {
         /** Formats MediaStore commonly does not index as audio. */
-        val EXTRA_EXTENSIONS = setOf("ape", "wv", "dsf", "dff", "tta", "mka")
+        val EXTRA_EXTENSIONS = setOf("ape", "wv", "dsf", "dff", "tta", "tak", "mpc", "wma", "aif", "aiff", "aifc", "mka")
 
         fun hasAllFilesAccess(): Boolean = Environment.isExternalStorageManager()
     }

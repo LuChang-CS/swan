@@ -176,6 +176,27 @@ private fun MainScaffold(style: SwanStyle, playerVm: PlayerViewModel, openPlayer
     // Tablets, landscape phones and unfolded foldables use a side rail instead of the bottom bar.
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        // A queue of unplayable files fails in quick succession: fold those into one updating message.
+        var toast: android.widget.Toast? = null
+        var count = 0
+        var lastAt = 0L
+        playerVm.issues.collect { issue ->
+            val now = android.os.SystemClock.elapsedRealtime()
+            count = if (now - lastAt < 4_000) count + 1 else 1
+            lastAt = now
+            val pack = issue.kind == com.luchangcs.swan.core.playback.PlaybackIssue.Kind.NEEDS_DECODER_PACK
+            val text = when {
+                count > 1 && pack -> context.resources.getQuantityString(R.plurals.playback_needs_pack_many, count, count)
+                count > 1 -> context.resources.getQuantityString(R.plurals.playback_failed_many, count, count)
+                pack -> context.getString(R.string.playback_needs_pack, issue.title)
+                else -> context.getString(R.string.playback_failed, issue.title)
+            }
+            toast?.cancel()
+            toast = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).also { it.show() }
+        }
+    }
     // System bar icons follow Swan's theme (not the system's), and stay light over the always-dark player.
     val view = androidx.compose.ui.platform.LocalView.current
     val lightBars = MaterialTheme.colorScheme.surface.luminance() > 0.5f && !(playerOpen && playerState.current != null) && route != Routes.WRAPPED

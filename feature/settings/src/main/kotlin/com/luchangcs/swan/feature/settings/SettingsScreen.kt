@@ -66,7 +66,12 @@ class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val scanner: LibraryScanner,
     private val backup: com.luchangcs.swan.core.data.backup.BackupManager,
+    private val decoderPack: com.luchangcs.swan.core.playback.pack.DecoderPack,
 ) : ViewModel() {
+    val packStatus = kotlinx.coroutines.flow.MutableStateFlow<com.luchangcs.swan.core.playback.pack.PackStatus?>(null)
+
+    fun refreshPack() = viewModelScope.launch { packStatus.value = decoderPack.status() }
+
     fun backup(context: android.content.Context, uri: android.net.Uri, version: String) = viewModelScope.launch {
         val msg = runCatching {
             context.contentResolver.openOutputStream(uri, "wt")!!.use { backup.export(it, version) }
@@ -128,6 +133,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
     var restoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val restoreLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> restoreUri = uri }
     var crashes by remember { mutableStateOf(com.luchangcs.swan.core.data.backup.CrashLog.list(context)) }
+    var showPackInfo by remember { mutableStateOf(false) }
 
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
         item {
@@ -141,6 +147,20 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
         item { Entry(stringResource(R.string.settings_audio), stringResource(R.string.settings_audio_desc)) { onOpenAudio() } }
         item { Entry(stringResource(R.string.settings_lyrics), stringResource(R.string.settings_lyrics_desc)) { onOpenLyrics() } }
         item { Entry(stringResource(R.string.settings_language), languageLabel(languageTag)) { picker = Picker.LANGUAGE } }
+        item {
+            val pack by viewModel.packStatus.collectAsStateWithLifecycle()
+            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                viewModel.refreshPack()
+                onPauseOrDispose { }
+            }
+            Entry(
+                stringResource(R.string.settings_pack),
+                pack?.let { p ->
+                    if (p.installed) stringResource(R.string.settings_pack_installed, p.versionName.orEmpty(), p.extensions.joinToString(" ") { it.uppercase() })
+                    else stringResource(R.string.settings_pack_missing)
+                } ?: "…",
+            ) { showPackInfo = true }
+        }
         item {
             Entry(
                 stringResource(R.string.settings_rescan),
@@ -188,6 +208,15 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
 
         item { Header(stringResource(R.string.settings_about)) }
         item { Entry("Swan", stringResource(R.string.settings_version, versionName) + " · " + stringResource(R.string.settings_license)) {} }
+    }
+
+    if (showPackInfo) {
+        AlertDialog(
+            onDismissRequest = { showPackInfo = false },
+            title = { Text(stringResource(R.string.settings_pack_title)) },
+            text = { Text(stringResource(R.string.settings_pack_explain)) },
+            confirmButton = { TextButton(onClick = { showPackInfo = false }) { Text(stringResource(R.string.settings_ok)) } },
+        )
     }
 
     restoreUri?.let { uri ->

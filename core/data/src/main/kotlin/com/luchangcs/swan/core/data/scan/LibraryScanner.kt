@@ -46,6 +46,7 @@ class LibraryScanner @Inject constructor(
     private val db: SwanDatabase,
     private val settings: SettingsRepository,
     private val sortKeys: SortKeys,
+    private val probers: Set<@JvmSuppressWildcards AudioProber>,
 ) {
     private val dao = db.libraryDao()
     private val mutex = Mutex()
@@ -70,7 +71,9 @@ class LibraryScanner @Inject constructor(
         val index = dao.scanIndex().associateBy { it.path }
         val changed = discovered.filter { f ->
             val old = index[f.path]
-            force || old == null || old.size != f.size || old.modifiedAt != f.modifiedAt
+            force || old == null || old.size != f.size || old.modifiedAt != f.modifiedAt ||
+                // Unknown length: retry, a prober (decoder pack) may have been installed since.
+                (old.durationMs <= 0 && probers.isNotEmpty())
         }
         val discoveredPaths = discovered.mapTo(HashSet()) { it.path }
         val removedIds = index.values.filter { it.path !in discoveredPaths }.map { it.id }
@@ -137,6 +140,8 @@ class LibraryScanner @Inject constructor(
             val albumId = s.albumGroupKey?.let { key -> albumIds[key] ?: insertAlbum(s, key) }
             val m = s.meta
             val a = m.audio
+            // Formats like WMA, TAK or DSD where our reader has no duration: ask the decoder pack, if installed.
+            val probed = if ((a?.durationMs ?: 0L) <= 0 && (s.file.durationMs ?: 0L) <= 0) probers.firstNotNullOfOrNull { runCatching { it.probe(s.file.path) }.getOrNull() } else null
             val previous = existingId?.let { dao.songEntity(it) }
             val entity = SongEntity(
                 id = existingId ?: 0,
@@ -168,9 +173,10 @@ class LibraryScanner @Inject constructor(
                 trackTotal = m.trackTotal,
                 discNumber = m.discNumber,
                 discTotal = m.discTotal,
-                durationMs = a?.durationMs ?: s.file.durationMs ?: 0,
-                format = a?.format?.label ?: s.file.path.substringAfterLast('.').uppercase(),
-                sampleRate = a?.sampleRate,
+                durationMs = a?.durationMs?.takeIf { it > 0 } ?: s.file.durationMs?.takeIf { it > 0 } ?: probed?.durationMs ?: 0,
+                format = a?.format?.takeIf { it != com.luchangcs.swan.core.metadata.tags.AudioFormat.UNKNOWN }?.label
+                    ?: s.file.path.substringAfterLast('.').uppercase(),
+                sampleRate = a?.sampleRate ?: probed?.sampleRate,
                 bitDepth = a?.bitDepth,
                 channels = a?.channels,
                 bitrate = a?.bitrate,

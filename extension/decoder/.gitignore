@@ -1,0 +1,4 @@
+/build
+/.cxx
+# Produced by build_ffmpeg.sh
+/src/main/jni/ffmpeg

@@ -185,4 +185,12 @@
     <string name="settings_np_fullbleed">Full-bleed cover</string>
     <string name="settings_np_visualizer">Visualizer</string>
     <string name="settings_np_lyrics">Lyrics first</string>
+    <string name="settings_pack">Decoder pack</string>
+    <string name="settings_pack_installed">Installed %1$s · plays %2$s</string>
+    <string name="settings_pack_missing">Not installed · needed for APE, WMA, DSD (DSF / DFF), WavPack, TAK, TTA, Musepack, AIFF</string>
+    <string name="settings_pack_title">Swan Decoder Pack</string>
+    <string name="settings_pack_explain">Some formats can’t be played by Android itself. The free “Swan Decoder Pack” app adds them using FFmpeg (LGPL). It’s a separate app so Swan stays small for everyone else.
+
+Install it from the same place you got Swan (F-Droid or the project’s releases page), then come back: nothing else to set up.</string>
+    <string name="settings_ok">OK</string>
 </resources>

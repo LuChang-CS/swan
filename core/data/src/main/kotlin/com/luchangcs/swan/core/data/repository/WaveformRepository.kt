@@ -29,7 +29,10 @@ import kotlin.math.sqrt
  * the result on disk keyed by the file's modification time.
  */
 @Singleton
-class WaveformRepository @Inject constructor(@ApplicationContext private val context: Context) {
+class WaveformRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val samplers: Set<@JvmSuppressWildcards com.luchangcs.swan.core.data.scan.LevelSampler>,
+) {
     private val memory = LruCache<String, FloatArray>(48)
     private val decodeLock = Mutex()
 
@@ -43,6 +46,7 @@ class WaveformRepository @Inject constructor(@ApplicationContext private val con
         val wave = decodeLock.withLock {
             coroutineContext.ensureActive()
             runCatching { extract(song) }.getOrNull()
+                ?: samplers.firstNotNullOfOrNull { s -> runCatching { s.levels(song.path, song.durationMs, POINTS)?.let { shape(it) } }.getOrNull() }
         } ?: return@withContext null
         memory.put(key, wave)
         runCatching { writeCache(file, stamp, wave) }

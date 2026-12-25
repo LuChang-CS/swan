@@ -47,6 +47,12 @@
 
 ![统计](docs/screenshots/stats.jpg)
 
+## 解码扩展包（APE、WMA、DSD …）
+
+Android 系统本身不能解码 APE、WMA、WavPack、DSD（DSF / DFF）、TAK、TTA、Musepack、AIFF。可选的 **Swan 解码扩展包**
+（`extension/decoder`，内含 LGPL 许可的 FFmpeg）补上了这些格式：和 Swan 一起安装后这些歌就能直接播放，拖动进度、波形、均衡器和可视化都正常。
+不需要这些格式的人不用安装，Swan 本体保持小巧。详见 [extension/decoder/README.md](extension/decoder/README.md)。
+
 ## 权限
 
 | 权限 | 用途 |
@@ -83,6 +89,7 @@ App 图标由代码生成：`python tools/make_icon.py`（需要 Pillow）会重
 | `core:playback` | Media3 播放服务、DSP、ReplayGain、交叉淡化、频谱分析 |
 | `core:designsystem` | 主题、通用 Compose 组件、可视化、分享卡片 |
 | `feature:*` | 首页、曲库、播放页、歌词（桌面 / 状态栏）、统计、设置、小部件 |
+| `extension:api` / `extension:decoder` | AIDL 接口与可选的解码扩展包 App（FFmpeg） |
 | `build-logic` | Gradle 约定插件 |
 
 ## 许可证

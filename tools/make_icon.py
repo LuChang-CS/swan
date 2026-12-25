@@ -123,6 +123,17 @@ background = f'''<?xml version="1.0" encoding="utf-8"?>
     </path>
 </vector>
 '''
+# Decoder pack: same swan-note on a teal gradient so the two launcher icons are easy to tell apart.
+PACK_GRAD = ("#1F7AE0", "#18A3A8", "#4CC38A")
+pack_background = background
+for a, b in zip(GRAD, PACK_GRAD):
+    pack_background = pack_background.replace(a[1:], b[1:])
+pack_res = os.path.join(os.path.dirname(__file__), "..", "extension/decoder/src/main/res/drawable")
+os.makedirs(pack_res, exist_ok=True)
+for name, content in [("ic_launcher_foreground.xml", foreground), ("ic_launcher_background.xml", pack_background),
+                      ("ic_launcher_monochrome.xml", monochrome)]:
+    open(os.path.join(pack_res, name), "w").write(content)
+
 # 24dp status bar glyph: the swan-note alone (ripples vanish at this size), 1 dp padding.
 sm, _, _ = fit(base, [], 12.0, 12.0, 21.0)
 notif = vector([

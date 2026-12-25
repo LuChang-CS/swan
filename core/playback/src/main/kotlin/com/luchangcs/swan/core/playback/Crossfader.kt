@@ -38,6 +38,7 @@ internal class Crossfader(
     private val context: Context,
     private val main: ExoPlayer,
     private val scope: CoroutineScope,
+    private val mediaSourceFactory: () -> androidx.media3.exoplayer.source.MediaSource.Factory,
     private val config: () -> CrossfadeConfig,
     /** DSP settings for the incoming track (EQ of the current output + that track's ReplayGain). */
     private val paramsFor: suspend (MediaItem) -> EffectsParams,
@@ -77,6 +78,7 @@ internal class Crossfader(
                     .build()
         }.setEnableDecoderFallback(true)
         ExoPlayer.Builder(context, renderers)
+            .setMediaSourceFactory(mediaSourceFactory())
             // Audio focus stays with the main player; this one only lives for a few seconds at a time.
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
             .build()

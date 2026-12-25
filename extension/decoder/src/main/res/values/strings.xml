@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Swan Decoder Pack</string>
+    <string name="info_text">The decoder pack is installed.\n\nSwan now plays: %1$s.\n\nThere is nothing to set up: just open Swan. You can hide this app from your launcher.\n\nThis pack includes FFmpeg %2$s (LGPL 2.1 or later), built from unmodified source with only audio decoders enabled. Source code: see the Swan project.</string>
+</resources>

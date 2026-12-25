@@ -11,7 +11,8 @@ object MediaItems {
 
     fun fromSong(song: Song): MediaItem = MediaItem.Builder()
         .setMediaId(song.id.toString())
-        .setUri(song.uri)
+        // Formats ExoPlayer can't decode go through the optional decoder pack app.
+        .setUri(if (com.luchangcs.swan.core.playback.pack.DecoderPack.needsPack(song.path)) com.luchangcs.swan.core.playback.pack.DecoderPack.wrap(song.uri) else android.net.Uri.parse(song.uri))
         .setMediaMetadata(metadata(song))
         .build()
 

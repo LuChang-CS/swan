@@ -52,6 +52,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var outputs: AudioOutputTracker
     @Inject lateinit var settings: com.luchangcs.swan.core.data.settings.SettingsRepository
     @Inject lateinit var longPositions: LongAudioPositions
+    @Inject lateinit var decoderPack: com.luchangcs.swan.core.playback.pack.DecoderPack
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var player: ExoPlayer
@@ -65,6 +66,7 @@ class PlaybackService : MediaLibraryService() {
     private var fadeJob: Job? = null
     private lateinit var crossfader: Crossfader
     private var eqPreampDb = 0f
+    private var consecutiveErrors = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -80,7 +82,11 @@ class PlaybackService : MediaLibraryService() {
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .build()
         }.setEnableDecoderFallback(true)
+        val mediaSources = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
+            com.luchangcs.swan.core.playback.pack.RoutingDataSource.Factory(this, decoderPack),
+        )
         player = ExoPlayer.Builder(this, renderers)
+            .setMediaSourceFactory(mediaSources)
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 /* handleAudioFocus = */ true,
@@ -98,6 +104,7 @@ class PlaybackService : MediaLibraryService() {
         )
         crossfader = Crossfader(
             context = this, main = player, scope = scope,
+            mediaSourceFactory = { androidx.media3.exoplayer.source.DefaultMediaSourceFactory(com.luchangcs.swan.core.playback.pack.RoutingDataSource.Factory(this, decoderPack)) },
             config = {
                 CrossfadeConfig(
                     durationMs = audioSettings.crossfadeSec * 1_000L,
@@ -158,6 +165,7 @@ class PlaybackService : MediaLibraryService() {
         plugins.forEach { it.onServiceStopped() }
         statsTracker.release()
         crossfader.release()
+        decoderPack.release()
         session.release()
         player.release()
         scope.cancel()
@@ -186,6 +194,19 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (pauseAtTransition && playbackState == Player.STATE_ENDED) stopForSleep()
+            if (playbackState == Player.STATE_READY) consecutiveErrors = 0
+        }
+
+        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            val title = player.currentMediaItem?.mediaMetadata?.title?.toString().orEmpty()
+            val needsPack = generateSequence<Throwable>(error) { it.cause }.any { it is com.luchangcs.swan.core.playback.pack.PackMissingException }
+            shared.report(PlaybackIssue(title, if (needsPack) PlaybackIssue.Kind.NEEDS_DECODER_PACK else PlaybackIssue.Kind.FAILED))
+            // Skip the broken song, but don't spin through a whole queue of unplayable files.
+            if (++consecutiveErrors <= MAX_CONSECUTIVE_ERRORS && player.hasNextMediaItem()) {
+                player.seekToNextMediaItem()
+                player.prepare()
+                player.play()
+            }
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
@@ -562,5 +583,6 @@ class PlaybackService : MediaLibraryService() {
         private const val ALBUM_PREFIX = "album:"
         private const val ARTIST_PREFIX = "artist:"
         private const val FADE_MS = 15_000L
+        private const val MAX_CONSECUTIVE_ERRORS = 5
     }
 }

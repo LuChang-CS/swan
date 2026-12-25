@@ -73,7 +73,7 @@ interface LibraryDao {
     @Query("SELECT * FROM songs WHERE id = :id")
     suspend fun songEntity(id: Long): SongEntity?
 
-    @Query("SELECT id, path, size, modifiedAt FROM songs")
+    @Query("SELECT id, path, size, modifiedAt, durationMs FROM songs")
     suspend fun scanIndex(): List<ScanIndexRow>
 
     @Query("SELECT COUNT(*) FROM songs")

@@ -5,6 +5,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Lets Swan find the optional decoder pack app (Android 11+ package visibility). -->
+    <queries>
+        <intent>
+            <action android:name="com.luchangcs.swan.decoder.BIND" />
+        </intent>
+    </queries>
+
     <application>
         <service
             android:name=".PlaybackService"

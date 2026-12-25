@@ -51,6 +51,13 @@ No ads, no tracking, no network, no Google Play Services.</p>
 
 ![Statistics](docs/screenshots/stats.jpg)
 
+## Decoder pack (APE, WMA, DSD …)
+
+Android can't decode APE, WMA, WavPack, DSD (DSF / DFF), TAK, TTA, Musepack or AIFF by itself. The optional
+**Swan Decoder Pack** app (`extension/decoder`, FFmpeg under the LGPL) adds them: install it next to Swan and those
+songs just play, with seeking, waveform, EQ and visualizers. Swan stays small for everyone who doesn't need it.
+See [extension/decoder/README.md](extension/decoder/README.md).
+
 ## Permissions
 
 | Permission | Why |
@@ -87,6 +94,7 @@ The app icon is generated from code: `python tools/make_icon.py` (needs Pillow) 
 | `core:playback` | Media3 service, DSP, ReplayGain, crossfade, spectrum analyzer |
 | `core:designsystem` | Theme, shared Compose components, visualizers, share cards |
 | `feature:*` | Home, library, player, lyrics (desktop / status bar), stats, settings, widget |
+| `extension:api` / `extension:decoder` | AIDL contract and the optional decoder pack app (FFmpeg) |
 | `build-logic` | Gradle convention plugins |
 
 ## License

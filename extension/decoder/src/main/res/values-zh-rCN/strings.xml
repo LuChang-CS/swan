@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Swan 解码扩展包</string>
+    <string name="info_text">解码扩展包已安装。\n\nSwan 现在可以播放：%1$s。\n\n不需要任何设置，直接打开 Swan 即可。\n\n本扩展包包含 FFmpeg %2$s（LGPL 2.1 或更高版本），使用未修改的源代码构建，只启用了音频解码功能。源代码见 Swan 项目。</string>
+</resources>

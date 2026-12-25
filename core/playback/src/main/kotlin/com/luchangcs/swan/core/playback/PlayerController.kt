@@ -63,6 +63,7 @@ class PlayerController @Inject constructor(
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
     val sleepTimer: StateFlow<SleepTimer?> = shared.sleepTimer
+    val issues: kotlinx.coroutines.flow.SharedFlow<PlaybackIssue> = shared.issues
 
     /** Current position, emitted every [intervalMs] while connected. */
     fun positionUpdates(intervalMs: Long = 250): Flow<Long> = flow {

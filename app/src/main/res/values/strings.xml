@@ -5,6 +5,16 @@
     <string name="nav_library">Library</string>
     <string name="nav_search">Search</string>
     <string name="nav_stats">Stats</string>
+    <string name="playback_needs_pack">“%1$s” needs the Swan Decoder Pack (Settings › Decoder pack). Skipped.</string>
+    <string name="playback_failed">Couldn’t play “%1$s”. Skipped.</string>
+    <plurals name="playback_needs_pack_many">
+        <item quantity="one">%d song needs the Swan Decoder Pack. Skipped.</item>
+        <item quantity="other">%d songs need the Swan Decoder Pack (Settings › Decoder pack). Skipped.</item>
+    </plurals>
+    <plurals name="playback_failed_many">
+        <item quantity="one">Couldn’t play %d song. Skipped.</item>
+        <item quantity="other">Couldn’t play %d songs. Skipped.</item>
+    </plurals>
     <string name="onboarding_title">Welcome to Swan</string>
     <string name="onboarding_subtitle">A beautiful, private player for the music on your phone. No ads, no tracking, works offline.</string>
     <string name="onboarding_audio">Access your music</string>

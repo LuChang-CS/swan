@@ -185,4 +185,12 @@
     <string name="settings_np_fullbleed">全屏封面</string>
     <string name="settings_np_visualizer">可视化</string>
     <string name="settings_np_lyrics">歌词为主</string>
+    <string name="settings_pack">解码扩展包</string>
+    <string name="settings_pack_installed">已安装 %1$s · 支持 %2$s</string>
+    <string name="settings_pack_missing">未安装 · 播放 APE、WMA、DSD（DSF / DFF）、WavPack、TAK、TTA、Musepack、AIFF 时需要</string>
+    <string name="settings_pack_title">Swan 解码扩展包</string>
+    <string name="settings_pack_explain">有些格式 Android 系统本身不能播放。免费的「Swan 解码扩展包」用 FFmpeg（LGPL）补上这些格式。它是一个独立的 App，这样不需要这些格式的人可以保持 Swan 小巧。
+
+在你下载 Swan 的地方（F-Droid 或项目发布页）安装它，然后回到 Swan 即可，不需要其他设置。</string>
+    <string name="settings_ok">知道了</string>
 </resources>
