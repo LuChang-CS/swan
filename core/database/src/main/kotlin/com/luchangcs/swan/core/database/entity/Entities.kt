@@ -150,6 +150,10 @@ data class PlaylistEntity(
     val updatedAt: Long,
     /** JSON rules for smart playlists; null for normal playlists. */
     val smartRules: String? = null,
+    /** Song whose artwork the user picked as the cover. */
+    val coverSongId: Long? = null,
+    /** File name of a user-chosen cover image in `files/playlist_covers`; wins over [coverSongId]. */
+    val coverFile: String? = null,
 )
 
 @Entity(

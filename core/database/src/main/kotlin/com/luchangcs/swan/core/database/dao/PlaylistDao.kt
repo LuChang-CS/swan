@@ -13,10 +13,13 @@ interface PlaylistDao {
     @Query(
         """
         SELECT x.*, c.path AS coverPath, c.mediaStoreId AS coverMediaStoreId FROM (
-            SELECT p.id, p.name, p.sortKey, p.bucket, p.createdAt, p.updatedAt, p.smartRules,
+            SELECT p.id, p.name, p.sortKey, p.bucket, p.createdAt, p.updatedAt, p.smartRules, p.coverFile,
                    COUNT(s.id) AS songCount, COALESCE(SUM(s.durationMs), 0) AS durationMs,
-                   (SELECT e2.songId FROM playlist_entries e2 JOIN songs s2 ON s2.id = e2.songId
-                    WHERE e2.playlistId = p.id ORDER BY s2.hasArt DESC, e2.position LIMIT 1) AS coverSongId
+                   COALESCE(
+                       (SELECT s3.id FROM songs s3 WHERE s3.id = p.coverSongId),
+                       (SELECT e2.songId FROM playlist_entries e2 JOIN songs s2 ON s2.id = e2.songId
+                        WHERE e2.playlistId = p.id ORDER BY s2.hasArt DESC, e2.position LIMIT 1)
+                   ) AS coverSongId
             FROM playlists p
             LEFT JOIN playlist_entries e ON e.playlistId = p.id
             LEFT JOIN songs s ON s.id = e.songId
@@ -44,6 +47,9 @@ interface PlaylistDao {
 
     @Query("DELETE FROM playlists WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("UPDATE playlists SET coverSongId = :songId, coverFile = :file WHERE id = :id")
+    suspend fun setCover(id: Long, songId: Long?, file: String?)
 
     @Query("UPDATE playlists SET updatedAt = :time WHERE id = :id")
     suspend fun touch(id: Long, time: Long)

@@ -65,6 +65,11 @@
     <string name="auto_never_played_desc">Give them a chance</string>
     <string name="playlist_smart_label">Smart</string>
     <string name="playlist_rename">Rename</string>
+    <string name="playlist_cover">Change cover</string>
+    <string name="playlist_cover_gallery">Choose an image…</string>
+    <string name="playlist_cover_reset">Use automatic cover</string>
+    <string name="playlist_cover_from_songs">Or use a song’s cover</string>
+    <string name="playlist_cover_failed">Couldn’t use this image</string>
     <string name="playlist_export">Export M3U</string>
     <string name="playlist_delete">Delete playlist</string>
     <string name="playlist_delete_confirm">Delete “%1$s”? Your music files are not touched.</string>

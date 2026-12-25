@@ -25,7 +25,7 @@ import com.luchangcs.swan.core.database.entity.SongStatsEntity
         GenreEntity::class, SongGenreEntity::class, FavoriteEntity::class, PlaylistEntity::class, PlaylistEntryEntity::class,
         PlayEventEntity::class, SongStatsEntity::class, LyricsSettingsEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class SwanDatabase : RoomDatabase() {
@@ -35,5 +35,13 @@ abstract class SwanDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "swan.db"
+
+        /** v2: custom playlist covers. */
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE playlists ADD COLUMN coverSongId INTEGER")
+                db.execSQL("ALTER TABLE playlists ADD COLUMN coverFile TEXT")
+            }
+        }
     }
 }

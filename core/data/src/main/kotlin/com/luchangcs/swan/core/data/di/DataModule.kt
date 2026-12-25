@@ -16,5 +16,7 @@ object DataModule {
     @Provides
     @Singleton
     fun database(@ApplicationContext context: Context): SwanDatabase =
-        Room.databaseBuilder(context, SwanDatabase::class.java, SwanDatabase.NAME).build()
+        Room.databaseBuilder(context, SwanDatabase::class.java, SwanDatabase.NAME)
+            .addMigrations(SwanDatabase.MIGRATION_1_2)
+            .build()
 }

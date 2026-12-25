@@ -97,6 +97,7 @@ data class PlaylistRow(
     val createdAt: Long,
     val updatedAt: Long,
     val smartRules: String?,
+    val coverFile: String?,
     val songCount: Int,
     val durationMs: Long,
     val coverSongId: Long?,

@@ -72,8 +72,11 @@ sealed interface ScanState {
     data class Failed(val message: String) : ScanState
 }
 
-/** Reference to a song's artwork, loaded by the image loader from embedded tags or folder images. */
-data class ArtworkRef(val songId: Long, val path: String, val uri: String)
+/**
+ * Reference to artwork loaded by the image loader: a song's embedded picture or folder image, or, when [isImage],
+ * [path] is an image file itself (custom playlist covers).
+ */
+data class ArtworkRef(val songId: Long, val path: String, val uri: String, val isImage: Boolean = false)
 
 val Song.artwork: ArtworkRef get() = ArtworkRef(id, path, uri)
 

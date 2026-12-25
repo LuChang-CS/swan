@@ -1,6 +1,15 @@
 package com.luchangcs.swan.feature.library
 
 import android.content.Context
+import com.luchangcs.swan.core.designsystem.component.CoverImage
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
@@ -209,6 +218,11 @@ class PlaylistViewModel @Inject constructor(
     fun delete(onDone: () -> Unit) = viewModelScope.launch { playlistRepository.delete(id); onDone() }
     fun remove(entryId: Long) = viewModelScope.launch { playlistRepository.remove(id, listOf(entryId)) }
     fun move(from: Int, to: Int) = viewModelScope.launch { playlistRepository.move(id, from, to) }
+    fun setCoverSong(songId: Long) = viewModelScope.launch { playlistRepository.setCoverSong(id, songId) }
+    fun clearCover() = viewModelScope.launch { playlistRepository.clearCover(id) }
+    fun setCoverImage(context: Context, uri: Uri) = viewModelScope.launch {
+        if (!playlistRepository.setCoverImage(id, uri)) Toast.makeText(context, R.string.playlist_cover_failed, Toast.LENGTH_SHORT).show()
+    }
     suspend fun preview(rules: SmartRules): Int = playlistRepository.preview(rules)
 
     fun export(context: Context, uri: Uri) = viewModelScope.launch {
@@ -238,6 +252,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
     var editing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var choosingCover by remember { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
         uri?.let { viewModel.export(context, it) }
     }
@@ -259,7 +274,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
             CollectionHeader(
                 title = d.playlist.name,
                 subtitle = subtitle,
-                cover = plain.firstOrNull { it.hasArt }?.artwork,
+                cover = d.playlist.cover ?: plain.firstOrNull { it.hasArt }?.artwork,
                 circle = false,
                 onBack = onBack,
                 onPlay = { if (plain.isNotEmpty()) viewModel.play(plain, 0) },
@@ -270,6 +285,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
                         IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(DsR.string.ds_more)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.playlist_rename)) }, onClick = { menu = false; renaming = true })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.playlist_cover)) }, onClick = { menu = false; choosingCover = true })
                             DropdownMenuItem(text = { Text(stringResource(R.string.playlist_export)) }, onClick = { menu = false; exportLauncher.launch("${d.playlist.name}.m3u8") })
                             DropdownMenuItem(text = { Text(stringResource(R.string.playlist_delete)) }, onClick = { menu = false; deleting = true })
                         }
@@ -320,6 +336,16 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
             onRemoveFromPlaylist = if (smart) null else ({ viewModel.remove(entry.entryId) }),
         )
     }
+    if (choosingCover) {
+        PlaylistCoverSheet(
+            songs = plain,
+            hasCustom = d.playlist.cover != null,
+            onSong = { choosingCover = false; viewModel.setCoverSong(it.id) },
+            onImage = { choosingCover = false; viewModel.setCoverImage(context, it) },
+            onReset = { choosingCover = false; viewModel.clearCover() },
+            onDismiss = { choosingCover = false },
+        )
+    }
     if (renaming) {
         NameDialog(stringResource(R.string.playlist_rename), d.playlist.name, stringResource(DsR.string.ds_save), onConfirm = { renaming = false; viewModel.rename(it) }, onDismiss = { renaming = false })
     }
@@ -361,5 +387,61 @@ internal fun documentDirectory(uri: Uri): String? {
             "$root/$relative".substringBeforeLast('/')
         }
         else -> null
+    }
+}
+
+/** Pick a playlist cover: one of its songs' artwork (one per album), an image from the gallery, or back to automatic. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun PlaylistCoverSheet(
+    songs: List<Song>,
+    hasCustom: Boolean,
+    onSong: (Song) -> Unit,
+    onImage: (Uri) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    // The system photo picker needs no storage permission.
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(onImage) }
+    val choices = remember(songs) { songs.filter { it.hasArt }.distinctBy { it.albumId ?: it.album ?: it.id }.take(60) }
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+            Text(stringResource(R.string.playlist_cover), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            androidx.compose.material3.ListItem(
+                headlineContent = { Text(stringResource(R.string.playlist_cover_gallery)) },
+                leadingContent = { Icon(Icons.Rounded.Image, null) },
+                colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable { picker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            )
+            if (hasCustom) {
+                androidx.compose.material3.ListItem(
+                    headlineContent = { Text(stringResource(R.string.playlist_cover_reset)) },
+                    leadingContent = { Icon(Icons.Rounded.Restore, null) },
+                    colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable(onClick = onReset),
+                )
+            }
+            if (choices.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.playlist_cover_from_songs), style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 8.dp),
+                )
+                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                    columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(96.dp),
+                    modifier = Modifier.heightIn(max = 420.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(choices.size) { i ->
+                        val song = choices[i]
+                        CoverImage(
+                            song.artwork, song.album ?: song.title, RoundedCornerShape(12.dp),
+                            Modifier.aspectRatio(1f).clickable { onSong(song) }, sizePx = 300,
+                        )
+                    }
+                }
+            }
+        }
     }
 }

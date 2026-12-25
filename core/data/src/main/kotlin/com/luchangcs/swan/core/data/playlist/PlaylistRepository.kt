@@ -24,16 +24,20 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
 data class PlaylistDetails(val playlist: Playlist, val rules: SmartRules?)
+
+private const val COVER_MAX_PX = 1200
 
 data class M3uImportResult(val playlistId: Long, val matched: Int, val missing: List<String>)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 class PlaylistRepository @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val db: SwanDatabase,
     private val sortKeys: SortKeys,
     private val settings: SettingsRepository,
@@ -51,9 +55,51 @@ class PlaylistRepository @Inject constructor(
         }
     }.flowOn(Dispatchers.Default)
 
+    /** [Playlist.cover] is only set when the user chose one; screens fall back to the first song's artwork. */
     fun details(id: Long): Flow<PlaylistDetails?> = dao.observePlaylist(id).map { p ->
-        p?.let { PlaylistDetails(Playlist(it.id, it.name, 0, 0, null, it.smartRules != null, it.updatedAt), SmartRules.decode(it.smartRules)) }
+        p?.let {
+            val cover = customImage(it.id, it.coverFile)
+                ?: it.coverSongId?.let { sid -> libraryDao.songEntity(sid) }?.let { e -> LibraryRepository.cover(e.id, e.path, e.mediaStoreId) }
+            PlaylistDetails(Playlist(it.id, it.name, 0, 0, cover, it.smartRules != null, it.updatedAt), SmartRules.decode(it.smartRules))
+        }
     }
+
+    /** Uses one of the playlist's songs' artwork as its cover. */
+    suspend fun setCoverSong(id: Long, songId: Long) = withContext(Dispatchers.IO) {
+        dao.playlist(id)?.coverFile?.let { File(coversDir(), it).delete() }
+        dao.setCover(id, songId, null)
+    }
+
+    /** Copies (and downsizes) a picked image into app storage and uses it as the cover. */
+    suspend fun setCoverImage(id: Long, image: android.net.Uri): Boolean = withContext(Dispatchers.IO) {
+        val name = "$id-${System.currentTimeMillis()}.jpg"
+        val ok = runCatching {
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(image)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= COVER_MAX_PX) sample *= 2
+            val bitmap = context.contentResolver.openInputStream(image)?.use {
+                android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+            } ?: return@runCatching false
+            File(coversDir(), name).outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+            true
+        }.getOrDefault(false)
+        if (ok) {
+            dao.playlist(id)?.coverFile?.let { File(coversDir(), it).delete() }
+            dao.setCover(id, null, name)
+        }
+        ok
+    }
+
+    suspend fun clearCover(id: Long) = withContext(Dispatchers.IO) {
+        dao.playlist(id)?.coverFile?.let { File(coversDir(), it).delete() }
+        dao.setCover(id, null, null)
+    }
+
+    fun coversDir(): File = File(context.filesDir, "playlist_covers").apply { mkdirs() }
+
+    private fun customImage(id: Long, file: String?): com.luchangcs.swan.core.model.ArtworkRef? =
+        file?.let { com.luchangcs.swan.core.model.ArtworkRef(-id, File(coversDir(), it).path, "", isImage = true) }
 
     fun songs(id: Long): Flow<List<PlaylistSong>> = dao.observePlaylist(id).flatMapLatest { p ->
         val rules = SmartRules.decode(p?.smartRules)
@@ -92,7 +138,10 @@ class PlaylistRepository @Inject constructor(
         dao.update(p.copy(smartRules = rules.encode(), updatedAt = System.currentTimeMillis()))
     }
 
-    suspend fun delete(id: Long) = dao.delete(id)
+    suspend fun delete(id: Long) {
+        dao.playlist(id)?.coverFile?.let { File(coversDir(), it).delete() }
+        dao.delete(id)
+    }
 
     /** Appends songs; returns how many were added (songs already in the playlist are skipped unless asked otherwise). */
     suspend fun add(id: Long, songIds: List<Long>, skipDuplicates: Boolean = true): Int = db.withTransaction {
@@ -146,13 +195,16 @@ class PlaylistRepository @Inject constructor(
     }
 
     private fun toPlaylist(r: PlaylistRow, smartSongs: List<SongRow>?): Playlist {
+        val custom = customImage(r.id, r.coverFile)
         if (smartSongs == null) {
-            return Playlist(r.id, r.name, r.songCount, r.durationMs, LibraryRepository.cover(r.coverSongId, r.coverPath, r.coverMediaStoreId), r.smartRules != null, r.updatedAt)
+            return Playlist(r.id, r.name, r.songCount, r.durationMs, custom ?: LibraryRepository.cover(r.coverSongId, r.coverPath, r.coverMediaStoreId), r.smartRules != null, r.updatedAt)
         }
-        val cover = smartSongs.firstOrNull { it.hasArt } ?: smartSongs.firstOrNull()
+        // Smart playlists have no entries, so coverSongId is only set when the user picked one.
+        val picked = LibraryRepository.cover(r.coverSongId, r.coverPath, r.coverMediaStoreId)
+        val first = smartSongs.firstOrNull { it.hasArt } ?: smartSongs.firstOrNull()
         return Playlist(
             r.id, r.name, smartSongs.size, smartSongs.sumOf { it.durationMs },
-            cover?.let { LibraryRepository.cover(it.id, it.path, it.mediaStoreId) }, true, r.updatedAt,
+            custom ?: picked ?: first?.let { LibraryRepository.cover(it.id, it.path, it.mediaStoreId) }, true, r.updatedAt,
         )
     }
 }

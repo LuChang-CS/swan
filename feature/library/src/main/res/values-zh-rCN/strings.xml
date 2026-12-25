@@ -65,6 +65,11 @@
     <string name="auto_never_played_desc">给它们一个机会</string>
     <string name="playlist_smart_label">智能</string>
     <string name="playlist_rename">重命名</string>
+    <string name="playlist_cover">更换封面</string>
+    <string name="playlist_cover_gallery">从相册选择图片…</string>
+    <string name="playlist_cover_reset">恢复自动封面</string>
+    <string name="playlist_cover_from_songs">或者使用歌单里某首歌的封面</string>
+    <string name="playlist_cover_failed">无法使用这张图片</string>
     <string name="playlist_export">导出 M3U</string>
     <string name="playlist_delete">删除歌单</string>
     <string name="playlist_delete_confirm">删除「%1$s」？不会删除音乐文件。</string>

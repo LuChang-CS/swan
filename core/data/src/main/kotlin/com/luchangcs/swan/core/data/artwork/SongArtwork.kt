@@ -20,7 +20,7 @@ import java.io.FileInputStream
 /** Loads [ArtworkRef]s: embedded picture, else `cover.jpg` / `folder.jpg` next to the file. */
 class SongArtworkFetcher(private val data: ArtworkRef, private val options: Options, private val context: Context) : Fetcher {
     override suspend fun fetch(): FetchResult? {
-        val (bytes, mime) = embedded() ?: folderImage() ?: return null
+        val (bytes, mime) = (if (data.isImage) imageFile() else embedded() ?: folderImage()) ?: return null
         return SourceFetchResult(
             source = ImageSource(Buffer().write(bytes), options.fileSystem),
             mimeType = mime,
@@ -38,6 +38,11 @@ class SongArtworkFetcher(private val data: ArtworkRef, private val options: Opti
             }
         }
         meta?.frontCover?.let { it.data to it.mimeType }
+    }.getOrNull()
+
+    private fun imageFile(): Pair<ByteArray, String>? = runCatching {
+        val f = File(data.path)
+        f.readBytes() to if (f.extension.equals("png", true)) "image/png" else "image/jpeg"
     }.getOrNull()
 
     private fun folderImage(): Pair<ByteArray, String>? {
