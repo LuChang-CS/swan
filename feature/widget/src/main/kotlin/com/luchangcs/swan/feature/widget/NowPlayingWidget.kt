@@ -54,6 +54,7 @@ import androidx.palette.graphics.Palette
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
+import coil3.request.bitmapConfig
 import coil3.toBitmap
 import com.luchangcs.swan.core.data.repository.LibraryRepository
 import com.luchangcs.swan.core.model.Song
@@ -80,7 +81,7 @@ interface WidgetEntryPoint {
     fun queueStore(): QueueStore
 }
 
-/** A queued song shown in the large widget; [index] is its position in the play queue. */
+/** The next queued song shown in the large widget; [index] is its position in the play queue. */
 internal data class UpNext(val index: Int, val title: String, val artist: String)
 
 /** Snapshot rendered by the widget. */
@@ -92,14 +93,17 @@ internal data class WidgetData(
     val background: Color,
     val accent: Color,
     val upNext: List<UpNext> = emptyList(),
+    /** 1-based position of the current song in the queue (0 when unknown) and the queue length. */
+    val position: Int = 0,
+    val queueSize: Int = 0,
 ) {
     companion object {
-        private const val UP_NEXT_MAX = 6
+        private const val UP_NEXT_MAX = 1
         private val DEFAULT_BG = Color(0xFF2A2320)
 
         /** Changes whenever the upcoming part of the queue changes. */
         fun queueKey(state: com.luchangcs.swan.core.playback.PlayerState): Int =
-            state.queue.filter { it.index > state.currentIndex }.take(UP_NEXT_MAX).map { it.songId }.hashCode()
+            (state.queue.filter { it.index > state.currentIndex }.take(UP_NEXT_MAX).map { it.songId } + state.currentIndex.toLong() + state.queue.size.toLong()).hashCode()
         private val DEFAULT_ACCENT = Color(0xFFFFC857)
 
         suspend fun load(context: Context): WidgetData {
@@ -108,19 +112,23 @@ internal data class WidgetData(
             var song = state.current?.takeIf { it.path.isNotEmpty() }
             var upNext = state.queue.filter { it.index > state.currentIndex }.take(UP_NEXT_MAX)
                 .mapNotNull { e -> e.song?.let { UpNext(e.index, it.title, it.artist) } }
+            var position = if (song != null && state.currentIndex >= 0) state.currentIndex + 1 else 0
+            var queueSize = state.queue.size
             if (song == null) {
                 val saved = ep.queueStore().load()
                 song = saved.songIds.getOrNull(saved.index)?.let { ep.library().songsByIds(listOf(it)).firstOrNull() }
                 val nextIds = saved.songIds.drop(saved.index + 1).take(UP_NEXT_MAX)
                 val byId = ep.library().songsByIds(nextIds).associateBy { it.id }
                 upNext = nextIds.mapIndexedNotNull { i, id -> byId[id]?.let { UpNext(saved.index + 1 + i, it.title, it.artist) } }
+                position = if (song != null) saved.index + 1 else 0
+                queueSize = saved.songIds.size
             }
             val favorite = song?.let { ep.library().isFavorite(it.id).first() } ?: false
             val cover = song?.let { loadCover(context, it) }
             val palette = cover?.let { Palette.from(it).maximumColorCount(16).generate() }
             val bg = palette?.let { p -> (p.darkMutedSwatch ?: p.darkVibrantSwatch ?: p.mutedSwatch)?.rgb?.let { Color(it) } } ?: DEFAULT_BG
             val accent = palette?.let { p -> (p.lightVibrantSwatch ?: p.vibrantSwatch ?: p.lightMutedSwatch)?.rgb?.let { Color(it) } } ?: DEFAULT_ACCENT
-            return WidgetData(song, state.isPlaying && state.current?.id == song?.id, favorite, cover, darken(bg), accent, upNext)
+            return WidgetData(song, state.isPlaying && state.current?.id == song?.id, favorite, cover, darken(bg), accent, upNext, position, queueSize)
         }
 
         /** Re-renders while a Glance session is open; [NowPlayingWidget.refresh] starts a new session when needed. */
@@ -136,7 +144,9 @@ internal data class WidgetData(
         }
 
         private suspend fun loadCover(context: Context, song: Song): Bitmap? = runCatching {
-            val request = ImageRequest.Builder(context).data(song.artwork).size(360).allowHardware(false).build()
+            // 540 px in RGB_565 stays sharp across a 4×4 widget while keeping the RemoteViews bitmap well under the binder limit.
+            val request = ImageRequest.Builder(context).data(song.artwork).size(540).allowHardware(false)
+                .bitmapConfig(Bitmap.Config.RGB_565).build()
             SingletonImageLoader.get(context).execute(request).image?.toBitmap()
         }.getOrNull()
 
@@ -264,44 +274,44 @@ private fun WidgetContent(context: Context, d: WidgetData) {
 
     val bg = GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ColorProvider(d.background))
     when {
-        // Extra large (4×4): cover and text, all controls, then the next songs in the queue.
-        size.width >= 220.dp && size.height >= 260.dp -> Column(bg.padding(16.dp)) {
-            val cover = ((size.width.value - 32) * 0.42f).toInt().coerceIn(88, 150)
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Cover(cover)
-                Spacer(GlanceModifier.width(14.dp))
-                Column(GlanceModifier.defaultWeight()) {
-                    Text(title, maxLines = 2, style = TextStyle(color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold))
-                    if (artist.isNotEmpty()) Text(artist, maxLines = 1, style = TextStyle(color = dim, fontSize = 14.sp))
-                    d.song?.album?.takeIf { it.isNotBlank() }?.let { Text(it, maxLines = 1, style = TextStyle(color = dim, fontSize = 12.sp)) }
+        // Extra large (4×4): the cover fills the widget; title, controls, queue position and the next song sit on a scrim.
+        size.width >= 220.dp && size.height >= 260.dp -> Box(bg.clickable(openPlayer(context))) {
+            if (d.cover != null) {
+                Image(ImageProvider(d.cover), d.song?.album ?: title, contentScale = ContentScale.Crop, modifier = GlanceModifier.fillMaxSize())
+            } else {
+                Box(GlanceModifier.fillMaxSize().padding(bottom = 120.dp), contentAlignment = Alignment.Center) {
+                    Image(ImageProvider(R.drawable.ic_w_note), null, colorFilter = ColorFilter.tint(ColorProvider(d.accent)), modifier = GlanceModifier.size(72.dp))
                 }
             }
-            Spacer(GlanceModifier.height(12.dp))
-            Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
-                Controls(favorite = true)
-            }
-            val capacity = ((size.height.value - 32 - cover - 12 - 48 - 14 - 20) / 38).toInt().coerceAtLeast(0)
-            val rowsFit = capacity.coerceAtMost(d.upNext.size)
-            if (rowsFit == 0 && capacity > 0 && d.song != null) {
-                Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
-                    Text(context.getString(R.string.widget_up_next_empty), style = TextStyle(color = dim, fontSize = 13.sp))
+            Column(GlanceModifier.fillMaxSize()) {
+                if (d.position > 0 && d.queueSize > 1) {
+                    Row(GlanceModifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.End) {
+                        Text(
+                            "${d.position} / ${d.queueSize}",
+                            style = TextStyle(color = white, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                            modifier = GlanceModifier.background(ColorProvider(Color.Black.copy(alpha = 0.45f))).cornerRadius(10.dp)
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
                 }
-            }
-            if (rowsFit > 0) {
-                Spacer(GlanceModifier.height(14.dp))
-                Text(context.getString(R.string.widget_up_next), style = TextStyle(color = dim, fontSize = 12.sp, fontWeight = FontWeight.Medium))
-                d.upNext.take(rowsFit).forEach { item ->
-                    Row(
-                        GlanceModifier.fillMaxWidth().height(38.dp).cornerRadius(10.dp).clickable(skipTo(context, item.index)),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(item.title, maxLines = 1, style = TextStyle(color = white, fontSize = 14.sp), modifier = GlanceModifier.defaultWeight())
-                        if (item.artist.isNotBlank()) {
-                            // Glance can't share a row's width proportionally: keep the artist short so the title stays readable.
-                            val shortArtist = item.artist.substringBefore(" / ").let { if (it.length > 16) it.take(15) + "…" else it }
-                            Spacer(GlanceModifier.width(8.dp))
-                            Text(shortArtist, maxLines = 1, style = TextStyle(color = dim, fontSize = 12.sp))
-                        }
+                Spacer(GlanceModifier.defaultWeight())
+                Column(GlanceModifier.fillMaxWidth().background(ImageProvider(R.drawable.widget_scrim)).padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 12.dp)) {
+                    Text(title, maxLines = 1, style = TextStyle(color = white, fontSize = 20.sp, fontWeight = FontWeight.Bold))
+                    val line = listOfNotNull(artist.ifBlank { null }, d.song?.album?.ifBlank { null }).joinToString(" · ")
+                    if (line.isNotEmpty()) Text(line, maxLines = 1, style = TextStyle(color = dim, fontSize = 13.sp))
+                    Spacer(GlanceModifier.height(8.dp))
+                    Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
+                        Controls(favorite = true)
+                    }
+                    if (d.song != null) {
+                        Spacer(GlanceModifier.height(6.dp))
+                        val next = d.upNext.firstOrNull()
+                        Text(
+                            next?.let { context.getString(R.string.widget_next_song, it.title) } ?: context.getString(R.string.widget_up_next_empty),
+                            maxLines = 1,
+                            style = TextStyle(color = dim, fontSize = 12.sp),
+                            modifier = GlanceModifier.fillMaxWidth().let { m -> next?.let { m.clickable(skipTo(context, it.index)) } ?: m },
+                        )
                     }
                 }
             }

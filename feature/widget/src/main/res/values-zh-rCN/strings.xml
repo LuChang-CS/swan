@@ -12,6 +12,6 @@
     <string name="widget_favorite">收藏</string>
     <string name="tile_label">Swan</string>
     <string name="tile_idle">播放音乐</string>
-    <string name="widget_up_next">接下来播放</string>
+    <string name="widget_next_song">下一首：%1$s</string>
     <string name="widget_up_next_empty">后面没有歌曲了</string>
 </resources>
