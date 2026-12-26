@@ -30,7 +30,7 @@ No ads, no tracking, no network, no Google Play Services.</p>
   separate, gapless tracks; GBK / Big5 sheets and mismatched `FILE` names (`.wav` vs `.flac`) are handled.
   External `.cue` files need "All files access".
 - Removing songs from a playlist or the play queue can be undone from a snackbar.
-- Playlists with drag-to-reorder, custom covers (a song's artwork or any picture), **smart playlists** (15 rule types),
+- Playlists have their own tab in the bottom bar (Library · Playlists · Home · Search · Stats), with drag-to-reorder, custom covers (a song's artwork or any picture), **smart playlists** (15 rule types),
   automatic playlists, **M3U import / export** (understands Windows paths and GBK encoding); save the play queue as a playlist.
 - **Multi-select** in song lists, albums and playlists: play, play next, queue, add to a playlist or remove from a playlist in one go;
   long-press any album, artist or playlist for its own menu.
@@ -44,6 +44,8 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - Swan's own DSP: **10-band EQ remembered per output device**, ReplayGain (track / album / smart) with clipping prevention,
   balance, mono, soft limiter. Works the same on every phone; system equalizers can still attach.
 - Speed and pitch, A-B repeat, sleep timer (with fade and "finish current song"), resume position for long audio.
+- **Headphones and interruptions**: optionally start playing when headphones, a Bluetooth headset or a car connect;
+  choose whether playback carries on after a call, and whether navigation prompts pause it or only lower the volume.
 - Android Auto, Bluetooth, notification and lock-screen controls; optional **car lyrics** (the current line is sent as the
   title over Bluetooth, so car head units show it); home-screen widgets (from 2×1 up to a
   full-cover 4×4 with queue position and the next song) and a quick-settings tile.
@@ -61,13 +63,16 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - Five Now Playing layouts with an **in-place button layout editor** (long-press any button: pick what goes next to the
   title, beside the play controls and in the bottom row, empty spots, drag to reorder), the album and queue position
   on top, a flowing cover-color background, a **real waveform** seek bar and five other seek bar styles.
+  Long-press the audio info line to choose what it shows (format, bit depth, sample rate, bitrate, output device).
   Text stays readable over light covers.
+- **Settings grouped into categories with search** (a result opens its page and highlights the setting), and a
+  searchable FAQ whose answers link straight to the settings they mention.
 - **Visualizers** computed from decoded PCM (no microphone permission): spectrum ring, reflected bars, oscilloscope, particles,
   an AGSL nebula shader (Android 13+), beat-pulsing cover.
 - Tablet, landscape and foldable layouts with a navigation rail and a two-pane player.
 
 **Statistics**
-- Listening time, plays, streaks, top songs / artists / albums, heatmaps and insights ("72% of your listening happens late at night").
+- Listening time, plays, streaks, top songs / artists / albums (each with a full top list: Top 10 / 100 / 500 / 1000 or everything), heatmaps and insights ("72% of your listening happens late at night").
 - **Year and month in review** as story cards with a shareable summary; 15 achievements.
 - Per-song history: plays, listening time, rank, months, time of day, weekdays, how much is heard and the latest plays.
 
