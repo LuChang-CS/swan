@@ -137,7 +137,16 @@ fun SwanApp(openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) 
         cornerScale = ui.cornerStyle.scale,
         fontFamily = rememberAppFont(ui.appFont, appVm.fontVersion.collectAsStateWithLifecycle().value),
     ) {
-        CompositionLocalProvider(LocalCoverColors provides coverColors, LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        val rowOptions = com.luchangcs.swan.core.designsystem.component.SongRowOptions(
+            compact = ui.songRowStyle == com.luchangcs.swan.core.data.settings.SongRowStyle.COMPACT,
+            cover = ui.songRowStyle != com.luchangcs.swan.core.data.settings.SongRowStyle.NO_COVER,
+            album = ui.songRowAlbum, quality = ui.songRowQuality, format = ui.songRowFormat, duration = ui.songRowDuration,
+        )
+        CompositionLocalProvider(
+            LocalCoverColors provides coverColors,
+            LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+            com.luchangcs.swan.core.designsystem.component.LocalSongRowOptions provides rowOptions,
+        ) {
             when (onboarded) {
                 null -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
                 false -> OnboardingScreen(onDone = appVm::finishOnboarding)

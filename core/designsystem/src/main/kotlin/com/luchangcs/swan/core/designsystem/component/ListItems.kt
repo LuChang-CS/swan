@@ -70,19 +70,23 @@ fun SongRow(
     favorite: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     trailingEndPadding: Boolean = true,
-    subtitle: String = listOf(song.artist, song.album.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
+    /** Second line; by default the artist (and the album, if rows show it). */
+    subtitle: String? = null,
     trailing: (@Composable () -> Unit)? = null,
     /** Non-null while the list is in multi-select mode. */
     selected: Boolean? = null,
 ) {
     val metrics = LocalSwanMetrics.current
     val style = metrics.style
+    val options = LocalSongRowOptions.current
+    val secondLine = subtitle ?: listOf(song.artist, song.album.orEmpty().takeIf { options.album }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+    val coverSize = if (options.compact) 40.dp else metrics.listCoverSize
     Column(modifier) {
         Row(
             Modifier
                 .fillMaxWidth()
                 // Grows with large font sizes instead of clipping the second line.
-                .heightIn(min = metrics.listRowHeight)
+                .heightIn(min = if (options.compact || !options.cover) 52.dp else metrics.listRowHeight)
                 .padding(start = 12.dp, end = if (trailingEndPadding) 26.dp else 8.dp)
                 .clip(RoundedCornerShape(metrics.cardRadius / 1.6f))
                 .then(
@@ -98,10 +102,13 @@ fun SongRow(
         ) {
             if (leading != null) {
                 leading()
+                Spacer(Modifier.width(14.dp))
+            } else if (options.cover) {
+                CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(metrics.listCoverRadius), Modifier.size(coverSize))
+                Spacer(Modifier.width(14.dp))
             } else {
-                CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(metrics.listCoverRadius), Modifier.size(metrics.listCoverSize))
+                Spacer(Modifier.width(4.dp))
             }
-            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     song.title,
@@ -116,18 +123,25 @@ fun SongRow(
                         Icon(Icons.Rounded.Favorite, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
                     }
-                    if (song.lossless && style != SwanStyle.MINIMAL) {
+                    if (options.quality && song.lossless && style != SwanStyle.MINIMAL) {
                         QualityBadge(if ((song.sampleRate ?: 0) > 48_000 || (song.bitDepth ?: 0) > 16) "Hi-Res" else "SQ")
                         Spacer(Modifier.width(6.dp))
                     }
+                    if (options.format && song.format.isNotBlank()) {
+                        QualityBadge(song.format, MaterialTheme.colorScheme.secondary)
+                        Spacer(Modifier.width(6.dp))
+                    }
                     Text(
-                        subtitle,
+                        secondLine,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+            if (options.duration && selected == null && trailing == null && style != SwanStyle.MINIMAL) {
+                Text(formatDuration(song.durationMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
             }
             when {
                 selected != null -> androidx.compose.material3.Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(horizontal = 12.dp))
@@ -145,22 +159,35 @@ fun SongRow(
             }
         }
         if (metrics.useDividers) {
-            HorizontalDivider(Modifier.padding(start = 20.dp + metrics.listCoverSize + 14.dp, end = 26.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(Modifier.padding(start = 20.dp + (if (options.cover) coverSize + 14.dp else 4.dp), end = 26.dp), color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }
 
 @Composable
-fun QualityBadge(text: String) {
+fun QualityBadge(text: String, color: Color = MaterialTheme.colorScheme.tertiary) {
     Text(
         text,
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.tertiary,
+        color = color,
+        maxLines = 1,
         modifier = Modifier
-            .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f), RoundedCornerShape(4.dp))
+            .background(color.copy(alpha = 0.12f), RoundedCornerShape(4.dp))
             .padding(horizontal = 4.dp),
     )
 }
+
+/** What song rows show (chosen by the user for all song lists). */
+data class SongRowOptions(
+    val compact: Boolean = false,
+    val cover: Boolean = true,
+    val album: Boolean = true,
+    val quality: Boolean = true,
+    val format: Boolean = false,
+    val duration: Boolean = false,
+)
+
+val LocalSongRowOptions = androidx.compose.runtime.staticCompositionLocalOf { SongRowOptions() }
 
 @Composable
 fun IndexHeader(label: String, modifier: Modifier = Modifier) {
@@ -199,6 +226,20 @@ fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Modifier, 
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/** An artist in a grid: round picture with the name below. */
+@Composable
+fun ArtistCard(artist: Artist, subtitle: String, onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null) {
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).combinedClickableCompat(onClick, onLongClick).padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CoverImage(artist.cover, artist.name, CircleShape, Modifier.fillMaxWidth().aspectRatio(1f), sizePx = 320)
+        Spacer(Modifier.height(8.dp))
+        Text(artistDisplayName(artist.name), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

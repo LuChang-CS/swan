@@ -65,6 +65,13 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val npLeftButton = stringPreferencesKey("np_left_button")
         val npRightButton = stringPreferencesKey("np_right_button")
         val npPlayFilled = booleanPreferencesKey("np_play_filled")
+        val songRowStyle = stringPreferencesKey("song_row_style")
+        val songRowAlbum = booleanPreferencesKey("song_row_album")
+        val songRowQuality = booleanPreferencesKey("song_row_quality")
+        val songRowFormat = booleanPreferencesKey("song_row_format")
+        val songRowDuration = booleanPreferencesKey("song_row_duration")
+        val albumView = stringPreferencesKey("album_view")
+        val artistView = stringPreferencesKey("artist_view")
         val npShowQuality = booleanPreferencesKey("np_show_quality")
         val startPage = stringPreferencesKey("start_page")
         val lastScan = longPreferencesKey("last_scan_at")
@@ -130,6 +137,13 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             },
             npShowQuality = p[Keys.npShowQuality] ?: d.npShowQuality,
             npPlayButtonFilled = p[Keys.npPlayFilled] ?: d.npPlayButtonFilled,
+            songRowStyle = p[Keys.songRowStyle]?.let { v -> SongRowStyle.entries.firstOrNull { it.name == v } } ?: d.songRowStyle,
+            songRowAlbum = p[Keys.songRowAlbum] ?: d.songRowAlbum,
+            songRowQuality = p[Keys.songRowQuality] ?: d.songRowQuality,
+            songRowFormat = p[Keys.songRowFormat] ?: d.songRowFormat,
+            songRowDuration = p[Keys.songRowDuration] ?: d.songRowDuration,
+            albumView = p[Keys.albumView]?.let { v -> AlbumView.entries.firstOrNull { it.name == v } } ?: d.albumView,
+            artistView = p[Keys.artistView]?.let { v -> ArtistView.entries.firstOrNull { it.name == v } } ?: d.artistView,
         )
     }.distinctUntilChanged()
 
@@ -183,6 +197,13 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             p[Keys.npRightButton] = next.npLayout.right?.name ?: NO_BUTTON
             p[Keys.npShowQuality] = next.npShowQuality
             p[Keys.npPlayFilled] = next.npPlayButtonFilled
+            p[Keys.songRowStyle] = next.songRowStyle.name
+            p[Keys.songRowAlbum] = next.songRowAlbum
+            p[Keys.songRowQuality] = next.songRowQuality
+            p[Keys.songRowFormat] = next.songRowFormat
+            p[Keys.songRowDuration] = next.songRowDuration
+            p[Keys.albumView] = next.albumView.name
+            p[Keys.artistView] = next.artistView.name
         }
     }
 

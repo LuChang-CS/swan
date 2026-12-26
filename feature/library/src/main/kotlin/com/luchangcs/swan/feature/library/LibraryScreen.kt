@@ -1,5 +1,11 @@
 package com.luchangcs.swan.feature.library
 
+import androidx.compose.material.icons.rounded.Album
+import com.luchangcs.swan.core.designsystem.component.ArtistCard
+import com.luchangcs.swan.core.data.settings.ArtistView
+import com.luchangcs.swan.core.data.settings.AlbumView
+import com.luchangcs.swan.core.data.settings.SongRowStyle
+import com.luchangcs.swan.core.data.settings.UiSettings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -269,6 +275,7 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
                     DescendingItem(sort.direction == SortDirection.DESCENDING) {
                         viewModel.songSort.value = sort.copy(direction = if (it) SortDirection.DESCENDING else SortDirection.ASCENDING)
                     }
+                    SongViewItems(ui, viewModel::updateUi)
                 }
             }
             rows.forEach { row ->
@@ -409,10 +416,14 @@ private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
     val sort by viewModel.albumSort.collectAsStateWithLifecycle()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val list = albums ?: return
-    val columns = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 180).coerceIn(2, 8)
+    val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val columns = if (ui.albumView == AlbumView.COMPACT_GRID) (width / 120).coerceIn(3, 10) else (width / 180).coerceIn(2, 8)
     val rows = remember(list, columns) { list.chunked(columns) }
     val grouped = sort.field in setOf(AlbumSortField.TITLE, AlbumSortField.ARTIST, AlbumSortField.YEAR)
-    val sections = remember(rows) { IndexSections(listOf(rows.firstOrNull()?.first()?.sortBucket) + rows.map { it.first().sortBucket }) }
+    val sections = remember(rows, ui.albumView) {
+        if (ui.albumView == AlbumView.LIST) IndexSections(listOf(list.firstOrNull()?.sortBucket) + list.map { it.sortBucket })
+        else IndexSections(listOf(rows.firstOrNull()?.first()?.sortBucket) + rows.map { it.first().sortBucket })
+    }
     val listState = rememberLazyListState()
     val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
     Box(Modifier.fillMaxSize()) {
@@ -435,9 +446,24 @@ private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
                     DescendingItem(sort.direction == SortDirection.DESCENDING) {
                         viewModel.albumSort.value = sort.copy(direction = if (it) SortDirection.DESCENDING else SortDirection.ASCENDING)
                     }
+                    HorizontalDivider()
+                    MenuLabel(R.string.view_layout)
+                    listOf(AlbumView.GRID to R.string.view_grid, AlbumView.COMPACT_GRID to R.string.view_grid_compact, AlbumView.LIST to R.string.view_list).forEach { (v, l) ->
+                        DropdownMenuItem(text = { Text((if (ui.albumView == v) "● " else "    ") + stringResource(l)) }, onClick = { viewModel.updateUi { it.copy(albumView = v) }; dismiss() })
+                    }
                 }
             }
-            rows.forEach { row ->
+            if (ui.albumView == AlbumView.LIST) {
+                list.forEach { album ->
+                    item(key = album.id) {
+                        SimpleRow(
+                            album.title,
+                            listOfNotNull(album.artist.ifBlank { null }, album.year?.toString(), pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, album.songCount, album.songCount)).joinToString(" · "),
+                            onClick = { nav.openAlbum(album.id) }, cover = album.cover, icon = Icons.Rounded.Album, onLongClick = collectionLongPress { album.target() },
+                        )
+                    }
+                }
+            } else rows.forEach { row ->
                 item(key = "row_${row.first().id}") {
                     Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = if (ui.showIndexBar && grouped) 26.dp else 10.dp)) {
                         row.forEach { album -> AlbumCard(album, onClick = { nav.openAlbum(album.id) }, modifier = Modifier.weight(1f), onLongClick = collectionLongPress { album.target() }) }
@@ -466,7 +492,13 @@ private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val list = artists ?: return
     val grouped = sort.field == ArtistSortField.NAME
-    val sections = remember(list) { IndexSections(listOf(list.firstOrNull()?.sortBucket) + list.map { it.sortBucket }) }
+    val artistColumns = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 120).coerceIn(3, 10)
+    val sections = remember(list, ui.artistView) {
+        if (ui.artistView == ArtistView.GRID) {
+            val rows = list.chunked(artistColumns)
+            IndexSections(listOf(rows.firstOrNull()?.first()?.sortBucket) + rows.map { it.first().sortBucket })
+        } else IndexSections(listOf(list.firstOrNull()?.sortBucket) + list.map { it.sortBucket })
+    }
     val listState = rememberLazyListState()
     val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
     Box(Modifier.fillMaxSize()) {
@@ -491,6 +523,11 @@ private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
                             DescendingItem(sort.direction == SortDirection.DESCENDING) {
                                 viewModel.artistSort.value = sort.copy(direction = if (it) SortDirection.DESCENDING else SortDirection.ASCENDING)
                             }
+                            HorizontalDivider()
+                            MenuLabel(R.string.view_layout)
+                            listOf(ArtistView.LIST to R.string.view_list, ArtistView.GRID to R.string.view_grid_plain).forEach { (v, l) ->
+                                DropdownMenuItem(text = { Text((if (ui.artistView == v) "● " else "    ") + stringResource(l)) }, onClick = { viewModel.updateUi { it.copy(artistView = v) }; open = false })
+                            }
                         }
                     }
                 }
@@ -502,6 +539,8 @@ private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
                     ArtistListMode.COMPOSERS -> com.luchangcs.swan.core.model.ArtistRole.COMPOSER
                     else -> com.luchangcs.swan.core.model.ArtistRole.ARTIST
                 },
+                columns = if (ui.artistView == ArtistView.GRID) artistColumns else 0,
+                endPadding = if (ui.showIndexBar && grouped) 26.dp else 10.dp,
             )
         }
         if (grouped) {
@@ -518,7 +557,28 @@ private fun LazyListScope.artistItems(
     grouped: Boolean,
     nav: LibraryNav,
     role: com.luchangcs.swan.core.model.ArtistRole = com.luchangcs.swan.core.model.ArtistRole.ARTIST,
+    /** Above 0: a grid with this many columns. */
+    columns: Int = 0,
+    endPadding: androidx.compose.ui.unit.Dp = 10.dp,
 ) {
+    fun open(artist: com.luchangcs.swan.core.model.Artist) =
+        if (role == com.luchangcs.swan.core.model.ArtistRole.ARTIST) nav.openArtist(artist.id) else nav.openArtistAs(artist.id, role)
+    if (columns > 0) {
+        list.chunked(columns).forEach { row ->
+            item(key = "row_${row.first().id}") {
+                Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = endPadding)) {
+                    row.forEach { artist ->
+                        ArtistCard(
+                            artist, pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, artist.songCount, artist.songCount),
+                            onClick = { open(artist) }, modifier = Modifier.weight(1f), onLongClick = collectionLongPress { artist.target() },
+                        )
+                    }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        return
+    }
     list.forEach { artist ->
         item(key = artist.id) {
             ArtistRow(
@@ -621,3 +681,33 @@ private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
 }
 
 private const val PULL_TIMEOUT_MS = 60_000L
+
+@Composable
+internal fun MenuLabel(label: Int) {
+    Text(
+        stringResource(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+    )
+}
+
+/** Row style and the details song rows show; applies to every song list. */
+@Composable
+internal fun SongViewItems(ui: UiSettings, update: ((UiSettings) -> UiSettings) -> Unit) {
+    HorizontalDivider()
+    MenuLabel(R.string.view_rows)
+    listOf(SongRowStyle.STANDARD to R.string.view_row_standard, SongRowStyle.COMPACT to R.string.view_row_compact, SongRowStyle.NO_COVER to R.string.view_row_text).forEach { (v, l) ->
+        DropdownMenuItem(text = { Text((if (ui.songRowStyle == v) "● " else "    ") + stringResource(l)) }, onClick = { update { it.copy(songRowStyle = v) } })
+    }
+    HorizontalDivider()
+    MenuLabel(R.string.view_show)
+    @Composable
+    fun check(label: Int, on: Boolean, flip: (UiSettings) -> UiSettings) = DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        trailingIcon = { Checkbox(checked = on, onCheckedChange = null) },
+        onClick = { update(flip) },
+    )
+    check(R.string.view_show_album, ui.songRowAlbum) { it.copy(songRowAlbum = !it.songRowAlbum) }
+    check(R.string.view_show_quality, ui.songRowQuality) { it.copy(songRowQuality = !it.songRowQuality) }
+    check(R.string.view_show_format, ui.songRowFormat) { it.copy(songRowFormat = !it.songRowFormat) }
+    check(R.string.view_show_duration, ui.songRowDuration) { it.copy(songRowDuration = !it.songRowDuration) }
+}

@@ -105,6 +105,12 @@ data class NpLayout(
         }
     }
 }
+/** Song rows: cover and height. */
+enum class SongRowStyle { STANDARD, COMPACT, NO_COVER }
+/** How the albums tab lays out albums. */
+enum class AlbumView { GRID, COMPACT_GRID, LIST }
+/** How the artists tab lays out artists. */
+enum class ArtistView { LIST, GRID }
 /** Now Playing lyrics size in sp. */
 enum class LyricsSize(val sp: Int) { SMALL(18), MEDIUM(22), LARGE(26) }
 
@@ -129,6 +135,14 @@ data class UiSettings(
     val npShowQuality: Boolean = true,
     /** Play / pause drawn on a filled shape instead of as a plain icon. */
     val npPlayButtonFilled: Boolean = false,
+    val songRowStyle: SongRowStyle = SongRowStyle.STANDARD,
+    /** What song rows show besides title and artist. */
+    val songRowAlbum: Boolean = true,
+    val songRowQuality: Boolean = true,
+    val songRowFormat: Boolean = false,
+    val songRowDuration: Boolean = false,
+    val albumView: AlbumView = AlbumView.GRID,
+    val artistView: ArtistView = ArtistView.LIST,
 ) {
     val npButtons: List<NpButton> get() = npLayout.bottom
 }
