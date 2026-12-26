@@ -206,4 +206,12 @@
 
 Install it from the same place you got Swan (F-Droid or the project’s releases page), then come back: nothing else to set up.</string>
     <string name="settings_ok">OK</string>
+    <string name="settings_pick_folder">Choose a folder…</string>
+    <string name="settings_folder_unsupported">Choose a folder on this device\'s storage or a memory card.</string>
+    <string name="settings_excluded_root">A whole storage volume can\'t be excluded; it was left out.</string>
+    <string name="settings_clear_history">Clear listening history</string>
+    <string name="settings_clear_history_desc">Play history, play counts, statistics and “Jump back in”</string>
+    <string name="settings_clear_history_confirm">This clears your play history, play counts, statistics and year in review. Favorites and playlists are kept. Make a backup first if you might want them back.</string>
+    <string name="settings_clear_history_action">Clear</string>
+    <string name="settings_clear_history_done">Listening history cleared</string>
 </resources>

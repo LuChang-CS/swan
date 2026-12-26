@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -315,6 +316,11 @@ fun SongActionsSheet(
     val scope = rememberCoroutineScope()
     val favorite by viewModel.isFavorite(song.id).collectAsState(initial = false)
     var addTo by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        DeleteSongDialog(song, onDone = onDismiss)
+        return
+    }
     var share by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     if (addTo) {
@@ -365,6 +371,10 @@ fun SongActionsSheet(
                 scope.launch { viewModel.artistIdByName(song.artist.substringBefore(" / "))?.let(nav.openArtist) }
             }
         }
+        // A CUE track is part of one album file: deleting it would delete the whole album.
+        if (!song.isCueTrack && song.path.isNotEmpty()) {
+            action(Icons.Rounded.Delete, R.string.action_delete_file, dismiss = false) { confirmDelete = true }
+        }
         Spacer(Modifier.height(16.dp))
       }
     }
@@ -391,5 +401,56 @@ fun AddToPlaylistFlow(songs: List<Song>, viewModel: SongActionsViewModel, onDism
             viewModel.createPlaylist(name, songs) { Toast.makeText(context, context.getString(DsR.string.ds_added_to, songs.size, name), Toast.LENGTH_SHORT).show() }
         },
         onDismiss = onDismiss,
+    )
+}
+
+@dagger.hilt.android.lifecycle.HiltViewModel
+class DeleteSongViewModel @javax.inject.Inject constructor(
+    private val files: com.luchangcs.swan.core.data.files.SongFiles,
+    private val player: com.luchangcs.swan.core.playback.PlayerController,
+) : androidx.lifecycle.ViewModel() {
+    fun delete(song: Song, onResult: (com.luchangcs.swan.core.data.files.DeleteResult) -> Unit) = viewModelScope.launch {
+        val r = files.delete(song)
+        if (r is com.luchangcs.swan.core.data.files.DeleteResult.Deleted) player.removeSong(song.id)
+        onResult(r)
+    }
+
+    /** The system's delete confirmation was approved. */
+    fun finish(song: Song, onDone: () -> Unit) = viewModelScope.launch {
+        files.finishDelete(song)
+        player.removeSong(song.id)
+        onDone()
+    }
+}
+
+/** Confirms, then deletes the song's file (going through Android's own confirmation where required). */
+@Composable
+private fun DeleteSongDialog(song: Song, onDone: () -> Unit) {
+    val vm: DeleteSongViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val context = LocalContext.current
+    fun deleted() = Toast.makeText(context, context.getString(R.string.delete_done, song.title), Toast.LENGTH_SHORT).show()
+    val system = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        if (r.resultCode == android.app.Activity.RESULT_OK) vm.finish(song) { deleted(); onDone() } else onDone()
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(stringResource(R.string.delete_title)) },
+        text = { Text(stringResource(R.string.delete_text, song.title, song.path)) },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                vm.delete(song) { r ->
+                    when (r) {
+                        com.luchangcs.swan.core.data.files.DeleteResult.Deleted -> { deleted(); onDone() }
+                        is com.luchangcs.swan.core.data.files.DeleteResult.NeedsPermission ->
+                            system.launch(androidx.activity.result.IntentSenderRequest.Builder(r.intentSender).build())
+                        is com.luchangcs.swan.core.data.files.DeleteResult.Failed -> {
+                            Toast.makeText(context, context.getString(R.string.delete_failed, r.message), Toast.LENGTH_LONG).show()
+                            onDone()
+                        }
+                    }
+                }
+            }) { Text(stringResource(R.string.action_delete_file), color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDone) { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_cancel)) } },
     )
 }

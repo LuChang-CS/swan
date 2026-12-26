@@ -126,7 +126,7 @@ fun SelectionBar(
                     Text(stringResource(R.string.select_remove), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmRemove = false }) { Text(stringResource(R.string.select_cancel)) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmRemove = false }) { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_cancel)) } },
         )
     }
     Surface(

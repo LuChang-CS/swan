@@ -193,6 +193,12 @@ class PlayerController @Inject constructor(
 
     fun moveQueueItem(from: Int, to: Int) = command { c -> if (from != to) c.moveMediaItem(from, to) }
 
+    /** Takes every queue entry of a song out of the queue (its file was deleted). */
+    fun removeSong(songId: Long) = command { c ->
+        for (i in c.mediaItemCount - 1 downTo 0) if (MediaItems.songId(c.getMediaItemAt(i)) == songId) c.removeMediaItem(i)
+        if (shared.shuffled) shared.originalOrder = shared.originalOrder - songId
+    }
+
     fun removeQueueItem(index: Int) = command { c ->
         val id = MediaItems.songId(c.getMediaItemAt(index))
         c.removeMediaItem(index)

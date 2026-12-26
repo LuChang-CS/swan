@@ -68,6 +68,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val lyricsFolders = stringPreferencesKey("lyrics_folders")
         val recentSearches = stringPreferencesKey("recent_searches")
         val recentContexts = stringPreferencesKey("recent_contexts")
+        val librarySorts = stringPreferencesKey("library_sorts")
     }
 
     // Lists are stored as text with one entry per line (entries may contain any symbol but newlines).
@@ -222,6 +223,13 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
 
     /** Extra folders searched for .lrc files (besides the song's own folder). */
     /** Most recent first, capped at [MAX_RECENT_SEARCHES]. */
+    /** The library tabs' sort orders as an opaque string owned by the library screen (empty: defaults). */
+    suspend fun librarySorts(): String = store.data.first()[Keys.librarySorts].orEmpty()
+
+    suspend fun setLibrarySorts(value: String) {
+        store.edit { it[Keys.librarySorts] = value }
+    }
+
     val recentSearches: Flow<List<String>> = store.data.map { p -> p[Keys.recentSearches]?.decodeList() ?: emptyList() }.distinctUntilChanged()
 
     suspend fun addRecentSearch(query: String) {
@@ -242,6 +250,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     }
 
     /** Albums / playlists / … the user played from, most recent first, with the time they were started. */
+    suspend fun clearRecentContexts() {
+        store.edit { it.remove(Keys.recentContexts) }
+    }
+
     val recentContexts: Flow<List<Pair<PlayContext, Long>>> = store.data.map { p ->
         p[Keys.recentContexts]?.decodeList().orEmpty().mapNotNull { line ->
             val parts = line.split(CONTEXT_SEP)

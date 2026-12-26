@@ -218,4 +218,9 @@
         <item quantity="other">Remove %d songs from this playlist?</item>
     </plurals>
     <string name="playlist_import_failed">Couldn\'t read this playlist file.</string>
+    <string name="action_delete_file">Delete file</string>
+    <string name="delete_title">Delete this song\'s file?</string>
+    <string name="delete_text">“%1$s” will be permanently deleted from this device (%2$s), and removed from your favorites, playlists and statistics.</string>
+    <string name="delete_done">Deleted “%1$s”</string>
+    <string name="delete_failed">Couldn\'t delete: %1$s</string>
 </resources>

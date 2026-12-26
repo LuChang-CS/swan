@@ -210,4 +210,9 @@
         <item quantity="other">从歌单移除这 %d 首歌？</item>
     </plurals>
     <string name="playlist_import_failed">读取不了这个歌单文件。</string>
+    <string name="action_delete_file">删除文件</string>
+    <string name="delete_title">删除这首歌的文件？</string>
+    <string name="delete_text">「%1$s」会从设备上永久删除（%2$s），也会从收藏、歌单和统计里移除。</string>
+    <string name="delete_done">已删除「%1$s」</string>
+    <string name="delete_failed">删除失败：%1$s</string>
 </resources>

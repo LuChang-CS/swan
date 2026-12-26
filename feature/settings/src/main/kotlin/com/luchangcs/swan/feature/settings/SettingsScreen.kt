@@ -67,7 +67,15 @@ class SettingsViewModel @Inject constructor(
     private val backup: com.luchangcs.swan.core.data.backup.BackupManager,
     private val decoderPack: com.luchangcs.swan.core.playback.pack.DecoderPack,
     private val skinRepository: com.luchangcs.swan.core.data.skin.SkinRepository,
+    private val stats: com.luchangcs.swan.core.data.repository.StatsRepository,
 ) : ViewModel() {
+    /** Forgets listening history and statistics; favorites and playlists stay. */
+    fun clearHistory(context: android.content.Context) = viewModelScope.launch {
+        stats.clearHistory()
+        settings.clearRecentContexts()
+        android.widget.Toast.makeText(context, R.string.settings_clear_history_done, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
     val builtInSkins = skinRepository.builtIn
     val importedSkins: StateFlow<List<com.luchangcs.swan.core.data.skin.Skin>> =
         skinRepository.imported.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -160,6 +168,20 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
         uri?.let { viewModel.backup(context, it, versionName) }
     }
     var restoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var confirmClearHistory by remember { mutableStateOf(false) }
+    if (confirmClearHistory) {
+        AlertDialog(
+            onDismissRequest = { confirmClearHistory = false },
+            title = { Text(stringResource(R.string.settings_clear_history)) },
+            text = { Text(stringResource(R.string.settings_clear_history_confirm)) },
+            confirmButton = {
+                TextButton(onClick = { confirmClearHistory = false; viewModel.clearHistory(context) }) {
+                    Text(stringResource(R.string.settings_clear_history_action), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmClearHistory = false }) { Text(stringResource(R.string.settings_cancel)) } },
+        )
+    }
     val restoreLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> restoreUri = uri }
     var crashes by remember { mutableStateOf(com.luchangcs.swan.core.data.backup.CrashLog.list(context)) }
     var showPackInfo by remember { mutableStateOf(false) }
@@ -224,6 +246,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
             }
         }
         item { Entry(stringResource(R.string.settings_restore), stringResource(R.string.settings_restore_desc)) { restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream")) } }
+        item { Entry(stringResource(R.string.settings_clear_history), stringResource(R.string.settings_clear_history_desc)) { confirmClearHistory = true } }
         item {
             Entry(
                 stringResource(R.string.settings_crash_logs),
@@ -269,7 +292,11 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
         }
         Picker.SEPARATORS -> ListEditor(stringResource(R.string.settings_separators), lib.artistSeparators, { picker = Picker.NONE }) { v -> viewModel.updateLibrary { it.copy(artistSeparators = v) } }
         Picker.EXCEPTIONS -> ListEditor(stringResource(R.string.settings_exceptions), lib.artistExceptions, { picker = Picker.NONE }) { v -> viewModel.updateLibrary { it.copy(artistExceptions = v) } }
-        Picker.EXCLUDED -> ListEditor(stringResource(R.string.settings_excluded), lib.excludedFolders.toList(), { picker = Picker.NONE }) { v ->
+        Picker.EXCLUDED -> ListEditor(stringResource(R.string.settings_excluded), lib.excludedFolders.toList(), { picker = Picker.NONE }, pickFolders = true) { picked ->
+            // Excluding a whole storage volume would empty the library in one go.
+            val roots = setOf("", "/storage", "/storage/emulated", "/storage/emulated/0", "/sdcard")
+            val v = picked.filter { p -> p.trimEnd('/') !in roots && !Regex("^/storage/[^/]+$").matches(p.trimEnd('/')) }
+            if (v.size != picked.size) android.widget.Toast.makeText(context, R.string.settings_excluded_root, android.widget.Toast.LENGTH_LONG).show()
             viewModel.updateLibrary(rebuild = false, filters = true) { it.copy(excludedFolders = v.toSet()) }
         }
         Picker.START_PAGE -> Choice(stringResource(R.string.settings_start_page), com.luchangcs.swan.core.data.settings.StartPage.entries, ui.startPage, { startPageLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(startPage = v) } }
@@ -392,17 +419,29 @@ private fun <T> Choice(title: String, options: List<T>, selected: T, label: @Com
 }
 
 @Composable
-private fun ListEditor(title: String, values: List<String>, onDismiss: () -> Unit, onSave: (List<String>) -> Unit) {
-    var text by remember { mutableStateOf(values.joinToString("\n")) }
+private fun ListEditor(title: String, values: List<String>, onDismiss: () -> Unit, pickFolders: Boolean = false, onSave: (List<String>) -> Unit) {
+    var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(values.joinToString("\n")) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Typing paths by hand is error-prone: pick a folder and add its path.
+    val folderPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val path = uri?.let(::treeUriToPath)
+        if (path != null) text = (text.lines().filter { it.isNotBlank() } + path).distinct().joinToString("\n")
+        else if (uri != null) android.widget.Toast.makeText(context, R.string.settings_folder_unsupported, android.widget.Toast.LENGTH_LONG).show()
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = text, onValueChange = { text = it },
-                modifier = Modifier.fillMaxWidth().height(260.dp),
-                supportingText = { Text(stringResource(R.string.settings_edit_hint)) },
-            )
+            androidx.compose.foundation.layout.Column {
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it },
+                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                    supportingText = { Text(stringResource(R.string.settings_edit_hint)) },
+                )
+                if (pickFolders) {
+                    androidx.compose.material3.OutlinedButton(onClick = { runCatching { folderPicker.launch(null) } }) { Text(stringResource(R.string.settings_pick_folder)) }
+                }
+            }
         },
         confirmButton = {
             TextButton(onClick = {
@@ -441,3 +480,16 @@ private fun startPageLabel(p: com.luchangcs.swan.core.data.settings.StartPage) =
         com.luchangcs.swan.core.data.settings.StartPage.SONGS -> R.string.settings_start_songs
     },
 )
+
+/**
+ * File path of a folder picked with the system folder picker (external storage provider), e.g.
+ * `primary:Music/Live` -> `/storage/emulated/0/Music/Live`, `1A2B-3C4D:Music` -> `/storage/1A2B-3C4D/Music`.
+ */
+internal fun treeUriToPath(uri: android.net.Uri): String? {
+    if (uri.authority != "com.android.externalstorage.documents") return null
+    val id = runCatching { android.provider.DocumentsContract.getTreeDocumentId(uri) }.getOrNull() ?: return null
+    val volume = id.substringBefore(':')
+    val rel = id.substringAfter(':', "").trim('/')
+    val root = if (volume.equals("primary", ignoreCase = true)) "/storage/emulated/0" else "/storage/$volume"
+    return if (rel.isEmpty()) root else "$root/$rel"
+}

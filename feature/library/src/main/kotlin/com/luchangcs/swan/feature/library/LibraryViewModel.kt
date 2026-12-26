@@ -20,6 +20,7 @@ import com.luchangcs.swan.core.model.Folder
 import com.luchangcs.swan.core.model.Genre
 import com.luchangcs.swan.core.model.Playlist
 import com.luchangcs.swan.core.model.ScanState
+import com.luchangcs.swan.core.model.SortDirection
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.SongSort
 import com.luchangcs.swan.core.playback.PlayerController
@@ -32,6 +33,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -134,14 +137,31 @@ class LibraryViewModel @Inject constructor(
     val albumSort = MutableStateFlow(AlbumSort())
     val artistSort = MutableStateFlow(ArtistSort())
     val artistMode = MutableStateFlow(ArtistListMode.ARTISTS)
+    /** The lists wait for the remembered sort orders so they don't flash in the default order first. */
+    private val sortsLoaded = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            LibrarySorts.decode(settings.librarySorts())?.let { s ->
+                songSort.value = s.songs
+                albumSort.value = s.albums
+                artistSort.value = s.artists
+                artistMode.value = s.mode
+            }
+            sortsLoaded.value = true
+            kotlinx.coroutines.flow.combine(songSort, albumSort, artistSort, artistMode) { a, b, c, d -> LibrarySorts(a, b, c, d) }
+                .drop(1)
+                .collect { settings.setLibrarySorts(it.encode()) }
+        }
+    }
 
     val ui: StateFlow<UiSettings> = settings.ui.stateIn(viewModelScope, SharingStarted.Eagerly, UiSettings())
 
-    val songs: StateFlow<List<SongItem>?> = songSort.flatMapLatest { library.songs(it) }
+    val songs: StateFlow<List<SongItem>?> = sortsLoaded.filter { it }.flatMapLatest { songSort }.flatMapLatest { library.songs(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    val albums: StateFlow<List<Album>?> = albumSort.flatMapLatest { library.albums(it) }
+    val albums: StateFlow<List<Album>?> = sortsLoaded.filter { it }.flatMapLatest { albumSort }.flatMapLatest { library.albums(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    val artists: StateFlow<List<Artist>?> = kotlinx.coroutines.flow.combine(artistMode, artistSort) { m, s -> m to s }
+    val artists: StateFlow<List<Artist>?> = sortsLoaded.filter { it }.flatMapLatest { kotlinx.coroutines.flow.combine(artistMode, artistSort) { m, s -> m to s } }
         .flatMapLatest { (mode, sort) ->
             val role = when (mode) {
                 ArtistListMode.ARTISTS -> ArtistRole.ARTIST
@@ -207,5 +227,24 @@ class LibraryViewModel @Inject constructor(
 
     fun clearRecentSearches() {
         viewModelScope.launch { settings.clearRecentSearches() }
+    }
+}
+
+/** Sort orders of the library tabs, remembered across launches. */
+internal data class LibrarySorts(val songs: SongSort, val albums: AlbumSort, val artists: ArtistSort, val mode: ArtistListMode) {
+    fun encode() = listOf(songs.field.name, songs.direction.name, albums.field.name, albums.direction.name, artists.field.name, artists.direction.name, mode.name)
+        .joinToString(",")
+
+    companion object {
+        /** Null for an empty or unreadable value (e.g. a field removed in a newer version): use the defaults. */
+        fun decode(text: String): LibrarySorts? = runCatching {
+            val p = text.split(',')
+            LibrarySorts(
+                SongSort(com.luchangcs.swan.core.model.SongSortField.valueOf(p[0]), SortDirection.valueOf(p[1])),
+                AlbumSort(com.luchangcs.swan.core.model.AlbumSortField.valueOf(p[2]), SortDirection.valueOf(p[3])),
+                ArtistSort(com.luchangcs.swan.core.model.ArtistSortField.valueOf(p[4]), SortDirection.valueOf(p[5])),
+                ArtistListMode.valueOf(p[6]),
+            )
+        }.getOrNull()
     }
 }

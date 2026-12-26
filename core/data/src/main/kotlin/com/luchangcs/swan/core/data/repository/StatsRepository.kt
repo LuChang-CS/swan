@@ -18,6 +18,12 @@ import javax.inject.Singleton
 class StatsRepository @Inject constructor(private val db: SwanDatabase) {
     private val dao = db.userDataDao()
 
+    /** Forgets all listening history and per-song statistics (favorites and playlists are untouched). */
+    suspend fun clearHistory() = db.withTransaction {
+        dao.clearEvents()
+        dao.clearStats()
+    }
+
     /**
      * Records one listening session. A play "counts" when at least half of the song or 4 minutes were heard
      * (Last.fm rule); a session shorter than [SKIP_THRESHOLD_MS] that did not reach the end is a skip.
