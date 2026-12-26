@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
@@ -80,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.luchangcs.swan.core.designsystem.component.notify
 import com.luchangcs.swan.core.data.repository.LibraryRepository
 import com.luchangcs.swan.core.designsystem.component.AlbumCard
 import com.luchangcs.swan.core.designsystem.component.CoverImage
@@ -317,6 +319,9 @@ fun SongActionsSheet(
     val favorite by viewModel.isFavorite(song.id).collectAsState(initial = false)
     var addTo by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val fileActions: DeleteSongViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val snackbar = com.luchangcs.swan.core.designsystem.component.LocalSnackbarHost.current
+    val context = LocalContext.current
     if (confirmDelete) {
         DeleteSongDialog(song, onDone = onDismiss)
         return
@@ -371,8 +376,9 @@ fun SongActionsSheet(
                 scope.launch { viewModel.artistIdByName(song.artist.substringBefore(" / "))?.let(nav.openArtist) }
             }
         }
-        // A CUE track is part of one album file: deleting it would delete the whole album.
+        // A CUE track is part of one album file: hiding or deleting it would affect the whole album.
         if (!song.isCueTrack && song.path.isNotEmpty()) {
+            action(Icons.Rounded.VisibilityOff, R.string.action_hide) { fileActions.hide(song, snackbar, context) }
             action(Icons.Rounded.Delete, R.string.action_delete_file, dismiss = false) { confirmDelete = true }
         }
         Spacer(Modifier.height(16.dp))
@@ -413,6 +419,20 @@ class DeleteSongViewModel @javax.inject.Inject constructor(
         val r = files.delete(song)
         if (r is com.luchangcs.swan.core.data.files.DeleteResult.Deleted) player.removeSong(song.id)
         onResult(r)
+    }
+
+    /** Hides the song and offers to undo it (the notice outlives the menu, so it runs in this screen's scope). */
+    fun hide(song: Song, snackbar: androidx.compose.material3.SnackbarHostState?, context: android.content.Context) {
+        viewModelScope.launch {
+            files.hide(song)
+            player.removeSong(song.id)
+            val msg = context.getString(R.string.hide_done, song.title)
+            if (snackbar == null) {
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            } else {
+                snackbar.notify(viewModelScope, msg, context.getString(R.string.undo)) { viewModelScope.launch { files.unhide(listOf(song.path)) } }
+            }
+        }
     }
 
     /** The system's delete confirmation was approved. */

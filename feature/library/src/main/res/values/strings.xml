@@ -231,4 +231,7 @@
         <item quantity="one">%d folder</item>
         <item quantity="other">%d folders</item>
     </plurals>
+    <string name="action_hide">Hide from library</string>
+    <string name="hide_done">Hid “%1$s”</string>
+    <string name="undo">Undo</string>
 </resources>

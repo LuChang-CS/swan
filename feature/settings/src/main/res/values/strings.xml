@@ -214,4 +214,12 @@ Install it from the same place you got Swan (F-Droid or the project’s releases
     <string name="settings_clear_history_confirm">This clears your play history, play counts, statistics and year in review. Favorites and playlists are kept. Make a backup first if you might want them back.</string>
     <string name="settings_clear_history_action">Clear</string>
     <string name="settings_clear_history_done">Listening history cleared</string>
+    <string name="settings_hidden">Hidden songs</string>
+    <string name="settings_hidden_none">None. Hide a song from its menu; the file stays on the device</string>
+    <string name="settings_hidden_restore">Show again</string>
+    <string name="settings_hidden_restore_all">Show all again</string>
+    <plurals name="settings_hidden_count">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
 </resources>

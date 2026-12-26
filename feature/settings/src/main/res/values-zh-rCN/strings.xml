@@ -214,4 +214,11 @@
     <string name="settings_clear_history_confirm">将清除播放记录、播放次数、统计数据和年度回顾，收藏和歌单会保留。如果以后可能还想要，请先备份。</string>
     <string name="settings_clear_history_action">清除</string>
     <string name="settings_clear_history_done">已清除听歌记录</string>
+    <string name="settings_hidden">隐藏的歌曲</string>
+    <string name="settings_hidden_none">没有。在歌曲菜单里可以隐藏，文件不会被删除</string>
+    <string name="settings_hidden_restore">恢复</string>
+    <string name="settings_hidden_restore_all">全部恢复</string>
+    <plurals name="settings_hidden_count">
+        <item quantity="other">%d 首</item>
+    </plurals>
 </resources>

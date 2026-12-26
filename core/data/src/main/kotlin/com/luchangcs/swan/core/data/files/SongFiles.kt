@@ -31,8 +31,25 @@ sealed interface DeleteResult {
 class SongFiles @Inject constructor(
     @ApplicationContext private val context: Context,
     private val db: SwanDatabase,
+    private val settings: com.luchangcs.swan.core.data.settings.SettingsRepository,
+    private val scanner: com.luchangcs.swan.core.data.scan.LibraryScanner,
 ) {
     private val dao = db.libraryDao()
+
+    /**
+     * Hides a song without touching its file: it leaves the library (with its favorites, playlist entries and
+     * statistics) and stays out of later scans until [unhide].
+     */
+    suspend fun hide(song: Song) = withContext(Dispatchers.IO) {
+        settings.updateLibrary { it.copy(hiddenFiles = it.hiddenFiles + song.path) }
+        removeFromLibrary(song)
+    }
+
+    /** Brings hidden files back (they are scanned in again as new songs). */
+    suspend fun unhide(paths: Collection<String>) {
+        settings.updateLibrary { it.copy(hiddenFiles = it.hiddenFiles - paths.toSet()) }
+        scanner.scanInBackground()
+    }
 
     suspend fun delete(song: Song): DeleteResult = withContext(Dispatchers.IO) {
         val file = File(song.path)
@@ -72,6 +89,11 @@ class SongFiles @Inject constructor(
      */
     suspend fun finishDelete(song: Song) = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) contentUri(song)?.let { runCatching { context.contentResolver.delete(it, null, null) } }
+        removeFromLibrary(song)
+        MediaScannerConnection.scanFile(context, arrayOf(song.path), null, null)
+    }
+
+    private suspend fun removeFromLibrary(song: Song) {
         val ids = listOfNotNull(dao.songByPath(song.path)?.id, song.id.takeIf { it > 0 }).distinct()
         db.withTransaction {
             if (ids.isNotEmpty()) dao.deleteSongs(ids)
@@ -79,7 +101,6 @@ class SongFiles @Inject constructor(
             dao.deleteOrphanGenres()
             dao.deleteOrphanArtists()
         }
-        MediaScannerConnection.scanFile(context, arrayOf(song.path), null, null)
     }
 
     private fun contentUri(song: Song): Uri? {

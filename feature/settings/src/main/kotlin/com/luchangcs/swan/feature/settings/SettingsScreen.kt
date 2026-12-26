@@ -6,6 +6,7 @@ import android.provider.Settings
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -68,7 +69,10 @@ class SettingsViewModel @Inject constructor(
     private val decoderPack: com.luchangcs.swan.core.playback.pack.DecoderPack,
     private val skinRepository: com.luchangcs.swan.core.data.skin.SkinRepository,
     private val stats: com.luchangcs.swan.core.data.repository.StatsRepository,
+    private val songFiles: com.luchangcs.swan.core.data.files.SongFiles,
 ) : ViewModel() {
+    fun unhide(paths: List<String>) = viewModelScope.launch { songFiles.unhide(paths) }
+
     /** Forgets listening history and statistics; favorites and playlists stay. */
     fun clearHistory(context: android.content.Context) = viewModelScope.launch {
         stats.clearHistory()
@@ -154,7 +158,7 @@ class SettingsViewModel @Inject constructor(
     fun scan(force: Boolean) = scanner.scanInBackground(force)
 }
 
-private enum class Picker { NONE, BUBBLE, LANGUAGE, MIN_DURATION, SEPARATORS, EXCEPTIONS, EXCLUDED, START_PAGE }
+private enum class Picker { NONE, BUBBLE, LANGUAGE, MIN_DURATION, SEPARATORS, EXCEPTIONS, EXCLUDED, START_PAGE, HIDDEN }
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, versionName: String, onOpenLyrics: () -> Unit = {}, onOpenAudio: () -> Unit = {}, onOpenAppearance: () -> Unit = {}) {
@@ -237,6 +241,13 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
         item { Entry(stringResource(R.string.settings_exceptions), stringResource(R.string.settings_exceptions_desc) + " · ${lib.artistExceptions.size}") { picker = Picker.EXCEPTIONS } }
         item { Entry(stringResource(R.string.settings_min_duration), stringResource(R.string.settings_seconds, lib.minDurationSec)) { picker = Picker.MIN_DURATION } }
         item { Entry(stringResource(R.string.settings_excluded), lib.excludedFolders.joinToString().ifEmpty { "—" }) { picker = Picker.EXCLUDED } }
+        item {
+            Entry(
+                stringResource(R.string.settings_hidden),
+                if (lib.hiddenFiles.isEmpty()) stringResource(R.string.settings_hidden_none)
+                else androidx.compose.ui.res.pluralStringResource(R.plurals.settings_hidden_count, lib.hiddenFiles.size, lib.hiddenFiles.size),
+            ) { if (lib.hiddenFiles.isNotEmpty()) picker = Picker.HIDDEN }
+        }
         item { Entry(stringResource(R.string.settings_full_rescan), stringResource(R.string.settings_full_rescan_desc)) { viewModel.scan(true) } }
 
         item { Header(stringResource(R.string.settings_data)) }
@@ -299,6 +310,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
             if (v.size != picked.size) android.widget.Toast.makeText(context, R.string.settings_excluded_root, android.widget.Toast.LENGTH_LONG).show()
             viewModel.updateLibrary(rebuild = false, filters = true) { it.copy(excludedFolders = v.toSet()) }
         }
+        Picker.HIDDEN -> HiddenSongsDialog(lib.hiddenFiles.sorted(), onDismiss = { picker = Picker.NONE }, onRestore = viewModel::unhide)
         Picker.START_PAGE -> Choice(stringResource(R.string.settings_start_page), com.luchangcs.swan.core.data.settings.StartPage.entries, ui.startPage, { startPageLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(startPage = v) } }
         Picker.NONE -> Unit
     }
@@ -492,4 +504,30 @@ internal fun treeUriToPath(uri: android.net.Uri): String? {
     val rel = id.substringAfter(':', "").trim('/')
     val root = if (volume.equals("primary", ignoreCase = true)) "/storage/emulated/0" else "/storage/$volume"
     return if (rel.isEmpty()) root else "$root/$rel"
+}
+
+/** Hidden songs (file names, folder underneath) with a way to bring them back. */
+@Composable
+private fun HiddenSongsDialog(paths: List<String>, onDismiss: () -> Unit, onRestore: (List<String>) -> Unit) {
+    var left by remember(paths) { mutableStateOf(paths) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_hidden)) },
+        text = {
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                items(left.size) { i ->
+                    val p = left[i]
+                    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                            Text(p.substringAfterLast('/'), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(p.substringBeforeLast('/'), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                        TextButton(onClick = { onRestore(listOf(p)); left = left - p; if (left.isEmpty()) onDismiss() }) { Text(stringResource(R.string.settings_hidden_restore)) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onRestore(left); onDismiss() }) { Text(stringResource(R.string.settings_hidden_restore_all)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
+    )
 }

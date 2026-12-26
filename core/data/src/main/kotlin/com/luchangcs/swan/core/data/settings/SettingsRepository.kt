@@ -42,6 +42,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val minDuration = intPreferencesKey("min_duration_sec")
         val excluded = stringSetPreferencesKey("excluded_folders")
         val included = stringSetPreferencesKey("included_folders")
+        val hidden = stringSetPreferencesKey("hidden_files")
         val style = stringPreferencesKey("ui_style")
         val theme = stringPreferencesKey("theme_mode")
         val coverColors = booleanPreferencesKey("cover_colors")
@@ -85,6 +86,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             minDurationSec = p[Keys.minDuration] ?: d.minDurationSec,
             excludedFolders = p[Keys.excluded] ?: d.excludedFolders,
             includedFolders = p[Keys.included] ?: d.includedFolders,
+            hiddenFiles = p[Keys.hidden] ?: d.hiddenFiles,
         )
     }.distinctUntilChanged()
 
@@ -125,6 +127,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
                 minDurationSec = p[Keys.minDuration] ?: 30,
                 excludedFolders = p[Keys.excluded] ?: emptySet(),
                 includedFolders = p[Keys.included] ?: emptySet(),
+                hiddenFiles = p[Keys.hidden] ?: emptySet(),
             )
             val next = transform(current)
             p[Keys.separators] = next.artistSeparators.encode()
@@ -133,6 +136,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             p[Keys.ignoreArticles] = next.ignoreArticles
             p[Keys.minDuration] = next.minDurationSec
             p[Keys.excluded] = next.excludedFolders
+            p[Keys.hidden] = next.hiddenFiles
             p[Keys.included] = next.includedFolders
         }
     }

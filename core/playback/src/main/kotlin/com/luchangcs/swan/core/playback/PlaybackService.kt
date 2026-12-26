@@ -89,6 +89,7 @@ class PlaybackService : MediaLibraryService() {
         }.setEnableDecoderFallback(true)
         val mediaSources = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
             com.luchangcs.swan.core.playback.pack.RoutingDataSource.Factory(this, decoderPack),
+            NoPictureExtractorsFactory(),
         )
         player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(mediaSources)
@@ -109,7 +110,12 @@ class PlaybackService : MediaLibraryService() {
         )
         crossfader = Crossfader(
             context = this, main = player, scope = scope,
-            mediaSourceFactory = { androidx.media3.exoplayer.source.DefaultMediaSourceFactory(com.luchangcs.swan.core.playback.pack.RoutingDataSource.Factory(this, decoderPack)) },
+            mediaSourceFactory = {
+                androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
+                    com.luchangcs.swan.core.playback.pack.RoutingDataSource.Factory(this, decoderPack),
+                    NoPictureExtractorsFactory(),
+                )
+            },
             config = {
                 CrossfadeConfig(
                     durationMs = audioSettings.crossfadeSec * 1_000L,
@@ -137,7 +143,9 @@ class PlaybackService : MediaLibraryService() {
             putExtra(EXTRA_OPEN_PLAYER, true)
         }
         val builder = MediaLibrarySession.Builder(this, FadingPlayer(player), LibraryCallback())
-            .setBitmapLoader(ArtworkBitmapLoader(this))
+            // Cached: the notification is rebuilt on every metadata change (each lyric line with car lyrics on), which
+            // would otherwise re-read and decode the embedded cover every time.
+            .setBitmapLoader(androidx.media3.session.CacheBitmapLoader(ArtworkBitmapLoader(this)))
         launch?.let {
             builder.setSessionActivity(PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }

@@ -13,20 +13,57 @@ import coil3.request.Options
 import com.luchangcs.swan.core.metadata.io.FileChannelSource
 import com.luchangcs.swan.core.metadata.tags.TagReader
 import com.luchangcs.swan.core.model.ArtworkRef
-import okio.Buffer
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import okio.Path.Companion.toOkioPath
+import okio.buffer
+import okio.source
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 
 /** Loads [ArtworkRef]s: embedded picture, else `cover.jpg` / `folder.jpg` next to the file. */
 class SongArtworkFetcher(private val data: ArtworkRef, private val options: Options, private val context: Context) : Fetcher {
     override suspend fun fetch(): FetchResult? {
-        val (bytes, mime) = (if (data.isImage) imageFile() else embedded() ?: folderImage()) ?: return null
-        return SourceFetchResult(
-            source = ImageSource(Buffer().write(bytes), options.fileSystem),
-            mimeType = mime,
-            dataSource = DataSource.DISK,
-        )
+        if (data.isImage) return imageFile()?.let { (bytes, mime) -> result(bytes, mime) }
+        // Very large embedded covers (several MB, e.g. 4000 px scans) are shrunk once and kept on disk: reading them
+        // again for every list row and size would exhaust memory.
+        val file = File(data.path)
+        val cached = cacheFile(file)
+        if (cached.isFile) return SourceFetchResult(ImageSource(cached.toOkioPath(), options.fileSystem), "image/jpeg", DataSource.DISK)
+        val (bytes, mime) = largeArt.withPermit { embedded() } ?: folderImage() ?: return null
+        if (bytes.size > LARGE_BYTES) {
+            val small = largeArt.withPermit { shrink(bytes) }
+            if (small != null) {
+                runCatching { cached.parentFile?.mkdirs(); cached.writeBytes(small) }
+                return result(small, "image/jpeg")
+            }
+        }
+        return result(bytes, mime)
     }
+
+    private fun result(bytes: ByteArray, mime: String) = SourceFetchResult(
+        // Streams the array instead of copying it into a buffer.
+        source = ImageSource(ByteArrayInputStream(bytes).source().buffer(), options.fileSystem),
+        mimeType = mime,
+        dataSource = DataSource.DISK,
+    )
+
+    private fun cacheFile(file: File): File =
+        File(context.cacheDir, "art/${"${data.songId}:${data.path}:${file.lastModified()}:${file.length()}".hashCode().toUInt()}.jpg")
+
+    /** Downsamples to at most [MAX_SIDE] px; null if the picture can't be decoded. */
+    private fun shrink(bytes: ByteArray): ByteArray? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
+        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it); bmp.recycle() }.toByteArray()
+    }.getOrNull()
 
     private fun embedded(): Pair<ByteArray, String>? = runCatching {
         val file = File(data.path)
@@ -62,6 +99,10 @@ class SongArtworkFetcher(private val data: ArtworkRef, private val options: Opti
     }
 
     private companion object {
+        const val LARGE_BYTES = 1_500_000
+        const val MAX_SIDE = 1_200
+        /** At most two big pictures in memory at once. */
+        val largeArt = Semaphore(2)
         val FOLDER_NAMES = listOf("cover.jpg", "cover.png", "folder.jpg", "folder.png", "Cover.jpg", "Folder.jpg", "front.jpg", "AlbumArt.jpg")
     }
 }

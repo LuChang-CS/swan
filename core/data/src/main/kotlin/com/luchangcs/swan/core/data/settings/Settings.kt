@@ -11,6 +11,8 @@ data class LibrarySettings(
     val minDurationSec: Int = 30,
     val excludedFolders: Set<String> = emptySet(),
     val includedFolders: Set<String> = emptySet(),
+    /** Song files the user hid: left out of the library like excluded folders, the files stay untouched. */
+    val hiddenFiles: Set<String> = emptySet(),
 )
 
 enum class UiStyle { EXPRESSIVE, MINIMAL, VIVID }
