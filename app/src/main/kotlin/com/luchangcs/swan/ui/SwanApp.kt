@@ -158,6 +158,15 @@ private fun MainScaffold(
     // Read once: changing the setting applies from the next launch instead of rebuilding the graph under the user.
     val startRoute = rememberSaveable { if (startPage == com.luchangcs.swan.core.data.settings.StartPage.SONGS) Routes.LIBRARY else Routes.HOME }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
+    // A text field under the player (e.g. search) must not keep the keyboard up over Now Playing.
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(playerOpen) {
+        if (playerOpen) {
+            focusManager.clearFocus()
+            keyboard?.hide()
+        }
+    }
     val openRequest by openPlayerRequests.collectAsState()
     LaunchedEffect(openRequest) {
         if (openRequest) {
