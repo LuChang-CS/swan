@@ -114,6 +114,9 @@ enum class TapToPlay {
     /** Play it now, inserted into the current queue (which is kept). */
     INSERT,
 }
+/** Details in the Now Playing audio info line. */
+enum class QualityField { FORMAT, BIT_DEPTH, SAMPLE_RATE, BITRATE, OUTPUT }
+val DefaultQualityFields = setOf(QualityField.FORMAT, QualityField.BIT_DEPTH, QualityField.SAMPLE_RATE)
 /** Song rows: cover and height. */
 enum class SongRowStyle { STANDARD, COMPACT, NO_COVER }
 /** How the albums tab lays out albums. */
@@ -142,6 +145,7 @@ data class UiSettings(
     /** Now Playing buttons (long-press one there to edit the layout). */
     val npLayout: NpLayout = NpLayout(),
     val npShowQuality: Boolean = true,
+    val npQualityFields: Set<QualityField> = DefaultQualityFields,
     /** Play / pause drawn on a filled shape instead of as a plain icon. */
     val npPlayButtonFilled: Boolean = false,
     val songRowStyle: SongRowStyle = SongRowStyle.STANDARD,

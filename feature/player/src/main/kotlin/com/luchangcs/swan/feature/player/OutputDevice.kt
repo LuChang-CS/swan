@@ -14,10 +14,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.material.icons.rounded.BluetoothAudio
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.Usb
 
-/** Human readable name of the current media output (speaker / wired / Bluetooth device name / USB). */
+/** The current media output: its name and what kind of device it is. */
+data class OutputDevice(val name: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+
 @Composable
-fun rememberOutputDeviceName(): String {
+fun rememberOutputDevice(): OutputDevice {
     val context = LocalContext.current
     val audio = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     var device by remember { mutableStateOf(currentDevice(audio)) }
@@ -30,14 +36,21 @@ fun rememberOutputDeviceName(): String {
         onDispose { audio.unregisterAudioDeviceCallback(cb) }
     }
     val d = device
+    val icons = androidx.compose.material.icons.Icons.Rounded
     return when (d?.type) {
-        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER ->
-            d.productName?.toString()?.takeIf { it.isNotBlank() } ?: stringResource(R.string.player_output_bluetooth)
-        AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> stringResource(R.string.player_output_wired)
-        AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> d.productName?.toString() ?: stringResource(R.string.player_output_usb)
-        else -> stringResource(R.string.player_output_speaker)
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER -> OutputDevice(
+            d.productName?.toString()?.takeIf { it.isNotBlank() } ?: stringResource(R.string.player_output_bluetooth),
+            icons.BluetoothAudio,
+        )
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> OutputDevice(stringResource(R.string.player_output_wired), icons.Headphones)
+        AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> OutputDevice(d.productName?.toString() ?: stringResource(R.string.player_output_usb), icons.Usb)
+        else -> OutputDevice(stringResource(R.string.player_output_speaker), icons.Speaker)
     }
 }
+
+/** Human readable name of the current media output (speaker / wired / Bluetooth device name / USB). */
+@Composable
+fun rememberOutputDeviceName(): String = rememberOutputDevice().name
 
 private fun currentDevice(audio: AudioManager): AudioDeviceInfo? {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

@@ -73,6 +73,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val albumView = stringPreferencesKey("album_view")
         val artistView = stringPreferencesKey("artist_view")
         val tapToPlay = stringPreferencesKey("tap_to_play")
+        val npQualityFields = stringPreferencesKey("np_quality_fields")
         val npShowQuality = booleanPreferencesKey("np_show_quality")
         val startPage = stringPreferencesKey("start_page")
         val lastScan = longPreferencesKey("last_scan_at")
@@ -138,6 +139,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             },
             npShowQuality = p[Keys.npShowQuality] ?: d.npShowQuality,
             npPlayButtonFilled = p[Keys.npPlayFilled] ?: d.npPlayButtonFilled,
+            npQualityFields = p[Keys.npQualityFields]?.let { raw -> raw.split(',').mapNotNull { v -> QualityField.entries.firstOrNull { it.name == v } }.toSet() } ?: d.npQualityFields,
             songRowStyle = p[Keys.songRowStyle]?.let { v -> SongRowStyle.entries.firstOrNull { it.name == v } } ?: d.songRowStyle,
             songRowAlbum = p[Keys.songRowAlbum] ?: d.songRowAlbum,
             songRowQuality = p[Keys.songRowQuality] ?: d.songRowQuality,
@@ -199,6 +201,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             p[Keys.npRightButton] = next.npLayout.right?.name ?: NO_BUTTON
             p[Keys.npShowQuality] = next.npShowQuality
             p[Keys.npPlayFilled] = next.npPlayButtonFilled
+            p[Keys.npQualityFields] = next.npQualityFields.joinToString(",") { it.name }
             p[Keys.songRowStyle] = next.songRowStyle.name
             p[Keys.songRowAlbum] = next.songRowAlbum
             p[Keys.songRowQuality] = next.songRowQuality

@@ -535,3 +535,58 @@ private fun npButtonName(b: com.luchangcs.swan.core.data.settings.NpButton): Str
     com.luchangcs.swan.core.data.settings.NpButton.SETTINGS -> stringResource(R.string.np_btn_settings)
     com.luchangcs.swan.core.data.settings.NpButton.SPACE -> stringResource(R.string.np_btn_space)
 }
+
+/** The audio info line of Now Playing, with the chosen details (empty when none applies). */
+internal fun qualityText(song: com.luchangcs.swan.core.model.Song, fields: Set<com.luchangcs.swan.core.data.settings.QualityField>, output: String?): String {
+    return listOfNotNull(
+        song.format.takeIf { com.luchangcs.swan.core.data.settings.QualityField.FORMAT in fields && it.isNotBlank() },
+        song.bitDepth?.takeIf { com.luchangcs.swan.core.data.settings.QualityField.BIT_DEPTH in fields }?.let { "$it bit" },
+        song.sampleRate?.takeIf { com.luchangcs.swan.core.data.settings.QualityField.SAMPLE_RATE in fields }?.let { if (it % 1000 == 0) "${it / 1000} kHz" else "%.1f kHz".format(it / 1000f) },
+        song.bitrate?.takeIf { com.luchangcs.swan.core.data.settings.QualityField.BITRATE in fields && it > 0 }?.let { "$it kbps" },
+        output?.takeIf { com.luchangcs.swan.core.data.settings.QualityField.OUTPUT in fields },
+    ).joinToString(" · ")
+}
+
+/** What the audio info line shows (long-press it on Now Playing). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun QualitySheet(viewModel: PlayerViewModel, song: com.luchangcs.swan.core.model.Song, onDismiss: () -> Unit) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val output = rememberOutputDevice().name
+    val fields = listOf(
+        com.luchangcs.swan.core.data.settings.QualityField.FORMAT to R.string.np_quality_format,
+        com.luchangcs.swan.core.data.settings.QualityField.BIT_DEPTH to R.string.np_quality_bit_depth,
+        com.luchangcs.swan.core.data.settings.QualityField.SAMPLE_RATE to R.string.np_quality_sample_rate,
+        com.luchangcs.swan.core.data.settings.QualityField.BITRATE to R.string.np_quality_bitrate,
+        com.luchangcs.swan.core.data.settings.QualityField.OUTPUT to R.string.np_quality_output,
+    )
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.sheetMaxHeight().fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
+            Text(stringResource(R.string.np_quality_title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                qualityText(song, ui.npQualityFields, output).ifEmpty { "—" }.takeIf { ui.npShowQuality } ?: stringResource(R.string.np_quality_hidden),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+            )
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { viewModel.updateUi { it.copy(npShowQuality = !it.npShowQuality) } }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.np_show_quality), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                androidx.compose.material3.Switch(checked = ui.npShowQuality, onCheckedChange = { v -> viewModel.updateUi { it.copy(npShowQuality = v) } })
+            }
+            fields.forEach { (field, label) ->
+                val on = field in ui.npQualityFields
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = ui.npShowQuality) { viewModel.updateUi { it.copy(npQualityFields = if (on) it.npQualityFields - field else it.npQualityFields + field) } }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Checkbox(checked = on, onCheckedChange = null, enabled = ui.npShowQuality, modifier = Modifier.padding(end = 8.dp))
+                    Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}

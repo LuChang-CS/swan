@@ -78,6 +78,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.Dp
 import androidx.compose.material.icons.rounded.Add
 import com.luchangcs.swan.core.data.settings.NpLayout
+import com.luchangcs.swan.core.data.settings.QualityField
 import com.luchangcs.swan.core.data.settings.MAX_NP_BUTTONS
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -118,7 +119,7 @@ import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
 import com.luchangcs.swan.core.playback.RepeatMode
 
-private enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_TO_PLAYLIST, LYRICS_EDITOR, LOOK, SHARE, CUSTOMIZE }
+private enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_TO_PLAYLIST, LYRICS_EDITOR, LOOK, SHARE, CUSTOMIZE, QUALITY }
 
 /** Full-screen immersive player with five layouts. */
 @Composable
@@ -255,6 +256,7 @@ fun NowPlayingScreen(
         Sheet.LYRICS_OFFSET -> LyricsOffsetSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.LYRICS_EDITOR -> LyricsEditorDialog(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.LOOK -> LookSheet(viewModel, onDismiss = { sheet = Sheet.NONE }, onCustomize = { sheet = Sheet.CUSTOMIZE })
+        Sheet.QUALITY -> QualitySheet(viewModel, song, onDismiss = { sheet = Sheet.NONE })
         Sheet.CUSTOMIZE -> NpCustomizeSheet(viewModel, onDismiss = { sheet = Sheet.NONE }, onEditLayout = { sheet = Sheet.NONE; editing = true })
         Sheet.SHARE -> {
             val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()
@@ -393,19 +395,10 @@ private fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modif
 
     when (b) {
         NpButton.LYRICS -> button(Icons.Rounded.Lyrics, stringResource(R.string.player_lyrics), if (lyricsActive) Color.White else dim, c.onLyrics)
-        NpButton.DEVICE -> if (compact) {
-            button(Icons.Rounded.Speaker, stringResource(R.string.np_btn_output), dim) { showOutputSwitcher(context) }
-        } else {
-            val device = rememberOutputDeviceName()
-            Row(
-                modifier.padding(horizontal = 4.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f))
-                    .combinedClickable(onClick = { showOutputSwitcher(context) }, onLongClick = long).padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Speaker, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(device, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = IntrinsicWidthLimit))
-            }
+        // An icon like the other buttons (headphones, Bluetooth, USB or speaker); the name can go in the audio info line.
+        NpButton.DEVICE -> {
+            val device = rememberOutputDevice()
+            button(device.icon, stringResource(R.string.np_btn_output) + " · " + device.name, dim) { showOutputSwitcher(context) }
         }
         NpButton.SLEEP -> button(Icons.Rounded.Timer, stringResource(R.string.player_sleep_timer), if (sleep != null) on else dim, c.onSleep)
         NpButton.QUEUE -> button(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.player_queue), dim, c.onQueue)
@@ -596,14 +589,18 @@ private fun NpSeek(c: NpCommon) {
         )
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             Text(formatDuration(position), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
-            Spacer(Modifier.weight(1f))
-            if (ui.npShowQuality) {
-                Text(
-                    qualityLabel(c.song), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.55f),
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).combinedClickable(onClick = { c.onSheet(Sheet.INFO) }, onLongClick = c.onCustomize),
-                )
+            Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                if (ui.npShowQuality) {
+                    val output = if (QualityField.OUTPUT in ui.npQualityFields) rememberOutputDevice().name else null
+                    Text(
+                        qualityText(c.song, ui.npQualityFields, output).ifEmpty { " " }, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.55f),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        // Long-press: choose what this line shows.
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                            .combinedClickable(onClick = { c.onSheet(Sheet.INFO) }, onLongClick = { c.onSheet(Sheet.QUALITY) }),
+                    )
+                }
             }
-            Spacer(Modifier.weight(1f))
             Text(formatDuration(duration), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
         }
     }
@@ -653,9 +650,7 @@ private fun NpBottomRow(c: NpCommon, lyricsActive: Boolean = false) {
         return
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        ui.npLayout.bottom.forEach { b ->
-            NpAction(c, b, compact = false, lyricsActive = lyricsActive, modifier = if (b == NpButton.DEVICE) Modifier.weight(1f, fill = false) else Modifier)
-        }
+        ui.npLayout.bottom.forEach { b -> NpAction(c, b, compact = false, lyricsActive = lyricsActive) }
     }
 }
 
@@ -663,14 +658,15 @@ private fun NpBottomRow(c: NpCommon, lyricsActive: Boolean = false) {
 @Composable
 private fun NpBottomRowEditor(c: NpCommon, buttons: List<NpButton>) {
     var items by remember(buttons) { mutableStateOf(buttons) }
-    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         sh.calvin.reorderable.ReorderableRow(
             list = items,
             onSettle = { from, to ->
                 items = items.toMutableList().apply { add(to, removeAt(from)) }
                 c.viewModel.updateUi { it.copy(npLayout = it.npLayout.moveBottom(from, to)) }
             },
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) { index, b, _ ->
             androidx.compose.runtime.key(b, if (b == NpButton.SPACE) index else -1) {
@@ -681,7 +677,7 @@ private fun NpBottomRowEditor(c: NpCommon, buttons: List<NpButton>) {
                 }
             }
         }
-        if (items.size < MAX_NP_BUTTONS) EditFrame(onClick = { c.onEditSlot(NpLayout.Slot.Bottom(items.size)) }) { EmptySlot() }
+        if (items.size < MAX_NP_BUTTONS) EditFrame(onClick = { c.onEditSlot(NpLayout.Slot.Bottom(items.size)) }, modifier = Modifier.padding(start = 8.dp)) { EmptySlot() }
     }
 }
 

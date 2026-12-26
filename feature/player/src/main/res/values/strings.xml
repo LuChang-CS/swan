@@ -90,10 +90,17 @@
     <string name="vis_nebula">Nebula</string>
     <string name="np_customize_open">Choose what Now Playing shows…</string>
     <string name="np_customize_title">What Now Playing shows</string>
-    <string name="np_customize_hint">Tip: long-press the title or the audio info on Now Playing to open this; long-press any button to edit the layout right there.</string>
+    <string name="np_customize_hint">Tip: long-press the title on Now Playing to open this, long-press the audio info to choose its details, and long-press any button to edit the layout right there.</string>
     <string name="np_edit_layout">Edit button layout</string>
     <string name="np_edit_hint">Tap a dashed frame to change it · drag bottom buttons to reorder</string>
     <string name="np_edit_done">Done</string>
+    <string name="np_quality_title">Audio info</string>
+    <string name="np_quality_hidden">(hidden)</string>
+    <string name="np_quality_format">Format (FLAC, MP3…)</string>
+    <string name="np_quality_bit_depth">Bit depth (16 bit…)</string>
+    <string name="np_quality_sample_rate">Sample rate (44.1 kHz…)</string>
+    <string name="np_quality_bitrate">Bitrate (kbps)</string>
+    <string name="np_quality_output">Output device</string>
     <string name="np_btn_settings">Settings</string>
     <string name="np_btn_space">Empty spot (spacing)</string>
     <string name="np_btn_space_short">gap</string>
@@ -109,7 +116,7 @@
     <string name="np_slot_right">right of play</string>
     <string name="np_slot_bottom">bottom, position %1$d</string>
     <string name="np_slot_bottom_new">a new bottom spot</string>
-    <string name="np_show_quality">Audio info (format · bit depth · sample rate)</string>
+    <string name="np_show_quality">Show audio info</string>
     <string name="np_customize_reset">Reset</string>
     <string name="np_btn_output">Output device</string>
     <string name="np_btn_ab">A-B repeat</string>

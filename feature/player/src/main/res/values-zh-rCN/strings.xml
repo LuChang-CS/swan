@@ -89,10 +89,17 @@
     <string name="vis_nebula">星云</string>
     <string name="np_customize_open">自定义播放页显示内容…</string>
     <string name="np_customize_title">播放页显示内容</string>
-    <string name="np_customize_hint">小提示：在播放页长按歌名或音质信息能打开这里，长按任意按钮直接进入布局编辑。</string>
+    <string name="np_customize_hint">小提示：在播放页长按歌名能打开这里，长按音质信息可选择显示哪些内容，长按任意按钮直接进入布局编辑。</string>
     <string name="np_edit_layout">编辑按钮布局</string>
     <string name="np_edit_hint">点虚线框更换按钮 · 按住底部按钮左右拖动排序</string>
     <string name="np_edit_done">完成</string>
+    <string name="np_quality_title">音质信息</string>
+    <string name="np_quality_hidden">（不显示）</string>
+    <string name="np_quality_format">格式（FLAC、MP3…）</string>
+    <string name="np_quality_bit_depth">位深（16 bit…）</string>
+    <string name="np_quality_sample_rate">采样率（44.1 kHz…）</string>
+    <string name="np_quality_bitrate">码率（kbps）</string>
+    <string name="np_quality_output">输出设备</string>
     <string name="np_btn_settings">设置</string>
     <string name="np_btn_space">空位（留出间隔）</string>
     <string name="np_btn_space_short">空</string>
@@ -108,7 +115,7 @@
     <string name="np_slot_right">播放键右边</string>
     <string name="np_slot_bottom">底部第 %1$d 个</string>
     <string name="np_slot_bottom_new">底部新位置</string>
-    <string name="np_show_quality">音质信息（格式 · 位深 · 采样率）</string>
+    <string name="np_show_quality">显示音质信息</string>
     <string name="np_customize_reset">恢复默认</string>
     <string name="np_btn_output">输出设备</string>
     <string name="np_btn_ab">A-B 循环</string>
