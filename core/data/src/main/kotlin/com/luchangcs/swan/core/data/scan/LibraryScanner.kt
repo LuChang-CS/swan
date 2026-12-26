@@ -85,7 +85,13 @@ class LibraryScanner @Inject constructor(
                 (old.durationMs <= 0 && probers.isNotEmpty())
         }
         val discoveredPaths = discovered.mapTo(HashSet()) { it.path }
-        val removedIds = index.values.flatten().filter { it.path !in discoveredPaths }.map { it.id }
+        // Files that moved or were renamed: reuse their rows so favorites, playlists and statistics follow them.
+        val relinked = Relinker.match(
+            removed = index.filterKeys { it !in discoveredPaths },
+            added = discovered.filter { it.path !in index },
+        )
+        val relinkedIds = relinked.values.flatten().mapTo(HashSet()) { it.id }
+        val removedIds = index.values.flatten().filter { it.path !in discoveredPaths && it.id !in relinkedIds }.map { it.id }
 
         val indexer = SongIndexer(sortKeys.generator(libSettings), libSettings)
         val writer = Writer()
@@ -99,7 +105,7 @@ class LibraryScanner @Inject constructor(
             }
             db.withTransaction {
                 parsed.forEach { (file, meta) ->
-                    val rows = index[file.path].orEmpty()
+                    val rows = relinked[file.path] ?: index[file.path].orEmpty()
                     val tags = meta ?: AudioMetadata()
                     val external = cues[file.path]
                     val slices = external?.slices
@@ -135,7 +141,7 @@ class LibraryScanner @Inject constructor(
         }
         settings.setLastScanAt(System.currentTimeMillis())
         val elapsed = System.currentTimeMillis() - started
-        Log.i(TAG, "scan: ${discovered.size} files, +$added ~$updated -${removedIds.size} in ${elapsed}ms")
+        Log.i(TAG, "scan: ${discovered.size} files, +$added ~$updated -${removedIds.size} (moved ${relinked.size}) in ${elapsed}ms")
         return ScanState.Finished(added, updated, removedIds.size, discovered.size, elapsed)
     }
 
