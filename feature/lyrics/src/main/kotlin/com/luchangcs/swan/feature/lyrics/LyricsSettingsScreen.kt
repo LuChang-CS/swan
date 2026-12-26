@@ -106,6 +106,7 @@ fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit,
             }
         }
         item { Toggle(stringResource(R.string.lyrics_status_bar), stringResource(R.string.lyrics_status_bar_desc), s.statusBarEnabled) { v -> viewModel.update { it.copy(statusBarEnabled = v) } } }
+        item { Toggle(stringResource(R.string.lyrics_car), stringResource(R.string.lyrics_car_desc), s.carLyrics) { v -> viewModel.update { it.copy(carLyrics = v) } } }
         item {
             ListItem(
                 headlineContent = { Text(stringResource(R.string.lyrics_folders)) },

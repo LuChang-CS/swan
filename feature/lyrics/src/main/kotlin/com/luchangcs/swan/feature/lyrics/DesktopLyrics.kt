@@ -343,4 +343,7 @@ abstract class LyricsPluginsModule {
     @Binds
     @IntoSet
     abstract fun statusBar(controller: StatusBarLyricsController): PlaybackPlugin
+
+    @Binds @IntoSet
+    abstract fun car(controller: CarLyricsController): PlaybackPlugin
 }

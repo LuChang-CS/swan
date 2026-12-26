@@ -27,4 +27,6 @@
     <string name="lyrics_folders_add">添加</string>
     <string name="lyrics_folders_remove">移除</string>
     <string name="lyrics_folders_permission">需要在设置里开启「所有文件访问权限」才能读取这些文件夹。</string>
+    <string name="lyrics_car">蓝牙 / 车机歌词</string>
+    <string name="lyrics_car_desc">把当前这句歌词当作歌名发给车机和蓝牙设备显示。开启后通知栏和锁屏上的歌名也会变成歌词。</string>
 </resources>

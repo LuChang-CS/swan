@@ -262,7 +262,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         "playedColor=${s.playedColor}", "unplayedColor=${s.unplayedColor}", "followCoverColor=${s.followCoverColor}",
         "stroke=${s.stroke}", "backgroundAlpha=${s.backgroundAlpha}", "twoLines=${s.twoLines}",
         "showTranslation=${s.showTranslation}", "karaoke=${s.karaoke}", "positionY=${s.positionY}",
-        "statusBarEnabled=${s.statusBarEnabled}",
+        "statusBarEnabled=${s.statusBarEnabled}", "carLyrics=${s.carLyrics}",
     ).joinToString("\n")
 
     private fun decodeLyrics(text: String): LyricsDisplaySettings {
@@ -282,6 +282,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             karaoke = m["karaoke"]?.toBooleanStrictOrNull() ?: d.karaoke,
             positionY = m["positionY"]?.toFloatOrNull() ?: d.positionY,
             statusBarEnabled = m["statusBarEnabled"]?.toBooleanStrictOrNull() ?: d.statusBarEnabled,
+            carLyrics = m["carLyrics"]?.toBooleanStrictOrNull() ?: d.carLyrics,
         )
     }
 

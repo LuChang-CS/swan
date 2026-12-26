@@ -74,4 +74,6 @@ data class LyricsDisplaySettings(
     /** Vertical position of the window, 0 (top) .. 1 (bottom). */
     val positionY: Float = 0.78f,
     val statusBarEnabled: Boolean = false,
+    /** Bluetooth / car lyrics: the media session's title becomes the current lyric line. */
+    val carLyrics: Boolean = false,
 )

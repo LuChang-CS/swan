@@ -48,6 +48,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var shared: SharedPlaybackState
     @Inject lateinit var spectrum: com.luchangcs.swan.core.playback.audio.SpectrumAnalyzer
     @Inject lateinit var plugins: Set<@JvmSuppressWildcards PlaybackPlugin>
+    @Inject lateinit var titleOverride: SessionTitleOverride
     @Inject lateinit var effects: com.luchangcs.swan.core.playback.audio.AudioEffects
     @Inject lateinit var outputs: AudioOutputTracker
     @Inject lateinit var settings: com.luchangcs.swan.core.data.settings.SettingsRepository
@@ -264,16 +265,17 @@ class PlaybackService : MediaLibraryService() {
         val saved = queueStore.load()
         if (player.mediaItemCount == 0 && saved.songIds.isNotEmpty()) {
             val songs = library.songsByIds(saved.songIds)
-            if (songs.isNotEmpty()) {
+            // Re-check: a play request (voice search, "open with", widget) may have set a new queue while loading.
+            if (songs.isNotEmpty() && player.mediaItemCount == 0) {
                 val index = saved.index.coerceIn(0, songs.lastIndex)
                 player.setMediaItems(songs.map(MediaItems::fromSong), index, saved.positionMs)
                 player.repeatMode = saved.repeatMode
                 player.playbackParameters = PlaybackParameters(saved.speed, saved.pitch)
                 player.prepare()
+                shared.shuffled = saved.shuffled
+                shared.originalOrder = saved.originalOrder
             }
         }
-        shared.shuffled = saved.shuffled
-        shared.originalOrder = saved.originalOrder
         restored = true
     }
 
@@ -314,6 +316,41 @@ class PlaybackService : MediaLibraryService() {
     /** Pause / resume with a short volume ramp (Settings › Audio). */
     private inner class FadingPlayer(private val exo: ExoPlayer) : androidx.media3.common.ForwardingPlayer(exo) {
         private fun fadeMs(): Int = if (audioSettings.fadeOnPause) audioSettings.fadeMs else 0
+
+        // ---- car lyrics: report the current lyric line as the title, "Title · Artist" as the artist ----
+        private val listeners = java.util.concurrent.CopyOnWriteArraySet<androidx.media3.common.Player.Listener>()
+
+        init {
+            scope.launch {
+                titleOverride.title.collect {
+                    val metadata = mediaMetadata
+                    val events = androidx.media3.common.Player.Events(
+                        androidx.media3.common.FlagSet.Builder().add(androidx.media3.common.Player.EVENT_MEDIA_METADATA_CHANGED).build(),
+                    )
+                    listeners.forEach { l ->
+                        l.onMediaMetadataChanged(metadata)
+                        l.onEvents(this@FadingPlayer, events)
+                    }
+                }
+            }
+        }
+
+        override fun addListener(listener: androidx.media3.common.Player.Listener) {
+            listeners += listener
+            super.addListener(listener)
+        }
+
+        override fun removeListener(listener: androidx.media3.common.Player.Listener) {
+            listeners -= listener
+            super.removeListener(listener)
+        }
+
+        override fun getMediaMetadata(): MediaMetadata {
+            val base = super.getMediaMetadata()
+            val line = titleOverride.title.value ?: return base
+            val song = listOfNotNull(base.title?.toString(), base.artist?.toString()?.takeIf { it.isNotBlank() }).joinToString(" · ")
+            return base.buildUpon().setTitle(line).setArtist(song).build()
+        }
 
         override fun play() {
             val ms = fadeMs()
