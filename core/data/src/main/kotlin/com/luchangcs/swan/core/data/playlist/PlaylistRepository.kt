@@ -81,7 +81,21 @@ class PlaylistRepository @Inject constructor(
             val bitmap = context.contentResolver.openInputStream(image)?.use {
                 android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
             } ?: return@runCatching false
-            File(coversDir(), name).outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+            // Camera photos store their rotation in EXIF instead of in the pixels.
+            val degrees: Int = runCatching {
+                context.contentResolver.openInputStream(image)?.use { input ->
+                    when (android.media.ExifInterface(input).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {
+                        android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90
+                        android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180
+                        android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270
+                        else -> 0
+                    }
+                }
+            }.getOrNull() ?: 0
+            val upright = if (degrees == 0) bitmap else android.graphics.Bitmap.createBitmap(
+                bitmap, 0, 0, bitmap.width, bitmap.height, android.graphics.Matrix().apply { postRotate(degrees.toFloat()) }, true,
+            )
+            File(coversDir(), name).outputStream().use { upright.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
             true
         }.getOrDefault(false)
         if (ok) {

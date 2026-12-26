@@ -97,4 +97,5 @@
     <string name="np_customize_reset">恢复默认</string>
     <string name="np_btn_output">输出设备</string>
     <string name="np_btn_ab">A-B 循环</string>
+    <string name="player_queue_clear_confirm">清空播放队列（保留正在播放的这首）？</string>
 </resources>

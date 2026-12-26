@@ -88,8 +88,11 @@ fun SmartPlaylistEditor(
     onSave: (String, SmartRules) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var name by remember { mutableStateOf(initialName) }
-    var rules by remember { mutableStateOf(initial ?: SmartRules(conditions = listOf(SmartCondition(SmartField.ARTIST, SmartOp.IS, "")))) }
+    // Saveable: a set of rules must survive rotation and theme / language changes.
+    var name by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialName) }
+    var rules by androidx.compose.runtime.saveable.rememberSaveable(
+        stateSaver = androidx.compose.runtime.saveable.Saver<SmartRules, String>(save = { it.encode() }, restore = { SmartRules.decode(it) }),
+    ) { mutableStateOf(initial ?: SmartRules(conditions = listOf(SmartCondition(SmartField.ARTIST, SmartOp.IS, "")))) }
     var matches by remember { mutableIntStateOf(-1) }
     LaunchedEffect(rules) {
         delay(250)

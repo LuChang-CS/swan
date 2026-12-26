@@ -166,11 +166,12 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
                 onCollapse = onCollapse,
                 onInfo = { sheet = Sheet.INFO },
                 onSpeed = { sheet = Sheet.SPEED },
-                onLyricsOffset = { sheet = Sheet.LYRICS_OFFSET },
-                onEditLyrics = { sheet = Sheet.LYRICS_EDITOR },
+                // A file opened from outside the library has no library entry for these to attach to.
+                onLyricsOffset = { sheet = Sheet.LYRICS_OFFSET }.takeIf { song.id > 0 },
+                onEditLyrics = { sheet = Sheet.LYRICS_EDITOR }.takeIf { song.id > 0 },
                 onLook = { sheet = Sheet.LOOK },
                 onShare = { shareLine = -1; sheet = Sheet.SHARE },
-                onAddToPlaylist = { sheet = Sheet.ADD_TO_PLAYLIST },
+                onAddToPlaylist = { sheet = Sheet.ADD_TO_PLAYLIST }.takeIf { song.id > 0 },
                 onAudioEffects = onOpenAudioEffects,
                 onEditTags = song.path.takeIf { it.isNotEmpty() }?.let { { onEditTags(song.id) } },
                 ab = ab,
@@ -281,11 +282,11 @@ private fun NpTopBar(
     onCollapse: () -> Unit,
     onInfo: () -> Unit,
     onSpeed: () -> Unit,
-    onLyricsOffset: () -> Unit,
-    onEditLyrics: () -> Unit,
+    onLyricsOffset: (() -> Unit)?,
+    onEditLyrics: (() -> Unit)?,
     onLook: () -> Unit,
     onShare: () -> Unit,
-    onAddToPlaylist: () -> Unit,
+    onAddToPlaylist: (() -> Unit)?,
     onAudioEffects: () -> Unit,
     onEditTags: (() -> Unit)?,
     ab: com.luchangcs.swan.core.playback.AbRepeat?,
@@ -327,7 +328,7 @@ private fun NpTopBar(
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_look)) }, onClick = { menu = false; onLook() })
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_share)) }, onClick = { menu = false; onShare() })
-                DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist)) }, onClick = { menu = false; onAddToPlaylist() })
+                onAddToPlaylist?.let { DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist)) }, onClick = { menu = false; it() }) }
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_audio_effects)) }, onClick = { menu = false; onAudioEffects() })
                 DropdownMenuItem(
                     text = {
@@ -344,8 +345,8 @@ private fun NpTopBar(
                     onClick = { menu = false; onAb() },
                 )
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_speed)) }, onClick = { menu = false; onSpeed() })
-                DropdownMenuItem(text = { Text(stringResource(R.string.player_lyrics_offset_menu)) }, onClick = { menu = false; onLyricsOffset() })
-                DropdownMenuItem(text = { Text(stringResource(R.string.lyrics_editor_menu)) }, onClick = { menu = false; onEditLyrics() })
+                onLyricsOffset?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_lyrics_offset_menu)) }, onClick = { menu = false; it() }) }
+                onEditLyrics?.let { DropdownMenuItem(text = { Text(stringResource(R.string.lyrics_editor_menu)) }, onClick = { menu = false; it() }) }
                 DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_song_info)) }, onClick = { menu = false; onInfo() })
                 onEditTags?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_edit_tags)) }, onClick = { menu = false; it() }) }
                 onAlbum?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_go_album)) }, onClick = { menu = false; it() }) }
@@ -368,7 +369,7 @@ private fun NpInfo(c: NpCommon) {
                 style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        if (ui.npShowFavorite) {
+        if (ui.npShowFavorite && c.song.id > 0) {
             NpIconButton(onClick = c.viewModel::toggleFavorite, onLongClick = c.onCustomize) {
                 Icon(
                     if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -541,30 +542,37 @@ private fun Shell(top: @Composable () -> Unit, content: @Composable androidx.com
 private fun CardLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
     val coverScale by animateFloatAsState(if (state.isPlaying) 1f else 0.86f, tween(400), label = "cover")
-    Spacer(Modifier.weight(0.6f))
-    CoverImage(
-        c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(28.dp),
-        Modifier.fillMaxWidth().aspectRatio(1f).scale(coverScale).shadow(24.dp, RoundedCornerShape(28.dp)),
-        sizePx = 1080,
-    )
-    Spacer(Modifier.weight(0.7f))
+    ArtSlot {
+        CoverImage(
+            c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(28.dp),
+            Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true).scale(coverScale).shadow(24.dp, RoundedCornerShape(28.dp)),
+            sizePx = 1080,
+        )
+    }
     NpInfo(c)
     NpSeek(c)
     NpControls(c)
-    Spacer(Modifier.weight(0.4f))
+    Spacer(Modifier.height(12.dp))
     NpBottomRow(c)
+}
+
+/**
+ * The space left above the song info, holding the (square) art: it shrinks on short screens, split screen and with
+ * large fonts so the controls below always stay visible.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.ArtSlot(content: @Composable () -> Unit) {
+    Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) { content() }
 }
 
 @Composable
 private fun VinylLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
-    Spacer(Modifier.weight(0.4f))
-    Vinyl(c.song, state.isPlaying)
-    Spacer(Modifier.weight(0.6f))
+    ArtSlot { Vinyl(c.song, state.isPlaying) }
     NpInfo(c)
     NpSeek(c)
     NpControls(c)
-    Spacer(Modifier.weight(0.4f))
+    Spacer(Modifier.height(12.dp))
     NpBottomRow(c)
 }
 
@@ -579,7 +587,7 @@ private fun Vinyl(song: Song, playing: Boolean) {
     }
     val rotation = spin.value
     val armAngle by animateFloatAsState(if (playing) 0f else -22f, tween(600), label = "arm")
-    BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
         val d = maxWidth * 0.9f
         Box(Modifier.align(Alignment.Center).size(d).rotate(rotation), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize().shadow(30.dp, CircleShape)) {
@@ -633,14 +641,12 @@ private fun VisualizerLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(t
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     val bands by c.viewModel.spectrumBands.collectAsStateWithLifecycle()
     val accent = LocalCoverColors.current?.vibrant ?: Color(0xFFB9A8FF)
-    Spacer(Modifier.weight(0.5f))
-    VisualizerStage(c, Modifier.fillMaxWidth().aspectRatio(1f))
-    Spacer(Modifier.weight(0.5f))
+    ArtSlot { VisualizerStage(c, Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) }
     NpInfo(c)
     if (ui.visualizerStyle != VisualizerStyle.BARS) SpectrumBars(bands, accent, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
     NpSeek(c)
     NpControls(c)
-    Spacer(Modifier.weight(0.3f))
+    Spacer(Modifier.height(12.dp))
     NpBottomRow(c)
 }
 
@@ -765,7 +771,7 @@ private fun LyricsLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) 
             Text(c.song.title, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(c.song.artist, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
         }
-        if (ui.npShowFavorite) NpIconButton(onClick = c.viewModel::toggleFavorite, onLongClick = c.onCustomize) {
+        if (ui.npShowFavorite && c.song.id > 0) NpIconButton(onClick = c.viewModel::toggleFavorite, onLongClick = c.onCustomize) {
             Icon(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(R.string.player_favorite), tint = if (fav) Color(0xFFFF5C8A) else Color.White)
         }
     }

@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.io.File
@@ -59,8 +60,15 @@ class LibraryRepository @Inject constructor(private val db: SwanDatabase) {
         dao.observeSongs().map { rows -> sortSongs(rows, sort) }.flowOn(Dispatchers.Default)
 
     fun albumSongs(albumId: Long): Flow<List<Song>> = dao.observeAlbumSongs(albumId).map { it.map(::toSong) }
+    /**
+     * Songs of an artist in [role]; when they have none in that role (an album artist like "Various Artists", a
+     * composer opened from search or the home row), their songs in any role.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun artistSongs(artistId: Long, role: ArtistRole = ArtistRole.ARTIST): Flow<List<Song>> =
-        dao.observeArtistSongs(artistId, role.ordinal).map { it.map(::toSong) }
+        dao.observeArtistSongs(artistId, role.ordinal)
+            .flatMapLatest { rows -> if (rows.isNotEmpty()) kotlinx.coroutines.flow.flowOf(rows) else dao.observeArtistSongsAnyRole(artistId) }
+            .map { it.map(::toSong) }
     fun genreSongs(genreId: Long): Flow<List<Song>> = dao.observeGenreSongs(genreId).map { it.map(::toSong) }
     fun folderSongs(folder: String): Flow<List<Song>> = dao.observeFolderSongs(folder).map { it.map(::toSong) }
     fun artistAlbums(artistId: Long): Flow<List<Album>> = dao.observeArtistAlbums(artistId).map { it.map(::toAlbum) }

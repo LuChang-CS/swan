@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -209,11 +210,13 @@ fun FastScroller(
                         awaitEachGesture {
                             val down = awaitFirstDown()
                             indexTouching = true
-                            val slot = size.height.toFloat() / alphabet.size
+                            // Same geometry as IndexBar: letters of at most INDEX_SLOT each, centered in the bar.
+                            val slot = minOf(INDEX_SLOT.toPx(), size.height.toFloat() / alphabet.size)
+                            val top = (size.height - slot * alphabet.size) / 2
                             fun handle(y: Float) {
-                                val i = (y / slot).toInt().coerceIn(0, alphabet.lastIndex)
+                                val i = ((y - top) / slot).toInt().coerceIn(0, alphabet.lastIndex)
                                 val label = alphabet[i]
-                                bubbleY = (i + 0.5f) * slot
+                                bubbleY = top + (i + 0.5f) * slot
                                 if (label != bubbleLabel) {
                                     announce(label)
                                     sections.targetFor(label, alphabet)?.let { scope.launch { listState.scrollToItem(it) } }
@@ -262,22 +265,26 @@ private fun IndexBar(
     active: Boolean,
     modifier: Modifier,
 ) {
-    Box(modifier, contentAlignment = Alignment.Center) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        // Sized in dp, not scaled by the font size setting, and shrunk to fit short screens (landscape): every letter
+        // must be visible and sit where the touch handling expects it.
+        val slot = minOf(INDEX_SLOT, maxHeight / alphabet.size.coerceAtLeast(1))
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val fontSize = with(density) { (slot * 0.72f).toSp() }
         Column(
             Modifier
                 .background(
                     if (active) MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.92f) else Color.Transparent,
                     RoundedCornerShape(50),
-                )
-                .padding(vertical = 6.dp),
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             alphabet.forEach { label ->
                 val isCurrent = label == current
                 Text(
                     text = label,
-                    fontSize = 10.5.sp,
-                    lineHeight = 14.5.sp,
+                    fontSize = fontSize,
+                    lineHeight = with(density) { slot.toSp() },
                     fontWeight = if (isCurrent) FontWeight.Black else FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
                     color = when {
@@ -285,7 +292,7 @@ private fun IndexBar(
                         label in present -> MaterialTheme.colorScheme.onSurfaceVariant
                         else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
                     },
-                    modifier = Modifier.width(20.dp),
+                    modifier = Modifier.width(20.dp).height(slot),
                 )
             }
         }
@@ -320,3 +327,6 @@ private fun LetterBubble(label: String, shape: BubbleShape, brush: Brush?, size:
         )
     }
 }
+
+/** Height of one letter in the A–Z index bar (when there is room). */
+private val INDEX_SLOT = 14.5.dp

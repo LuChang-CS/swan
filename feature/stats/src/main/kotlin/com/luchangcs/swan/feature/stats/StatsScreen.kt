@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -210,14 +211,15 @@ fun StatsScreen(
 @Composable
 private fun RangeSelector(selected: StatsRange, onSelect: (StatsRange) -> Unit) {
     val ranges = listOf(StatsRange.WEEK to R.string.stats_week, StatsRange.MONTH to R.string.stats_month, StatsRange.YEAR to R.string.stats_year, StatsRange.ALL to R.string.stats_all)
-    Row(Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(4.dp)) {
+    // Scrolls instead of squeezing a label away on narrow screens or with large fonts.
+    Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(4.dp)) {
         ranges.forEach { (r, label) ->
             val sel = r == selected
             Box(
                 Modifier.clip(RoundedCornerShape(50)).background(if (sel) MaterialTheme.colorScheme.primary else Color.Transparent)
                     .clickable { onSelect(r) }.padding(horizontal = 18.dp, vertical = 8.dp),
             ) {
-                Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -348,7 +350,7 @@ private fun RankRow(rank: Int, title: String, subtitle: String?, cover: ArtworkR
             }
         }
         Spacer(Modifier.width(12.dp))
-        Text(stringResource(R.string.stats_plays_count, plays), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(androidx.compose.ui.res.pluralStringResource(R.plurals.stats_plays_count, plays, plays), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

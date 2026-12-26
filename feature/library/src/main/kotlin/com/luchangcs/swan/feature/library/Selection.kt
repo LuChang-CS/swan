@@ -77,10 +77,25 @@ class SongSelection {
         keys.clear()
         active = false
     }
+
+    companion object {
+        /** Keeps the selection through rotation, theme / language changes and process death. */
+        val Saver: androidx.compose.runtime.saveable.Saver<SongSelection, LongArray> = androidx.compose.runtime.saveable.Saver(
+            save = { s -> if (s.active) longArrayOf(1L) + s.keys.keys.toLongArray() else longArrayOf(0L) },
+            restore = { a ->
+                SongSelection().apply {
+                    if (a.firstOrNull() == 1L) {
+                        active = true
+                        a.drop(1).forEach { keys[it] = Unit }
+                    }
+                }
+            },
+        )
+    }
 }
 
 @Composable
-fun rememberSongSelection() = remember { SongSelection() }
+fun rememberSongSelection() = androidx.compose.runtime.saveable.rememberSaveable(saver = SongSelection.Saver) { SongSelection() }
 
 /**
  * Bottom bar for a selection: play, play next, add to queue, add to playlist and (in playlists) remove.
@@ -101,6 +116,19 @@ fun SelectionBar(
     var addTo by remember { mutableStateOf<List<Song>?>(null) }
     addTo?.let { songs -> AddToPlaylistFlow(songs, viewModel, onDismiss = { addTo = null; selection.clear() }) }
     val count = selection.size
+    var confirmRemove by remember { mutableStateOf(false) }
+    if (confirmRemove && onRemove != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmRemove = false },
+            title = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.select_remove_confirm, count, count)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmRemove = false; onRemove(); selection.clear() }) {
+                    Text(stringResource(R.string.select_remove), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmRemove = false }) { Text(stringResource(R.string.select_cancel)) } },
+        )
+    }
     Surface(
         modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         shape = RoundedCornerShape(24.dp),
@@ -140,7 +168,12 @@ fun SelectionBar(
                     done(s.size, R.plurals.collection_queued)
                 }
                 SelectionAction(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.select_add_to_playlist), enabled) { addTo = selected() }
-                onRemove?.let { remove -> SelectionAction(Icons.Rounded.PlaylistRemove, stringResource(R.string.select_remove), enabled) { remove(); selection.clear() } }
+                // Several songs at once can't be undone: ask first.
+                onRemove?.let { remove ->
+                    SelectionAction(Icons.Rounded.PlaylistRemove, stringResource(R.string.select_remove), enabled) {
+                        if (count > 1) confirmRemove = true else { remove(); selection.clear() }
+                    }
+                }
             }
         }
     }
@@ -155,6 +188,6 @@ private fun SelectionAction(icon: ImageVector, label: String, enabled: Boolean, 
     ) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha), modifier = Modifier.size(24.dp))
         Spacer(Modifier.height(2.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha), maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

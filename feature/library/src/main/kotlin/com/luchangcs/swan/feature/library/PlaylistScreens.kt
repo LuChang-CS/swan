@@ -56,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -102,12 +103,17 @@ import com.luchangcs.swan.core.designsystem.R as DsR
 internal fun PlaylistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues) {
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var creating by remember { mutableStateOf(false) }
-    var creatingSmart by remember { mutableStateOf(false) }
+    var creating by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var creatingSmart by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() ?: return@rememberLauncherForActivityResult
-        val name = displayName(context, uri)?.substringBeforeLast('.') ?: "Playlist"
+        // A playlist is text: anything over a few MB is the wrong file.
+        val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { readAtMost(it, MAX_M3U_BYTES + 1) } }.getOrNull()
+        if (bytes == null || bytes.size > MAX_M3U_BYTES) {
+            Toast.makeText(context, R.string.playlist_import_failed, Toast.LENGTH_LONG).show()
+            return@rememberLauncherForActivityResult
+        }
+        val name = displayName(context, uri)?.substringBeforeLast('.') ?: context.getString(R.string.playlist_new)
         viewModel.importM3u(name, bytes, documentDirectory(uri)) { r ->
             val msg = if (r.missing.isEmpty()) context.resources.getQuantityString(R.plurals.playlist_imported, r.matched, r.matched)
             else context.getString(R.string.playlist_imported_missing, r.matched, r.missing.size)
@@ -211,6 +217,9 @@ class PlaylistViewModel @Inject constructor(
 
     val details: StateFlow<PlaylistDetails?> = playlistRepository.details(id)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /** True once it's known that the playlist doesn't exist (deleted elsewhere, restored backup, stale link). */
+    val missing: StateFlow<Boolean> = playlistRepository.details(id).map { it == null }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     val songs: StateFlow<List<PlaylistSong>?> = playlistRepository.songs(id)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -245,6 +254,13 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val current by viewModel.currentSongId.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val missing by viewModel.missing.collectAsStateWithLifecycle()
+    LaunchedEffect(missing) {
+        if (missing) {
+            android.widget.Toast.makeText(context, R.string.playlist_gone, android.widget.Toast.LENGTH_SHORT).show()
+            onBack()
+        }
+    }
     val d = details ?: return
     val smart = d.rules != null
     // Local copy so drags feel instant; the database is updated on drop.
@@ -461,4 +477,18 @@ private fun PlaylistCoverSheet(
             }
         }
     }
+}
+
+private const val MAX_M3U_BYTES = 4 * 1024 * 1024
+
+/** Reads up to [limit] bytes (InputStream.readNBytes needs Android 13). */
+private fun readAtMost(input: java.io.InputStream, limit: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buf = ByteArray(8192)
+    while (out.size() < limit) {
+        val n = input.read(buf, 0, minOf(buf.size, limit - out.size()))
+        if (n < 0) break
+        out.write(buf, 0, n)
+    }
+    return out.toByteArray()
 }

@@ -67,7 +67,7 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
             modifier = Modifier.fillMaxWidth().padding(16.dp).focusRequester(focus),
             placeholder = { Text(stringResource(R.string.search_hint), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { viewModel.query.value = "" }) { Icon(Icons.Rounded.Close, null) } },
+            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { viewModel.query.value = "" }) { Icon(Icons.Rounded.Close, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_clear)) } },
             singleLine = true,
             shape = RoundedCornerShape(50),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

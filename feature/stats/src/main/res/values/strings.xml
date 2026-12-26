@@ -20,7 +20,10 @@
     <string name="stats_top_albums">Top albums</string>
     <string name="stats_hours">Time of day</string>
     <string name="stats_peak_hour">Most active around %1$d:00</string>
-    <string name="stats_plays_count">%1$d plays</string>
+    <plurals name="stats_plays_count">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
     <string name="stats_library">Your library</string>
     <string name="stats_library_summary">%1$d songs · %2$d albums · %3$s</string>
     <string name="stats_formats">Formats</string>

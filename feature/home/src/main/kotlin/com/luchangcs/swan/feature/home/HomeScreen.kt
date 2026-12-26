@@ -170,7 +170,7 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = nav.openSettings) { Icon(Icons.Rounded.Settings, null) }
+                IconButton(onClick = nav.openSettings) { Icon(Icons.Rounded.Settings, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_settings)) }
             }
         }
         item {

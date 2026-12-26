@@ -132,7 +132,7 @@ fun WrappedScreen(viewModel: WrappedViewModel, onClose: () -> Unit) {
     if (w.isEmpty) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(c2, Color.Black))).statusBarsPadding(), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.wrapped_empty), color = Color.White, style = MaterialTheme.typography.titleMedium)
-            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd)) { Icon(Icons.Rounded.Close, null, tint = Color.White) }
+            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd)) { Icon(Icons.Rounded.Close, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_close), tint = Color.White) }
         }
         return
     }
@@ -172,7 +172,7 @@ fun WrappedScreen(viewModel: WrappedViewModel, onClose: () -> Unit) {
                     Box(Modifier.fillMaxWidth(fill).height(3.dp).background(Color.White))
                 }
             }
-            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, null, tint = Color.White) }
+            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_close), tint = Color.White) }
         }
     }
 }

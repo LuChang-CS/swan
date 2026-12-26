@@ -57,4 +57,10 @@
     <plurals name="ds_albums">
         <item quantity="other">%d 张专辑</item>
     </plurals>
+    <string name="ds_unknown_artist">未知歌手</string>
+    <string name="ds_close">关闭</string>
+    <string name="ds_back">返回</string>
+    <string name="ds_clear">清除</string>
+    <string name="ds_remove">移除</string>
+    <string name="ds_pause">暂停</string>
 </resources>

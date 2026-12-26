@@ -37,7 +37,10 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.isNavigationBarContrastEnforced = false
         keepSplashUntilReady()
-        handleIntent(intent)
+        // Only a fresh launch: after rotation, a theme / language change, process death or a relaunch from Recents
+        // the same "open file" / voice intent comes back and would restart playback.
+        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromHistory) handleIntent(intent)
         setContent { SwanApp(openPlayerRequests = openPlayer, onPlayerOpened = { openPlayer.value = false }) }
     }
 
@@ -77,9 +80,14 @@ class MainActivity : AppCompatActivity() {
     /** "Open with Swan" from a file manager: play the library song if known, else the raw URI. */
     private fun openExternal(uri: Uri) {
         lifecycleScope.launch {
-            val path = resolvePath(uri)
+            val path = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { resolvePath(uri) }
             val song = path?.let { library.songByPath(it) }
-            if (song != null) player.play(listOf(song)) else player.playUri(uri.toString(), displayName(uri) ?: uri.lastPathSegment ?: "")
+            if (song != null) {
+                player.play(listOf(song))
+            } else {
+                val name = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { displayName(uri) }
+                player.playUri(uri.toString(), name ?: uri.lastPathSegment ?: "")
+            }
             openPlayer.value = true
         }
     }
@@ -96,11 +104,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun resolvePath(uri: Uri): String? = when (uri.scheme) {
         "file" -> uri.path
-        "content" -> runCatching {
-            contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(0) else null
-            }
-        }.getOrNull()
+        "content" -> {
+            // The Files app hands out document URIs, which don't have a path column: ask MediaStore for its own URI.
+            val media = runCatching { MediaStore.getMediaUri(this, uri) }.getOrNull() ?: uri
+            runCatching {
+                contentResolver.query(media, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+            }.getOrNull()
+        }
         else -> null
     }
 

@@ -77,7 +77,7 @@ fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit,
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, null) }
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_back)) }
                 Text(stringResource(R.string.lyrics_settings_title), style = MaterialTheme.typography.headlineSmall)
             }
         }

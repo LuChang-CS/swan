@@ -26,6 +26,9 @@ interface LibraryDao {
     @Query("$SONG_ROW WHERE s.id IN (SELECT songId FROM song_artists WHERE artistId = :artistId AND role = :role) ORDER BY s.titleKey")
     fun observeArtistSongs(artistId: Long, role: Int): Flow<List<SongRow>>
 
+    @Query("$SONG_ROW WHERE s.id IN (SELECT songId FROM song_artists WHERE artistId = :artistId) ORDER BY s.titleKey")
+    fun observeArtistSongsAnyRole(artistId: Long): Flow<List<SongRow>>
+
     @Query("$SONG_ROW WHERE s.id IN (SELECT songId FROM song_genres WHERE genreId = :genreId) ORDER BY s.titleKey")
     fun observeGenreSongs(genreId: Long): Flow<List<SongRow>>
 

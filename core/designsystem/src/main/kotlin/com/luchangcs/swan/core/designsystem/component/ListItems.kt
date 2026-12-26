@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -80,7 +81,8 @@ fun SongRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(metrics.listRowHeight)
+                // Grows with large font sizes instead of clipping the second line.
+                .heightIn(min = metrics.listRowHeight)
                 .padding(start = 12.dp, end = if (trailingEndPadding) 26.dp else 8.dp)
                 .clip(RoundedCornerShape(metrics.cardRadius / 1.6f))
                 .then(
@@ -214,13 +216,17 @@ fun ArtistRow(artist: Artist, subtitle: String, onClick: () -> Unit, modifier: M
             CoverImage(artist.cover, artist.name, CircleShape, Modifier.size(metrics.listCoverSize + 4.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(artist.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(artistDisplayName(artist.name), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
         if (metrics.useDividers) HorizontalDivider(Modifier.padding(start = 20.dp + metrics.listCoverSize + 18.dp, end = 26.dp), color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
+
+/** Songs without an artist tag are grouped under an internal placeholder name; show it in the user's language. */
+@Composable
+fun artistDisplayName(name: String): String = if (name == "<unknown>") androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_unknown_artist) else name
 
 @Composable
 fun SimpleRow(

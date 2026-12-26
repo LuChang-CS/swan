@@ -191,6 +191,7 @@ private fun MainScaffold(
         openPlaylist = { nav.navigate(Routes.playlist(it)) },
         openCollection = { kind -> nav.navigate(Routes.collection(kind)) },
         editTags = { id -> nav.navigate("tags/$id") },
+        openArtistAs = { id, role -> nav.navigate(Routes.collection("artist", id, key = role.name)) },
     )
     val openArtistByName: (String) -> Unit = { name -> scope.launch { libraryVm.artistIdByName(name)?.let(libraryNav.openArtist) } }
     val bg = MaterialTheme.colorScheme.surface

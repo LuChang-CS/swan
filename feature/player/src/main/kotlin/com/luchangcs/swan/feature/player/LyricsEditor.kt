@@ -88,7 +88,7 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, null) }
+                    IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_close)) }
                     Text(stringResource(R.string.lyrics_editor_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     if (userEdited) TextButton(onClick = { viewModel.resetLyrics(); onDismiss() }) { Text(stringResource(R.string.lyrics_editor_reset)) }
                     Button(onClick = {
@@ -141,7 +141,7 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(LrcWriter.timestamp(position), style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1f))
                         TextButton(onClick = { viewModel.seekTo((position - 3_000).coerceAtLeast(0)) }) { Text(stringResource(R.string.lyrics_editor_back3)) }
-                        IconButton(onClick = viewModel::togglePlay) { Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null) }
+                        IconButton(onClick = viewModel::togglePlay) { Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_pause).takeIf { state.isPlaying } ?: androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_play)) }
                     }
                     Text(stringResource(R.string.lyrics_editor_tap), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))

@@ -77,6 +77,15 @@ fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { if (state.currentIndex > 1) listState.scrollToItem(state.currentIndex) }
 
     var naming by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
+    if (confirmClear) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(stringResource(R.string.player_queue_clear_confirm)) },
+            confirmButton = { TextButton(onClick = { confirmClear = false; viewModel.clearUpcoming() }) { Text(stringResource(R.string.player_queue_clear)) } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     if (naming) {
         com.luchangcs.swan.core.designsystem.component.NameDialog(
@@ -108,7 +117,7 @@ fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                         )
                     }
                     TextButton(onClick = { naming = true }, enabled = items.any { (it.song?.id ?: 0) > 0 }) { Text(stringResource(R.string.player_queue_save)) }
-                    TextButton(onClick = viewModel::clearUpcoming) { Text(stringResource(R.string.player_queue_clear)) }
+                    TextButton(onClick = { confirmClear = true }, enabled = items.size > 1) { Text(stringResource(R.string.player_queue_clear)) }
                 }
             }
             items(items, key = { "${it.songId}-${it.index}" }) { entry ->
@@ -155,7 +164,7 @@ fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                         if (current) {
                             Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp))
                         } else {
-                            IconButton(onClick = { viewModel.removeQueueItem(entry.index) }) { Icon(Icons.Rounded.Close, null) }
+                            IconButton(onClick = { viewModel.removeQueueItem(entry.index) }) { Icon(Icons.Rounded.Close, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_remove)) }
                         }
                     }
                 }

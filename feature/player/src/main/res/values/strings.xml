@@ -98,4 +98,5 @@
     <string name="np_customize_reset">Reset</string>
     <string name="np_btn_output">Output device</string>
     <string name="np_btn_ab">A-B repeat</string>
+    <string name="player_queue_clear_confirm">Remove every song from the queue except the one playing?</string>
 </resources>

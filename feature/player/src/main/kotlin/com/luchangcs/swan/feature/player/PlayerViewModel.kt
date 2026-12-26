@@ -107,8 +107,14 @@ class PlayerViewModel @Inject constructor(
     fun setSleepTimer(minutes: Int?, finishSong: Boolean) = controller.setSleepTimer(minutes, finishSong)
     fun setPlaybackParameters(speed: Float, pitch: Float) = controller.setPlaybackParameters(speed, pitch)
 
+    /**
+     * The current song's library id, or null for a file opened from outside the library ("Open with"), which can't be
+     * favorited, added to playlists or get lyric settings (those tables reference library songs).
+     */
+    private val libraryId: Long? get() = state.value.current?.id?.takeIf { it > 0 }
+
     fun toggleFavorite() {
-        val id = state.value.current?.id ?: return
+        val id = libraryId ?: return
         val fav = isFavorite.value
         viewModelScope.launch { library.setFavorite(id, !fav) }
     }
@@ -123,12 +129,12 @@ class PlayerViewModel @Inject constructor(
     fun playlistsContaining(songId: Long) = playlistRepository.playlistsContaining(songId)
 
     fun addCurrentToPlaylist(playlistId: Long, onResult: (Int) -> Unit) {
-        val id = state.value.current?.id ?: return
+        val id = libraryId ?: return
         viewModelScope.launch { onResult(playlistRepository.add(playlistId, listOf(id))) }
     }
 
     fun createPlaylistWithCurrent(name: String, onDone: () -> Unit) {
-        val id = state.value.current?.id ?: return
+        val id = libraryId ?: return
         viewModelScope.launch { playlistRepository.create(name, listOf(id)); onDone() }
     }
 
@@ -139,7 +145,7 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun saveLyrics(text: String) {
-        val id = state.value.current?.id ?: return
+        val id = libraryId ?: return
         viewModelScope.launch {
             lyricsRepository.saveUserLyrics(id, text)
             lyricsRepository.setOffset(id, 0)
@@ -147,14 +153,14 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun resetLyrics() {
-        val id = state.value.current?.id ?: return
+        val id = libraryId ?: return
         viewModelScope.launch { lyricsRepository.deleteUserLyrics(id) }
     }
 
     fun hasUserLyrics(): Boolean = state.value.current?.id?.let(lyricsRepository::hasUserLyrics) ?: false
 
     fun adjustLyricsOffset(deltaMs: Long?) {
-        val id = state.value.current?.id ?: return
+        val id = libraryId ?: return
         val current = (lyrics.value as? LyricsState.Ready)?.offsetMs ?: 0L
         viewModelScope.launch { lyricsRepository.setOffset(id, if (deltaMs == null) 0 else current + deltaMs) }
     }

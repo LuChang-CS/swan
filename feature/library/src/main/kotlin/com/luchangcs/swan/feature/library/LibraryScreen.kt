@@ -91,6 +91,8 @@ data class LibraryNav(
     val openPlaylist: (Long) -> Unit = {},
     val openCollection: (String) -> Unit = {},
     val editTags: (Long) -> Unit = {},
+    /** Opens an artist page listing their songs in a role (album artist, composer) rather than as performer. */
+    val openArtistAs: (Long, com.luchangcs.swan.core.model.ArtistRole) -> Unit = { id, _ -> openArtist(id) },
 )
 
 @Composable
@@ -301,9 +303,14 @@ internal fun ListToolbar(
 ) {
     val style = LocalSwanMetrics.current.style
     var open by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // The shuffle chip gives way (ellipsis) before the sort button does, e.g. with large fonts.
         Row(
-            Modifier.clip(RoundedCornerShape(50))
+            Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50))
                 .background(if (style == SwanStyle.MINIMAL) Color.Transparent else MaterialTheme.colorScheme.secondaryContainer)
                 .clickable(onClick = onShuffle)
                 .padding(horizontal = if (style == SwanStyle.MINIMAL) 4.dp else 14.dp, vertical = 8.dp),
@@ -311,17 +318,18 @@ internal fun ListToolbar(
         ) {
             Icon(Icons.Rounded.Shuffle, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(8.dp))
-            Text(shuffleLabel, style = MaterialTheme.typography.labelLarge)
+            Text(shuffleLabel, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.weight(1f))
+        Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         onSelect?.let { IconButton(onClick = it) { Icon(Icons.Rounded.Checklist, stringResource(R.string.select_start), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
         Box {
             Row(Modifier.clip(RoundedCornerShape(50)).clickable { open = true }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.AutoMirrored.Rounded.Sort, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(6.dp))
-                Text(sortLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(sortLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) { menu { open = false } }
+        }
         }
     }
 }
@@ -449,7 +457,7 @@ private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
                     ).forEach { (m, l) -> FilterChip(selected = m == mode, onClick = { viewModel.artistMode.value = m }, label = { Text(stringResource(l)) }) }
                     var open by remember { mutableStateOf(false) }
                     Box {
-                        IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, null) }
+                        IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_sort)) }
                         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                             listOf(
                                 ArtistSortField.NAME to R.string.library_sort_name, ArtistSortField.SONG_COUNT to R.string.library_sort_song_count,
@@ -464,7 +472,14 @@ private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
                     }
                 }
             }
-            artistItems(list, grouped, nav)
+            artistItems(
+                list, grouped, nav,
+                when (mode) {
+                    ArtistListMode.ALBUM_ARTISTS -> com.luchangcs.swan.core.model.ArtistRole.ALBUM_ARTIST
+                    ArtistListMode.COMPOSERS -> com.luchangcs.swan.core.model.ArtistRole.COMPOSER
+                    else -> com.luchangcs.swan.core.model.ArtistRole.ARTIST
+                },
+            )
         }
         if (grouped) {
             FastScroller(
@@ -475,13 +490,18 @@ private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
     }
 }
 
-private fun LazyListScope.artistItems(list: List<com.luchangcs.swan.core.model.Artist>, grouped: Boolean, nav: LibraryNav) {
+private fun LazyListScope.artistItems(
+    list: List<com.luchangcs.swan.core.model.Artist>,
+    grouped: Boolean,
+    nav: LibraryNav,
+    role: com.luchangcs.swan.core.model.ArtistRole = com.luchangcs.swan.core.model.ArtistRole.ARTIST,
+) {
     list.forEach { artist ->
         item(key = artist.id) {
             ArtistRow(
                 artist,
                 subtitle = "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_albums, artist.albumCount, artist.albumCount)} · ${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, artist.songCount, artist.songCount)}",
-                onClick = { nav.openArtist(artist.id) },
+                onClick = { if (role == com.luchangcs.swan.core.model.ArtistRole.ARTIST) nav.openArtist(artist.id) else nav.openArtistAs(artist.id, role) },
                 onLongClick = collectionLongPress { artist.target() },
             )
         }

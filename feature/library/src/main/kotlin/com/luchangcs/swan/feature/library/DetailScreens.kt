@@ -50,6 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -125,7 +126,7 @@ class CollectionViewModel @Inject constructor(
 
     val songs: StateFlow<List<Song>?> = when (kind) {
         "album" -> library.albumSongs(id)
-        "artist" -> library.artistSongs(id, ArtistRole.ARTIST)
+        "artist" -> library.artistSongs(id, ArtistRole.entries.firstOrNull { it.name == key } ?: ArtistRole.ARTIST)
         "genre" -> library.genreSongs(id)
         "folder" -> library.folderSongs(key)
         "favorites" -> library.favorites()
@@ -157,9 +158,17 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
     var actions by remember { mutableStateOf<Song?>(null) }
     var addAll by remember { mutableStateOf(false) }
     val selection = rememberSongSelection()
+    // An album / artist / genre / folder whose songs are all gone (rescan, deleted files, stale link): leave.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(songs) {
+        if (songs?.isEmpty() == true && viewModel.kind in setOf("album", "artist", "genre", "folder")) {
+            android.widget.Toast.makeText(context, R.string.collection_gone, android.widget.Toast.LENGTH_SHORT).show()
+            onBack()
+        }
+    }
     val headerTitle = when (viewModel.kind) {
         "album" -> album?.title ?: title
-        "artist" -> artistName ?: title
+        "artist" -> (artistName ?: title).let { com.luchangcs.swan.core.designsystem.component.artistDisplayName(it) }
         else -> title
     }
     val subtitle = when (viewModel.kind) {
