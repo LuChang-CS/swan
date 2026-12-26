@@ -26,7 +26,7 @@ import com.luchangcs.swan.core.database.entity.SongStatsEntity
         GenreEntity::class, SongGenreEntity::class, FavoriteEntity::class, PlaylistEntity::class, PlaylistEntryEntity::class,
         PlayEventEntity::class, SongStatsEntity::class, LyricsSettingsEntity::class, LyricsIndexEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class SwanDatabase : RoomDatabase() {
@@ -63,6 +63,13 @@ abstract class SwanDatabase : RoomDatabase() {
                     "CREATE TABLE IF NOT EXISTS `lyrics_index` (`songId` INTEGER NOT NULL, `text` TEXT NOT NULL, `stamp` INTEGER NOT NULL, " +
                         "PRIMARY KEY(`songId`), FOREIGN KEY(`songId`) REFERENCES `songs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
                 )
+            }
+        }
+
+        /** v5: hidden songs stay in the library (with their user data) instead of being removed. */
+        val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE songs ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

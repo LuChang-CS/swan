@@ -17,12 +17,12 @@ interface PlaylistDao {
                    COUNT(s.id) AS songCount, COALESCE(SUM(s.durationMs), 0) AS durationMs,
                    COALESCE(
                        (SELECT s3.id FROM songs s3 WHERE s3.id = p.coverSongId),
-                       (SELECT e2.songId FROM playlist_entries e2 JOIN songs s2 ON s2.id = e2.songId
+                       (SELECT e2.songId FROM playlist_entries e2 JOIN songs s2 ON s2.id = e2.songId AND s2.hidden = 0
                         WHERE e2.playlistId = p.id ORDER BY s2.hasArt DESC, e2.position LIMIT 1)
                    ) AS coverSongId
             FROM playlists p
             LEFT JOIN playlist_entries e ON e.playlistId = p.id
-            LEFT JOIN songs s ON s.id = e.songId
+            LEFT JOIN songs s ON s.id = e.songId AND s.hidden = 0
             GROUP BY p.id
         ) x LEFT JOIN songs c ON c.id = x.coverSongId
         ORDER BY x.sortKey

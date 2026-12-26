@@ -64,6 +64,8 @@ data class SongEntity(
     val endMs: Long? = null,
     /** Where the CUE track came from: the .cue path, [CUE_EMBEDDED], or null for ordinary songs. */
     val cue: String? = null,
+    /** Hidden by the user: left out of every list but kept with its favorites, playlist entries and statistics. */
+    @ColumnInfo(defaultValue = "0") val hidden: Boolean = false,
 ) {
     companion object {
         const val CUE_EMBEDDED = "embedded"

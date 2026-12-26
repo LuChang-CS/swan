@@ -14,6 +14,7 @@ import com.luchangcs.swan.core.database.SwanDatabase
 import com.luchangcs.swan.core.model.Song
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
@@ -37,19 +38,24 @@ class SongFiles @Inject constructor(
     private val dao = db.libraryDao()
 
     /**
-     * Hides a song without touching its file: it leaves the library (with its favorites, playlist entries and
-     * statistics) and stays out of later scans until [unhide].
+     * Hides a song without touching its file: it disappears from every list (and isn't played from playlists), but its
+     * favorites, playlist entries and statistics stay until [unhide] brings it back as it was.
      */
     suspend fun hide(song: Song) = withContext(Dispatchers.IO) {
         settings.updateLibrary { it.copy(hiddenFiles = it.hiddenFiles + song.path) }
-        removeFromLibrary(song)
+        dao.setHidden(listOf(song.path), true)
     }
 
-    /** Brings hidden files back (they are scanned in again as new songs). */
-    suspend fun unhide(paths: Collection<String>) {
+    suspend fun unhide(paths: Collection<String>) = withContext(Dispatchers.IO) {
         settings.updateLibrary { it.copy(hiddenFiles = it.hiddenFiles - paths.toSet()) }
-        scanner.scanInBackground()
+        val shown = paths.toList().chunked(900).sumOf { dao.setHidden(it, false) }
+        // Songs hidden by older versions were taken out of the library: scan them back in.
+        if (shown < paths.size) scanner.scanInBackground()
     }
+
+    /** Hidden songs' (title, artist) by path. */
+    fun hiddenSongTitles(): kotlinx.coroutines.flow.Flow<Map<String, Pair<String, String>>> =
+        dao.observeHiddenSongs().map { rows -> rows.associate { it.path to (it.title to it.artistText) } }
 
     suspend fun delete(song: Song): DeleteResult = withContext(Dispatchers.IO) {
         val file = File(song.path)

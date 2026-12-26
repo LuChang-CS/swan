@@ -72,6 +72,9 @@ class SettingsViewModel @Inject constructor(
     private val songFiles: com.luchangcs.swan.core.data.files.SongFiles,
 ) : ViewModel() {
     fun unhide(paths: List<String>) = viewModelScope.launch { songFiles.unhide(paths) }
+    /** Titles of hidden songs by path (files hidden by older versions may have none yet). */
+    val hiddenTitles: kotlinx.coroutines.flow.StateFlow<Map<String, Pair<String, String>>> = songFiles.hiddenSongTitles()
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** Forgets listening history and statistics; favorites and playlists stay. */
     fun clearHistory(context: android.content.Context) = viewModelScope.launch {
@@ -310,7 +313,10 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
             if (v.size != picked.size) android.widget.Toast.makeText(context, R.string.settings_excluded_root, android.widget.Toast.LENGTH_LONG).show()
             viewModel.updateLibrary(rebuild = false, filters = true) { it.copy(excludedFolders = v.toSet()) }
         }
-        Picker.HIDDEN -> HiddenSongsDialog(lib.hiddenFiles.sorted(), onDismiss = { picker = Picker.NONE }, onRestore = viewModel::unhide)
+        Picker.HIDDEN -> {
+            val titles by viewModel.hiddenTitles.collectAsStateWithLifecycle()
+            HiddenSongsDialog(lib.hiddenFiles.sortedBy { titles[it]?.first ?: it.substringAfterLast('/') }, titles, onDismiss = { picker = Picker.NONE }, onRestore = viewModel::unhide)
+        }
         Picker.START_PAGE -> Choice(stringResource(R.string.settings_start_page), com.luchangcs.swan.core.data.settings.StartPage.entries, ui.startPage, { startPageLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(startPage = v) } }
         Picker.NONE -> Unit
     }
@@ -508,7 +514,7 @@ internal fun treeUriToPath(uri: android.net.Uri): String? {
 
 /** Hidden songs (file names, folder underneath) with a way to bring them back. */
 @Composable
-private fun HiddenSongsDialog(paths: List<String>, onDismiss: () -> Unit, onRestore: (List<String>) -> Unit) {
+private fun HiddenSongsDialog(paths: List<String>, titles: Map<String, Pair<String, String>>, onDismiss: () -> Unit, onRestore: (List<String>) -> Unit) {
     var left by remember(paths) { mutableStateOf(paths) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -519,8 +525,12 @@ private fun HiddenSongsDialog(paths: List<String>, onDismiss: () -> Unit, onRest
                     val p = left[i]
                     androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                            Text(p.substringAfterLast('/'), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            Text(p.substringBeforeLast('/'), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            val t = titles[p]
+                            Text(t?.first ?: p.substringAfterLast('/'), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(
+                                listOfNotNull(t?.second?.takeIf { it.isNotBlank() }, p.substringAfterLast('/').takeIf { t != null } ?: p.substringBeforeLast('/')).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         }
                         TextButton(onClick = { onRestore(listOf(p)); left = left - p; if (left.isEmpty()) onDismiss() }) { Text(stringResource(R.string.settings_hidden_restore)) }
                     }

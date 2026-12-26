@@ -47,7 +47,7 @@ interface UserDataDao {
     @Query("SELECT COUNT(*) FROM favorites")
     fun observeFavoriteCount(): Flow<Int>
 
-    @Query("SELECT id FROM songs WHERE lossless = 1 AND (sampleRate > 48000 OR bitDepth > 16)")
+    @Query("SELECT id FROM songs WHERE hidden = 0 AND lossless = 1 AND (sampleRate > 48000 OR bitDepth > 16)")
     fun observeHiResSongIds(): Flow<List<Long>>
 
     // ---------- backup ----------

@@ -158,6 +158,12 @@ class LibraryScanner @Inject constructor(
             added = discovered.filter { it.path !in index },
         )
         val relinkedIds = relinked.values.flatten().mapTo(HashSet()) { it.id }
+        // A hidden file that moved stays hidden under its new path.
+        val hiddenMoves = relinked.mapNotNull { (newPath, rows) -> rows.firstOrNull { it.path in libSettings.hiddenFiles }?.let { it.path to newPath } }
+        val hiddenPaths = libSettings.hiddenFiles - hiddenMoves.map { it.first }.toSet() + hiddenMoves.map { it.second }
+        if (hiddenMoves.isNotEmpty()) {
+            settings.updateLibrary { it.copy(hiddenFiles = it.hiddenFiles - hiddenMoves.map { m -> m.first }.toSet() + hiddenMoves.map { m -> m.second }) }
+        }
         val mounted = mountedRoots()
         val missing = index.values.flatten().filter { row ->
             row.path !in discoveredPaths && row.id !in relinkedIds &&
@@ -174,7 +180,7 @@ class LibraryScanner @Inject constructor(
         if (hold) Log.w(TAG, "${missing.size} of $total songs are missing: kept until confirmed")
 
         val indexer = SongIndexer(sortKeys.generator(libSettings), libSettings)
-        val writer = Writer()
+        val writer = Writer(hiddenPaths)
         writer.preload()
         var added = 0
         var updated = 0
@@ -207,6 +213,8 @@ class LibraryScanner @Inject constructor(
         }
         db.withTransaction {
             if (removedIds.isNotEmpty()) removedIds.chunked(500).forEach { dao.deleteSongs(it) }
+            dao.clearHidden()
+            hiddenPaths.toList().chunked(900).forEach { dao.setHidden(it, true) }
             dao.deleteOrphanAlbums()
             dao.deleteOrphanGenres()
             dao.deleteOrphanArtists()
@@ -307,7 +315,7 @@ class LibraryScanner @Inject constructor(
     }.onFailure { Log.w(TAG, "tags: ${file.path}: $it") }.getOrNull()
 
     /** Applies [IndexedSong]s to the database, caching artist / album / genre ids for the whole scan. */
-    private inner class Writer {
+    private inner class Writer(private val hiddenPaths: Set<String>) {
         private val artistIds = HashMap<String, Long>()
         private val albumIds = HashMap<String, Long>()
         private val genreIds = HashMap<String, Long>()
@@ -374,6 +382,7 @@ class LibraryScanner @Inject constructor(
                 startMs = cue?.startMs ?: 0,
                 endMs = cue?.endMs,
                 cue = cue?.source,
+                hidden = s.file.path in hiddenPaths,
             )
             val songId = if (existingId == null) dao.insertSong(entity) else existingId.also { dao.updateSong(entity) }
 

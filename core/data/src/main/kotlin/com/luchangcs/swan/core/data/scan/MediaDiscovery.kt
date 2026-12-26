@@ -18,7 +18,6 @@ internal class MediaDiscovery(private val context: Context) {
     }
 
     private fun accept(f: DiscoveredFile, s: LibrarySettings): Boolean {
-        if (f.path in s.hiddenFiles) return false
         if (s.excludedFolders.any { f.path.startsWith(it.trimEnd('/') + "/") }) return false
         if (s.includedFolders.isNotEmpty() && s.includedFolders.none { f.path.startsWith(it.trimEnd('/') + "/") }) return false
         val d = f.durationMs

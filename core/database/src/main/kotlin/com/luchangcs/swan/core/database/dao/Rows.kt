@@ -11,8 +11,9 @@ internal const val SONG_COLUMNS = """
            (f.songId IS NOT NULL) AS favorite
 """
 
+// Hidden songs are left out of every list built on this.
 internal const val SONG_FROM = """
-    FROM songs s
+    FROM (SELECT * FROM songs WHERE hidden = 0) s
     LEFT JOIN song_stats st ON st.songId = s.id
     LEFT JOIN favorites f ON f.songId = s.id
 """
@@ -119,3 +120,6 @@ data class AlbumPlayedRow(val albumId: Long, val playedAt: Long)
 data class StaleLyricsRow(val songId: Long, val modifiedAt: Long)
 
 data class LyricsHitRow(val songId: Long, val text: String)
+
+/** A hidden song, for the list in Settings. */
+data class HiddenSongRow(val path: String, val title: String, val artistText: String)

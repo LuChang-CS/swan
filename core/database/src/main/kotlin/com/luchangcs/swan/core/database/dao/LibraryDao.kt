@@ -55,7 +55,7 @@ interface LibraryDao {
     // ---------- lyrics search index ----------
 
     /** Songs whose index entry is missing or older than the file; [version] changes force a full re-index. */
-    @Query("SELECT s.id AS songId, s.modifiedAt + :version AS modifiedAt FROM songs s LEFT JOIN lyrics_index l ON l.songId = s.id WHERE l.songId IS NULL OR l.stamp != s.modifiedAt + :version")
+    @Query("SELECT s.id AS songId, s.modifiedAt + :version AS modifiedAt FROM songs s LEFT JOIN lyrics_index l ON l.songId = s.id WHERE s.hidden = 0 AND (l.songId IS NULL OR l.stamp != s.modifiedAt + :version)")
     suspend fun staleLyrics(version: Long): List<StaleLyricsRow>
 
     @androidx.room.Upsert
@@ -67,7 +67,7 @@ interface LibraryDao {
     /** Albums with at least two played songs, by the most recent play. */
     @Query(
         "SELECT s.albumId AS albumId, MAX(st.lastPlayedAt) AS playedAt FROM songs s JOIN song_stats st ON st.songId = s.id " +
-            "WHERE s.albumId IS NOT NULL AND st.lastPlayedAt IS NOT NULL GROUP BY s.albumId HAVING COUNT(*) >= 2 ORDER BY playedAt DESC LIMIT :limit",
+            "WHERE s.hidden = 0 AND s.albumId IS NOT NULL AND st.lastPlayedAt IS NOT NULL GROUP BY s.albumId HAVING COUNT(*) >= 2 ORDER BY playedAt DESC LIMIT :limit",
     )
     fun observeRecentAlbums(limit: Int): Flow<List<AlbumPlayedRow>>
 
@@ -84,7 +84,7 @@ interface LibraryDao {
                COUNT(s.id) AS songCount, SUM(s.durationMs) AS durationMs,
                MIN(CASE WHEN s.hasArt THEN s.id END) AS coverSongId,
                MAX(s.addedAt) AS addedAt, SUM(st.playCount) AS playCount
-        FROM albums a JOIN songs s ON s.albumId = a.id LEFT JOIN song_stats st ON st.songId = s.id
+        FROM albums a JOIN songs s ON s.albumId = a.id AND s.hidden = 0 LEFT JOIN song_stats st ON st.songId = s.id
         WHERE a.id = :id GROUP BY a.id
         ) x LEFT JOIN songs c ON c.id = x.coverSongId
         """,
@@ -103,7 +103,7 @@ interface LibraryDao {
     @Query("SELECT id, path, size, modifiedAt, durationMs, startMs, cue FROM songs")
     suspend fun scanIndex(): List<ScanIndexRow>
 
-    @Query("SELECT COUNT(*) FROM songs")
+    @Query("SELECT COUNT(*) FROM songs WHERE hidden = 0")
     fun observeSongCount(): Flow<Int>
 
     @Insert
@@ -111,6 +111,15 @@ interface LibraryDao {
 
     @Update
     suspend fun updateSong(song: SongEntity)
+
+    @Query("UPDATE songs SET hidden = :hidden WHERE path IN (:paths)")
+    suspend fun setHidden(paths: List<String>, hidden: Boolean): Int
+
+    @Query("UPDATE songs SET hidden = 0 WHERE hidden = 1")
+    suspend fun clearHidden()
+
+    @Query("SELECT path, title, artistText FROM songs WHERE hidden = 1 ORDER BY titleKey")
+    fun observeHiddenSongs(): Flow<List<HiddenSongRow>>
 
     @Query("DELETE FROM songs WHERE id IN (:ids)")
     suspend fun deleteSongs(ids: List<Long>)
@@ -146,7 +155,7 @@ interface LibraryDao {
                SUM(st.playCount) AS playCount
         FROM artists ar
         JOIN song_artists sa ON sa.artistId = ar.id AND sa.role = :role
-        JOIN songs s ON s.id = sa.songId
+        JOIN songs s ON s.id = sa.songId AND s.hidden = 0
         LEFT JOIN song_stats st ON st.songId = s.id
         GROUP BY ar.id
         ) x LEFT JOIN songs c ON c.id = x.coverSongId
@@ -186,7 +195,7 @@ interface LibraryDao {
                MAX(s.addedAt) AS addedAt,
                SUM(st.playCount) AS playCount
         FROM albums a
-        JOIN songs s ON s.albumId = a.id
+        JOIN songs s ON s.albumId = a.id AND s.hidden = 0
         LEFT JOIN song_stats st ON st.songId = s.id
         GROUP BY a.id
         ) x LEFT JOIN songs c ON c.id = x.coverSongId
@@ -203,7 +212,7 @@ interface LibraryDao {
                MIN(CASE WHEN s.hasArt THEN s.id END) AS coverSongId,
                MAX(s.addedAt) AS addedAt, SUM(st.playCount) AS playCount
         FROM albums a
-        JOIN songs s ON s.albumId = a.id
+        JOIN songs s ON s.albumId = a.id AND s.hidden = 0
         LEFT JOIN song_stats st ON st.songId = s.id
         WHERE a.id IN (SELECT albumId FROM album_artists WHERE artistId = :artistId)
            OR a.id IN (SELECT s2.albumId FROM songs s2 JOIN song_artists sa ON sa.songId = s2.id WHERE sa.artistId = :artistId)
@@ -235,7 +244,7 @@ interface LibraryDao {
         SELECT x.*, c.path AS coverPath, c.mediaStoreId AS coverMediaStoreId FROM (
         SELECT g.id, g.name, g.bucket, g.sortKey, COUNT(sg.songId) AS songCount,
                MAX(CASE WHEN s.hasArt THEN s.id END) AS coverSongId
-        FROM genres g JOIN song_genres sg ON sg.genreId = g.id JOIN songs s ON s.id = sg.songId
+        FROM genres g JOIN song_genres sg ON sg.genreId = g.id JOIN songs s ON s.id = sg.songId AND s.hidden = 0
         GROUP BY g.id
         ) x LEFT JOIN songs c ON c.id = x.coverSongId ORDER BY x.sortKey
         """,
@@ -249,7 +258,7 @@ interface LibraryDao {
     @Query(
         """
         SELECT x.*, c.path AS coverPath, c.mediaStoreId AS coverMediaStoreId FROM (
-        SELECT folder, COUNT(*) AS songCount, MAX(CASE WHEN hasArt THEN id END) AS coverSongId FROM songs GROUP BY folder
+        SELECT folder, COUNT(*) AS songCount, MAX(CASE WHEN hasArt THEN id END) AS coverSongId FROM songs WHERE hidden = 0 GROUP BY folder
         ) x LEFT JOIN songs c ON c.id = x.coverSongId ORDER BY x.folder
         """,
     )
