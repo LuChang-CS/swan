@@ -25,7 +25,12 @@ data class Song(
     val addedAt: Long,
     val folder: String,
     val sortBucket: String,
-)
+    /** CUE tracks share one audio file: the slice [startMs, endMs) of [path] (endMs null = to the end). */
+    val startMs: Long = 0,
+    val endMs: Long? = null,
+) {
+    val isCueTrack: Boolean get() = startMs > 0 || endMs != null
+}
 
 data class Album(
     val id: Long,

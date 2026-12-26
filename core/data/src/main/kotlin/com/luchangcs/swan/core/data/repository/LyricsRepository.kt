@@ -90,9 +90,18 @@ class LyricsRepository @Inject constructor(
     /** `<file name>.lrc` next to the song; in extra folders also `<artist> - <title>`, `<title> - <artist>` and `<title>`. */
     private fun lyricsFile(song: Song, extraFolders: List<String>): File? {
         val file = File(song.path)
-        val base = file.nameWithoutExtension
-        file.parentFile?.let { dir -> EXTENSIONS.map { File(dir, "$base.$it") }.firstOrNull { it.canRead() }?.let { return it } }
         val artist = song.artist.substringBefore(" / ").trim()
+        if (song.isCueTrack) {
+            // The file holds a whole album; look for per-track lyrics instead ("01 - Title.lrc", "Title.lrc", …).
+            val n = song.trackNumber?.let { "%02d".format(it) }
+            val local = listOfNotNull(
+                n?.let { "$it - ${song.title}" }, n?.let { "$it. ${song.title}" }, n?.let { "$it ${song.title}" },
+                "$artist - ${song.title}".takeIf { artist.isNotEmpty() }, song.title,
+            ).map { it.replace(Regex("[\\\\/:*?\"<>|]"), "_") }
+            file.parentFile?.let { dir -> for (name in local) EXTENSIONS.map { File(dir, "$name.$it") }.firstOrNull { it.canRead() }?.let { return it } }
+        }
+        val base = file.nameWithoutExtension.takeUnless { song.isCueTrack }
+        if (base != null) file.parentFile?.let { dir -> EXTENSIONS.map { File(dir, "$base.$it") }.firstOrNull { it.canRead() }?.let { return it } }
         val names = listOfNotNull(base, "$artist - ${song.title}".takeIf { artist.isNotEmpty() }, "${song.title} - $artist".takeIf { artist.isNotEmpty() }, song.title)
             .map { it.replace(Regex("[\\\\/:*?\"<>|]"), "_") }
         for (dir in extraFolders.map(::File)) {
@@ -103,7 +112,7 @@ class LyricsRepository @Inject constructor(
         return null
     }
 
-    private fun embeddedText(song: Song): String? = runCatching {
+    private fun embeddedText(song: Song): String? = if (song.isCueTrack) null else runCatching {
         val f = File(song.path)
         val meta = if (f.canRead()) {
             TagReader.read(f)

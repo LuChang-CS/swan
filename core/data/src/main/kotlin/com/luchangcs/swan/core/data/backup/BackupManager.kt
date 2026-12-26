@@ -25,9 +25,12 @@ import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Songs are referenced by path, with title/artist as a fallback, so a backup survives a library rebuild or a new phone. */
+/**
+ * Songs are referenced by path (plus the start time for CUE tracks, which share a file),
+ * with title/artist as a fallback, so a backup survives a library rebuild or a new phone.
+ */
 @Serializable
-data class SongRef(val path: String, val title: String, val artist: String)
+data class SongRef(val path: String, val title: String, val artist: String, val startMs: Long = 0)
 
 @Serializable data class FavoriteBackup(val song: SongRef, val addedAt: Long)
 @Serializable data class PlaylistBackup(
@@ -73,7 +76,7 @@ class BackupManager @Inject constructor(
 
     suspend fun export(out: OutputStream, appVersion: String): BackupSummary = withContext(Dispatchers.IO) {
         val songs = library.allSongEntities().associateBy { it.id }
-        fun ref(id: Long?): SongRef? = id?.let { songs[it] }?.let { SongRef(it.path, it.title, it.artistText) }
+        fun ref(id: Long?): SongRef? = id?.let { songs[it] }?.let { SongRef(it.path, it.title, it.artistText, it.startMs) }
         val entries = playlists.allEntries().groupBy { it.playlistId }
         val backup = Backup(
             createdAt = System.currentTimeMillis(),
@@ -121,10 +124,10 @@ class BackupManager @Inject constructor(
         }
         val backup = parsed ?: error("Not a Swan backup")
         val songs = library.allSongEntities()
-        val byPath = songs.associate { it.path to it.id }
+        val byPath = songs.associate { (it.path to it.startMs) to it.id }
         val byName = songs.groupBy { key(it.title, it.artistText) }.mapValues { it.value.first().id }
         var unmatched = 0
-        fun resolve(r: SongRef?): Long? = r?.let { byPath[it.path] ?: byName[key(it.title, it.artist)] }.also { if (r != null && it == null) unmatched++ }
+        fun resolve(r: SongRef?): Long? = r?.let { byPath[it.path to it.startMs] ?: byName[key(it.title, it.artist)] }.also { if (r != null && it == null) unmatched++ }
 
         db.withTransaction {
             user.clearFavorites(); user.clearEvents(); user.clearStats(); user.clearLyricsSettings(); playlists.clearAll()
@@ -137,14 +140,14 @@ class BackupManager @Inject constructor(
                 val id = playlists.insert(
                     PlaylistEntity(
                         name = p.name, sortKey = p.sortKey, bucket = p.bucket, createdAt = p.createdAt, updatedAt = p.updatedAt, smartRules = p.smartRules,
-                        coverSongId = p.coverSong?.let { byPath[it.path] ?: byName[key(it.title, it.artist)] }, coverFile = coverFile,
+                        coverSongId = p.coverSong?.let { byPath[it.path to it.startMs] ?: byName[key(it.title, it.artist)] }, coverFile = coverFile,
                     ),
                 )
                 playlists.insertEntries(p.songs.mapNotNull(::resolve).mapIndexed { i, songId -> PlaylistEntryEntity(playlistId = id, songId = songId, position = i) })
             }
             // History is kept even for songs that are no longer in the library: statistics are based on snapshots.
             backup.events.chunked(500).forEach { chunk ->
-                user.insertEvents(chunk.map { e -> PlayEventEntity(songId = e.song?.let { byPath[it.path] ?: byName[key(it.title, it.artist)] }, title = e.title, artistText = e.artistText, album = e.album, startedAt = e.startedAt, playedMs = e.playedMs, durationMs = e.durationMs, counted = e.counted, skipped = e.skipped, source = e.source) })
+                user.insertEvents(chunk.map { e -> PlayEventEntity(songId = e.song?.let { byPath[it.path to it.startMs] ?: byName[key(it.title, it.artist)] }, title = e.title, artistText = e.artistText, album = e.album, startedAt = e.startedAt, playedMs = e.playedMs, durationMs = e.durationMs, counted = e.counted, skipped = e.skipped, source = e.source) })
             }
             user.upsertStatsList(backup.stats.mapNotNull { s -> resolve(s.song)?.let { SongStatsEntity(it, s.playCount, s.skipCount, s.totalPlayedMs, s.firstPlayedAt, s.lastPlayedAt) } })
             user.upsertLyricsSettingsList(backup.lyricsOffsets.mapNotNull { o -> resolve(o.song)?.let { LyricsSettingsEntity(it, o.offsetMs) } })

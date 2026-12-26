@@ -25,7 +25,7 @@ import com.luchangcs.swan.core.database.entity.SongStatsEntity
         GenreEntity::class, SongGenreEntity::class, FavoriteEntity::class, PlaylistEntity::class, PlaylistEntryEntity::class,
         PlayEventEntity::class, SongStatsEntity::class, LyricsSettingsEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class SwanDatabase : RoomDatabase() {
@@ -41,6 +41,17 @@ abstract class SwanDatabase : RoomDatabase() {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE playlists ADD COLUMN coverSongId INTEGER")
                 db.execSQL("ALTER TABLE playlists ADD COLUMN coverFile TEXT")
+            }
+        }
+
+        /** v3: CUE tracks — several songs can share one file, told apart by their start time. */
+        val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE songs ADD COLUMN startMs INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE songs ADD COLUMN endMs INTEGER")
+                db.execSQL("ALTER TABLE songs ADD COLUMN cue TEXT")
+                db.execSQL("DROP INDEX IF EXISTS index_songs_path")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_songs_path_startMs ON songs (path, startMs)")
             }
         }
     }

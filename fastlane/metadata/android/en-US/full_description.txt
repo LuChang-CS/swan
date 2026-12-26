@@ -5,6 +5,7 @@
 <li>Pinyin sorting that mixes naturally with Latin titles, an A–Z fast scroller and index bar, search by pinyin or initials</li>
 <li>Multiple artists per song with configurable separators and feat. detection</li>
 <li>Albums, artists, album artists, composers, genres, folders and years</li>
+<li>CUE sheets: single-file albums (FLAC / APE / WAV + .cue, or an embedded CUESHEET) become separate gapless tracks</li>
 <li>Playlists with custom covers, smart playlists, automatic playlists, M3U import and export, save the queue as a playlist</li>
 <li>FLAC and MP3 tag editor that keeps your audio byte-identical</li>
 </ul>

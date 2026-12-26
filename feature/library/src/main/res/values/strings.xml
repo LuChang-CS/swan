@@ -169,6 +169,7 @@
     <string name="tags_save">Save</string>
     <string name="tags_saved">Tags saved</string>
     <string name="tags_failed">Could not save: %1$s</string>
+    <string name="tags_cue">This is a track from a CUE sheet: its tags come from the .cue file and can\'t be edited here.</string>
     <string name="tags_unsupported">Editing %1$s files is not supported yet (FLAC and MP3 are).</string>
     <string name="tags_cover_change">Change cover</string>
     <string name="tags_cover_remove">Remove cover</string>

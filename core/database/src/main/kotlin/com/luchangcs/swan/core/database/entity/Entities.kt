@@ -8,7 +8,7 @@ import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "songs",
-    indices = [Index("path", unique = true), Index("albumId"), Index("titleKey"), Index("folder"), Index("addedAt")],
+    indices = [Index(value = ["path", "startMs"], unique = true), Index("albumId"), Index("titleKey"), Index("folder"), Index("addedAt")],
 )
 data class SongEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -58,7 +58,17 @@ data class SongEntity(
     val comment: String?,
     /** Lower-case original text + compact pinyin + initials of title, artists and album. */
     val searchText: String,
-)
+    /** CUE tracks: where this song starts in [path] (0 for ordinary songs) … */
+    @ColumnInfo(defaultValue = "0") val startMs: Long = 0,
+    /** … and where it ends (null = end of file). */
+    val endMs: Long? = null,
+    /** Where the CUE track came from: the .cue path, [CUE_EMBEDDED], or null for ordinary songs. */
+    val cue: String? = null,
+) {
+    companion object {
+        const val CUE_EMBEDDED = "embedded"
+    }
+}
 
 @Entity(tableName = "artists", indices = [Index("nameKey", unique = true), Index("sortKey")])
 data class ArtistEntity(

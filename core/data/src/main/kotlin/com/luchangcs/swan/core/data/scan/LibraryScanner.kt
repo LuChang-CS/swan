@@ -15,7 +15,9 @@ import com.luchangcs.swan.core.database.entity.GenreEntity
 import com.luchangcs.swan.core.database.entity.SongArtistEntity
 import com.luchangcs.swan.core.database.entity.SongEntity
 import com.luchangcs.swan.core.database.entity.SongGenreEntity
+import com.luchangcs.swan.core.metadata.cue.CueParser
 import com.luchangcs.swan.core.metadata.io.FileChannelSource
+import com.luchangcs.swan.core.metadata.text.TextDecoding
 import com.luchangcs.swan.core.metadata.tags.AudioMetadata
 import com.luchangcs.swan.core.metadata.tags.TagReader
 import com.luchangcs.swan.core.model.ArtistRole
@@ -35,6 +37,7 @@ import java.io.File
 import java.io.FileInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.abs
 
 /**
  * Incremental library scanner: discovers files, re-reads tags only for new / changed files (size or mtime),
@@ -68,15 +71,21 @@ class LibraryScanner @Inject constructor(
         val libSettings = settings.currentLibrary()
         _state.value = ScanState.Running(0, 0, null)
         val discovered = MediaDiscovery(context).discover(libSettings)
-        val index = dao.scanIndex().associateBy { it.path }
+        // External .cue sheets need file access to the folders (non-media files aren't visible otherwise).
+        val cues = if (StorageAccess.hasAllFiles()) findCueSheets(discovered) else emptyMap()
+        val index = dao.scanIndex().groupBy { it.path }
         val changed = discovered.filter { f ->
-            val old = index[f.path]
-            force || old == null || old.size != f.size || old.modifiedAt != f.modifiedAt ||
+            val rows = index[f.path] ?: return@filter true
+            val old = rows.first()
+            val cue = cues[f.path]
+            val expectedMtime = maxOf(f.modifiedAt, cue?.modifiedAt ?: 0L)
+            val oldExternal = old.cue?.takeIf { it != SongEntity.CUE_EMBEDDED }
+            force || old.size != f.size || old.modifiedAt != expectedMtime || oldExternal != cue?.path ||
                 // Unknown length: retry, a prober (decoder pack) may have been installed since.
                 (old.durationMs <= 0 && probers.isNotEmpty())
         }
         val discoveredPaths = discovered.mapTo(HashSet()) { it.path }
-        val removedIds = index.values.filter { it.path !in discoveredPaths }.map { it.id }
+        val removedIds = index.values.flatten().filter { it.path !in discoveredPaths }.map { it.id }
 
         val indexer = SongIndexer(sortKeys.generator(libSettings), libSettings)
         val writer = Writer()
@@ -90,8 +99,29 @@ class LibraryScanner @Inject constructor(
             }
             db.withTransaction {
                 parsed.forEach { (file, meta) ->
-                    val song = indexer.index(file, meta ?: AudioMetadata())
-                    if (writer.write(song, index[file.path]?.id)) added++ else updated++
+                    val rows = index[file.path].orEmpty()
+                    val tags = meta ?: AudioMetadata()
+                    val external = cues[file.path]
+                    val slices = external?.slices
+                        ?: tags.cueSheet?.let { text -> runCatching { CueMatcher.embedded(CueParser.parse(text)) }.getOrNull() }
+                    if (slices.isNullOrEmpty()) {
+                        val keep = rows.minByOrNull { it.startMs }
+                        rows.filter { it.id != keep?.id }.map { it.id }.takeIf { it.isNotEmpty() }?.let { dao.deleteSongs(it) }
+                        if (writer.write(indexer.index(file, tags), keep?.id)) added++ else updated++
+                    } else {
+                        // Reuse rows by start time so favorites, play counts and playlist entries survive a rescan.
+                        val matches = slices.associateWith { sl -> rows.firstOrNull { abs(it.startMs - sl.startMs) < CUE_MATCH_MS } }
+                        val used = matches.values.mapNotNullTo(HashSet()) { it?.id }
+                        rows.filter { it.id !in used }.map { it.id }.takeIf { it.isNotEmpty() }?.let { dao.deleteSongs(it) }
+                        val fileDuration = tags.audio?.durationMs?.takeIf { it > 0 } ?: file.durationMs ?: 0L
+                        val modifiedAt = maxOf(file.modifiedAt, external?.modifiedAt ?: 0L)
+                        for ((sl, row) in matches) {
+                            val trackTags = CueMatcher.trackMetadata(tags, sl, fileDuration)
+                            val song = indexer.index(file, trackTags)
+                            val cue = Cue(sl.startMs, sl.endMs, external?.path ?: SongEntity.CUE_EMBEDDED, modifiedAt, trackTags.audio?.durationMs ?: 0L)
+                            if (writer.write(song, row?.id, cue)) added++ else updated++
+                        }
+                    }
                 }
             }
             processed += batch.size
@@ -107,6 +137,28 @@ class LibraryScanner @Inject constructor(
         val elapsed = System.currentTimeMillis() - started
         Log.i(TAG, "scan: ${discovered.size} files, +$added ~$updated -${removedIds.size} in ${elapsed}ms")
         return ScanState.Finished(added, updated, removedIds.size, discovered.size, elapsed)
+    }
+
+    /** An external sheet that splits one audio file. */
+    private class ExternalCue(val path: String, val modifiedAt: Long, val slices: List<CueSlice>)
+
+    /** How a CUE track is written: its slice, where the sheet came from, and the track's own length. */
+    private class Cue(val startMs: Long, val endMs: Long?, val source: String, val modifiedAt: Long, val durationMs: Long)
+
+    private fun findCueSheets(discovered: List<DiscoveredFile>): Map<String, ExternalCue> {
+        val out = HashMap<String, ExternalCue>()
+        discovered.groupBy { it.path.substringBeforeLast('/') }.forEach { (dir, files) ->
+            val sheets = File(dir).listFiles { f -> f.isFile && f.name.endsWith(".cue", ignoreCase = true) && f.length() < MAX_CUE_BYTES } ?: return@forEach
+            val audio = files.map { it.path }
+            for (cf in sheets.sortedBy { it.name }) {
+                val sheet = runCatching { CueParser.parse(TextDecoding.decodeFile(cf.readBytes())) }
+                    .onFailure { Log.w(TAG, "cue: ${cf.path}: $it") }.getOrNull() ?: continue
+                CueMatcher.match(sheet, dir, cf.nameWithoutExtension, audio).forEach { (path, slices) ->
+                    out.putIfAbsent(path, ExternalCue(cf.path, cf.lastModified(), slices))
+                }
+            }
+        }
+        return out
     }
 
     private fun readTags(file: DiscoveredFile): AudioMetadata? = runCatching {
@@ -136,12 +188,12 @@ class LibraryScanner @Inject constructor(
         }
 
         /** @return true if the song was inserted, false if updated. */
-        suspend fun write(s: IndexedSong, existingId: Long?): Boolean {
+        suspend fun write(s: IndexedSong, existingId: Long?, cue: Cue? = null): Boolean {
             val albumId = s.albumGroupKey?.let { key -> albumIds[key] ?: insertAlbum(s, key) }
             val m = s.meta
             val a = m.audio
             // Formats like WMA, TAK or DSD where our reader has no duration: ask the decoder pack, if installed.
-            val probed = if ((a?.durationMs ?: 0L) <= 0 && (s.file.durationMs ?: 0L) <= 0) probers.firstNotNullOfOrNull { runCatching { it.probe(s.file.path) }.getOrNull() } else null
+            val probed = if (cue == null && (a?.durationMs ?: 0L) <= 0 && (s.file.durationMs ?: 0L) <= 0) probers.firstNotNullOfOrNull { runCatching { it.probe(s.file.path) }.getOrNull() } else null
             val previous = existingId?.let { dao.songEntity(it) }
             val entity = SongEntity(
                 id = existingId ?: 0,
@@ -149,7 +201,7 @@ class LibraryScanner @Inject constructor(
                 mediaStoreId = s.file.mediaStoreId,
                 folder = s.folder,
                 size = s.file.size,
-                modifiedAt = s.file.modifiedAt,
+                modifiedAt = cue?.modifiedAt ?: s.file.modifiedAt,
                 addedAt = previous?.addedAt ?: s.file.addedAt,
                 title = s.title,
                 titleKey = s.titleSort.key,
@@ -173,7 +225,7 @@ class LibraryScanner @Inject constructor(
                 trackTotal = m.trackTotal,
                 discNumber = m.discNumber,
                 discTotal = m.discTotal,
-                durationMs = a?.durationMs?.takeIf { it > 0 } ?: s.file.durationMs?.takeIf { it > 0 } ?: probed?.durationMs ?: 0,
+                durationMs = cue?.durationMs ?: a?.durationMs?.takeIf { it > 0 } ?: s.file.durationMs?.takeIf { it > 0 } ?: probed?.durationMs ?: 0,
                 format = a?.format?.takeIf { it != com.luchangcs.swan.core.metadata.tags.AudioFormat.UNKNOWN }?.label
                     ?: s.file.path.substringAfterLast('.').uppercase(),
                 sampleRate = a?.sampleRate ?: probed?.sampleRate,
@@ -189,6 +241,9 @@ class LibraryScanner @Inject constructor(
                 hasEmbeddedLyrics = !m.lyrics.isNullOrBlank(),
                 comment = m.comment,
                 searchText = s.searchText,
+                startMs = cue?.startMs ?: 0,
+                endMs = cue?.endMs,
+                cue = cue?.source,
             )
             val songId = if (existingId == null) dao.insertSong(entity) else existingId.also { dao.updateSong(entity) }
 
@@ -243,5 +298,7 @@ class LibraryScanner @Inject constructor(
     private companion object {
         const val TAG = "LibraryScanner"
         const val BATCH = 50
+        const val CUE_MATCH_MS = 50L
+        const val MAX_CUE_BYTES = 1_000_000L
     }
 }

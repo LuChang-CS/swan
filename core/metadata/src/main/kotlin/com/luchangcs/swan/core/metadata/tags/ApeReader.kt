@@ -13,7 +13,7 @@ internal object ApeReader {
         "TITLE" to "TITLE", "ARTIST" to "ARTIST", "ALBUM ARTIST" to "ALBUMARTIST", "ALBUMARTIST" to "ALBUMARTIST",
         "ALBUM" to "ALBUM", "GENRE" to "GENRE", "COMPOSER" to "COMPOSER", "YEAR" to "DATE", "TRACK" to "TRACKNUMBER",
         "DISC" to "DISCNUMBER", "COMMENT" to "COMMENT", "LYRICS" to "LYRICS", "TITLESORT" to "TITLESORT",
-        "ARTISTSORT" to "ARTISTSORT", "ALBUMSORT" to "ALBUMSORT", "LYRICIST" to "LYRICIST",
+        "ARTISTSORT" to "ARTISTSORT", "ALBUMSORT" to "ALBUMSORT", "LYRICIST" to "LYRICIST", "CUESHEET" to "CUESHEET",
     )
 
     /** Reads an APE tag that ends at [end] (before an optional ID3v1 tag); returns true if one was found. */

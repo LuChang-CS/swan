@@ -6,6 +6,7 @@ internal const val SONG_COLUMNS = """
     SELECT s.id, s.path, s.mediaStoreId, s.folder, s.title, s.titleKey, s.titleBucket, s.artistText, s.artistKey,
            s.albumArtistText, s.album, s.albumKey, s.albumId, s.genreText, s.year, s.trackNumber, s.discNumber,
            s.durationMs, s.format, s.sampleRate, s.bitDepth, s.bitrate, s.lossless, s.hasArt, s.addedAt, s.searchText,
+           s.startMs, s.endMs,
            st.playCount AS playCount, st.lastPlayedAt AS lastPlayedAt,
            (f.songId IS NOT NULL) AS favorite
 """
@@ -46,6 +47,8 @@ data class SongRow(
     val hasArt: Boolean,
     val addedAt: Long,
     val searchText: String,
+    val startMs: Long = 0,
+    val endMs: Long? = null,
     val playCount: Int?,
     val lastPlayedAt: Long?,
     val favorite: Boolean,
@@ -87,7 +90,7 @@ data class GenreRow(val id: Long, val name: String, val bucket: String, val sort
 
 data class FolderRow(val folder: String, val songCount: Int, val coverSongId: Long?, val coverPath: String?, val coverMediaStoreId: Long?)
 
-data class ScanIndexRow(val id: Long, val path: String, val size: Long, val modifiedAt: Long, val durationMs: Long)
+data class ScanIndexRow(val id: Long, val path: String, val size: Long, val modifiedAt: Long, val durationMs: Long, val startMs: Long, val cue: String?)
 
 data class PlaylistRow(
     val id: Long,

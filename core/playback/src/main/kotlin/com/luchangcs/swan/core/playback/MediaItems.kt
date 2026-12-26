@@ -14,6 +14,17 @@ object MediaItems {
         // Formats ExoPlayer can't decode go through the optional decoder pack app.
         .setUri(if (com.luchangcs.swan.core.playback.pack.DecoderPack.needsPack(song.path)) com.luchangcs.swan.core.playback.pack.DecoderPack.wrap(song.uri) else android.net.Uri.parse(song.uri))
         .setMediaMetadata(metadata(song))
+        .apply {
+            // A CUE track plays its slice of the shared file.
+            if (song.isCueTrack) {
+                setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(song.startMs)
+                        .setEndPositionMs(song.endMs ?: androidx.media3.common.C.TIME_END_OF_SOURCE)
+                        .build(),
+                )
+            }
+        }
         .build()
 
     fun metadata(song: Song): MediaMetadata = MediaMetadata.Builder()

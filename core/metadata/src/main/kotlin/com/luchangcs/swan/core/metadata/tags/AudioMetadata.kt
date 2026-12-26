@@ -52,6 +52,8 @@ data class AudioMetadata(
     val comment: String? = null,
     /** Embedded lyrics; synced lyrics are converted to LRC text. */
     val lyrics: String? = null,
+    /** Cue sheet embedded as a tag (CUESHEET in Vorbis comments / APE). */
+    val cueSheet: String? = null,
     val replayGain: ReplayGain? = null,
     val compilation: Boolean = false,
     val bpm: Int? = null,

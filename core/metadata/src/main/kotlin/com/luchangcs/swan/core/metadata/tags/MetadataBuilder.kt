@@ -50,6 +50,7 @@ internal class MetadataBuilder {
             albumArtistSort = first("ALBUMARTISTSORT"),
             comment = first("COMMENT"),
             lyrics = first("LYRICS"),
+            cueSheet = first("CUESHEET"),
             replayGain = replayGain(),
             compilation = first("COMPILATION")?.let { it == "1" || it.equals("true", true) } ?: false,
             bpm = first("BPM")?.toFloatOrNull()?.toInt(),

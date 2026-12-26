@@ -44,6 +44,7 @@
     <string name="ds_info_bit_depth">位深</string>
     <string name="ds_info_bitrate">码率</string>
     <string name="ds_info_duration">时长</string>
+    <string name="ds_info_cue">CUE 分轨</string>
     <string name="ds_info_path">文件</string>
     <string name="ds_hours_minutes">%1$d 小时 %2$d 分</string>
     <string name="ds_minutes">%1$d 分钟</string>

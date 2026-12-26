@@ -183,7 +183,7 @@ fun TagEditorScreen(viewModel: TagEditorViewModel, onBack: () -> Unit, contentPa
         if (!s.supported) {
             item {
                 Text(
-                    stringResource(R.string.tags_unsupported, s.song.format),
+                    if (s.song.isCueTrack) stringResource(R.string.tags_cue) else stringResource(R.string.tags_unsupported, s.song.format),
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.errorContainer).padding(12.dp),
                 )

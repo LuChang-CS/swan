@@ -209,7 +209,7 @@ class LibraryRepository @Inject constructor(private val db: SwanDatabase) {
             album = r.album, albumId = r.albumId, albumArtist = r.albumArtistText, durationMs = r.durationMs,
             trackNumber = r.trackNumber, discNumber = r.discNumber, year = r.year, genre = r.genreText, format = r.format,
             sampleRate = r.sampleRate, bitDepth = r.bitDepth, bitrate = r.bitrate, lossless = r.lossless, hasArt = r.hasArt,
-            addedAt = r.addedAt, folder = r.folder, sortBucket = r.titleBucket,
+            addedAt = r.addedAt, folder = r.folder, sortBucket = r.titleBucket, startMs = r.startMs, endMs = r.endMs,
         )
 
         fun cover(songId: Long?, path: String?, mediaStoreId: Long?): ArtworkRef? =

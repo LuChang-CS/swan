@@ -90,6 +90,7 @@ fun SongInfoSheet(song: Song, stats: SongPlayStats?, onDismiss: () -> Unit) {
                 song.bitDepth?.let { R.string.ds_info_bit_depth to "$it bit" },
                 song.bitrate?.let { R.string.ds_info_bitrate to "$it kbps" },
                 R.string.ds_info_duration to formatDuration(song.durationMs),
+                song.takeIf { it.isCueTrack }?.let { R.string.ds_info_cue to "${formatDuration(it.startMs)} – ${it.endMs?.let(::formatDuration) ?: "…"}" },
                 R.string.ds_info_path to song.path,
             )
             rows.forEach { (label, value) ->

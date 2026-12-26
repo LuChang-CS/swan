@@ -52,7 +52,7 @@ class TagEditorRepository @Inject constructor(
         val song = library.songsByIds(listOf(songId)).firstOrNull() ?: return@withContext null
         val file = File(song.path)
         val meta = runCatching { TagReader.read(file, readPictures = true) }.getOrNull()
-        EditableSong(song, meta?.let(TagEdit::from) ?: TagEdit(title = song.title), meta?.frontCover?.data, TagWriter.supports(file))
+        EditableSong(song, meta?.let(TagEdit::from) ?: TagEdit(title = song.title), meta?.frontCover?.data, TagWriter.supports(file) && !song.isCueTrack)
     }
 
     suspend fun save(song: Song, edit: TagEdit): SaveResult = withContext(Dispatchers.IO) {

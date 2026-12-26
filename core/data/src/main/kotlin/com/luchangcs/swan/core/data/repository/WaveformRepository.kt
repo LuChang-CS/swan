@@ -46,7 +46,7 @@ class WaveformRepository @Inject constructor(
         val wave = decodeLock.withLock {
             coroutineContext.ensureActive()
             runCatching { extract(song) }.getOrNull()
-                ?: samplers.firstNotNullOfOrNull { s -> runCatching { s.levels(song.path, song.durationMs, POINTS)?.let { shape(it) } }.getOrNull() }
+                ?: if (song.isCueTrack) null else samplers.firstNotNullOfOrNull { s -> runCatching { s.levels(song.path, song.durationMs, POINTS)?.let { shape(it) } }.getOrNull() }
         } ?: return@withContext null
         memory.put(key, wave)
         runCatching { writeCache(file, stamp, wave) }
@@ -83,7 +83,10 @@ class WaveformRepository @Inject constructor(
             extractor.selectTrack(track)
             val format = extractor.getTrackFormat(track)
             val mime = format.getString(MediaFormat.KEY_MIME) ?: return null
-            val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else song.durationMs * 1000
+            val fileUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else song.startMs * 1000 + song.durationMs * 1000
+            // CUE tracks only sample their own slice of the file.
+            val startUs = song.startMs * 1000
+            val durationUs = (song.endMs?.times(1000) ?: fileUs) - startUs
             if (durationUs <= 0) return null
             codec = MediaCodec.createDecoderByType(mime).apply { configure(format, null, null, 0); start() }
             var encoding = AudioFormat.ENCODING_PCM_16BIT
@@ -91,7 +94,7 @@ class WaveformRepository @Inject constructor(
             val levels = FloatArray(POINTS)
             for (p in 0 until POINTS) {
                 coroutineContext.ensureActive()
-                val target = durationUs * (p + 0.5) / POINTS
+                val target = startUs + durationUs * (p + 0.5) / POINTS
                 extractor.seekTo(target.toLong(), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
                 codec.flush()
                 var sumSq = 0.0

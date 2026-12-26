@@ -163,6 +163,7 @@
     <string name="tags_save">保存</string>
     <string name="tags_saved">标签已保存</string>
     <string name="tags_failed">保存失败：%1$s</string>
+    <string name="tags_cue">这是 CUE 分轨，标签来自 .cue 文件，不能在这里编辑。</string>
     <string name="tags_unsupported">暂不支持编辑 %1$s 文件（目前支持 FLAC 和 MP3）。</string>
     <string name="tags_cover_change">更换封面</string>
     <string name="tags_cover_remove">移除封面</string>

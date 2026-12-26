@@ -16,6 +16,9 @@ No ads, no tracking, no network, no Google Play Services.</p>
   an A–Z bubble and index bar, and search by full pinyin or initials (`zjl` → 周杰伦). Sorting is pluggable for more languages.
 - **Multiple artists**: multi-value tags, configurable separators with exceptions (e.g. `AC/DC`), `feat.` detection from titles.
 - Songs, albums, artists / album artists / composers, genres, folders, years; multi-disc albums; incremental scanning.
+- **CUE sheets**: one-file albums (FLAC / APE / WAV … + `.cue`, or a sheet embedded as a `CUESHEET` tag) show up as
+  separate, gapless tracks; GBK / Big5 sheets and mismatched `FILE` names (`.wav` vs `.flac`) are handled.
+  External `.cue` files need "All files access".
 - Playlists with drag-to-reorder, custom covers (a song's artwork or any picture), **smart playlists** (15 rule types),
   automatic playlists, **M3U import / export** (understands Windows paths and GBK encoding); save the play queue as a playlist.
 - **Tag editor** for FLAC and MP3 that writes in place and keeps unknown tags; audio data stays byte-identical.

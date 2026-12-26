@@ -74,13 +74,13 @@ interface LibraryDao {
     @Query("$SONG_ROW WHERE s.id IN (:ids)")
     suspend fun songsByIds(ids: List<Long>): List<SongRow>
 
-    @Query("$SONG_ROW WHERE s.path = :path LIMIT 1")
+    @Query("$SONG_ROW WHERE s.path = :path ORDER BY s.startMs LIMIT 1")
     suspend fun songByPath(path: String): SongRow?
 
     @Query("SELECT * FROM songs WHERE id = :id")
     suspend fun songEntity(id: Long): SongEntity?
 
-    @Query("SELECT id, path, size, modifiedAt, durationMs FROM songs")
+    @Query("SELECT id, path, size, modifiedAt, durationMs, startMs, cue FROM songs")
     suspend fun scanIndex(): List<ScanIndexRow>
 
     @Query("SELECT COUNT(*) FROM songs")
