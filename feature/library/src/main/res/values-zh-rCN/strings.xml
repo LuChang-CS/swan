@@ -197,4 +197,11 @@
     <plurals name="select_count">
         <item quantity="other">已选 %d 首</item>
     </plurals>
+    <string name="tags_interrupted">保存中途被打断了（存储空间满了吗？）。已经保留了一份完整的副本，Swan 下次启动时会自动完成这次修改。</string>
+    <string name="tags_cover_failed">读不了这张图片。</string>
+    <string name="tags_not_found">这首歌已经不在曲库里了。</string>
+    <string name="tags_discard_title">放弃这些修改？</string>
+    <string name="tags_discard">放弃</string>
+    <string name="tags_keep_editing">继续编辑</string>
+    <string name="tags_unreadable">这个文件的标签没能完整读取（文件可能已损坏），为避免把标签清空，暂不允许编辑。</string>
 </resources>

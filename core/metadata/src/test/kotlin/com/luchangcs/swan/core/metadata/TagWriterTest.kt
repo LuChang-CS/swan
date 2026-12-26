@@ -102,6 +102,51 @@ class TagWriterTest {
     fun otherFormatsAreRejected() {
         TagWriter.write(file("e.m4a", Fixtures.m4a("t", "a", 1, 2)), edit, tmp.root)
     }
+
+    /** A channel that fails after [budget] written bytes, like a storage device that fills up. */
+    private class FailingChannel(private val d: java.nio.channels.FileChannel, private var budget: Long) : java.nio.channels.FileChannel() {
+        private fun spend(n: Int) { budget -= n; if (budget < 0) throw java.io.IOException("No space left on device") }
+        override fun write(src: java.nio.ByteBuffer, position: Long): Int {
+            val n = minOf(src.remaining().toLong(), maxOf(budget, 1)).toInt()
+            val slice = src.duplicate().apply { limit(position() + n) }
+            spend(n)
+            return d.write(slice, position).also { src.position(src.position() + it) }
+        }
+        override fun read(dst: java.nio.ByteBuffer) = d.read(dst)
+        override fun read(dsts: Array<out java.nio.ByteBuffer>, offset: Int, length: Int) = d.read(dsts, offset, length)
+        override fun write(src: java.nio.ByteBuffer) = d.write(src)
+        override fun write(srcs: Array<out java.nio.ByteBuffer>, offset: Int, length: Int) = d.write(srcs, offset, length)
+        override fun position() = d.position()
+        override fun position(newPosition: Long): java.nio.channels.FileChannel = apply { d.position(newPosition) }
+        override fun size() = d.size()
+        override fun truncate(size: Long): java.nio.channels.FileChannel = apply { d.truncate(size) }
+        override fun force(metaData: Boolean) = d.force(metaData)
+        override fun transferTo(position: Long, count: Long, target: java.nio.channels.WritableByteChannel) = d.transferTo(position, count, target)
+        override fun transferFrom(src: java.nio.channels.ReadableByteChannel, position: Long, count: Long) = d.transferFrom(src, position, count)
+        override fun read(dst: java.nio.ByteBuffer, position: Long) = d.read(dst, position)
+        override fun map(mode: MapMode, position: Long, size: Long) = d.map(mode, position, size)
+        override fun lock(position: Long, size: Long, shared: Boolean) = d.lock(position, size, shared)
+        override fun tryLock(position: Long, size: Long, shared: Boolean) = d.tryLock(position, size, shared)
+        override fun implCloseChannel() = d.close()
+    }
+
+    @Test fun interruptedWriteKeepsACompleteCopyThatFinishesTheEdit() {
+        val original = Fixtures.flac(listOf("TITLE=Old"), picture = null)
+        val expected = file("expected.flac", original).also { TagWriter.write(it, edit, tmp.newFolder()) }.readBytes()
+        val f = file("c.flac", original)
+        val temp = tmp.newFolder("tagwriter")
+        val error = java.io.RandomAccessFile(f, "rw").use { raf ->
+            val io = TagWriter.Io(raf.channel, FailingChannel(raf.channel, budget = 100))
+            runCatching { TagWriter.write(io, edit, temp) }.exceptionOrNull()
+        }
+        assertThat(error).isInstanceOf(TagWriter.InterruptedWriteException::class.java)
+        val e = error as TagWriter.InterruptedWriteException
+        assertThat(e.tail.isFile).isTrue()
+        assertThat(f.readBytes()).isNotEqualTo(expected)
+        java.io.RandomAccessFile(f, "rw").use { raf -> TagWriter.complete(TagWriter.Io(raf.channel, raf.channel), e.tail, e.offset) }
+        assertThat(f.readBytes()).isEqualTo(expected)
+        assertEdited(f)
+    }
 }
 
 /**

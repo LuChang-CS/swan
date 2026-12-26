@@ -88,4 +88,20 @@ class PlaylistLogicTest {
         assertThat(resolver.resolve(M3uEntry("/gone/missing.mp3", 200, "徐益 - 痴情冢"), base)).isEqualTo(2L)
         assertThat(resolver.resolve(M3uEntry("/gone/missing.mp3"), base)).isNull()
     }
+
+    @Test fun cueTracksAndAmbiguousNames() {
+        val resolver = PlaylistPathResolver(
+            listOf(
+                PlaylistPathResolver.Candidate(1, "/m/Album/CDImage.flac", "One", "Band"),
+                PlaylistPathResolver.Candidate(2, "/m/Album/CDImage.flac", "Two", "Band"),
+                PlaylistPathResolver.Candidate(3, "/m/A/01.mp3", "Intro", "X"),
+                PlaylistPathResolver.Candidate(4, "/m/B/01.mp3", "Opening", "Y"),
+            ),
+        )
+        assertThat(resolver.resolve(M3uEntry("/m/Album/CDImage.flac", 200, "Band - Two"), null)).isEqualTo(2L)
+        assertThat(resolver.resolve(M3uEntry("/m/Album/CDImage.flac"), null)).isEqualTo(1L)
+        // "01.mp3" alone could be either song; the parent folder decides.
+        assertThat(resolver.resolve(M3uEntry("D:/Music/01.mp3"), null)).isNull()
+        assertThat(resolver.resolve(M3uEntry("D:/Music/B/01.mp3"), null)).isEqualTo(4L)
+    }
 }

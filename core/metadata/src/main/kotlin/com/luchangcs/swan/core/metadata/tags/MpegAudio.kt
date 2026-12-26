@@ -59,10 +59,11 @@ internal object MpegAudio {
         val x = i + 4 + side
         val audioBytes = (audioEnd - audioStart - i).coerceAtLeast(0)
         var frames: Long? = null
-        if (buf.startsWithAscii("Xing", x) || buf.startsWithAscii("Info", x)) {
+        // The header may sit right at the end of what was read (a truncated file): check before reading past it.
+        if ((buf.startsWithAscii("Xing", x) || buf.startsWithAscii("Info", x)) && x + 12 <= buf.size) {
             val flags = buf.u32be(x + 4)
             if (flags and 0x1L != 0L) frames = buf.u32be(x + 8)
-        } else if (buf.startsWithAscii("VBRI", i + 36)) {
+        } else if (buf.startsWithAscii("VBRI", i + 36) && i + 36 + 18 <= buf.size) {
             frames = buf.u32be(i + 36 + 14)
         }
         val durationMs = if (frames != null && frames > 0) {

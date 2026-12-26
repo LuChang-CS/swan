@@ -82,6 +82,35 @@ object TagWriter {
         fun truncate(size: Long) {
             writer.truncate(size)
         }
+
+        /** Flushes written data to the storage device. */
+        fun sync() {
+            runCatching { writer.force(true) }
+        }
+    }
+
+    /**
+     * Writing back into the file failed after it had started (storage full, card removed …). [tail] holds everything
+     * from byte [offset] to the end of the edited file; writing it there and truncating completes the edit
+     * (see [complete]). Until then the file may be damaged, so [tail] must be kept.
+     */
+    class InterruptedWriteException(val tail: File, val offset: Long, cause: Throwable) :
+        java.io.IOException("Writing tags was interrupted: ${cause.message}", cause)
+
+    /** Finishes an [InterruptedWriteException]: copies [tail] into the file at [offset] and cuts it there. */
+    fun complete(io: Io, tail: File, offset: Long) {
+        val buf = ByteArray(1 shl 16)
+        var p = offset
+        tail.inputStream().use { input ->
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                io.write(p, buf, 0, n)
+                p += n
+            }
+        }
+        io.truncate(p)
+        io.sync()
     }
 
     fun kindOf(file: RandomAccessFile): Kind? = kindOf(Io(file.channel, file.channel))
@@ -94,8 +123,11 @@ object TagWriter {
         val magic = ByteArray(4)
         if (io.read(start, magic) < 4) return null
         val m = String(magic, Charsets.ISO_8859_1)
+        // ID3v2.2 frames (3-letter ids, PIC covers) aren't converted when rewriting: editing would drop them.
+        val id3v22 = start > 0 && head[3].toInt() == 2
         return when {
             m == "fLaC" -> Kind.FLAC
+            id3v22 -> null
             isMpegSync(magic) -> Kind.MP3
             start > 0 && m !in setOf("MAC ", "OggS", "RIFF", "FORM", "wvpk", "DSD ") && String(magic, 0, 4, Charsets.ISO_8859_1) != "ftyp" -> Kind.MP3
             else -> null
@@ -122,6 +154,7 @@ object TagWriter {
     private const val PADDING = 1
     private const val VORBIS_COMMENT = 4
     private const val PICTURE = 6
+    private const val MAX_FLAC_BLOCK = 0xFFFFFF
 
     private val VORBIS_MANAGED = setOf(
         "TITLE", "ARTIST", "ALBUM", "ALBUMARTIST", "ALBUM ARTIST", "DATE", "YEAR", "TRACKNUMBER", "TRACKTOTAL", "TOTALTRACKS",
@@ -158,9 +191,12 @@ object TagWriter {
             .forEach { out += it }
         (edit.cover as? CoverEdit.Replace)?.let { out += Block(PICTURE, flacPicture(it)) }
 
+        // A metadata block's length field has 24 bits.
+        out.forEach { if (it.body.size > MAX_FLAC_BLOCK) throw java.io.IOException("A FLAC metadata block can't exceed 16 MB") }
         val needed = out.sumOf { 4L + it.body.size }
         val available = metadataEnd - (start + 4)
-        val inPlace = needed == available || needed + 4 <= available
+        // Reuse the space when it fits; leftover space larger than one padding block can hold means rewriting instead.
+        val inPlace = needed == available || needed + 4 <= available && available - needed - 4 <= MAX_FLAC_BLOCK
         val padding = when {
             needed == available -> -1L
             inPlace -> available - needed - 4
@@ -309,20 +345,26 @@ object TagWriter {
     // ------------------------------------------------------------------ helpers
 
     /**
-     * Replaces bytes [from, to) of the file with [data]. When the size differs the rest of the file is moved through a
-     * temporary copy so a crash midway never leaves a half-written audio stream without a backup.
+     * Replaces bytes [from, to) of the file with [data]. When the size differs, the new tail of the file (new tags plus
+     * the audio after them) is first written completely to a synced file in [tempDir] (which must not be a cache
+     * directory) and only then copied over the original. If that copy fails, [InterruptedWriteException] hands over
+     * the temp file so the edit can be completed later; nothing is lost.
      */
     private fun replaceRegion(io: Io, from: Long, to: Long, data: ByteArray, sameSize: Boolean, tempDir: File) {
         if (sameSize) {
             check(data.size.toLong() == to - from) { "size mismatch" }
             io.write(from, data)
+            io.sync()
             return
         }
         tempDir.mkdirs()
+        val tailSize = data.size + (io.length - to)
+        if (tempDir.usableSpace in 1 until tailSize + (1 shl 20)) throw java.io.IOException("Not enough free space")
         val tail = File.createTempFile("swan-tag", ".tmp", tempDir)
         try {
             val buf = ByteArray(1 shl 16)
-            tail.outputStream().use { out ->
+            java.io.FileOutputStream(tail).use { out ->
+                out.write(data)
                 var p = to
                 while (true) {
                     val n = io.read(p, buf)
@@ -330,21 +372,21 @@ object TagWriter {
                     out.write(buf, 0, n)
                     p += n
                 }
+                out.flush()
+                out.fd.sync()
             }
-            io.write(from, data)
-            var p = from + data.size
-            tail.inputStream().use { input ->
-                while (true) {
-                    val n = input.read(buf)
-                    if (n <= 0) break
-                    io.write(p, buf, 0, n)
-                    p += n
-                }
-            }
-            io.truncate(p)
-        } finally {
+            check(tail.length() == tailSize) { "temporary copy is incomplete" }
+        } catch (e: Exception) {
+            // The original hasn't been touched yet.
             tail.delete()
+            throw e
         }
+        try {
+            complete(io, tail, from)
+        } catch (e: Exception) {
+            throw InterruptedWriteException(tail, from, e)
+        }
+        tail.delete()
     }
 
     private fun id3TotalSize(h: ByteArray): Long {

@@ -75,18 +75,26 @@ data class TagForm(
     val date: String = "", val track: String = "", val trackTotal: String = "", val disc: String = "", val discTotal: String = "",
     val genres: String = "", val composers: String = "", val lyricists: String = "", val comment: String = "", val lyrics: String = "",
 ) {
+    /** True when a number field has text that isn't a number (it would otherwise be silently erased). */
+    val hasInvalidNumbers: Boolean
+        get() = listOf(track, trackTotal, disc, discTotal).any { it.isNotBlank() && number(it) == null }
+
     fun toEdit(cover: CoverEdit): TagEdit {
         fun multi(s: String) = s.split(';', '；').map { it.trim() }.filter { it.isNotEmpty() }
         fun opt(s: String) = s.trim().ifEmpty { null }
+        // "3/12" typed into the track field also fills in the total.
+        fun total(field: String, totalField: String) = number(totalField) ?: field.substringAfter('/', "").let(::number)
         return TagEdit(
             title = opt(title), artists = multi(artists), album = opt(album), albumArtists = multi(albumArtists), date = opt(date),
-            trackNumber = track.trim().toIntOrNull(), trackTotal = trackTotal.trim().toIntOrNull(),
-            discNumber = disc.trim().toIntOrNull(), discTotal = discTotal.trim().toIntOrNull(),
+            trackNumber = number(track), trackTotal = total(track, trackTotal),
+            discNumber = number(disc), discTotal = total(disc, discTotal),
             genres = multi(genres), composers = multi(composers), lyricists = multi(lyricists), comment = opt(comment), lyrics = opt(lyrics), cover = cover,
         )
     }
 
     companion object {
+        private fun number(s: String): Int? = s.trim().substringBefore('/').trim().toIntOrNull()?.takeIf { it >= 0 }
+
         fun from(t: TagEdit) = TagForm(
             title = t.title.orEmpty(), artists = t.artists.joinToString("; "), album = t.album.orEmpty(), albumArtists = t.albumArtists.joinToString("; "),
             date = t.date.orEmpty(), track = t.trackNumber?.toString().orEmpty(), trackTotal = t.trackTotal?.toString().orEmpty(),
@@ -106,21 +114,53 @@ class TagEditorViewModel @Inject constructor(private val repository: TagEditorRe
     var coverEdit: CoverEdit = CoverEdit.Keep
         private set
     val saving = MutableStateFlow(false)
+    /** False while loading; true with [song] still null when the song no longer exists. */
+    val loaded = MutableStateFlow(false)
+    private var original = TagForm()
+
+    /** Whether leaving now would throw away edits. */
+    val dirty: Boolean get() = form.value != original || coverEdit != CoverEdit.Keep
 
     init {
         viewModelScope.launch {
             repository.load(songId)?.let { s ->
                 _song.value = s
-                form.value = TagForm.from(s.tags)
+                original = TagForm.from(s.tags)
+                form.value = original
                 cover.value = s.cover
             }
+            loaded.value = true
         }
     }
 
-    fun setCover(bytes: ByteArray) = viewModelScope.launch {
+    /** Reads a picked image off the main thread; false if it couldn't be read or is unreasonably large. */
+    fun pickCover(context: android.content.Context, uri: android.net.Uri, onFailed: () -> Unit) = viewModelScope.launch {
+        val bytes = withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    val out = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(1 shl 16)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        if (out.size() > MAX_PICKED_IMAGE) return@runCatching null
+                    }
+                    out.toByteArray()
+                }
+            }.getOrNull()
+        }
+        if (bytes == null) onFailed() else setCover(bytes)
+    }
+
+    private suspend fun setCover(bytes: ByteArray) {
         val (mime, data) = withContext(Dispatchers.Default) { repository.prepareCover(bytes) }
         coverEdit = CoverEdit.Replace(mime, data)
         cover.value = data
+    }
+
+    private companion object {
+        const val MAX_PICKED_IMAGE = 30 * 1024 * 1024
     }
 
     fun removeCover() {
@@ -130,6 +170,7 @@ class TagEditorViewModel @Inject constructor(private val repository: TagEditorRe
 
     fun save(onResult: (SaveResult) -> Unit) {
         val s = _song.value ?: return
+        if (form.value.hasInvalidNumbers) return
         saving.value = true
         viewModelScope.launch {
             val r = repository.save(s.song, form.value.toEdit(coverEdit))
@@ -159,20 +200,40 @@ fun TagEditorScreen(viewModel: TagEditorViewModel, onBack: () -> Unit, contentPa
             }
             is SaveResult.NeedsPermission -> permission.launch(IntentSenderRequest.Builder(r.intentSender).build())
             is SaveResult.Failed -> Toast.makeText(context, context.getString(R.string.tags_failed, r.message), Toast.LENGTH_LONG).show()
+            SaveResult.Interrupted -> Toast.makeText(context, R.string.tags_interrupted, Toast.LENGTH_LONG).show()
         }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let { u -> context.contentResolver.openInputStream(u)?.use { it.readBytes() }?.let(viewModel::setCover) }
+        uri?.let { u -> viewModel.pickCover(context, u) { Toast.makeText(context, R.string.tags_cover_failed, Toast.LENGTH_LONG).show() } }
     }
+    val loaded by viewModel.loaded.collectAsStateWithLifecycle()
     val s = song
+    // A song deleted meanwhile (or after process death): say so instead of an empty form.
+    LaunchedEffect(loaded, s) {
+        if (loaded && s == null) {
+            Toast.makeText(context, R.string.tags_not_found, Toast.LENGTH_SHORT).show()
+            onBack()
+        }
+    }
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val back = { if (viewModel.dirty && !saving) confirmDiscard = true else onBack() }
+    androidx.activity.compose.BackHandler(onBack = back)
+    if (confirmDiscard) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text(stringResource(R.string.tags_discard_title)) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmDiscard = false; onBack() }) { Text(stringResource(R.string.tags_discard)) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.tags_keep_editing)) } },
+        )
+    }
     fun update(t: (TagForm) -> TagForm) { viewModel.form.value = t(viewModel.form.value) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
+        IconButton(onClick = back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
         Text(stringResource(R.string.tags_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
         if (saving) CircularProgressIndicator(Modifier.size(24.dp).padding(end = 8.dp))
-        Button(enabled = s?.supported == true && !saving, onClick = { viewModel.save { handle(it) } }) { Text(stringResource(R.string.tags_save)) }
+        Button(enabled = s?.supported == true && !saving && !form.hasInvalidNumbers, onClick = { viewModel.save { handle(it) } }) { Text(stringResource(R.string.tags_save)) }
     }
     LazyColumn(
         Modifier.weight(1f),
@@ -183,7 +244,11 @@ fun TagEditorScreen(viewModel: TagEditorViewModel, onBack: () -> Unit, contentPa
         if (!s.supported) {
             item {
                 Text(
-                    if (s.song.isCueTrack) stringResource(R.string.tags_cue) else stringResource(R.string.tags_unsupported, s.song.format),
+                    when {
+                        s.song.isCueTrack -> stringResource(R.string.tags_cue)
+                        s.unreadable -> stringResource(R.string.tags_unreadable)
+                        else -> stringResource(R.string.tags_unsupported, s.song.format)
+                    },
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.errorContainer).padding(12.dp),
                 )
@@ -212,10 +277,10 @@ fun TagEditorScreen(viewModel: TagEditorViewModel, onBack: () -> Unit, contentPa
         item { Field(R.string.tags_field_date, form.date, number = true) { v -> update { it.copy(date = v) } } }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Field(R.string.tags_field_track, form.track, number = true, modifier = Modifier.weight(1f)) { v -> update { it.copy(track = v) } }
-                Field(R.string.tags_field_track_total, form.trackTotal, number = true, modifier = Modifier.weight(1f)) { v -> update { it.copy(trackTotal = v) } }
-                Field(R.string.tags_field_disc, form.disc, number = true, modifier = Modifier.weight(1f)) { v -> update { it.copy(disc = v) } }
-                Field(R.string.tags_field_disc_total, form.discTotal, number = true, modifier = Modifier.weight(1f)) { v -> update { it.copy(discTotal = v) } }
+                Field(R.string.tags_field_track, form.track, number = true, modifier = Modifier.weight(1f), error = form.track.isInvalidNumber()) { v -> update { it.copy(track = v) } }
+                Field(R.string.tags_field_track_total, form.trackTotal, number = true, modifier = Modifier.weight(1f), error = form.trackTotal.isInvalidNumber()) { v -> update { it.copy(trackTotal = v) } }
+                Field(R.string.tags_field_disc, form.disc, number = true, modifier = Modifier.weight(1f), error = form.disc.isInvalidNumber()) { v -> update { it.copy(disc = v) } }
+                Field(R.string.tags_field_disc_total, form.discTotal, number = true, modifier = Modifier.weight(1f), error = form.discTotal.isInvalidNumber()) { v -> update { it.copy(discTotal = v) } }
             }
         }
         item { Field(R.string.tags_field_genres, form.genres, hint = R.string.tags_multi_hint) { v -> update { it.copy(genres = v) } } }
@@ -237,10 +302,12 @@ fun TagEditorScreen(viewModel: TagEditorViewModel, onBack: () -> Unit, contentPa
     }
 }
 
+private fun String.isInvalidNumber() = isNotBlank() && trim().substringBefore('/').trim().toIntOrNull() == null
+
 @Composable
-private fun Field(label: Int, value: String, hint: Int? = null, number: Boolean = false, modifier: Modifier = Modifier.fillMaxWidth(), onChange: (String) -> Unit) {
+private fun Field(label: Int, value: String, hint: Int? = null, number: Boolean = false, modifier: Modifier = Modifier.fillMaxWidth(), error: Boolean = false, onChange: (String) -> Unit) {
     OutlinedTextField(
-        value = value, onValueChange = onChange, singleLine = true,
+        value = value, onValueChange = onChange, singleLine = true, isError = error,
         label = { Text(stringResource(label)) },
         supportingText = hint?.let { { Text(stringResource(it)) } },
         keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,

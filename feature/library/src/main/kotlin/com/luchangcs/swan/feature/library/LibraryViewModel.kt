@@ -190,7 +190,7 @@ class LibraryViewModel @Inject constructor(
 
     /** Songs whose lyrics contain the query (two characters or more). */
     val lyricsResults: StateFlow<List<com.luchangcs.swan.core.data.repository.LyricsMatch>> = query.debounce(250).distinctUntilChanged()
-        .mapLatest { q -> if (q.isBlank()) emptyList() else lyricsSearch.search(q) }
+        .mapLatest { q -> if (q.isBlank()) emptyList() else runCatching { lyricsSearch.search(q) }.getOrDefault(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val recentSearches: StateFlow<List<String>> = settings.recentSearches.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

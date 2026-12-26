@@ -9,18 +9,29 @@ import java.io.File
 
 /** Entry point: detects the container from magic bytes and reads tags + stream properties. */
 object TagReader {
-    fun read(file: File, readPictures: Boolean = false): AudioMetadata =
-        FileChannelSource.open(file).use { read(it, readPictures, file.extension) }
+    /** @param strict throw on any damage instead of returning what could be read (the tag editor must not save a partial read). */
+    fun read(file: File, readPictures: Boolean = false, strict: Boolean = false): AudioMetadata =
+        FileChannelSource.open(file).use { read(it, readPictures, file.extension, strict) }
 
     /**
      * @param extensionHint lower-case file extension, used only when the content is ambiguous.
      */
-    fun read(source: RandomAccessSource, readPictures: Boolean = false, extensionHint: String = ""): AudioMetadata {
+    fun read(source: RandomAccessSource, readPictures: Boolean = false, extensionHint: String = "", strict: Boolean = false): AudioMetadata {
         val b = MetadataBuilder()
         if (source.length < 4) return b.build()
         val id3Size = Id3Reader.tagSize(source, 0)
         if (id3Size > 0) Id3Reader.readV2(source, 0, b, readPictures)
         val head = source.readUpTo(id3Size, 12)
+        // A damaged stream (truncated download …) keeps the tags read so far for the library.
+        try {
+            readContainer(source, head, id3Size, b, readPictures, extensionHint)
+        } catch (e: Exception) {
+            if (strict) throw e
+        }
+        return b.build()
+    }
+
+    private fun readContainer(source: RandomAccessSource, head: ByteArray, id3Size: Long, b: MetadataBuilder, readPictures: Boolean, extensionHint: String) {
         when {
             head.startsWithAscii("fLaC") -> FlacReader.read(source, id3Size, b, readPictures)
             head.startsWithAscii("MAC ") -> {
@@ -47,7 +58,6 @@ object TagReader {
                     ?: AudioProperties(if (extensionHint == "mp3") AudioFormat.MP3 else AudioFormat.UNKNOWN)
             }
         }
-        return b.build()
     }
 
     /** APE tag and/or ID3v1 at the end of the file; returns the number of trailing tag bytes. */

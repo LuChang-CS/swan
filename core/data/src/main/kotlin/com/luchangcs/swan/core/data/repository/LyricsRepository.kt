@@ -58,7 +58,8 @@ class LyricsRepository @Inject constructor(
             runCatching { LyricsParser.parse(f.readText()) }.getOrNull()?.takeIf { it.lines.isNotEmpty() }?.let { return@withContext LoadedLyrics(it, LyricsSource.USER, f) }
         }
         val folders = extraFolders ?: settings.lyricsFolders.first()
-        val fromFile = lyricsFile(song, folders)?.let { f ->
+        // A huge file named like the song is not lyrics (and would not fit in the search index).
+        val fromFile = lyricsFile(song, folders)?.takeIf { it.length() <= MAX_LYRICS_BYTES }?.let { f ->
             runCatching { LyricsParser.parse(TextDecoding.decodeFile(f.readBytes())) }.getOrNull()
                 ?.takeIf { it.lines.isNotEmpty() }?.let { LoadedLyrics(it, LyricsSource.FILE, f) }
         }
@@ -132,5 +133,6 @@ class LyricsRepository @Inject constructor(
 
     private companion object {
         val EXTENSIONS = listOf("lrc", "LRC", "ttml", "txt")
+        const val MAX_LYRICS_BYTES = 512 * 1024L
     }
 }

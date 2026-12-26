@@ -13,7 +13,10 @@ import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.playbackStore: DataStore<Preferences> by preferencesDataStore(name = "playback")
+private val Context.playbackStore: DataStore<Preferences> by preferencesDataStore(
+    name = "playback",
+    corruptionHandler = androidx.datastore.core.handlers.ReplaceFileCorruptionHandler { androidx.datastore.preferences.core.emptyPreferences() },
+)
 
 /** Snapshot of the play queue so playback can resume after the app or device restarts. */
 @Serializable

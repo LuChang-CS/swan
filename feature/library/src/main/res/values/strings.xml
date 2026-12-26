@@ -204,4 +204,11 @@
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
     </plurals>
+    <string name="tags_interrupted">Saving was interrupted (is the storage full?). A complete copy is kept: Swan finishes the edit the next time it starts.</string>
+    <string name="tags_cover_failed">Couldn\'t read that image.</string>
+    <string name="tags_not_found">This song is no longer in the library.</string>
+    <string name="tags_discard_title">Discard your changes?</string>
+    <string name="tags_discard">Discard</string>
+    <string name="tags_keep_editing">Keep editing</string>
+    <string name="tags_unreadable">This file\'s tags couldn\'t be read completely (the file may be damaged), so editing is off to avoid erasing them.</string>
 </resources>

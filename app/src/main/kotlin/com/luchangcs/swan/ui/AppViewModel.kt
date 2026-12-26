@@ -19,6 +19,7 @@ class AppViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val scanner: LibraryScanner,
     lyricsSearch: com.luchangcs.swan.core.data.repository.LyricsSearch,
+    tagEditor: com.luchangcs.swan.core.data.tags.TagEditorRepository,
 ) : ViewModel() {
     /** null until read from disk, so the first frame already uses the user's theme. */
     val ui: StateFlow<UiSettings?> = settings.ui.map<UiSettings, UiSettings?> { it }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -35,6 +36,7 @@ class AppViewModel @Inject constructor(
 
     init {
         lyricsSearch.start()
+        viewModelScope.launch { tagEditor.recoverInterruptedWrites() }
         // Incremental scan on every start once the user has been onboarded, after the first screens have drawn.
         viewModelScope.launch {
             if (settings.onboarded.first()) {

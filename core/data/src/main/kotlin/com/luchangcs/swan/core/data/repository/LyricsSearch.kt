@@ -6,6 +6,7 @@ import com.luchangcs.swan.core.database.SwanDatabase
 import com.luchangcs.swan.core.database.entity.LyricsIndexEntity
 import com.luchangcs.swan.core.model.ScanState
 import com.luchangcs.swan.core.model.Song
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,7 +33,8 @@ class LyricsSearch @Inject constructor(
     private val scanner: LibraryScanner,
 ) {
     private val dao = db.libraryDao()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Indexing is best effort: a song deleted by a concurrent scan (foreign key) must not crash the app.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> Log.w(TAG, "indexing failed: $e") })
     private val lock = Mutex()
     private var started = false
 
@@ -67,9 +69,10 @@ class LyricsSearch @Inject constructor(
                     ?.filterNot { it.isCredit || INSTRUMENTAL.containsMatchIn(it.text) }
                     ?.joinToString("\n") { l -> listOfNotNull(l.text, l.translation).joinToString("\n") }
             }.getOrNull().orEmpty()
-            LyricsIndexEntity(song.id, text, stamps[song.id] ?: 0L)
+            LyricsIndexEntity(song.id, text.take(MAX_INDEXED_CHARS), stamps[song.id] ?: 0L)
         }
-        dao.upsertLyrics(entries)
+        // One by one is cheap here and lets a song removed meanwhile fail alone.
+        entries.forEach { e -> runCatching { dao.upsertLyrics(listOf(e)) } }
     }
 
     suspend fun search(query: String, limit: Int = 30): List<LyricsMatch> = withContext(Dispatchers.IO) {
@@ -90,6 +93,7 @@ class LyricsSearch @Inject constructor(
         const val BATCH = 40
         /** Bump when what gets indexed changes, to rebuild the index. */
         const val INDEX_VERSION = 3L
+        const val MAX_INDEXED_CHARS = 50_000
         /** "此歌曲为没有填词的纯音乐，请您欣赏" and similar lines that lyrics sources put in for instrumentals. */
         val INSTRUMENTAL = Regex("纯音乐.{0,3}请.{0,2}欣赏")
     }

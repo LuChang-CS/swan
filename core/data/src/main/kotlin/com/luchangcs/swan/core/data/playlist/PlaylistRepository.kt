@@ -154,7 +154,8 @@ class PlaylistRepository @Inject constructor(
     }
 
     suspend fun remove(id: Long, entryIds: List<Long>) = db.withTransaction {
-        dao.deleteEntries(entryIds)
+        // Android 10 / 11 SQLite allows 999 variables per statement.
+        entryIds.chunked(900).forEach { dao.deleteEntries(it) }
         dao.touch(id, System.currentTimeMillis())
     }
 
