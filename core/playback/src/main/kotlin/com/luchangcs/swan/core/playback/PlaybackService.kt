@@ -166,13 +166,28 @@ class PlaybackService : MediaLibraryService() {
      * Songs deleted from the device leave the queue right away instead of failing one by one later. The one playing
      * is left alone: its file is usually still open and can finish (or fails and is skipped like any broken file).
      */
+    /** Songs whose files went away while they were playing: taken out of the queue once playback moves on. */
+    private val goneWhilePlaying = HashSet<Long>()
+
     private fun dropRemovedSongs(ids: List<Long>) {
         val gone = ids.toHashSet()
         val current = player.currentMediaItemIndex
         for (i in player.mediaItemCount - 1 downTo 0) {
-            if (i != current && MediaItems.songId(player.getMediaItemAt(i)) in gone) player.removeMediaItem(i)
+            val id = MediaItems.songId(player.getMediaItemAt(i))
+            if (id !in gone) continue
+            if (i == current) goneWhilePlaying += id!! else player.removeMediaItem(i)
         }
         if (shared.shuffled) shared.originalOrder = shared.originalOrder.filterNot { it in gone }
+    }
+
+    private fun dropFinishedGoneSongs() {
+        if (goneWhilePlaying.isEmpty()) return
+        val current = player.currentMediaItemIndex
+        val currentId = MediaItems.songId(player.currentMediaItem)
+        for (i in player.mediaItemCount - 1 downTo 0) {
+            if (i != current && MediaItems.songId(player.getMediaItemAt(i)) in goneWhilePlaying) player.removeMediaItem(i)
+        }
+        goneWhilePlaying.retainAll(setOfNotNull(currentId))
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession = session
@@ -256,6 +271,8 @@ class PlaybackService : MediaLibraryService() {
             val id = MediaItems.songId(mediaItem)
             if (shared.abRepeat.value?.songId != id) shared.setAbRepeat(null)
             onLongAudioTransition(id, mediaItem, reason)
+            // Removing items from inside the callback would re-enter the player; do it right after.
+            if (goneWhilePlaying.isNotEmpty()) scope.launch(Dispatchers.Main) { dropFinishedGoneSongs() }
         }
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
