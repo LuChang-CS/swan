@@ -78,7 +78,7 @@ fun AddToPlaylistSheet(
             items(playlists.filter { !it.smart }, key = { it.id }) { p ->
                 val added = p.id in containing
                 ListItem(
-                    headlineContent = { Text(p.name, maxLines = 1) },
+                    headlineContent = { Text(p.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                     supportingContent = { Text(if (added) stringResource(R.string.ds_in_playlist) else pluralStringResource(R.plurals.ds_songs, p.songCount, p.songCount)) },
                     leadingContent = {
                         if (p.cover != null) CoverImage(p.cover, p.name, RoundedCornerShape(10.dp), Modifier.size(48.dp))

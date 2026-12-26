@@ -217,7 +217,7 @@ fun ArtistRow(artist: Artist, subtitle: String, onClick: () -> Unit, modifier: M
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(artistDisplayName(artist.name), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         if (metrics.useDividers) HorizontalDivider(Modifier.padding(start = 20.dp + metrics.listCoverSize + 18.dp, end = 26.dp), color = MaterialTheme.colorScheme.outlineVariant)

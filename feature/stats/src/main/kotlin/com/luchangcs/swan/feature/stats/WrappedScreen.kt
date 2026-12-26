@@ -220,11 +220,11 @@ private fun BoxScope.TopArtistPage(w: Wrapped, viewModel: WrappedViewModel) {
         Spacer(Modifier.height(28.dp))
         CoverImage(cover, artist.title, CircleShape, Modifier.size(220.dp), sizePx = 640)
         Spacer(Modifier.height(24.dp))
-        Text(artist.title, style = MaterialTheme.typography.displaySmall, color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(artist.title, style = MaterialTheme.typography.displaySmall, color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(stringResource(R.string.wrapped_top_artist_sub, artist.plays, durationText(artist.playedMs)), style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.8f))
         Spacer(Modifier.height(28.dp))
         w.topArtists.drop(1).take(4).forEachIndexed { i, a ->
-            Text("${i + 2}. ${a.title}", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.75f))
+            Text("${i + 2}. ${a.title}", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

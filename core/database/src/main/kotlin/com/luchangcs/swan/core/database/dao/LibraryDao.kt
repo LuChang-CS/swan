@@ -82,7 +82,7 @@ interface LibraryDao {
         SELECT x.*, c.path AS coverPath, c.mediaStoreId AS coverMediaStoreId FROM (
         SELECT a.id, a.title, a.artistText, a.year, a.bucket, a.sortKey, a.artistKey, a.searchText,
                COUNT(s.id) AS songCount, SUM(s.durationMs) AS durationMs,
-               MIN(CASE WHEN s.hasArt THEN s.id END) AS coverSongId,
+               COALESCE(MIN(CASE WHEN s.hasArt THEN s.id END), MIN(s.id)) AS coverSongId,
                MAX(s.addedAt) AS addedAt, SUM(st.playCount) AS playCount
         FROM albums a JOIN songs s ON s.albumId = a.id AND s.hidden = 0 LEFT JOIN song_stats st ON st.songId = s.id
         WHERE a.id = :id GROUP BY a.id
@@ -151,7 +151,7 @@ interface LibraryDao {
         SELECT x.*, c.path AS coverPath, c.mediaStoreId AS coverMediaStoreId FROM (
         SELECT ar.id, ar.name, ar.bucket, ar.sortKey, ar.searchText,
                COUNT(DISTINCT sa.songId) AS songCount, COUNT(DISTINCT s.albumId) AS albumCount,
-               MAX(CASE WHEN s.hasArt THEN s.id END) AS coverSongId,
+               COALESCE(MAX(CASE WHEN s.hasArt THEN s.id END), MAX(s.id)) AS coverSongId,
                SUM(st.playCount) AS playCount
         FROM artists ar
         JOIN song_artists sa ON sa.artistId = ar.id AND sa.role = :role
@@ -191,7 +191,7 @@ interface LibraryDao {
         SELECT x.*, c.path AS coverPath, c.mediaStoreId AS coverMediaStoreId FROM (
         SELECT a.id, a.title, a.artistText, a.year, a.bucket, a.sortKey, a.artistKey, a.searchText,
                COUNT(s.id) AS songCount, SUM(s.durationMs) AS durationMs,
-               MIN(CASE WHEN s.hasArt THEN s.id END) AS coverSongId,
+               COALESCE(MIN(CASE WHEN s.hasArt THEN s.id END), MIN(s.id)) AS coverSongId,
                MAX(s.addedAt) AS addedAt,
                SUM(st.playCount) AS playCount
         FROM albums a
@@ -209,7 +209,7 @@ interface LibraryDao {
         SELECT x.*, c.path AS coverPath, c.mediaStoreId AS coverMediaStoreId FROM (
         SELECT a.id, a.title, a.artistText, a.year, a.bucket, a.sortKey, a.artistKey, a.searchText,
                COUNT(s.id) AS songCount, SUM(s.durationMs) AS durationMs,
-               MIN(CASE WHEN s.hasArt THEN s.id END) AS coverSongId,
+               COALESCE(MIN(CASE WHEN s.hasArt THEN s.id END), MIN(s.id)) AS coverSongId,
                MAX(s.addedAt) AS addedAt, SUM(st.playCount) AS playCount
         FROM albums a
         JOIN songs s ON s.albumId = a.id AND s.hidden = 0
@@ -243,7 +243,7 @@ interface LibraryDao {
         """
         SELECT x.*, c.path AS coverPath, c.mediaStoreId AS coverMediaStoreId FROM (
         SELECT g.id, g.name, g.bucket, g.sortKey, COUNT(sg.songId) AS songCount,
-               MAX(CASE WHEN s.hasArt THEN s.id END) AS coverSongId
+               COALESCE(MAX(CASE WHEN s.hasArt THEN s.id END), MAX(s.id)) AS coverSongId
         FROM genres g JOIN song_genres sg ON sg.genreId = g.id JOIN songs s ON s.id = sg.songId AND s.hidden = 0
         GROUP BY g.id
         ) x LEFT JOIN songs c ON c.id = x.coverSongId ORDER BY x.sortKey
@@ -258,7 +258,7 @@ interface LibraryDao {
     @Query(
         """
         SELECT x.*, c.path AS coverPath, c.mediaStoreId AS coverMediaStoreId FROM (
-        SELECT folder, COUNT(*) AS songCount, MAX(CASE WHEN hasArt THEN id END) AS coverSongId FROM songs WHERE hidden = 0 GROUP BY folder
+        SELECT folder, COUNT(*) AS songCount, COALESCE(MAX(CASE WHEN hasArt THEN id END), MAX(id)) AS coverSongId FROM songs WHERE hidden = 0 GROUP BY folder
         ) x LEFT JOIN songs c ON c.id = x.coverSongId ORDER BY x.folder
         """,
     )
