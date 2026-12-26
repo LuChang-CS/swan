@@ -115,3 +115,7 @@ data class PlaylistSongRow(
 )
 
 data class AlbumPlayedRow(val albumId: Long, val playedAt: Long)
+
+data class StaleLyricsRow(val songId: Long, val modifiedAt: Long)
+
+data class LyricsHitRow(val songId: Long, val text: String)

@@ -1,0 +1,91 @@
+package com.luchangcs.swan.core.data.repository
+
+import android.util.Log
+import com.luchangcs.swan.core.data.scan.LibraryScanner
+import com.luchangcs.swan.core.database.SwanDatabase
+import com.luchangcs.swan.core.database.entity.LyricsIndexEntity
+import com.luchangcs.swan.core.model.ScanState
+import com.luchangcs.swan.core.model.Song
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** A song whose lyrics contain the query, with the first matching line. */
+data class LyricsMatch(val song: Song, val line: String)
+
+/**
+ * Full-text lyrics search. The plain text of every song's lyrics (Swan-edited, .lrc / .ttml files, embedded) is kept in
+ * `lyrics_index`, refreshed in the background after scans and when lyrics are edited in Swan.
+ */
+@Singleton
+class LyricsSearch @Inject constructor(
+    db: SwanDatabase,
+    private val lyrics: LyricsRepository,
+    private val library: LibraryRepository,
+    private val scanner: LibraryScanner,
+) {
+    private val dao = db.libraryDao()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lock = Mutex()
+    private var started = false
+
+    /** Starts keeping the index fresh (idempotent); the first refresh runs when the next scan finishes. */
+    fun start() {
+        if (started) return
+        started = true
+        scope.launch { scanner.state.filter { it is ScanState.Finished }.collect { refresh() } }
+        scope.launch {
+            lyrics.edited.collect { id ->
+                val song = library.songsByIds(listOf(id)).firstOrNull() ?: return@collect
+                lock.withLock { index(listOf(song), mapOf(id to (dao.songEntity(id)?.modifiedAt ?: 0L) + INDEX_VERSION)) }
+            }
+        }
+    }
+
+    private suspend fun refresh() = lock.withLock {
+        val stale = dao.staleLyrics(INDEX_VERSION)
+        if (stale.isEmpty()) return@withLock
+        val started = System.currentTimeMillis()
+        val stamps = stale.associate { it.songId to it.modifiedAt }
+        stale.chunked(BATCH).forEach { batch -> index(library.songsByIds(batch.map { it.songId }), stamps) }
+        Log.i(TAG, "indexed lyrics of ${stale.size} songs in ${System.currentTimeMillis() - started}ms")
+    }
+
+    private suspend fun index(songs: List<Song>, stamps: Map<Long, Long>) {
+        val entries = songs.map { song ->
+            // Credit lines ("作词：…") and a leading "Title - Artist" line are left out so they don't match title searches.
+            val text = runCatching {
+                lyrics.load(song)?.lyrics?.withoutCredits()?.lines?.joinToString("\n") { l -> listOfNotNull(l.text, l.translation).joinToString("\n") }
+            }.getOrNull().orEmpty()
+            LyricsIndexEntity(song.id, text, stamps[song.id] ?: 0L)
+        }
+        dao.upsertLyrics(entries)
+    }
+
+    suspend fun search(query: String, limit: Int = 30): List<LyricsMatch> = withContext(Dispatchers.IO) {
+        val q = query.trim()
+        if (q.length < 2) return@withContext emptyList()
+        val escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        val hits = dao.searchLyrics(escaped, limit)
+        val songs = library.songsByIds(hits.map { it.songId }).associateBy { it.id }
+        hits.mapNotNull { h ->
+            val song = songs[h.songId] ?: return@mapNotNull null
+            val line = h.text.lineSequence().firstOrNull { it.contains(q, ignoreCase = true) } ?: return@mapNotNull null
+            LyricsMatch(song, line.trim())
+        }
+    }
+
+    private companion object {
+        const val TAG = "LyricsSearch"
+        const val BATCH = 40
+        /** Bump when what gets indexed changes, to rebuild the index. */
+        const val INDEX_VERSION = 1L
+    }
+}

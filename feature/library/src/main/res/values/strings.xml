@@ -50,6 +50,7 @@
     <string name="search_recent">Recent searches</string>
     <string name="search_recent_clear">Clear</string>
     <string name="search_recent_remove">Remove “%1$s”</string>
+    <string name="search_lyrics">Lyrics</string>
     <string name="search_songs">Songs</string>
     <string name="search_albums">Albums</string>
     <string name="search_artists">Artists</string>

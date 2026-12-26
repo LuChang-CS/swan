@@ -44,6 +44,18 @@ interface LibraryDao {
     @Query("$SONG_ROW WHERE st.lastPlayedAt IS NOT NULL ORDER BY st.lastPlayedAt DESC LIMIT :limit")
     fun observeRecentlyPlayed(limit: Int): Flow<List<SongRow>>
 
+    // ---------- lyrics search index ----------
+
+    /** Songs whose index entry is missing or older than the file; [version] changes force a full re-index. */
+    @Query("SELECT s.id AS songId, s.modifiedAt + :version AS modifiedAt FROM songs s LEFT JOIN lyrics_index l ON l.songId = s.id WHERE l.songId IS NULL OR l.stamp != s.modifiedAt + :version")
+    suspend fun staleLyrics(version: Long): List<StaleLyricsRow>
+
+    @androidx.room.Upsert
+    suspend fun upsertLyrics(entries: List<com.luchangcs.swan.core.database.entity.LyricsIndexEntity>)
+
+    @Query("SELECT songId, text FROM lyrics_index WHERE text LIKE '%' || :escaped || '%' ESCAPE '\\' LIMIT :limit")
+    suspend fun searchLyrics(escaped: String, limit: Int): List<LyricsHitRow>
+
     /** Albums with at least two played songs, by the most recent play. */
     @Query(
         "SELECT s.albumId AS albumId, MAX(st.lastPlayedAt) AS playedAt FROM songs s JOIN song_stats st ON st.songId = s.id " +

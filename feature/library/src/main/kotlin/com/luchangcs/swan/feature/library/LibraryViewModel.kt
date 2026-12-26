@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -122,6 +123,7 @@ class LibraryViewModel @Inject constructor(
     player: PlayerController,
     private val scanner: LibraryScanner,
     private val settings: SettingsRepository,
+    private val lyricsSearch: com.luchangcs.swan.core.data.repository.LyricsSearch,
     private val savedState: SavedStateHandle,
     playlistRepository: PlaylistRepository,
     lyricsRepository: com.luchangcs.swan.core.data.repository.LyricsRepository,
@@ -185,6 +187,11 @@ class LibraryViewModel @Inject constructor(
     val searchResults: StateFlow<SearchResults> = query.debounce(120).distinctUntilChanged()
         .flatMapLatest { q -> if (q.isBlank()) flowOf(SearchResults()) else library.search(q) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchResults())
+
+    /** Songs whose lyrics contain the query (two characters or more). */
+    val lyricsResults: StateFlow<List<com.luchangcs.swan.core.data.repository.LyricsMatch>> = query.debounce(250).distinctUntilChanged()
+        .mapLatest { q -> if (q.isBlank()) emptyList() else lyricsSearch.search(q) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val recentSearches: StateFlow<List<String>> = settings.recentSearches.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

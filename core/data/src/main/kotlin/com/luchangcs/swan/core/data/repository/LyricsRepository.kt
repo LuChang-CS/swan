@@ -38,6 +38,10 @@ class LyricsRepository @Inject constructor(
     /** Bumped when lyrics are edited so open screens reload them. */
     val version: kotlinx.coroutines.flow.StateFlow<Int> = _version
 
+    private val _edited = kotlinx.coroutines.flow.MutableSharedFlow<Long>(extraBufferCapacity = 16)
+    /** Song ids whose lyrics were edited or reset in Swan. */
+    val edited: kotlinx.coroutines.flow.SharedFlow<Long> = _edited
+
     /** Reloads whenever the song's lyrics are edited. */
     fun observe(song: Song): Flow<LoadedLyrics?> = kotlinx.coroutines.flow.combine(_version, settings.lyricsFolders) { _, folders -> folders }
         .mapLatestCompat { folders -> load(song, folders) }
@@ -72,11 +76,13 @@ class LyricsRepository @Inject constructor(
     suspend fun saveUserLyrics(songId: Long, text: String) = withContext(Dispatchers.IO) {
         userFile(songId).apply { parentFile?.mkdirs() }.writeText(text)
         _version.value++
+        _edited.tryEmit(songId)
     }
 
     suspend fun deleteUserLyrics(songId: Long) = withContext(Dispatchers.IO) {
         userFile(songId).delete()
         _version.value++
+        _edited.tryEmit(songId)
     }
 
     fun hasUserLyrics(songId: Long): Boolean = userFile(songId).exists()

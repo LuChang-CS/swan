@@ -54,6 +54,7 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
     val results by viewModel.searchResults.collectAsStateWithLifecycle()
     val current by viewModel.currentSongId.collectAsStateWithLifecycle()
     val recent by viewModel.recentSearches.collectAsStateWithLifecycle()
+    val lyricHits by viewModel.lyricsResults.collectAsStateWithLifecycle()
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var actions by remember { mutableStateOf<Song?>(null) }
     val focus = remember { FocusRequester() }
@@ -82,7 +83,7 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
                 onClear = viewModel::clearRecentSearches,
             )
             query.isBlank() -> EmptyState(Icons.Rounded.Search, stringResource(R.string.search_start), stringResource(R.string.search_tip), emptyInsets)
-            results.isEmpty -> EmptyState(Icons.Rounded.Search, stringResource(R.string.search_empty, query), stringResource(R.string.search_tip), emptyInsets)
+            results.isEmpty && lyricHits.isEmpty() -> EmptyState(Icons.Rounded.Search, stringResource(R.string.search_empty, query), stringResource(R.string.search_tip), emptyInsets)
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
                 if (results.artists.isNotEmpty()) {
                     item { SectionLabel(stringResource(R.string.search_artists)) }
@@ -103,6 +104,18 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
                     items(results.songs.size, key = { "s${results.songs[it].id}" }) { i ->
                         val s = results.songs[i]
                         SongRow(s, playing = s.id == current, onClick = { viewModel.rememberQuery(); viewModel.play(results.songs, i) }, onMore = { actions = s }, trailingEndPadding = false)
+                    }
+                }
+                if (lyricHits.isNotEmpty()) {
+                    item { SectionLabel(stringResource(R.string.search_lyrics)) }
+                    items(lyricHits.size, key = { "l${lyricHits[it].song.id}" }) { i ->
+                        val hit = lyricHits[i]
+                        SongRow(
+                            hit.song, playing = hit.song.id == current, trailingEndPadding = false,
+                            subtitle = "♪ ${hit.line}",
+                            onClick = { viewModel.rememberQuery(); viewModel.play(lyricHits.map { it.song }, i) },
+                            onMore = { actions = hit.song },
+                        )
                     }
                 }
             }

@@ -48,6 +48,7 @@
     <string name="search_recent">最近搜索</string>
     <string name="search_recent_clear">清除</string>
     <string name="search_recent_remove">删除「%1$s」</string>
+    <string name="search_lyrics">歌词</string>
     <string name="search_songs">歌曲</string>
     <string name="search_albums">专辑</string>
     <string name="search_artists">歌手</string>

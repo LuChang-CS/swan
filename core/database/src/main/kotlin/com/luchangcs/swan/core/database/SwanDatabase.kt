@@ -10,6 +10,7 @@ import com.luchangcs.swan.core.database.entity.AlbumEntity
 import com.luchangcs.swan.core.database.entity.ArtistEntity
 import com.luchangcs.swan.core.database.entity.FavoriteEntity
 import com.luchangcs.swan.core.database.entity.GenreEntity
+import com.luchangcs.swan.core.database.entity.LyricsIndexEntity
 import com.luchangcs.swan.core.database.entity.LyricsSettingsEntity
 import com.luchangcs.swan.core.database.entity.PlayEventEntity
 import com.luchangcs.swan.core.database.entity.PlaylistEntity
@@ -23,9 +24,9 @@ import com.luchangcs.swan.core.database.entity.SongStatsEntity
     entities = [
         SongEntity::class, ArtistEntity::class, SongArtistEntity::class, AlbumEntity::class, AlbumArtistEntity::class,
         GenreEntity::class, SongGenreEntity::class, FavoriteEntity::class, PlaylistEntity::class, PlaylistEntryEntity::class,
-        PlayEventEntity::class, SongStatsEntity::class, LyricsSettingsEntity::class,
+        PlayEventEntity::class, SongStatsEntity::class, LyricsSettingsEntity::class, LyricsIndexEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class SwanDatabase : RoomDatabase() {
@@ -52,6 +53,16 @@ abstract class SwanDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE songs ADD COLUMN cue TEXT")
                 db.execSQL("DROP INDEX IF EXISTS index_songs_path")
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_songs_path_startMs ON songs (path, startMs)")
+            }
+        }
+
+        /** v4: lyrics full-text search index. */
+        val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `lyrics_index` (`songId` INTEGER NOT NULL, `text` TEXT NOT NULL, `stamp` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`songId`), FOREIGN KEY(`songId`) REFERENCES `songs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
             }
         }
     }

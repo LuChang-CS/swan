@@ -225,3 +225,14 @@ data class LyricsSettingsEntity(
     @PrimaryKey val songId: Long,
     @ColumnInfo(defaultValue = "0") val offsetMs: Long = 0,
 )
+
+/** Plain text of each song's lyrics, for full-text search; [stamp] is the song's modifiedAt when indexed. */
+@Entity(
+    tableName = "lyrics_index",
+    foreignKeys = [ForeignKey(entity = SongEntity::class, parentColumns = ["id"], childColumns = ["songId"], onDelete = ForeignKey.CASCADE)],
+)
+data class LyricsIndexEntity(
+    @PrimaryKey val songId: Long,
+    val text: String,
+    val stamp: Long,
+)
