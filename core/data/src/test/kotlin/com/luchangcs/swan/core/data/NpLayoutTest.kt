@@ -61,4 +61,13 @@ class NpLayoutTest {
         assertThat(layout.assign(Slot.Title, null).title).isNull()
         assertThat(layout.moveBottom(2, 0).bottom).containsExactly(NpButton.QUEUE, NpButton.LYRICS, NpButton.DEVICE).inOrder()
     }
+
+    @Test
+    fun spacesCanRepeatAndNeverTradePlaces() {
+        val spaced = layout.assign(Slot.Bottom(1), NpButton.SPACE).assign(Slot.Bottom(3), NpButton.SPACE)
+        assertThat(spaced.bottom).containsExactly(NpButton.LYRICS, NpButton.SPACE, NpButton.QUEUE, NpButton.SPACE).inOrder()
+        assertThat(spaced.slotOf(NpButton.SPACE)).isNull()
+        // Picking a real button for a space just fills it.
+        assertThat(spaced.assign(Slot.Bottom(1), NpButton.DEVICE).bottom).containsExactly(NpButton.LYRICS, NpButton.DEVICE, NpButton.QUEUE, NpButton.SPACE).inOrder()
+    }
 }

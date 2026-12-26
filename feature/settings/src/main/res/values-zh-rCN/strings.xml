@@ -196,6 +196,9 @@
     <string name="np_btn_favorite">收藏</string>
     <string name="np_btn_shuffle">随机播放</string>
     <string name="np_btn_repeat">循环模式</string>
+    <string name="np_btn_look">播放页外观</string>
+    <string name="np_btn_settings">设置</string>
+    <string name="np_btn_space">空位</string>
     <string name="np_buttons_hint">歌名旁和播放键两侧的按钮，请在播放页长按任意按钮编辑。</string>
     <string name="settings_np_card">大封面卡片</string>
     <string name="settings_np_vinyl">黑胶</string>

@@ -64,6 +64,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val npTitleButton = stringPreferencesKey("np_title_button")
         val npLeftButton = stringPreferencesKey("np_left_button")
         val npRightButton = stringPreferencesKey("np_right_button")
+        val npPlayFilled = booleanPreferencesKey("np_play_filled")
         val npShowQuality = booleanPreferencesKey("np_show_quality")
         val startPage = stringPreferencesKey("start_page")
         val lastScan = longPreferencesKey("last_scan_at")
@@ -121,10 +122,14 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
                 val title = slot(Keys.npTitleButton, NpButton.FAVORITE.takeIf { favorite })
                 val left = slot(Keys.npLeftButton, NpButton.SHUFFLE.takeIf { shuffleRepeat }).takeIf { it != title }
                 val right = slot(Keys.npRightButton, NpButton.REPEAT.takeIf { shuffleRepeat }).takeIf { it != title && it != left }
-                val bottom = p[Keys.npButtons]?.let { raw -> raw.split(',').mapNotNull { v -> NpButton.entries.firstOrNull { it.name == v } }.distinct() } ?: DefaultNpButtons
-                NpLayout(title, left, right, (bottom - setOfNotNull(title, left, right)).take(MAX_NP_BUTTONS))
+                val bottom = p[Keys.npButtons]?.let { raw ->
+                    val seen = HashSet<NpButton>()
+                    raw.split(',').mapNotNull { v -> NpButton.entries.firstOrNull { it.name == v } }.filter { it == NpButton.SPACE || seen.add(it) }
+                } ?: DefaultNpButtons
+                NpLayout(title, left, right, (bottom - (setOfNotNull(title, left, right) - NpButton.SPACE)).take(MAX_NP_BUTTONS))
             },
             npShowQuality = p[Keys.npShowQuality] ?: d.npShowQuality,
+            npPlayButtonFilled = p[Keys.npPlayFilled] ?: d.npPlayButtonFilled,
         )
     }.distinctUntilChanged()
 
@@ -177,6 +182,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             p[Keys.npLeftButton] = next.npLayout.left?.name ?: NO_BUTTON
             p[Keys.npRightButton] = next.npLayout.right?.name ?: NO_BUTTON
             p[Keys.npShowQuality] = next.npShowQuality
+            p[Keys.npPlayFilled] = next.npPlayButtonFilled
         }
     }
 

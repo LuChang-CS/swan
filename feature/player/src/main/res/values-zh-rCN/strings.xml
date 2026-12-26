@@ -93,6 +93,10 @@
     <string name="np_edit_layout">编辑按钮布局</string>
     <string name="np_edit_hint">点虚线框更换按钮 · 按住底部按钮左右拖动排序</string>
     <string name="np_edit_done">完成</string>
+    <string name="np_btn_settings">设置</string>
+    <string name="np_btn_space">空位（留出间隔）</string>
+    <string name="np_btn_space_short">空</string>
+    <string name="np_play_filled">播放键带底色</string>
     <string name="np_slot_add">添加按钮</string>
     <string name="np_slot_pick">%1$s放什么按钮</string>
     <string name="np_slot_pick_hint">已经在别处的按钮会和这里的互换位置。</string>

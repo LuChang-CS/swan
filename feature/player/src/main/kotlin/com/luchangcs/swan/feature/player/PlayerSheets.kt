@@ -36,6 +36,9 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SpaceBar
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -416,9 +419,16 @@ fun NpCustomizeSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onEditLa
                 Text(stringResource(R.string.np_show_quality), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 androidx.compose.material3.Switch(checked = ui.npShowQuality, onCheckedChange = { v -> viewModel.updateUi { it.copy(npShowQuality = v) } })
             }
-            if (ui.npLayout != com.luchangcs.swan.core.data.settings.NpLayout() || !ui.npShowQuality) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { viewModel.updateUi { it.copy(npPlayButtonFilled = !it.npPlayButtonFilled) } }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.np_play_filled), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                androidx.compose.material3.Switch(checked = ui.npPlayButtonFilled, onCheckedChange = { v -> viewModel.updateUi { it.copy(npPlayButtonFilled = v) } })
+            }
+            if (ui.npLayout != com.luchangcs.swan.core.data.settings.NpLayout() || !ui.npShowQuality || ui.npPlayButtonFilled) {
                 androidx.compose.material3.TextButton(
-                    onClick = { viewModel.updateUi { it.copy(npLayout = com.luchangcs.swan.core.data.settings.NpLayout(), npShowQuality = true) } },
+                    onClick = { viewModel.updateUi { it.copy(npLayout = com.luchangcs.swan.core.data.settings.NpLayout(), npShowQuality = true, npPlayButtonFilled = false) } },
                     modifier = Modifier.padding(top = 4.dp),
                 ) { Text(stringResource(R.string.np_customize_reset)) }
             }
@@ -457,7 +467,10 @@ internal fun NpSlotPicker(viewModel: PlayerViewModel, slot: com.luchangcs.swan.c
                 )
             }
             // Buttons not shown anywhere yet come first.
-            com.luchangcs.swan.core.data.settings.NpButton.entries.sortedBy { layout.slotOf(it) != null }.forEach { b ->
+            com.luchangcs.swan.core.data.settings.NpButton.entries
+                // Empty spots only make sense in the bottom row.
+                .filter { it != com.luchangcs.swan.core.data.settings.NpButton.SPACE || slot is com.luchangcs.swan.core.data.settings.NpLayout.Slot.Bottom }
+                .sortedBy { layout.slotOf(it) != null }.forEach { b ->
                 val where = layout.slotOf(b)?.takeIf { it != slot }
                 androidx.compose.material3.ListItem(
                     headlineContent = { Text(npButtonName(b)) },
@@ -498,6 +511,9 @@ private fun npButtonIcon(b: com.luchangcs.swan.core.data.settings.NpButton): and
     com.luchangcs.swan.core.data.settings.NpButton.FAVORITE -> Icons.Rounded.Favorite
     com.luchangcs.swan.core.data.settings.NpButton.SHUFFLE -> Icons.Rounded.Shuffle
     com.luchangcs.swan.core.data.settings.NpButton.REPEAT -> Icons.Rounded.Repeat
+    com.luchangcs.swan.core.data.settings.NpButton.LOOK -> Icons.Rounded.Palette
+    com.luchangcs.swan.core.data.settings.NpButton.SETTINGS -> Icons.Rounded.Settings
+    com.luchangcs.swan.core.data.settings.NpButton.SPACE -> Icons.Rounded.SpaceBar
 }
 
 @Composable
@@ -515,4 +531,7 @@ private fun npButtonName(b: com.luchangcs.swan.core.data.settings.NpButton): Str
     com.luchangcs.swan.core.data.settings.NpButton.FAVORITE -> stringResource(R.string.player_favorite)
     com.luchangcs.swan.core.data.settings.NpButton.SHUFFLE -> stringResource(R.string.player_shuffle)
     com.luchangcs.swan.core.data.settings.NpButton.REPEAT -> stringResource(R.string.player_repeat)
+    com.luchangcs.swan.core.data.settings.NpButton.LOOK -> stringResource(R.string.player_look)
+    com.luchangcs.swan.core.data.settings.NpButton.SETTINGS -> stringResource(R.string.np_btn_settings)
+    com.luchangcs.swan.core.data.settings.NpButton.SPACE -> stringResource(R.string.np_btn_space)
 }

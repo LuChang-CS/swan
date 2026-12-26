@@ -30,8 +30,12 @@ enum class CornerStyle(val scale: Float) { SMALL(0.5f), MEDIUM(1f), LARGE(1.3f) 
 enum class AppFont { SYSTEM, SERIF, CUSTOM }
 /** Screen shown when Swan opens. */
 enum class StartPage { HOME, SONGS }
-/** Actions that can sit in a Now Playing button slot (each in at most one slot). */
-enum class NpButton { LYRICS, DEVICE, SLEEP, QUEUE, SPEED, EQUALIZER, SHARE, AB_REPEAT, ADD_TO_PLAYLIST, INFO, FAVORITE, SHUFFLE, REPEAT }
+/** Actions that can sit in a Now Playing button slot (each in at most one slot, except [SPACE]). */
+enum class NpButton {
+    LYRICS, DEVICE, SLEEP, QUEUE, SPEED, EQUALIZER, SHARE, AB_REPEAT, ADD_TO_PLAYLIST, INFO, FAVORITE, SHUFFLE, REPEAT, LOOK, SETTINGS,
+    /** An empty spot in the bottom row, to space the buttons out; can be used several times. */
+    SPACE,
+}
 val DefaultNpButtons = listOf(NpButton.LYRICS, NpButton.DEVICE, NpButton.SLEEP, NpButton.QUEUE)
 const val MAX_NP_BUTTONS = 5
 
@@ -57,7 +61,7 @@ data class NpLayout(
         is Slot.Bottom -> bottom.getOrNull(slot.index)
     }
 
-    fun slotOf(button: NpButton): Slot? = when (button) {
+    fun slotOf(button: NpButton): Slot? = if (button == NpButton.SPACE) null else when (button) {
         title -> Slot.Title
         left -> Slot.Left
         right -> Slot.Right
@@ -70,7 +74,9 @@ data class NpLayout(
      */
     fun assign(slot: Slot, button: NpButton?): NpLayout {
         if (button == null) return set(slot, null)
-        if (slot is Slot.Bottom && slot.index >= bottom.size && bottom.size >= MAX_NP_BUTTONS && button !in bottom) return this
+        val appending = slot is Slot.Bottom && slot.index >= bottom.size
+        if (appending && bottom.size >= MAX_NP_BUTTONS && (button == NpButton.SPACE || button !in bottom)) return this
+        if (button == NpButton.SPACE) return set(slot, button)
         val from = slotOf(button)
         if (from == slot) return this
         val old = get(slot)
@@ -121,6 +127,8 @@ data class UiSettings(
     /** Now Playing buttons (long-press one there to edit the layout). */
     val npLayout: NpLayout = NpLayout(),
     val npShowQuality: Boolean = true,
+    /** Play / pause drawn on a filled shape instead of as a plain icon. */
+    val npPlayButtonFilled: Boolean = false,
 ) {
     val npButtons: List<NpButton> get() = npLayout.bottom
 }

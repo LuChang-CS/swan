@@ -179,6 +179,26 @@ private fun MainScaffold(
         }
     }
     val playerState by playerVm.state.collectAsStateWithLifecycle()
+    // Screens opened from Now Playing (audio effects, settings, tag editor) lead back to it when closed:
+    // remember the screen underneath and reopen the player once the user is back on it.
+    var returnToPlayerAt by rememberSaveable { mutableStateOf<String?>(null) }
+    fun openFromPlayer(route: String) {
+        returnToPlayerAt = nav.currentBackStackEntry?.id
+        playerOpen = false
+        nav.navigate(route)
+    }
+    LaunchedEffect(nav) {
+        var previous: String? = null
+        nav.currentBackStackEntryFlow.collect { entry ->
+            val target = returnToPlayerAt
+            if (target != null && entry.id == target && previous != null && previous != target) {
+                playerOpen = true
+                returnToPlayerAt = null
+            }
+            previous = entry.id
+        }
+    }
+    LaunchedEffect(playerOpen) { if (playerOpen) returnToPlayerAt = null }
     val libraryVm: LibraryViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
     val libraryNav = LibraryNav(
@@ -368,8 +388,9 @@ private fun MainScaffold(
                     onCollapse = { playerOpen = false },
                     onOpenAlbum = { id -> playerOpen = false; libraryNav.openAlbum(id) },
                     onOpenArtist = { name -> playerOpen = false; openArtistByName(name) },
-                    onOpenAudioEffects = { playerOpen = false; nav.navigate(Routes.AUDIO_SETTINGS) },
-                    onEditTags = { id -> playerOpen = false; nav.navigate("tags/$id") },
+                    onOpenAudioEffects = { openFromPlayer(Routes.AUDIO_SETTINGS) },
+                    onEditTags = { id -> openFromPlayer("tags/$id") },
+                    onOpenSettings = { openFromPlayer(Routes.SETTINGS) },
                 )
             }
         }

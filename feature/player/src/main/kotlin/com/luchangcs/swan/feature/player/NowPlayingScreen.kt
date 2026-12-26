@@ -71,6 +71,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.Dp
 import androidx.compose.material.icons.rounded.Add
@@ -119,7 +122,15 @@ private enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_T
 
 /** Full-screen immersive player with five layouts. */
 @Composable
-fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenAlbum: (Long) -> Unit, onOpenArtist: (String) -> Unit, onOpenAudioEffects: () -> Unit = {}, onEditTags: (Long) -> Unit = {}) {
+fun NowPlayingScreen(
+    viewModel: PlayerViewModel,
+    onCollapse: () -> Unit,
+    onOpenAlbum: (Long) -> Unit,
+    onOpenArtist: (String) -> Unit,
+    onOpenAudioEffects: () -> Unit = {},
+    onEditTags: (Long) -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val song = state.current
@@ -175,6 +186,8 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
             NpEditBar(onReset = { viewModel.updateUi { it.copy(npLayout = NpLayout()) } }, onDone = { editing = false })
           } else {
             NpTopBar(
+                album = song.album?.takeIf { it.isNotBlank() },
+                queuePosition = state.queue.size.takeIf { it > 1 }?.let { "${state.currentIndex + 1} / $it" },
                 onCollapse = onCollapse,
                 onInfo = { sheet = Sheet.INFO },
                 onSpeed = { sheet = Sheet.SPEED },
@@ -207,6 +220,7 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
             editing = editing,
             onEditSlot = { pickSlot = it },
             onEditLayout = { sheet = Sheet.NONE; editing = true },
+            onOpenSettings = onOpenSettings,
         )
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             // Landscape phones, tablets and unfolded foldables get a two-pane player.
@@ -296,6 +310,7 @@ private class NpCommon(
     val onEditSlot: (NpLayout.Slot) -> Unit,
     /** Long-press on a button: edit the button layout. */
     val onEditLayout: () -> Unit,
+    val onOpenSettings: () -> Unit,
 )
 
 /** Top bar while the button layout is edited. */
@@ -422,11 +437,22 @@ private fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modif
             if (state.repeat == RepeatMode.OFF) Color.White.copy(alpha = 0.45f) else Color.White,
             c.viewModel::cycleRepeat,
         )
+        NpButton.LOOK -> button(Icons.Rounded.Palette, stringResource(R.string.player_look), dim) { c.onSheet(Sheet.LOOK) }
+        NpButton.SETTINGS -> button(Icons.Rounded.Settings, stringResource(R.string.np_btn_settings), dim, c.onOpenSettings)
+        NpButton.SPACE -> if (c.editing) {
+            Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.np_btn_space_short), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.6f))
+            }
+        } else {
+            Spacer(modifier.size(48.dp))
+        }
     }
 }
 
 @Composable
 private fun NpTopBar(
+    album: String?,
+    queuePosition: String?,
     onCollapse: () -> Unit,
     onInfo: () -> Unit,
     onSpeed: () -> Unit,
@@ -462,13 +488,24 @@ private fun NpTopBar(
                 }
             }
         } else {
-            Text(
-                stringResource(R.string.player_now_playing),
-                style = MaterialTheme.typography.labelLarge,
-                color = Color.White.copy(alpha = 0.85f),
-                modifier = Modifier.weight(1f),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
+            // The album (tap to open it) and where this song is in the queue.
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                    .then(if (album != null && onAlbum != null) Modifier.clickable(onClick = onAlbum) else Modifier)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    album ?: stringResource(R.string.player_now_playing),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White.copy(alpha = 0.9f),
+                    maxLines = 1,
+                    modifier = Modifier.basicMarquee(initialDelayMillis = 2_000),
+                )
+                if (queuePosition != null) {
+                    Text(queuePosition, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f), maxLines = 1)
+                }
+            }
         }
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.player_more), tint = Color.White) }
@@ -508,7 +545,8 @@ private fun NpTopBar(
 private fun NpInfo(c: NpCommon) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).combinedClickable(onClick = {}, onLongClick = c.onCustomize, indication = null, interactionSource = null)) {
-            Text(c.song.title, style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Long titles scroll instead of being cut off.
+            Text(c.song.title, style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))
             Spacer(Modifier.height(2.dp))
             Text(
                 c.song.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
@@ -543,7 +581,7 @@ private fun NpSeek(c: NpCommon) {
     val waveform = if (target == null || target.size != placeholder.size) placeholder
     else FloatArray(placeholder.size) { placeholder[it] + (target[it] - placeholder[it]) * mix.value }
     val accent = LocalCoverColors.current?.vibrant
-    Column(Modifier.padding(top = 14.dp)) {
+    Column(Modifier.padding(top = 16.dp)) {
         StyledSeekBar(
             style = runCatching { SeekStyle.valueOf(ui.seekBarStyle.name) }.getOrDefault(SeekStyle.WAVEFORM),
             amplitudes = waveform,
@@ -576,7 +614,7 @@ private fun NpControls(c: NpCommon) {
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     val sides = c.editing || ui.npLayout.left != null || ui.npLayout.right != null
     Row(
-        Modifier.fillMaxWidth().padding(top = 12.dp),
+        Modifier.fillMaxWidth().padding(top = 14.dp),
         horizontalArrangement = if (sides) Arrangement.SpaceBetween else Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -584,15 +622,18 @@ private fun NpControls(c: NpCommon) {
         IconButton(onClick = c.viewModel::previous, modifier = Modifier.size(56.dp)) {
             Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_previous), tint = Color.White, modifier = Modifier.size(40.dp))
         }
+        val filled = ui.npPlayButtonFilled
         Box(
-            Modifier.size(80.dp).scale(playScale).clip(RoundedCornerShape(if (state.isPlaying) 28.dp else 40.dp)).background(Color.White)
-                .clickable(onClick = c.viewModel::togglePlay),
+            Modifier.size(if (filled) 80.dp else 72.dp).scale(playScale)
+                .clip(if (filled) RoundedCornerShape(if (state.isPlaying) 28.dp else 40.dp) else CircleShape)
+                .then(if (filled) Modifier.background(Color.White) else Modifier)
+                .combinedClickable(onClick = c.viewModel::togglePlay, onLongClick = c.onCustomize),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
-                tint = Color.Black, modifier = Modifier.size(44.dp),
+                tint = if (filled) Color.Black else Color.White, modifier = Modifier.size(if (filled) 44.dp else 64.dp),
             )
         }
         IconButton(onClick = c.viewModel::next, modifier = Modifier.size(56.dp)) {
@@ -609,7 +650,7 @@ private fun NpBottomRow(c: NpCommon, lyricsActive: Boolean = false) {
         NpBottomRowEditor(c, ui.npLayout.bottom)
         return
     }
-    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         ui.npLayout.bottom.forEach { b ->
             NpAction(c, b, compact = false, lyricsActive = lyricsActive, modifier = if (b == NpButton.DEVICE) Modifier.weight(1f, fill = false) else Modifier)
         }
@@ -630,7 +671,7 @@ private fun NpBottomRowEditor(c: NpCommon, buttons: List<NpButton>) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) { index, b, _ ->
-            androidx.compose.runtime.key(b) {
+            androidx.compose.runtime.key(b, if (b == NpButton.SPACE) index else -1) {
                 ReorderableItem {
                     EditFrame(onClick = { c.onEditSlot(NpLayout.Slot.Bottom(index)) }, modifier = Modifier.draggableHandle()) {
                         NpAction(c, b, compact = true)
@@ -668,7 +709,7 @@ private fun CardLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     NpInfo(c)
     NpSeek(c)
     NpControls(c)
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(20.dp))
     NpBottomRow(c)
 }
 
@@ -678,7 +719,7 @@ private fun CardLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
  */
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.ArtSlot(content: @Composable () -> Unit) {
-    Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) { content() }
+    Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp, bottom = 24.dp), contentAlignment = Alignment.Center) { content() }
 }
 
 @Composable
@@ -688,7 +729,7 @@ private fun VinylLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     NpInfo(c)
     NpSeek(c)
     NpControls(c)
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(20.dp))
     NpBottomRow(c)
 }
 
@@ -767,7 +808,7 @@ private fun VisualizerLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(t
     if (ui.visualizerStyle != VisualizerStyle.BARS) SpectrumBars(bands, accent, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
     NpSeek(c)
     NpControls(c)
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(20.dp))
     NpBottomRow(c)
 }
 

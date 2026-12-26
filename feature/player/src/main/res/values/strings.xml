@@ -94,6 +94,10 @@
     <string name="np_edit_layout">Edit button layout</string>
     <string name="np_edit_hint">Tap a dashed frame to change it · drag bottom buttons to reorder</string>
     <string name="np_edit_done">Done</string>
+    <string name="np_btn_settings">Settings</string>
+    <string name="np_btn_space">Empty spot (spacing)</string>
+    <string name="np_btn_space_short">gap</string>
+    <string name="np_play_filled">Play button on a filled shape</string>
     <string name="np_slot_add">Add button</string>
     <string name="np_slot_pick">Button for %1$s</string>
     <string name="np_slot_pick_hint">A button that is already shown elsewhere trades places with this one.</string>

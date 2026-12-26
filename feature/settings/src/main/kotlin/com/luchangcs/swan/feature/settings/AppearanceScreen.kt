@@ -38,6 +38,9 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.SpaceBar
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Share
@@ -320,6 +323,9 @@ internal fun npButtonLabel(b: NpButton) = stringResource(
         NpButton.FAVORITE -> R.string.np_btn_favorite
         NpButton.SHUFFLE -> R.string.np_btn_shuffle
         NpButton.REPEAT -> R.string.np_btn_repeat
+        NpButton.LOOK -> R.string.np_btn_look
+        NpButton.SETTINGS -> R.string.np_btn_settings
+        NpButton.SPACE -> R.string.np_btn_space
     },
 )
 
@@ -337,6 +343,9 @@ private fun npButtonIcon(b: NpButton): ImageVector = when (b) {
     NpButton.FAVORITE -> Icons.Rounded.Favorite
     NpButton.SHUFFLE -> Icons.Rounded.Shuffle
     NpButton.REPEAT -> Icons.Rounded.Repeat
+    NpButton.LOOK -> Icons.Rounded.Palette
+    NpButton.SETTINGS -> Icons.Rounded.Settings
+    NpButton.SPACE -> Icons.Rounded.SpaceBar
 }
 
 @Composable
