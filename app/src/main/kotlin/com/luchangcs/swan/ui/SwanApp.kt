@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -87,6 +88,7 @@ import com.luchangcs.swan.feature.library.open
 private object Routes {
     const val HOME = "home"
     const val LIBRARY = "library"
+    const val PLAYLISTS = "playlists"
     const val SEARCH = "search"
     const val STATS = "stats"
     const val SETTINGS = "settings"
@@ -323,6 +325,7 @@ private fun MainScaffold(
                         homeCollection?.let { t -> com.luchangcs.swan.feature.library.CollectionActionsSheet(t, libraryVm, libraryNav, onDismiss = { homeCollection = null }) }
                     }
                     composable(Routes.LIBRARY) { LibraryScreen(libraryVm, libraryNav, padding) }
+                    composable(Routes.PLAYLISTS) { com.luchangcs.swan.feature.library.PlaylistsScreen(libraryVm, libraryNav, padding) }
                     composable(Routes.SEARCH) { SearchScreen(libraryVm, libraryNav, padding) }
                     composable(Routes.STATS) {
                         StatsScreen(
@@ -451,9 +454,11 @@ private fun NavHostController.navigateTab(route: String) = navigate(route) {
     restoreState = true
 }
 
+// Home sits in the middle, with the library and playlists on one side and search and stats on the other.
 private val TopLevel = listOf(
-    Triple(Routes.HOME, Icons.Rounded.Home, R.string.nav_home),
     Triple(Routes.LIBRARY, Icons.Rounded.LibraryMusic, R.string.nav_library),
+    Triple(Routes.PLAYLISTS, Icons.AutoMirrored.Rounded.QueueMusic, R.string.nav_playlists),
+    Triple(Routes.HOME, Icons.Rounded.Home, R.string.nav_home),
     Triple(Routes.SEARCH, Icons.Rounded.Search, R.string.nav_search),
     Triple(Routes.STATS, Icons.Rounded.BarChart, R.string.nav_stats),
 )

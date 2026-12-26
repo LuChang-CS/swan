@@ -109,9 +109,9 @@ data class LibraryNav(
 fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues, initialTab: Int? = null) {
     val tabs = listOf(
         R.string.library_tab_songs, R.string.library_tab_albums, R.string.library_tab_artists,
-        R.string.library_tab_playlists, R.string.library_tab_genres, R.string.library_tab_folders,
+        R.string.library_tab_genres, R.string.library_tab_folders,
     )
-    val pager = rememberPagerState(initialPage = initialTab ?: viewModel.selectedTab) { tabs.size }
+    val pager = rememberPagerState(initialPage = (initialTab ?: viewModel.selectedTab).coerceIn(0, tabs.lastIndex)) { tabs.size }
     val scope = rememberCoroutineScope()
     LaunchedEffect(pager.currentPage) { viewModel.selectedTab = pager.currentPage }
     val scan by viewModel.scanState.collectAsStateWithLifecycle()
@@ -161,8 +161,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
                 0 -> SongsPage(viewModel, nav, contentPadding)
                 1 -> AlbumsPage(viewModel, nav, contentPadding)
                 2 -> ArtistsPage(viewModel, nav, contentPadding)
-                3 -> PlaylistsPage(viewModel, nav, contentPadding)
-                4 -> GenresPage(viewModel, nav, contentPadding)
+                3 -> GenresPage(viewModel, nav, contentPadding)
                 else -> FoldersPage(viewModel, nav, contentPadding, active = pager.currentPage == page)
             }
         }

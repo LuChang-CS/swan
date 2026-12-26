@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.foundation.clickable
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -99,6 +101,29 @@ import javax.inject.Inject
 import com.luchangcs.swan.core.designsystem.R as DsR
 
 // ---------------------------------------------------------------- list tab
+
+/** The Playlists tab of the bottom navigation. */
+@Composable
+fun PlaylistsScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues) {
+    ProvideCollectionMenu(viewModel, nav) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.library_tab_playlists),
+                    style = if (com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.style == com.luchangcs.swan.core.designsystem.theme.SwanStyle.MINIMAL) {
+                        MaterialTheme.typography.headlineMedium
+                    } else MaterialTheme.typography.displaySmall,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = nav.openSearch) { Icon(Icons.Rounded.Search, stringResource(DsR.string.ds_search)) }
+                com.luchangcs.swan.core.designsystem.component.AppOverflowMenu(
+                    onRescan = { viewModel.scan() }, onAudioEffects = nav.openAudioEffects, onSettings = nav.openSettings, onHelp = nav.openHelp,
+                )
+            }
+            Box(Modifier.weight(1f)) { PlaylistsPage(viewModel, nav, contentPadding) }
+        }
+    }
+}
 
 @Composable
 internal fun PlaylistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues) {
