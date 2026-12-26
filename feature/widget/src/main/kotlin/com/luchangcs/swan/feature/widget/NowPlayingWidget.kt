@@ -324,7 +324,7 @@ private fun WidgetContent(context: Context, d: WidgetData) {
                         Text(
                             "${d.position} / ${d.queueSize}",
                             style = TextStyle(color = white, fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                            modifier = GlanceModifier.background(ColorProvider(Color.Black.copy(alpha = 0.45f))).cornerRadius(10.dp)
+                            modifier = GlanceModifier.background(ColorProvider(Color.Black.copy(alpha = 0.6f))).cornerRadius(10.dp)
                                 .padding(horizontal = 8.dp, vertical = 3.dp),
                         )
                     }
