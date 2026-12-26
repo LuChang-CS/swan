@@ -44,19 +44,25 @@ data class Lyrics(
         return ans
     }
 
-    /** Drops leading and trailing credit lines, for places that only show what's being sung (desktop / status bar). */
-    fun withoutCredits(): Lyrics {
-        if (!synced) return this
+    /** Indices of the lines that are actually sung: everything but leading / trailing credits (empty range if none). */
+    fun sungRange(): IntRange {
+        if (!synced) return lines.indices
         val title = tags["ti"]?.takeIf { it.isNotBlank() }
         val artist = tags["ar"]?.takeIf { it.isNotBlank() }
         // Some sources open with a "Title - Artist" line at 0:00.
         fun LyricsLine.isTitleLine() = startMs < 1_000 && " - " in text &&
             (title != null && text.startsWith(title, ignoreCase = true) || artist != null && text.endsWith(artist, ignoreCase = true))
         val start = lines.withIndex().indexOfFirst { (i, l) -> !l.isCredit && !(i == 0 && l.isTitleLine()) }
-        if (start < 0) return copy(lines = emptyList())
+        if (start < 0) return IntRange.EMPTY
         var end = lines.size
         while (end > start && lines[end - 1].isCredit) end--
-        return if (start == 0 && end == lines.size) this else copy(lines = lines.subList(start, end))
+        return start until end
+    }
+
+    /** Drops leading and trailing credit lines, for places that only show what's being sung (desktop / status bar). */
+    fun withoutCredits(): Lyrics {
+        val range = sungRange()
+        return if (range == lines.indices) this else copy(lines = if (range.isEmpty()) emptyList() else lines.subList(range.first, range.last + 1))
     }
 
     fun shifted(offsetMs: Long): Lyrics = if (offsetMs == 0L) this else copy(

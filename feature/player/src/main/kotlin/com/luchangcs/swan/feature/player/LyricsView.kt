@@ -63,6 +63,7 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
     val size = ui.lyricsSize.sp
     val lyrics = state.lyrics
     val current = if (lyrics.synced) lyrics.indexAt(position) else -1
+    val sung = remember(lyrics) { lyrics.sungRange() }
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(current, lyrics) {
@@ -75,6 +76,21 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
         verticalArrangement = Arrangement.spacedBy((size * 0.6f).dp),
     ) {
         itemsIndexed(lyrics.lines, key = { i, l -> "$i-${l.startMs}" }) { i, line ->
+            if (i !in sung) {
+                // Credits ("作词：…", "Composer: …") are shown quietly and never become the highlighted line.
+                Text(
+                    line.text,
+                    fontSize = (size * 0.6f).sp,
+                    lineHeight = (size * 0.85f).sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White.copy(alpha = 0.45f),
+                    modifier = Modifier.fillMaxWidth().combinedClickable(
+                        onClick = { viewModel.seekTo(line.startMs) },
+                        onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressLine(i) },
+                    ),
+                )
+                return@itemsIndexed
+            }
             val active = i == current
             val distance = if (current < 0) 0 else abs(i - current)
             val scale by animateFloatAsState(if (active) 1f else 0.94f, tween(300), label = "lineScale")
