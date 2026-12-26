@@ -142,7 +142,7 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(persistListener)
         audioFocus = AudioFocusHandler(this, player) { audioSettings }
         player.addListener(audioFocus)
-        headsetResume = HeadsetResume(this, player, scope) { audioSettings }
+        headsetResume = HeadsetResume(this, player, scope, settings = { audioSettings }, onDisconnected = audioFocus::cancelResume)
         headsetResume.start()
 
         val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
@@ -475,6 +475,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun pause() {
+            audioFocus.cancelResume()
             val ms = fadeMs()
             fadeJob?.cancel()
             if (ms <= 0 || !exo.isPlaying) {
@@ -607,6 +608,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun stopForSleep() {
         pauseAtTransition = false
+        audioFocus.cancelResume()
         player.pause()
         shared.setSleepTimer(null)
     }
@@ -632,6 +634,7 @@ class PlaybackService : MediaLibraryService() {
                     delay(fadeMs / steps)
                 }
             }
+            audioFocus.cancelResume()
             player.pause()
             player.volume = 1f
             shared.setSleepTimer(null)

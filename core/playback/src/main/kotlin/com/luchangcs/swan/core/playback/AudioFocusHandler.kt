@@ -35,7 +35,11 @@ internal class AudioFocusHandler(
 
     /** Paused by an interruption that is expected to end; playback carries on when focus comes back. */
     private var resumeOnGain = false
-    private var pausingForFocus = false
+    /**
+     * Pauses made here whose callback hasn't arrived yet. Counted rather than flagged: a pause made from inside a
+     * player callback is reported only after that callback returns.
+     */
+    private var focusPausesPending = 0
 
     private fun buildRequest(pauseForShortSounds: Boolean) = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(
@@ -51,8 +55,14 @@ internal class AudioFocusHandler(
     /** Asks for focus before playing; false while another app (a call) keeps it. */
     private fun acquire(): Boolean {
         val pause = settings().pauseForShortSounds
-        if (held && request != null && requestPausesForShortSounds == pause) return true
-        request?.let(audioManager::abandonAudioFocusRequest)
+        val current = request
+        if (current != null && requestPausesForShortSounds == pause) {
+            if (held) return true
+            // Asked again with the same request, so a refusal keeps Swan in line for the focus coming back.
+            held = audioManager.requestAudioFocus(current) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+            return held
+        }
+        current?.let(audioManager::abandonAudioFocusRequest)
         val r = buildRequest(pause)
         request = r
         requestPausesForShortSounds = pause
@@ -65,6 +75,14 @@ internal class AudioFocusHandler(
         if (held && requestPausesForShortSounds != settings().pauseForShortSounds) acquire()
     }
 
+    /**
+     * Playback was stopped on purpose (pause button, sleep timer, headphones unplugged) while already paused by an
+     * interruption: don't bring it back when the interruption ends.
+     */
+    fun cancelResume() {
+        resumeOnGain = false
+    }
+
     fun release() {
         resumeOnGain = false
         request?.let(audioManager::abandonAudioFocusRequest)
@@ -73,29 +91,35 @@ internal class AudioFocusHandler(
     }
 
     private fun pauseForFocus() {
-        pausingForFocus = true
-        try {
-            player.pause()
-        } finally {
-            pausingForFocus = false
-        }
+        if (!player.playWhenReady) return
+        focusPausesPending++
+        player.pause()
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         if (playWhenReady) {
+            focusPausesPending = 0
             resumeOnGain = false
-            if (player.playbackState != Player.STATE_IDLE && !acquire()) pauseForFocus()
-        } else if (!pausingForFocus) {
-            // The user paused during an interruption: stay paused when it ends.
+            // Play pressed during a call: start once the call is over.
+            if (player.playbackState != Player.STATE_IDLE && !acquire()) pauseUntilFocus()
+        } else if (focusPausesPending > 0) {
+            focusPausesPending--
+        } else {
+            // Paused some other way (e.g. headphones unplugged): stay paused when an interruption ends.
             resumeOnGain = false
         }
+    }
+
+    private fun pauseUntilFocus() {
+        pauseForFocus()
+        resumeOnGain = true
     }
 
     override fun onPlaybackStateChanged(playbackState: Int) {
         if (playbackState == Player.STATE_IDLE) {
             release()
         } else if (player.playWhenReady && !held && !acquire()) {
-            pauseForFocus()
+            pauseUntilFocus()
         }
     }
 
@@ -113,14 +137,20 @@ internal class AudioFocusHandler(
                 resumeOnGain = false
                 if (player.playWhenReady) pauseForFocus()
             }
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (player.playWhenReady) {
-                pauseForFocus()
-                resumeOnGain = settings().resumeAfterInterruption
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                held = false
+                if (player.playWhenReady) {
+                    pauseForFocus()
+                    resumeOnGain = settings().resumeAfterInterruption
+                }
             }
             // Only sent when the request asked to pause for short sounds.
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> if (player.playWhenReady) {
-                pauseForFocus()
-                resumeOnGain = true
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                held = false
+                if (player.playWhenReady) {
+                    pauseForFocus()
+                    resumeOnGain = true
+                }
             }
         }
     }
@@ -132,6 +162,8 @@ internal class HeadsetResume(
     private val player: Player,
     private val scope: CoroutineScope,
     private val settings: () -> AudioSettings,
+    /** Headphones or a Bluetooth device went away. */
+    private val onDisconnected: () -> Unit,
 ) : AudioDeviceCallback() {
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private val known = HashSet<Int>()
@@ -164,7 +196,10 @@ internal class HeadsetResume(
 
     override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
         removedDevices.forEach { known.remove(it.id) }
-        pending?.cancel()
+        if (removedDevices.any { it.isSink && it.type in LISTENING_DEVICES }) {
+            pending?.cancel()
+            onDisconnected()
+        }
     }
 
     private companion object {
