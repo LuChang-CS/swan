@@ -108,8 +108,8 @@ fun MiniPlayer(viewModel: PlayerViewModel, onExpand: () -> Unit, modifier: Modif
             }
         }
         SwanStyle.VIVID -> {
-            val a = colors?.darkMuted ?: Color(0xFF2A2440)
-            val b = colors?.vibrant ?: Color(0xFF6750F5)
+            val a = colors?.darkDeep ?: Color(0xFF2A2440)
+            val b = colors?.vibrantDeep ?: Color(0xFF6750F5)
             Box(
                 modifier.padding(horizontal = 10.dp, vertical = 6.dp).then(gestures)
                     .clip(RoundedCornerShape(24.dp))

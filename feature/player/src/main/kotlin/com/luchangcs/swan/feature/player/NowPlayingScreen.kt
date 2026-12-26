@@ -151,7 +151,7 @@ fun NowPlayingScreen(
     BackHandler(enabled = editing) { editing = false }
     val ab by viewModel.abRepeat.collectAsStateWithLifecycle()
     val colors = LocalCoverColors.current
-    val base = colors?.darkMuted ?: Color(0xFF1B1B21)
+    val base = colors?.darkDeep ?: Color(0xFF1B1B21)
     // PCM analysis runs only while something on screen reacts to the music.
     val analyze = style == NowPlayingStyle.VISUALIZER || (ui.npBackground == NpBackground.FLOW && style != NowPlayingStyle.FULLBLEED)
     DisposableEffect(analyze) {
@@ -176,7 +176,9 @@ fun NowPlayingScreen(
                 }
                 NpBackground.BLUR -> {
                     CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize().blur(80.dp), sizePx = 200)
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.6f)))))
+                    // Bright covers get a deeper scrim so the white text stays readable.
+                    val light = colors?.brightness ?: 0f
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.3f + 0.4f * light), Color.Black.copy(alpha = 0.6f + 0.25f * light)))))
                 }
                 NpBackground.SOLID -> Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(lerp(base, Color.White, 0.08f), lerp(base, Color.Black, 0.25f)))))
             }
@@ -779,14 +781,18 @@ private fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Colo
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.86f)) {
             CoverImage(c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize(), sizePx = 1080)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.25f to Color.Transparent, 0.7f to Color.Transparent, 1f to base)))
+            val light = LocalCoverColors.current?.brightness ?: 0f
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f + 0.35f * light), 0.25f to Color.Black.copy(alpha = 0.25f * light), 0.7f to Color.Transparent, 1f to base)))
         }
         Shell(top) {
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(c.song.title, style = MaterialTheme.typography.displaySmall, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(c.song.artist, style = MaterialTheme.typography.titleLarge, color = Color.White.copy(alpha = 0.72f), maxLines = 1)
+                    Text(
+                        c.song.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
+                        style = MaterialTheme.typography.titleLarge, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 NpSlotView(c, NpLayout.Slot.Title, iconSize = 28.dp)
             }
@@ -928,8 +934,11 @@ private fun LyricsLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) 
         CoverImage(c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(12.dp), Modifier.size(56.dp).clickable(onClick = c.onLyrics))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(c.song.title, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(c.song.artist, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
+            Text(c.song.title, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))
+            Text(
+                c.song.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
+                style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
         NpSlotView(c, NpLayout.Slot.Title, lyricsActive = true)
     }

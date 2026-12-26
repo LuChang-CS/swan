@@ -126,8 +126,8 @@ fun WrappedScreen(viewModel: WrappedViewModel, onClose: () -> Unit) {
     fun cover(item: RankedItem?): ArtworkRef? = item?.songId?.let { songs[it] }?.artwork
     val heroCover = cover(w.topSongs.firstOrNull())
     val coverColors = rememberCoverColors(heroCover)
-    val c1 = coverColors?.vibrant ?: Color(0xFF6750F5)
-    val c2 = coverColors?.darkMuted ?: Color(0xFF1B1430)
+    val c1 = coverColors?.vibrantDeep ?: Color(0xFF6750F5)
+    val c2 = coverColors?.darkDeep ?: Color(0xFF1B1430)
     val title = periodTitle(w)
     if (w.isEmpty) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(c2, Color.Black))).statusBarsPadding(), contentAlignment = Alignment.Center) {

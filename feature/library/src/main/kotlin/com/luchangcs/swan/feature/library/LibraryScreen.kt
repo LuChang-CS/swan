@@ -208,7 +208,7 @@ internal fun bubbleFor(setting: ScrollerBubble): Pair<BubbleShape, Brush?> {
         }
     }
     val brush = if (style == SwanStyle.VIVID) {
-        Brush.linearGradient(listOf(colors?.vibrant ?: MaterialTheme.colorScheme.primary, colors?.darkMuted ?: MaterialTheme.colorScheme.tertiary))
+        Brush.linearGradient(listOf(colors?.vibrantDeep ?: MaterialTheme.colorScheme.primary, colors?.darkDeep ?: MaterialTheme.colorScheme.tertiary))
     } else null
     return shape to brush
 }

@@ -52,6 +52,8 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import androidx.palette.graphics.Palette
+import com.luchangcs.swan.core.designsystem.component.withMaxLuminance
+import com.luchangcs.swan.core.designsystem.component.withMinLuminance
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -127,8 +129,11 @@ internal data class WidgetData(
             val favorite = song?.let { ep.library().isFavorite(it.id).first() } ?: false
             val cover = song?.let { loadCover(context, it) }
             val palette = cover?.let { Palette.from(it).maximumColorCount(16).generate() }
-            val bg = palette?.let { p -> (p.darkMutedSwatch ?: p.darkVibrantSwatch ?: p.mutedSwatch)?.rgb?.let { Color(it) } } ?: DEFAULT_BG
-            val accent = palette?.let { p -> (p.lightVibrantSwatch ?: p.vibrantSwatch ?: p.lightMutedSwatch)?.rgb?.let { Color(it) } } ?: DEFAULT_ACCENT
+            // White text sits on the background and the play icon (in the background color) on the accent: keep both readable.
+            val bg = (palette?.let { p -> (p.darkMutedSwatch ?: p.darkVibrantSwatch ?: p.mutedSwatch)?.rgb?.let { Color(it) } } ?: DEFAULT_BG)
+                .withMaxLuminance(com.luchangcs.swan.core.designsystem.component.WHITE_TEXT_MAX_LUMINANCE)
+            val accent = (palette?.let { p -> (p.lightVibrantSwatch ?: p.vibrantSwatch ?: p.lightMutedSwatch)?.rgb?.let { Color(it) } } ?: DEFAULT_ACCENT)
+                .withMinLuminance(0.4f)
             return WidgetData(song, state.isPlaying && state.current?.id == song?.id, favorite, cover, darken(bg), accent, upNext, position, queueSize)
         }
 

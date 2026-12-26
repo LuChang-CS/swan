@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
@@ -74,7 +75,31 @@ private fun Placeholder(seed: String) {
 }
 
 /** Colors extracted from artwork for cover-based theming. */
-data class CoverColors(val dominant: Color, val vibrant: Color, val darkMuted: Color, val lightMuted: Color)
+data class CoverColors(val dominant: Color, val vibrant: Color, val darkMuted: Color, val lightMuted: Color) {
+    /** [vibrant], darkened if needed so white text on it stays readable (light covers give pale "vibrant" colors). */
+    val vibrantDeep: Color get() = vibrant.withMaxLuminance(WHITE_TEXT_MAX_LUMINANCE)
+    /** [darkMuted], made sure to be dark (a cover without dark tones falls back to a mid tone). */
+    val darkDeep: Color get() = darkMuted.withMaxLuminance(0.1f)
+    /** How bright the cover is overall, 0–1: used to deepen scrims over the picture itself. */
+    val brightness: Float get() = dominant.luminance()
+}
+
+/** White text keeps a contrast of about 4.5:1 on colors up to this luminance. */
+const val WHITE_TEXT_MAX_LUMINANCE = 0.18f
+
+/** This color, mixed towards black until its luminance is at most [max]. */
+fun Color.withMaxLuminance(max: Float): Color {
+    var c = this
+    repeat(24) { if (c.luminance() <= max) return c; c = androidx.compose.ui.graphics.lerp(c, Color.Black, 0.1f) }
+    return c
+}
+
+/** This color, mixed towards white until its luminance is at least [min]. */
+fun Color.withMinLuminance(min: Float): Color {
+    var c = this
+    repeat(24) { if (c.luminance() >= min) return c; c = androidx.compose.ui.graphics.lerp(c, Color.White, 0.1f) }
+    return c
+}
 
 @Composable
 fun rememberCoverColors(artwork: ArtworkRef?): CoverColors? {

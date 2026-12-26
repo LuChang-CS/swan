@@ -244,7 +244,7 @@ private fun HeroCard(s: StatsSummary, style: SwanStyle) {
     val bg = when (style) {
         SwanStyle.MINIMAL -> Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.surfaceContainer))
         SwanStyle.EXPRESSIVE -> Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))
-        SwanStyle.VIVID -> Brush.linearGradient(listOf(colors?.darkMuted ?: Color(0xFF2A2440), colors?.vibrant ?: Color(0xFF6750F5)))
+        SwanStyle.VIVID -> Brush.linearGradient(listOf(colors?.darkDeep ?: Color(0xFF2A2440), colors?.vibrantDeep ?: Color(0xFF6750F5)))
     }
     val content = if (style == SwanStyle.MINIMAL) MaterialTheme.colorScheme.onSurface else Color.White
     val minutes = s.totalPlayedMs / 60_000

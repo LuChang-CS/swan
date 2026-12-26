@@ -46,11 +46,12 @@ val shadersSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_COD
  */
 @Composable
 fun FlowBackground(colors: CoverColors?, energy: Float, modifier: Modifier = Modifier) {
-    val base = colors?.darkMuted ?: Color(0xFF1B1530)
+    val base = colors?.darkDeep ?: Color(0xFF1B1530)
     val palette = remember(colors) {
         val c = colors
         if (c == null) listOf(Color(0xFF6C4BFF), Color(0xFFB44CE0), Color(0xFFF0507C), Color(0xFF2B1B5A))
-        else listOf(c.vibrant, c.dominant, lerp(c.lightMuted, Color.Black, 0.35f), lerp(c.vibrant, c.darkMuted, 0.5f))
+        // Pale covers would otherwise wash the background out behind the white text.
+        else listOf(c.vibrant, c.dominant, lerp(c.lightMuted, Color.Black, 0.35f), lerp(c.vibrant, c.darkMuted, 0.5f)).map { it.withMaxLuminance(0.22f) }
     }
     val t by rememberInfiniteTransition(label = "flow").animateFloat(
         0f, 1f, infiniteRepeatable(tween(90_000, easing = LinearEasing)), label = "flowT",
