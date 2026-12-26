@@ -16,8 +16,9 @@ data class LyricsLine(
 }
 
 private val CREDIT = Regex(
-    """^\s*(作词|作曲|编曲|词|曲|制作人|制作|监制|混音|母带|录音|和声|吉他|贝斯|鼓|键盘|弦乐|出品|发行|企划|统筹|""" +
-        """lyrics?|lyricist|composer|composed by|written by|arranger|arranged by|producer|produced by|mixed by|mastered by)\s*[:：]""",
+    """^\s*(作词|作曲|编曲|词|曲|演唱|原唱|制作人|制作|监制|混音|母带|录音|和声|吉他|贝斯|鼓|键盘|弦乐|出品|发行|企划|统筹|""" +
+        """lyrics?|lyrics by|lyricist|words by|music by|composer|composed by|written by|arranger|arranged by|producer|produced by|""" +
+        """mixed by|mastered by)\s*[:：]""",
     RegexOption.IGNORE_CASE,
 )
 

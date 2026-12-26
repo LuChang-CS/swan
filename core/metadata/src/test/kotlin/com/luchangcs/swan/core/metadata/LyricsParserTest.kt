@@ -90,12 +90,13 @@ class LyricsParserTest {
             [00:00.00]作词 : 林夕
             [00:00.50]作曲：陈小霞
             [00:01.00]Producer: Someone
+            [00:01.50]Lyrics by：Ryan Tedder
             [00:12.00]合：啊 拥起落落
             [00:15.00]女：这次是我真的决定离开
             [03:00.00]混音 : 某人
             """.trimIndent(),
         )
-        assertThat(l.lines.map { it.isCredit }).containsExactly(true, true, true, false, false, true).inOrder()
+        assertThat(l.lines.map { it.isCredit }).containsExactly(true, true, true, true, false, false, true).inOrder()
         val live = l.withoutCredits()
         assertThat(live.lines.map { it.text }).containsExactly("合：啊 拥起落落", "女：这次是我真的决定离开").inOrder()
         assertThat(live.indexAt(5_000)).isEqualTo(-1)
