@@ -103,6 +103,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
     LaunchedEffect(pager.currentPage) { viewModel.selectedTab = pager.currentPage }
     val scan by viewModel.scanState.collectAsStateWithLifecycle()
 
+    ProvideCollectionMenu(viewModel, nav) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -130,6 +131,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
                 else -> FoldersPage(viewModel, nav, contentPadding)
             }
         }
+    }
     }
 }
 
@@ -382,7 +384,7 @@ private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
             rows.forEach { row ->
                 item(key = "row_${row.first().id}") {
                     Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = if (ui.showIndexBar && grouped) 26.dp else 10.dp)) {
-                        row.forEach { album -> AlbumCard(album, onClick = { nav.openAlbum(album.id) }, modifier = Modifier.weight(1f)) }
+                        row.forEach { album -> AlbumCard(album, onClick = { nav.openAlbum(album.id) }, modifier = Modifier.weight(1f), onLongClick = collectionLongPress { album.target() }) }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
@@ -455,6 +457,7 @@ private fun LazyListScope.artistItems(list: List<com.luchangcs.swan.core.model.A
                 artist,
                 subtitle = "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_albums, artist.albumCount, artist.albumCount)} · ${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, artist.songCount, artist.songCount)}",
                 onClick = { nav.openArtist(artist.id) },
+                onLongClick = collectionLongPress { artist.target() },
             )
         }
     }
@@ -466,7 +469,7 @@ private fun GenresPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
         (genres ?: emptyList()).forEach { g ->
             item(key = g.id) {
-                SimpleRow(g.name, pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, g.songCount, g.songCount), onClick = { nav.openGenre(g.id, g.name) }, cover = g.cover, icon = Icons.Rounded.Category)
+                SimpleRow(g.name, pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, g.songCount, g.songCount), onClick = { nav.openGenre(g.id, g.name) }, cover = g.cover, icon = Icons.Rounded.Category, onLongClick = collectionLongPress { g.target() })
             }
         }
     }
@@ -478,7 +481,7 @@ private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
         (folders ?: emptyList()).forEach { f ->
             item(key = f.path) {
-                SimpleRow(f.name, "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, f.songCount, f.songCount)} · ${f.path}", onClick = { nav.openFolder(f.path) }, icon = Icons.Rounded.Folder)
+                SimpleRow(f.name, "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, f.songCount, f.songCount)} · ${f.path}", onClick = { nav.openFolder(f.path) }, icon = Icons.Rounded.Folder, onLongClick = collectionLongPress { f.target() })
             }
         }
     }

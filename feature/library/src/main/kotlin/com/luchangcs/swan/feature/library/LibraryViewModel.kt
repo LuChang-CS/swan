@@ -9,6 +9,7 @@ import com.luchangcs.swan.core.data.repository.SearchResults
 import com.luchangcs.swan.core.data.repository.SongItem
 import com.luchangcs.swan.core.data.scan.LibraryScanner
 import com.luchangcs.swan.core.data.settings.SettingsRepository
+import com.luchangcs.swan.core.model.PlayContext
 import com.luchangcs.swan.core.data.settings.UiSettings
 import com.luchangcs.swan.core.model.Album
 import com.luchangcs.swan.core.model.AlbumSort
@@ -45,6 +46,7 @@ abstract class SongActionsViewModel(
     protected val playlistRepository: PlaylistRepository,
     private val lyricsRepository: com.luchangcs.swan.core.data.repository.LyricsRepository,
     private val statsRepository: com.luchangcs.swan.core.data.repository.StatsRepository,
+    protected val recents: com.luchangcs.swan.core.data.history.RecentPlaysRepository,
 ) : ViewModel() {
     fun songStats(songId: Long) = statsRepository.songStats(songId)
 
@@ -55,8 +57,29 @@ abstract class SongActionsViewModel(
         player.connect()
     }
 
-    fun play(songs: List<Song>, index: Int) = player.play(songs, index)
-    fun shuffle(songs: List<Song>) = player.shuffleAll(songs)
+    /** The album / playlist / … this screen plays from; remembered for the home screen's "recently played". */
+    protected open val playContext: PlayContext? = null
+
+    fun play(songs: List<Song>, index: Int) {
+        player.play(songs, index)
+        playContext?.let { viewModelScope.launch { recents.note(it) } }
+    }
+
+    fun shuffle(songs: List<Song>) {
+        player.shuffleAll(songs)
+        playContext?.let { viewModelScope.launch { recents.note(it) } }
+    }
+
+    suspend fun songsOf(context: PlayContext): List<Song> = recents.songs(context)
+
+    fun playContext(context: PlayContext, shuffle: Boolean = false) {
+        viewModelScope.launch {
+            val songs = recents.songs(context)
+            if (songs.isEmpty()) return@launch
+            if (shuffle) player.shuffleAll(songs) else player.play(songs, 0)
+            recents.note(context)
+        }
+    }
     fun playNext(song: Song) = player.playNext(listOf(song))
     fun addToQueue(song: Song) = player.addToQueue(listOf(song))
     fun playNext(songs: List<Song>) = player.playNext(songs)
@@ -103,7 +126,8 @@ class LibraryViewModel @Inject constructor(
     playlistRepository: PlaylistRepository,
     lyricsRepository: com.luchangcs.swan.core.data.repository.LyricsRepository,
     statsRepository: com.luchangcs.swan.core.data.repository.StatsRepository,
-) : SongActionsViewModel(library, player, playlistRepository, lyricsRepository, statsRepository) {
+    recents: com.luchangcs.swan.core.data.history.RecentPlaysRepository,
+) : SongActionsViewModel(library, player, playlistRepository, lyricsRepository, statsRepository, recents) {
     val songSort = MutableStateFlow(SongSort())
     val albumSort = MutableStateFlow(AlbumSort())
     val artistSort = MutableStateFlow(ArtistSort())

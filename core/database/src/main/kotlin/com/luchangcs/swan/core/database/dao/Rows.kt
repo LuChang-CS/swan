@@ -110,3 +110,5 @@ data class PlaylistSongRow(
     val position: Int,
     @Embedded val song: SongRow,
 )
+
+data class AlbumPlayedRow(val albumId: Long, val playedAt: Long)

@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.luchangcs.swan.core.model.PlayContext
+import com.luchangcs.swan.core.model.PlayContextKind
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -21,6 +23,8 @@ import javax.inject.Singleton
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 const val MAX_RECENT_SEARCHES = 10
+private const val MAX_RECENT_CONTEXTS = 20
+private const val CONTEXT_SEP = '\u001F'
 
 @Singleton
 class SettingsRepository @Inject constructor(@ApplicationContext context: Context) {
@@ -56,6 +60,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val audio = stringPreferencesKey("audio")
         val lyricsFolders = stringPreferencesKey("lyrics_folders")
         val recentSearches = stringPreferencesKey("recent_searches")
+        val recentContexts = stringPreferencesKey("recent_contexts")
     }
 
     // Lists are stored as text with one entry per line (entries may contain any symbol but newlines).
@@ -203,6 +208,24 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
 
     suspend fun clearRecentSearches() {
         store.edit { it.remove(Keys.recentSearches) }
+    }
+
+    /** Albums / playlists / … the user played from, most recent first, with the time they were started. */
+    val recentContexts: Flow<List<Pair<PlayContext, Long>>> = store.data.map { p ->
+        p[Keys.recentContexts]?.decodeList().orEmpty().mapNotNull { line ->
+            val parts = line.split(CONTEXT_SEP)
+            if (parts.size != 3) return@mapNotNull null
+            val kind = runCatching { PlayContextKind.valueOf(parts[0]) }.getOrNull() ?: return@mapNotNull null
+            PlayContext(kind, parts[1]) to (parts[2].toLongOrNull() ?: 0L)
+        }
+    }.distinctUntilChanged()
+
+    suspend fun addRecentContext(context: PlayContext, at: Long = System.currentTimeMillis()) {
+        store.edit { p ->
+            val old = p[Keys.recentContexts]?.decodeList().orEmpty()
+            val prefix = "${context.kind.name}$CONTEXT_SEP${context.key}$CONTEXT_SEP"
+            p[Keys.recentContexts] = (listOf(prefix + at) + old.filterNot { it.startsWith(prefix) }).take(MAX_RECENT_CONTEXTS).encode()
+        }
     }
 
     val lyricsFolders: Flow<List<String>> = store.data.map { p -> p[Keys.lyricsFolders]?.decodeList() ?: emptyList() }.distinctUntilChanged()

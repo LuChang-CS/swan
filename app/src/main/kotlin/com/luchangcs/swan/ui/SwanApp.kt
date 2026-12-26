@@ -82,6 +82,7 @@ import com.luchangcs.swan.feature.settings.SettingsScreen
 import com.luchangcs.swan.feature.stats.StatsScreen
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import com.luchangcs.swan.feature.library.open
 
 private object Routes {
     const val HOME = "home"
@@ -256,6 +257,7 @@ private fun MainScaffold(
                 NavHost(nav, startDestination = startRoute) {
                     composable(Routes.HOME) {
                         var homeActions by androidx.compose.runtime.remember { mutableStateOf<com.luchangcs.swan.core.model.Song?>(null) }
+                        var homeCollection by androidx.compose.runtime.remember { mutableStateOf<com.luchangcs.swan.feature.library.CollectionTarget?>(null) }
                         HomeScreen(
                             hiltViewModel(),
                             HomeNav(
@@ -265,10 +267,17 @@ private fun MainScaffold(
                                 openSettings = libraryNav.openSettings,
                                 openPlayer = { playerOpen = true },
                                 songActions = { homeActions = it },
+                                openContext = { ctx, title ->
+                                    libraryNav.open(com.luchangcs.swan.feature.library.CollectionTarget(ctx, title, null, null))
+                                },
+                                collectionMenu = { ctx, title, subtitle, cover ->
+                                    homeCollection = com.luchangcs.swan.feature.library.CollectionTarget(ctx, title, subtitle, cover)
+                                },
                             ),
                             padding,
                         )
                         homeActions?.let { song -> com.luchangcs.swan.feature.library.SongActionsSheet(song, libraryVm, libraryNav, onDismiss = { homeActions = null }) }
+                        homeCollection?.let { t -> com.luchangcs.swan.feature.library.CollectionActionsSheet(t, libraryVm, libraryNav, onDismiss = { homeCollection = null }) }
                     }
                     composable(Routes.LIBRARY) { LibraryScreen(libraryVm, libraryNav, padding) }
                     composable(Routes.SEARCH) { SearchScreen(libraryVm, libraryNav, padding) }

@@ -44,6 +44,13 @@ interface LibraryDao {
     @Query("$SONG_ROW WHERE st.lastPlayedAt IS NOT NULL ORDER BY st.lastPlayedAt DESC LIMIT :limit")
     fun observeRecentlyPlayed(limit: Int): Flow<List<SongRow>>
 
+    /** Albums with at least two played songs, by the most recent play. */
+    @Query(
+        "SELECT s.albumId AS albumId, MAX(st.lastPlayedAt) AS playedAt FROM songs s JOIN song_stats st ON st.songId = s.id " +
+            "WHERE s.albumId IS NOT NULL AND st.lastPlayedAt IS NOT NULL GROUP BY s.albumId HAVING COUNT(*) >= 2 ORDER BY playedAt DESC LIMIT :limit",
+    )
+    fun observeRecentAlbums(limit: Int): Flow<List<AlbumPlayedRow>>
+
     @Query("$SONG_ROW WHERE st.playCount IS NULL OR st.playCount = 0 ORDER BY s.titleKey")
     fun observeNeverPlayed(): Flow<List<SongRow>>
 

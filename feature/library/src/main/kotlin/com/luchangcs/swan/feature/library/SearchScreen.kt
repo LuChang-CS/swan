@@ -58,6 +58,7 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
     var actions by remember { mutableStateOf<Song?>(null) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (autoFocus) runCatching { focus.requestFocus() } }
+    ProvideCollectionMenu(viewModel, nav) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         OutlinedTextField(
             value = query,
@@ -86,14 +87,14 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
                 if (results.artists.isNotEmpty()) {
                     item { SectionLabel(stringResource(R.string.search_artists)) }
                     items(results.artists.take(5), key = { "ar${it.id}" }) { a ->
-                        ArtistRow(a, "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_albums, a.albumCount, a.albumCount)} · ${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, a.songCount, a.songCount)}", onClick = { viewModel.rememberQuery(); nav.openArtist(a.id) })
+                        ArtistRow(a, "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_albums, a.albumCount, a.albumCount)} · ${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, a.songCount, a.songCount)}", onClick = { viewModel.rememberQuery(); nav.openArtist(a.id) }, onLongClick = collectionLongPress { a.target() })
                     }
                 }
                 if (results.albums.isNotEmpty()) {
                     item {
                         SectionLabel(stringResource(R.string.search_albums))
                         LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
-                            items(results.albums, key = { "al${it.id}" }) { a -> AlbumCard(a, onClick = { viewModel.rememberQuery(); nav.openAlbum(a.id) }, modifier = Modifier.width(150.dp)) }
+                            items(results.albums, key = { "al${it.id}" }) { a -> AlbumCard(a, onClick = { viewModel.rememberQuery(); nav.openAlbum(a.id) }, modifier = Modifier.width(150.dp), onLongClick = collectionLongPress { a.target() }) }
                         }
                     }
                 }
@@ -106,6 +107,7 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
                 }
             }
         }
+    }
     }
     actions?.let { SongActionsSheet(it, viewModel, nav, onDismiss = { actions = null }) }
 }

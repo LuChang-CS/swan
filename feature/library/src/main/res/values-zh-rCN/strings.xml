@@ -31,6 +31,15 @@
     <string name="action_add_to_queue">添加到播放队列</string>
     <string name="action_go_album">查看专辑</string>
     <string name="action_go_artist">查看歌手</string>
+    <string name="collection_open_playlist">打开歌单</string>
+    <string name="collection_open_genre">查看流派</string>
+    <string name="collection_open_folder">打开文件夹</string>
+    <plurals name="collection_play_next_done">
+        <item quantity="other">%d 首歌将在下一首播放</item>
+    </plurals>
+    <plurals name="collection_queued">
+        <item quantity="other">已将 %d 首歌加入播放队列</item>
+    </plurals>
     <string name="action_favorite">收藏</string>
     <string name="action_unfavorite">取消收藏</string>
     <string name="action_info">歌曲信息</string>

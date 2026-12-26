@@ -175,7 +175,7 @@ fun IndexHeader(label: String, modifier: Modifier = Modifier) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: () -> Unit = {}) {
+fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null) {
     val metrics = LocalSwanMetrics.current
     Column(modifier.clip(RoundedCornerShape(metrics.cardRadius * 0.6f)).combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(6.dp)) {
         CoverImage(album.cover, album.title, RoundedCornerShape(metrics.cardRadius * 0.6f), Modifier.fillMaxWidth().aspectRatio(1f), sizePx = 420)
@@ -192,13 +192,13 @@ fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Modifier, 
 }
 
 @Composable
-fun ArtistRow(artist: Artist, subtitle: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ArtistRow(artist: Artist, subtitle: String, onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null) {
     val metrics = LocalSwanMetrics.current
     Column(modifier) {
         Row(
             Modifier.fillMaxWidth().height(metrics.listRowHeight + 4.dp).padding(start = 12.dp, end = 26.dp)
                 .clip(RoundedCornerShape(metrics.cardRadius / 1.6f))
-                .combinedClickableCompat(onClick)
+                .combinedClickableCompat(onClick, onLongClick)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -222,13 +222,14 @@ fun SimpleRow(
     cover: ArtworkRef? = null,
     icon: ImageVector = Icons.Rounded.Folder,
     accent: Color? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val metrics = LocalSwanMetrics.current
     Column(modifier) {
         Row(
             Modifier.fillMaxWidth().height(metrics.listRowHeight).padding(start = 12.dp, end = 26.dp)
                 .clip(RoundedCornerShape(metrics.cardRadius / 1.6f))
-                .combinedClickableCompat(onClick)
+                .combinedClickableCompat(onClick, onLongClick)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -252,7 +253,8 @@ fun SimpleRow(
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-private fun Modifier.combinedClickableCompat(onClick: () -> Unit): Modifier = this.combinedClickable(onClick = onClick)
+private fun Modifier.combinedClickableCompat(onClick: () -> Unit, onLongClick: (() -> Unit)? = null): Modifier =
+    this.combinedClickable(onClick = onClick, onLongClick = onLongClick)
 
 @Composable
 fun EmptyState(icon: ImageVector, title: String, message: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {

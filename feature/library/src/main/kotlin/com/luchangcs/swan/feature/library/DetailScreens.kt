@@ -108,10 +108,19 @@ class CollectionViewModel @Inject constructor(
     playlistRepository: com.luchangcs.swan.core.data.playlist.PlaylistRepository,
     lyricsRepository: com.luchangcs.swan.core.data.repository.LyricsRepository,
     statsRepository: com.luchangcs.swan.core.data.repository.StatsRepository,
-) : SongActionsViewModel(library, player, playlistRepository, lyricsRepository, statsRepository) {
+    recents: com.luchangcs.swan.core.data.history.RecentPlaysRepository,
+) : SongActionsViewModel(library, player, playlistRepository, lyricsRepository, statsRepository, recents) {
     val kind: String = savedState["kind"] ?: "album"
     private val id: Long = savedState.get<String>("id")?.toLongOrNull() ?: -1
     val key: String = savedState["key"] ?: ""
+
+    override val playContext: com.luchangcs.swan.core.model.PlayContext? = when (kind) {
+        "album" -> com.luchangcs.swan.core.model.PlayContext.album(id)
+        "artist" -> com.luchangcs.swan.core.model.PlayContext.artist(id)
+        "genre" -> com.luchangcs.swan.core.model.PlayContext.genre(id)
+        "folder" -> com.luchangcs.swan.core.model.PlayContext.folder(key)
+        else -> null
+    }
 
     val songs: StateFlow<List<Song>?> = when (kind) {
         "album" -> library.albumSongs(id)
@@ -159,6 +168,7 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
     val cover: ArtworkRef? = album?.cover ?: list.firstOrNull { it.hasArt }?.artwork
     val multiDisc = viewModel.kind == "album" && list.mapNotNull { it.discNumber }.distinct().size > 1
 
+    ProvideCollectionMenu(viewModel, nav) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
         item(key = "header") {
             CollectionHeader(
@@ -180,7 +190,7 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
             item(key = "albums") {
                 Text(stringResource(R.string.artist_albums), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 4.dp))
                 LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    items(albums, key = { it.id }) { a -> AlbumCard(a, onClick = { nav.openAlbum(a.id) }, modifier = Modifier.width(150.dp)) }
+                    items(albums, key = { it.id }) { a -> AlbumCard(a, onClick = { nav.openAlbum(a.id) }, modifier = Modifier.width(150.dp), onLongClick = collectionLongPress { a.target() }) }
                 }
                 Text(stringResource(R.string.artist_songs), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp))
             }
@@ -209,6 +219,7 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
                 )
             }
         }
+    }
     }
     actions?.let { SongActionsSheet(it, viewModel, nav, onDismiss = { actions = null }) }
     if (addAll) AddToPlaylistFlow(list, viewModel, onDismiss = { addAll = false })

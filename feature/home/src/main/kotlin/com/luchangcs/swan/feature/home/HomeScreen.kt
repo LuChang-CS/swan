@@ -1,6 +1,13 @@
 package com.luchangcs.swan.feature.home
 
 import androidx.compose.foundation.background
+import com.luchangcs.swan.core.model.RecentPlay
+import com.luchangcs.swan.core.model.PlayContextKind
+import com.luchangcs.swan.core.model.PlayContext
+import com.luchangcs.swan.core.model.ArtworkRef
+import com.luchangcs.swan.core.data.history.RecentPlaysRepository
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +31,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LibraryAdd
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
@@ -37,9 +43,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -53,7 +56,6 @@ import com.luchangcs.swan.core.data.repository.StatsRange
 import com.luchangcs.swan.core.data.repository.StatsRepository
 import com.luchangcs.swan.core.designsystem.component.AlbumCard
 import com.luchangcs.swan.core.designsystem.component.CoverImage
-import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
 import com.luchangcs.swan.core.designsystem.component.SongRow
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
@@ -65,7 +67,6 @@ import com.luchangcs.swan.core.model.ArtistSort
 import com.luchangcs.swan.core.model.ArtistSortField
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.SortDirection
-import com.luchangcs.swan.core.model.artwork
 import com.luchangcs.swan.core.playback.PlayerController
 import com.luchangcs.swan.core.playback.PlayerState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -84,6 +85,7 @@ class HomeViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val player: PlayerController,
     stats: StatsRepository,
+    private val recents: RecentPlaysRepository,
 ) : ViewModel() {
     init {
         player.connect()
@@ -101,8 +103,17 @@ class HomeViewModel @Inject constructor(
     val todayMs: StateFlow<Long> = stats.summary(StatsRange.WEEK).map { s -> s.daily[LocalDate.now()] ?: 0L }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
     val currentId = player.state.map { it.current?.id }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val recentPlays: StateFlow<List<RecentPlay>> = recents.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun togglePlay() = player.togglePlay()
+    fun playContext(context: PlayContext) {
+        viewModelScope.launch {
+            val songs = recents.songs(context)
+            if (songs.isEmpty()) return@launch
+            player.play(songs, 0)
+            recents.note(context)
+        }
+    }
+
     fun play(songs: List<Song>, index: Int) = player.play(songs, index)
 
     fun shuffleAll() {
@@ -117,6 +128,9 @@ data class HomeNav(
     val openSettings: () -> Unit,
     val openPlayer: () -> Unit,
     val songActions: (Song) -> Unit = {},
+    val openContext: (PlayContext, String) -> Unit = { _, _ -> },
+    /** Long-press menu for an album / artist / playlist / … card. */
+    val collectionMenu: (PlayContext, String, String?, ArtworkRef?) -> Unit = { _, _, _, _ -> },
 )
 
 @Composable
@@ -129,6 +143,7 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
     val rediscover by viewModel.rediscover.collectAsStateWithLifecycle()
     val today by viewModel.todayMs.collectAsStateWithLifecycle()
     val current by viewModel.currentId.collectAsStateWithLifecycle()
+    val recent by viewModel.recentPlays.collectAsStateWithLifecycle()
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp),
@@ -158,7 +173,6 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
                 IconButton(onClick = nav.openSettings) { Icon(Icons.Rounded.Settings, null) }
             }
         }
-        player.current?.let { song -> item { ContinueCard(song, player.isPlaying, viewModel::togglePlay, nav.openPlayer) } }
         item {
             Shortcuts(
                 listOf(
@@ -169,17 +183,44 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
                 ),
             )
         }
+        if (recent.isNotEmpty()) item {
+            SectionTitle(stringResource(R.string.home_recent_plays))
+            // A newly played collection is inserted at the front; keep the row scrolled to it instead of to the old first item.
+            val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
+            androidx.compose.runtime.LaunchedEffect(recent.first().context) { rowState.scrollToItem(0) }
+            LazyRow(state = rowState, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                items(recent, key = { "${it.context.kind}:${it.context.key}" }) { r ->
+                    RecentCard(
+                        r,
+                        onOpen = { nav.openContext(r.context, r.title) },
+                        onPlay = { viewModel.playContext(r.context) },
+                        onLongClick = { nav.collectionMenu(r.context, r.title, r.subtitle, r.cover) },
+                    )
+                }
+            }
+        }
         if (albums.isNotEmpty()) item {
             SectionTitle(stringResource(R.string.home_new_albums))
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
-                items(albums, key = { it.id }) { a -> AlbumCard(a, onClick = { nav.openAlbum(a.id) }, modifier = Modifier.width(150.dp)) }
+                items(albums, key = { it.id }) { a ->
+                    AlbumCard(
+                        a, onClick = { nav.openAlbum(a.id) }, modifier = Modifier.width(150.dp),
+                        onLongClick = { nav.collectionMenu(PlayContext.album(a.id), a.title, a.artist.ifBlank { null }, a.cover) },
+                    )
+                }
             }
         }
         if (artists.isNotEmpty()) item {
             SectionTitle(stringResource(R.string.home_top_artists))
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(artists, key = { it.id }) { a ->
-                    Column(Modifier.width(84.dp).clickable { nav.openArtist(a.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        Modifier.width(84.dp).combinedClickable(
+                            onClick = { nav.openArtist(a.id) },
+                            onLongClick = { nav.collectionMenu(PlayContext.artist(a.id), a.name, null, a.cover) },
+                        ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         CoverImage(a.cover, a.name, CircleShape, Modifier.size(80.dp))
                         Spacer(Modifier.height(6.dp))
                         Text(a.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -213,44 +254,41 @@ private fun SectionTitle(text: String) {
     Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, bottom = 8.dp))
 }
 
+/** A recently played album / playlist / … : tap opens it, the round button plays it from the start. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun ContinueCard(song: Song, playing: Boolean, onToggle: () -> Unit, onOpen: () -> Unit) {
+private fun RecentCard(item: RecentPlay, onOpen: () -> Unit, onPlay: () -> Unit, onLongClick: () -> Unit) {
     val metrics = LocalSwanMetrics.current
-    val colors = LocalCoverColors.current
-    val style = metrics.style
-    val vivid = style == SwanStyle.VIVID
-    val bg: Brush = when (style) {
-        SwanStyle.EXPRESSIVE -> Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer))
-        SwanStyle.MINIMAL -> Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.surfaceContainer))
-        SwanStyle.VIVID -> {
-            val a = colors?.darkMuted ?: Color(0xFF2A2440)
-            Brush.linearGradient(listOf(a, lerp(a, colors?.vibrant ?: Color(0xFF6750F5), 0.6f)))
-        }
-    }
-    val content = if (vivid) Color.White else MaterialTheme.colorScheme.onSurface
-    Row(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(metrics.cardRadius)).background(bg).clickable(onClick = onOpen).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val shape = if (item.context.kind == PlayContextKind.ARTIST) CircleShape else RoundedCornerShape(metrics.cardRadius * 0.6f)
+    Column(
+        Modifier.width(150.dp).clip(RoundedCornerShape(metrics.cardRadius * 0.6f)).combinedClickable(onClick = onOpen, onLongClick = onLongClick).padding(6.dp),
     ) {
-        CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(metrics.cardRadius - 8.dp), Modifier.size(112.dp), sizePx = 400)
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.home_continue), style = MaterialTheme.typography.labelLarge, color = content.copy(alpha = 0.7f))
-            Spacer(Modifier.height(4.dp))
-            Text(song.title, style = MaterialTheme.typography.titleLarge, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = content.copy(alpha = 0.75f), maxLines = 1)
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                Box(
-                    Modifier.size(44.dp).clip(if (style == SwanStyle.MINIMAL) CircleShape else RoundedCornerShape(16.dp))
-                        .background(if (vivid) Color.White else MaterialTheme.colorScheme.primary).clickable(onClick = onToggle),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = if (vivid) Color.Black else MaterialTheme.colorScheme.onPrimary)
-                }
+        Box {
+            CoverImage(item.cover, item.title, shape, Modifier.fillMaxWidth().aspectRatio(1f), sizePx = 420)
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(6.dp).size(40.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer).clickable(onClick = onPlay),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.PlayArrow, stringResource(R.string.home_play), tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
+        Spacer(Modifier.height(8.dp))
+        Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val kind = stringResource(
+            when (item.context.kind) {
+                PlayContextKind.ALBUM -> R.string.home_kind_album
+                PlayContextKind.ARTIST -> R.string.home_kind_artist
+                PlayContextKind.PLAYLIST -> R.string.home_kind_playlist
+                PlayContextKind.GENRE -> R.string.home_kind_genre
+                PlayContextKind.FOLDER -> R.string.home_kind_folder
+            },
+        )
+        val detail = item.subtitle ?: pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, item.songCount, item.songCount)
+        Text(
+            "$kind · $detail", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

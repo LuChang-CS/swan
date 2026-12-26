@@ -161,6 +161,7 @@ internal fun PlaylistsPage(viewModel: LibraryViewModel, nav: LibraryNav, content
             SimpleRow(
                 p.name, subtitle, onClick = { nav.openPlaylist(p.id) }, cover = p.cover,
                 icon = if (p.smart) Icons.Rounded.AutoAwesome else Icons.AutoMirrored.Rounded.QueueMusic,
+                onLongClick = collectionLongPress { p.target() },
             )
         }
     }
@@ -202,8 +203,10 @@ class PlaylistViewModel @Inject constructor(
     playlistRepository: PlaylistRepository,
     lyricsRepository: com.luchangcs.swan.core.data.repository.LyricsRepository,
     statsRepository: com.luchangcs.swan.core.data.repository.StatsRepository,
-) : SongActionsViewModel(library, player, playlistRepository, lyricsRepository, statsRepository) {
+    recents: com.luchangcs.swan.core.data.history.RecentPlaysRepository,
+) : SongActionsViewModel(library, player, playlistRepository, lyricsRepository, statsRepository, recents) {
     val id: Long = savedState.get<String>("id")?.toLongOrNull() ?: -1
+    override val playContext = com.luchangcs.swan.core.model.PlayContext.playlist(id)
 
     val details: StateFlow<PlaylistDetails?> = playlistRepository.details(id)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

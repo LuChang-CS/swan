@@ -31,6 +31,17 @@
     <string name="action_add_to_queue">Add to queue</string>
     <string name="action_go_album">Go to album</string>
     <string name="action_go_artist">Go to artist</string>
+    <string name="collection_open_playlist">Open playlist</string>
+    <string name="collection_open_genre">Open genre</string>
+    <string name="collection_open_folder">Open folder</string>
+    <plurals name="collection_play_next_done">
+        <item quantity="one">%d song will play next</item>
+        <item quantity="other">%d songs will play next</item>
+    </plurals>
+    <plurals name="collection_queued">
+        <item quantity="one">Added %d song to the queue</item>
+        <item quantity="other">Added %d songs to the queue</item>
+    </plurals>
     <string name="action_favorite">Add to favorites</string>
     <string name="action_unfavorite">Remove from favorites</string>
     <string name="action_info">Song info</string>
