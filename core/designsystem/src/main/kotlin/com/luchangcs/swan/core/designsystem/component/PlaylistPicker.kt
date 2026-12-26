@@ -66,7 +66,7 @@ fun AddToPlaylistSheet(
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Text(stringResource(R.string.ds_add_to_playlist), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp))
-        LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding()) {
+        LazyColumn(Modifier.sheetMaxHeight().fillMaxWidth().navigationBarsPadding()) {
             item {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.ds_new_playlist)) },

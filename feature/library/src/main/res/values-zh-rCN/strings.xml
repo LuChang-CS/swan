@@ -225,4 +225,14 @@
     <string name="action_hide">从曲库隐藏</string>
     <string name="hide_done">已隐藏「%1$s」</string>
     <string name="undo">撤销</string>
+    <string name="action_ringtone">设为铃声</string>
+    <string name="ringtone_title">把「%1$s」设为</string>
+    <string name="ringtone_call">来电铃声</string>
+    <string name="ringtone_notification">通知提示音</string>
+    <string name="ringtone_alarm">闹钟铃声</string>
+    <string name="ringtone_set">设置</string>
+    <string name="ringtone_permission">更换系统铃声需要允许 Swan「修改系统设置」。在接下来的页面打开开关，返回后就会完成设置。</string>
+    <string name="ringtone_grant">去授权</string>
+    <string name="ringtone_done">已设为%1$s</string>
+    <string name="ringtone_failed">没能设置：这个文件不在系统媒体库里（例如所在文件夹有 .nomedia）。</string>
 </resources>

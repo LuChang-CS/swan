@@ -1,5 +1,6 @@
 package com.luchangcs.swan.feature.library
 
+import com.luchangcs.swan.core.designsystem.component.sheetMaxHeight
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,7 +101,7 @@ fun SmartPlaylistEditor(
     }
     val tplNames = templates.associate { it.label to stringResource(it.name) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding().imePadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp)) {
+        LazyColumn(Modifier.sheetMaxHeight().fillMaxWidth().navigationBarsPadding().imePadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp)) {
             item {
                 Text(stringResource(R.string.smart_title), style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(12.dp))

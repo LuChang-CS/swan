@@ -1,5 +1,6 @@
 package com.luchangcs.swan.feature.library
 
+import com.luchangcs.swan.core.designsystem.component.sheetMaxHeight
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -91,7 +92,7 @@ fun CollectionActionsSheet(target: CollectionTarget, viewModel: SongActionsViewM
         return
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+        Column(Modifier.sheetMaxHeight().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val shape = if (target.context.kind == PlayContextKind.ARTIST) CircleShape else RoundedCornerShape(12.dp)
                 CoverImage(target.cover, target.title, shape, Modifier.size(56.dp))

@@ -234,4 +234,14 @@
     <string name="action_hide">Hide from library</string>
     <string name="hide_done">Hid “%1$s”</string>
     <string name="undo">Undo</string>
+    <string name="action_ringtone">Set as ringtone</string>
+    <string name="ringtone_title">Use “%1$s” as</string>
+    <string name="ringtone_call">Ringtone</string>
+    <string name="ringtone_notification">Notification sound</string>
+    <string name="ringtone_alarm">Alarm sound</string>
+    <string name="ringtone_set">Set</string>
+    <string name="ringtone_permission">Changing system sounds needs Swan to be allowed to “Modify system settings”. Turn it on in the next screen; the sound is set when you come back.</string>
+    <string name="ringtone_grant">Allow</string>
+    <string name="ringtone_done">%1$s set</string>
+    <string name="ringtone_failed">Couldn\'t set it: this file isn\'t in Android\'s media library (its folder may have a .nomedia file).</string>
 </resources>

@@ -120,7 +120,7 @@ fun SongShareSheet(
     val chooser = stringResource(R.string.ds_share)
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+        Column(Modifier.sheetMaxHeight().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             // The card is laid out at a fixed export density (1080 px wide on every phone) and scaled down for preview.
             val screen = LocalDensity.current
             val export = remember { Density(ExportWidthPx / CardWidth.value, 1f) }

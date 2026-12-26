@@ -1,5 +1,6 @@
 package com.luchangcs.swan.feature.player
 
+import com.luchangcs.swan.core.designsystem.component.sheetMaxHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
@@ -99,7 +100,7 @@ fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-      Box(Modifier.fillMaxWidth()) {
+      Box(Modifier.sheetMaxHeight().fillMaxWidth()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
             // Sticky so the title and actions stay reachable when the list opens scrolled to the current song.
             stickyHeader(key = "header") {
@@ -264,7 +265,7 @@ fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onCustomize: ()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val waveform = remember { com.luchangcs.swan.core.designsystem.component.pseudoWaveform(7) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
+        Column(Modifier.sheetMaxHeight().fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
             androidx.compose.material3.OutlinedButton(onClick = onCustomize, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                 Text(stringResource(R.string.np_customize_open))
             }
@@ -386,7 +387,7 @@ fun visualizerLabel(v: com.luchangcs.swan.core.data.settings.VisualizerStyle) = 
 fun NpCustomizeSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
+        Column(Modifier.sheetMaxHeight().fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
             Text(stringResource(R.string.np_customize_title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.np_customize_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
 

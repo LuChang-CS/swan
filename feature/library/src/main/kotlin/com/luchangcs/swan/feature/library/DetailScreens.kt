@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,6 +35,9 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.RingVolume
+import androidx.compose.ui.draw.clip
+import com.luchangcs.swan.core.designsystem.component.sheetMaxHeight
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
@@ -326,6 +330,11 @@ fun SongActionsSheet(
         DeleteSongDialog(song, onDone = onDismiss)
         return
     }
+    var ringtone by remember { mutableStateOf(false) }
+    if (ringtone) {
+        RingtoneDialog(song, fileActions, onDone = onDismiss)
+        return
+    }
     var share by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     if (addTo) {
@@ -343,7 +352,7 @@ fun SongActionsSheet(
         return
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
-      Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+      Column(Modifier.sheetMaxHeight().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(12.dp), Modifier.size(56.dp))
             Spacer(Modifier.width(12.dp))
@@ -378,6 +387,7 @@ fun SongActionsSheet(
         }
         // A CUE track is part of one album file: hiding or deleting it would affect the whole album.
         if (!song.isCueTrack && song.path.isNotEmpty()) {
+            action(Icons.Rounded.RingVolume, R.string.action_ringtone, dismiss = false) { ringtone = true }
             action(Icons.Rounded.VisibilityOff, R.string.action_hide) { fileActions.hide(song, snackbar, context) }
             action(Icons.Rounded.Delete, R.string.action_delete_file, dismiss = false) { confirmDelete = true }
         }
@@ -435,12 +445,67 @@ class DeleteSongViewModel @javax.inject.Inject constructor(
         }
     }
 
+    fun setRingtone(song: Song, kind: com.luchangcs.swan.core.data.files.Ringtones.Kind, label: String, context: android.content.Context) = viewModelScope.launch {
+        val ok = com.luchangcs.swan.core.data.files.Ringtones.set(context.applicationContext, song, kind)
+        Toast.makeText(context, if (ok) context.getString(R.string.ringtone_done, label) else context.getString(R.string.ringtone_failed), Toast.LENGTH_SHORT).show()
+    }
+
     /** The system's delete confirmation was approved. */
     fun finish(song: Song, onDone: () -> Unit) = viewModelScope.launch {
         files.finishDelete(song)
         player.removeSong(song.id)
         onDone()
     }
+}
+
+/** Picks ringtone / notification / alarm, getting the "Modify system settings" access first when needed. */
+@Composable
+private fun RingtoneDialog(song: Song, vm: DeleteSongViewModel, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val kinds = com.luchangcs.swan.core.data.files.Ringtones.Kind.entries
+    val labels = listOf(R.string.ringtone_call, R.string.ringtone_notification, R.string.ringtone_alarm).map { stringResource(it) }
+    var kind by remember { mutableStateOf(kinds.first()) }
+    var needsAccess by remember { mutableStateOf(false) }
+    fun apply() {
+        vm.setRingtone(song, kind, labels[kinds.indexOf(kind)], context)
+        onDone()
+    }
+    val settings = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) {
+        if (com.luchangcs.swan.core.data.files.Ringtones.canWrite(context)) apply()
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(stringResource(R.string.ringtone_title, song.title), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        text = {
+            if (needsAccess) {
+                Text(stringResource(R.string.ringtone_permission))
+            } else {
+                Column {
+                    kinds.forEachIndexed { i, k ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { kind = k }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            androidx.compose.material3.RadioButton(selected = kind == k, onClick = { kind = k })
+                            Text(labels[i])
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                when {
+                    com.luchangcs.swan.core.data.files.Ringtones.canWrite(context) -> apply()
+                    needsAccess -> runCatching { settings.launch(com.luchangcs.swan.core.data.files.Ringtones.permissionIntent(context)) }
+                    else -> needsAccess = true
+                }
+            }) { Text(stringResource(if (needsAccess) R.string.ringtone_grant else R.string.ringtone_set)) }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDone) { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_cancel)) }
+        },
+    )
 }
 
 /** Confirms, then deletes the song's file (going through Android's own confirmation where required). */
