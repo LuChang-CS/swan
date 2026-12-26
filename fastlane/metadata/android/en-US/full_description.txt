@@ -6,6 +6,9 @@
 <li>Multiple artists per song with configurable separators and feat. detection</li>
 <li>Albums, artists, album artists, composers, genres, folders and years</li>
 <li>CUE sheets: single-file albums (FLAC / APE / WAV + .cue, or an embedded CUESHEET) become separate gapless tracks</li>
+<li>Moved or renamed files are found again on the next scan; favorites and play counts are kept</li>
+<li>Multi-select songs to play, queue or add to a playlist; long-press menus for albums, artists and playlists</li>
+<li>Search by a line of lyrics</li>
 <li>Playlists with custom covers, smart playlists, automatic playlists, M3U import and export, save the queue as a playlist</li>
 <li>FLAC and MP3 tag editor that keeps your audio byte-identical</li>
 </ul>
@@ -15,7 +18,8 @@
 <li>Gapless playback and optional crossfade</li>
 <li>10-band equalizer remembered per output device, ReplayGain, balance, mono</li>
 <li>Speed and pitch, A-B repeat, sleep timer, resume position for audiobooks</li>
-<li>Widgets up to 4×4 with an up-next list, quick settings tile, Android Auto, Bluetooth and lock screen controls</li>
+<li>Car lyrics: the current line shows on your car's Bluetooth display</li>
+<li>Widgets up to a full-cover 4×4, quick settings tile, Android Auto, Bluetooth and lock screen controls</li>
 </ul>
 
 <p><b>Lyrics</b></p>
