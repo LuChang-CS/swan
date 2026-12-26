@@ -60,9 +60,12 @@ class LyricsSearch @Inject constructor(
 
     private suspend fun index(songs: List<Song>, stamps: Map<Long, Long>) {
         val entries = songs.map { song ->
-            // Credit lines ("作词：…") and a leading "Title - Artist" line are left out so they don't match title searches.
+            // Credit lines ("作词：…"), a leading "Title - Artist" line and "instrumental" placeholders are left out so they
+            // don't match searches for names.
             val text = runCatching {
-                lyrics.load(song)?.lyrics?.withoutCredits()?.lines?.joinToString("\n") { l -> listOfNotNull(l.text, l.translation).joinToString("\n") }
+                lyrics.load(song)?.lyrics?.withoutCredits()?.lines
+                    ?.filterNot { it.isCredit || INSTRUMENTAL.containsMatchIn(it.text) }
+                    ?.joinToString("\n") { l -> listOfNotNull(l.text, l.translation).joinToString("\n") }
             }.getOrNull().orEmpty()
             LyricsIndexEntity(song.id, text, stamps[song.id] ?: 0L)
         }
@@ -86,6 +89,8 @@ class LyricsSearch @Inject constructor(
         const val TAG = "LyricsSearch"
         const val BATCH = 40
         /** Bump when what gets indexed changes, to rebuild the index. */
-        const val INDEX_VERSION = 1L
+        const val INDEX_VERSION = 3L
+        /** "此歌曲为没有填词的纯音乐，请您欣赏" and similar lines that lyrics sources put in for instrumentals. */
+        val INSTRUMENTAL = Regex("纯音乐.{0,3}请.{0,2}欣赏")
     }
 }

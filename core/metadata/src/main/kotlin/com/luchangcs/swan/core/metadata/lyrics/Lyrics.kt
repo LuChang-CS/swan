@@ -11,16 +11,22 @@ data class LyricsLine(
     /** Word / syllable timing (enhanced LRC, TTML); empty for line-synced lyrics. */
     val words: List<LyricsWord> = emptyList(),
 ) {
-    /** Credit lines such as "作词 : 方文山" or "Composer: …" that many LRC sources prepend. */
-    val isCredit: Boolean get() = text.length <= 80 && CREDIT.containsMatchIn(text)
+    /** Credit lines such as "作词 : 方文山", "母带处理：…" or "Composer: …" that many LRC sources prepend. */
+    val isCredit: Boolean get() = text.length <= 200 && CREDIT.containsMatchIn(text)
 }
 
 private val CREDIT = Regex(
-    """^\s*(作词|作曲|编曲|词|曲|演唱|原唱|制作人|制作|监制|混音|母带|录音|和声|吉他|贝斯|鼓|键盘|弦乐|出品|发行|企划|统筹|""" +
+    """^\s*(""" +
+        // A role, optionally with a few characters around it ("音乐总监", "母带处理"); duet markers like "女：" don't match.
+        """\p{IsHan}{0,4}(作词|作曲|编曲|填词|谱曲|词曲|原曲|原唱|演唱|制作|监制|混音|母带|录音|和声|和音|吉他|贝斯|键盘|弦乐|鼓手|""" +
+        """出品|发行|企划|统筹|总监|策划|宣传|版权)\p{IsHan}{0,4}|词|曲|鼓|OP|SP|ISRC|""" +
         """lyrics?|lyrics by|lyricist|words by|music by|composer|composed by|written by|arranger|arranged by|producer|produced by|""" +
         """mixed by|mastered by)\s*[:：]""",
     RegexOption.IGNORE_CASE,
 )
+
+private val LABEL = Regex("""^\s*(\p{IsHan}{2,6})\s*[:：]\s*\S""")
+private val DUET = Regex("[男女合唱齐声对白]+")
 
 data class Lyrics(
     val lines: List<LyricsLine>,
@@ -49,13 +55,16 @@ data class Lyrics(
         if (!synced) return lines.indices
         val title = tags["ti"]?.takeIf { it.isNotBlank() }
         val artist = tags["ar"]?.takeIf { it.isNotBlank() }
-        // Some sources open with a "Title - Artist" line at 0:00.
-        fun LyricsLine.isTitleLine() = startMs < 1_000 && " - " in text &&
-            (title != null && text.startsWith(title, ignoreCase = true) || artist != null && text.endsWith(artist, ignoreCase = true))
-        val start = lines.withIndex().indexOfFirst { (i, l) -> !l.isCredit && !(i == 0 && l.isTitleLine()) }
+        // Some sources open with a "Title - Artist" line at 0:00, recognised by the tags or by the credits that follow it.
+        fun LyricsLine.isTitleLine() = startMs < 10_000 && " - " in text &&
+            (title != null && text.startsWith(title, ignoreCase = true) || artist != null && text.endsWith(artist, ignoreCase = true) ||
+                lines.getOrNull(1)?.isCredit == true)
+        // Around the lyrics, any short Chinese label with a value ("乐队：…", "古筝编写：…") is a credit too.
+        fun LyricsLine.isEdgeCredit() = isCredit || text.length <= 200 && LABEL.find(text)?.let { !DUET.matches(it.groupValues[1]) } == true
+        val start = lines.withIndex().indexOfFirst { (i, l) -> !l.isEdgeCredit() && !(i == 0 && l.isTitleLine()) }
         if (start < 0) return IntRange.EMPTY
         var end = lines.size
-        while (end > start && lines[end - 1].isCredit) end--
+        while (end > start && lines[end - 1].isEdgeCredit()) end--
         return start until end
     }
 

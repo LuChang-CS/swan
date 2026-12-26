@@ -116,4 +116,33 @@ class LyricsParserTest {
         )
         assertThat(l.withoutCredits().lines.map { it.text }).containsExactly("真情像草原广阔")
     }
+
+    @Test
+    fun `title line without tags is dropped when credits follow it`() {
+        val l = LyricsParser.parse(
+            """
+            [00:02.00]万里长城永不倒 (大侠霍元甲) - 叶振棠 (Johnny Ip)
+            [00:03.00]原曲：大侠霍元甲 - 叶振棠
+            [00:04.00]词：卢国沾
+            [00:05.00]音乐总监：某人
+            [00:06.00]母带处理：某人
+            [00:07.00]OP：某公司
+            [00:08.00]古筝编写：某人
+            [00:20.00]男女：昏睡百年
+            [00:25.00]女：
+            """.trimIndent(),
+        )
+        assertThat(l.withoutCredits().lines.map { it.text }).containsExactly("男女：昏睡百年", "女：").inOrder()
+    }
+
+    @Test
+    fun `a sung line with a dash at the start is kept`() {
+        val l = LyricsParser.parse(
+            """
+            [00:00.50]Here we go - again
+            [00:05.00]Second line
+            """.trimIndent(),
+        )
+        assertThat(l.withoutCredits().lines).hasSize(2)
+    }
 }
