@@ -38,6 +38,8 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Speed
@@ -71,7 +73,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.data.settings.AppFont
 import com.luchangcs.swan.core.data.settings.CornerStyle
 import com.luchangcs.swan.core.data.settings.CustomFont
-import com.luchangcs.swan.core.data.settings.DefaultNpButtons
 import com.luchangcs.swan.core.data.settings.LyricsSize
 import com.luchangcs.swan.core.data.settings.MAX_NP_BUTTONS
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
@@ -193,7 +194,7 @@ fun AppearanceScreen(
                 Chips(LyricsSize.entries, ui.lyricsSize, { lyricsSizeLabel(it) }) { v -> update { it.copy(lyricsSize = v) } }
             }
         }
-        item { NpButtonsSection(ui.npButtons) { list -> update { it.copy(npButtons = list) } } }
+        item { NpButtonsSection(ui.npLayout) { layout -> update { it.copy(npLayout = layout) } } }
     }
 }
 
@@ -263,8 +264,11 @@ private fun hueOf(argb: Long): Float {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NpButtonsSection(buttons: List<NpButton>, onChange: (List<NpButton>) -> Unit) {
+private fun NpButtonsSection(layout: com.luchangcs.swan.core.data.settings.NpLayout, onLayout: (com.luchangcs.swan.core.data.settings.NpLayout) -> Unit) {
+    val buttons = layout.bottom
+    fun onChange(list: List<NpButton>) = onLayout(layout.copy(bottom = list))
     Section(stringResource(R.string.appearance_np_buttons, MAX_NP_BUTTONS)) {
+        Text(stringResource(R.string.np_buttons_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
         buttons.forEachIndexed { i, b ->
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 14.dp),
@@ -284,7 +288,8 @@ private fun NpButtonsSection(buttons: List<NpButton>, onChange: (List<NpButton>)
                 }
             }
         }
-        val available = NpButton.entries - buttons.toSet()
+        // Buttons shown beside the title or the play controls are managed on Now Playing itself.
+        val available = NpButton.entries - buttons.toSet() - setOfNotNull(layout.title, layout.left, layout.right)
         if (available.isNotEmpty() && buttons.size < MAX_NP_BUTTONS) {
             Text(stringResource(R.string.np_buttons_available), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -293,8 +298,8 @@ private fun NpButtonsSection(buttons: List<NpButton>, onChange: (List<NpButton>)
                 }
             }
         }
-        if (buttons != DefaultNpButtons) {
-            OutlinedButton(onClick = { onChange(DefaultNpButtons) }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.np_buttons_reset)) }
+        if (layout != com.luchangcs.swan.core.data.settings.NpLayout()) {
+            OutlinedButton(onClick = { onLayout(com.luchangcs.swan.core.data.settings.NpLayout()) }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.np_buttons_reset)) }
         }
     }
 }
@@ -312,6 +317,9 @@ internal fun npButtonLabel(b: NpButton) = stringResource(
         NpButton.AB_REPEAT -> R.string.np_btn_ab
         NpButton.ADD_TO_PLAYLIST -> R.string.np_btn_add
         NpButton.INFO -> R.string.np_btn_info
+        NpButton.FAVORITE -> R.string.np_btn_favorite
+        NpButton.SHUFFLE -> R.string.np_btn_shuffle
+        NpButton.REPEAT -> R.string.np_btn_repeat
     },
 )
 
@@ -326,6 +334,9 @@ private fun npButtonIcon(b: NpButton): ImageVector = when (b) {
     NpButton.AB_REPEAT -> Icons.Rounded.Repeat
     NpButton.ADD_TO_PLAYLIST -> Icons.AutoMirrored.Rounded.PlaylistAdd
     NpButton.INFO -> Icons.Rounded.Info
+    NpButton.FAVORITE -> Icons.Rounded.Favorite
+    NpButton.SHUFFLE -> Icons.Rounded.Shuffle
+    NpButton.REPEAT -> Icons.Rounded.Repeat
 }
 
 @Composable

@@ -24,6 +24,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.RepeatOn
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -384,46 +398,106 @@ fun visualizerLabel(v: com.luchangcs.swan.core.data.settings.VisualizerStyle) = 
 /** What Now Playing shows: opened by long-pressing an element there (or from the look sheet). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NpCustomizeSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
+fun NpCustomizeSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onEditLayout: () -> Unit) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.sheetMaxHeight().fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
             Text(stringResource(R.string.np_customize_title), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.np_customize_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
-
-            @Composable
-            fun toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) = Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onChange(!checked) }.padding(vertical = 6.dp),
+            Text(stringResource(R.string.np_customize_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
+            androidx.compose.material3.FilledTonalButton(onClick = onEditLayout, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.DragHandle, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.np_edit_layout))
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).clickable { viewModel.updateUi { it.copy(npShowQuality = !it.npShowQuality) } }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                androidx.compose.material3.Switch(checked = checked, onCheckedChange = onChange)
+                Text(stringResource(R.string.np_show_quality), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                androidx.compose.material3.Switch(checked = ui.npShowQuality, onCheckedChange = { v -> viewModel.updateUi { it.copy(npShowQuality = v) } })
             }
-            toggle(stringResource(R.string.np_show_favorite), ui.npShowFavorite) { v -> viewModel.updateUi { it.copy(npShowFavorite = v) } }
-            toggle(stringResource(R.string.np_show_shuffle_repeat), ui.npShowShuffleRepeat) { v -> viewModel.updateUi { it.copy(npShowShuffleRepeat = v) } }
-            toggle(stringResource(R.string.np_show_quality), ui.npShowQuality) { v -> viewModel.updateUi { it.copy(npShowQuality = v) } }
-
-            Text(stringResource(R.string.np_customize_buttons), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-            com.luchangcs.swan.core.data.settings.NpButton.entries.forEach { b ->
-                val on = b in ui.npButtons
-                toggle(npButtonName(b), on) { v ->
-                    // Keep the user's order; newly enabled buttons go to the end (at most five fit in one row).
-                    viewModel.updateUi { s -> s.copy(npButtons = if (v) (s.npButtons + b).distinct().takeLast(5) else s.npButtons - b) }
-                }
-            }
-            if (ui.npButtons != com.luchangcs.swan.core.data.settings.DefaultNpButtons || !ui.npShowFavorite || !ui.npShowShuffleRepeat || !ui.npShowQuality) {
+            if (ui.npLayout != com.luchangcs.swan.core.data.settings.NpLayout() || !ui.npShowQuality) {
                 androidx.compose.material3.TextButton(
-                    onClick = {
-                        viewModel.updateUi {
-                            it.copy(npButtons = com.luchangcs.swan.core.data.settings.DefaultNpButtons, npShowFavorite = true, npShowShuffleRepeat = true, npShowQuality = true)
-                        }
-                    },
+                    onClick = { viewModel.updateUi { it.copy(npLayout = com.luchangcs.swan.core.data.settings.NpLayout(), npShowQuality = true) } },
                     modifier = Modifier.padding(top = 4.dp),
                 ) { Text(stringResource(R.string.np_customize_reset)) }
             }
             Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+/** Picks the button for one Now Playing slot; a button shown elsewhere trades places with this slot's. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun NpSlotPicker(viewModel: PlayerViewModel, slot: com.luchangcs.swan.core.data.settings.NpLayout.Slot, onDismiss: () -> Unit) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val layout = ui.npLayout
+    val current = layout[slot]
+    fun pick(b: com.luchangcs.swan.core.data.settings.NpButton?) {
+        viewModel.updateUi { it.copy(npLayout = it.npLayout.assign(slot, b)) }
+        onDismiss()
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.sheetMaxHeight().fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding()) {
+            Text(
+                stringResource(R.string.np_slot_pick, npSlotName(slot, layout)), style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            Text(
+                stringResource(R.string.np_slot_pick_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+            if (current != null) {
+                androidx.compose.material3.ListItem(
+                    headlineContent = { Text(stringResource(R.string.np_slot_none)) },
+                    leadingContent = { Icon(Icons.Rounded.Close, null) },
+                    colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                    modifier = Modifier.clickable { pick(null) },
+                )
+            }
+            // Buttons not shown anywhere yet come first.
+            com.luchangcs.swan.core.data.settings.NpButton.entries.sortedBy { layout.slotOf(it) != null }.forEach { b ->
+                val where = layout.slotOf(b)?.takeIf { it != slot }
+                androidx.compose.material3.ListItem(
+                    headlineContent = { Text(npButtonName(b)) },
+                    supportingContent = where?.let { w ->
+                        { Text(stringResource(if (current == null) R.string.np_slot_now_in_move else R.string.np_slot_now_in, npSlotName(w, layout))) }
+                    },
+                    leadingContent = { Icon(npButtonIcon(b), null) },
+                    trailingContent = if (b == current) ({ Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary) }) else null,
+                    colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                    modifier = Modifier.clickable { pick(b) },
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun npSlotName(slot: com.luchangcs.swan.core.data.settings.NpLayout.Slot, layout: com.luchangcs.swan.core.data.settings.NpLayout): String = when (slot) {
+    com.luchangcs.swan.core.data.settings.NpLayout.Slot.Title -> stringResource(R.string.np_slot_title)
+    com.luchangcs.swan.core.data.settings.NpLayout.Slot.Left -> stringResource(R.string.np_slot_left)
+    com.luchangcs.swan.core.data.settings.NpLayout.Slot.Right -> stringResource(R.string.np_slot_right)
+    is com.luchangcs.swan.core.data.settings.NpLayout.Slot.Bottom ->
+        if (slot.index < layout.bottom.size) stringResource(R.string.np_slot_bottom, slot.index + 1) else stringResource(R.string.np_slot_bottom_new)
+}
+
+private fun npButtonIcon(b: com.luchangcs.swan.core.data.settings.NpButton): androidx.compose.ui.graphics.vector.ImageVector = when (b) {
+    com.luchangcs.swan.core.data.settings.NpButton.LYRICS -> Icons.Rounded.Lyrics
+    com.luchangcs.swan.core.data.settings.NpButton.DEVICE -> Icons.Rounded.Speaker
+    com.luchangcs.swan.core.data.settings.NpButton.SLEEP -> Icons.Rounded.Timer
+    com.luchangcs.swan.core.data.settings.NpButton.QUEUE -> Icons.AutoMirrored.Rounded.QueueMusic
+    com.luchangcs.swan.core.data.settings.NpButton.SPEED -> Icons.Rounded.Speed
+    com.luchangcs.swan.core.data.settings.NpButton.EQUALIZER -> Icons.Rounded.Equalizer
+    com.luchangcs.swan.core.data.settings.NpButton.SHARE -> Icons.Rounded.Share
+    com.luchangcs.swan.core.data.settings.NpButton.AB_REPEAT -> Icons.Rounded.RepeatOn
+    com.luchangcs.swan.core.data.settings.NpButton.ADD_TO_PLAYLIST -> Icons.AutoMirrored.Rounded.PlaylistAdd
+    com.luchangcs.swan.core.data.settings.NpButton.INFO -> Icons.Rounded.Info
+    com.luchangcs.swan.core.data.settings.NpButton.FAVORITE -> Icons.Rounded.Favorite
+    com.luchangcs.swan.core.data.settings.NpButton.SHUFFLE -> Icons.Rounded.Shuffle
+    com.luchangcs.swan.core.data.settings.NpButton.REPEAT -> Icons.Rounded.Repeat
 }
 
 @Composable
@@ -438,4 +512,7 @@ private fun npButtonName(b: com.luchangcs.swan.core.data.settings.NpButton): Str
     com.luchangcs.swan.core.data.settings.NpButton.AB_REPEAT -> stringResource(R.string.np_btn_ab)
     com.luchangcs.swan.core.data.settings.NpButton.ADD_TO_PLAYLIST -> stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist)
     com.luchangcs.swan.core.data.settings.NpButton.INFO -> stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_song_info)
+    com.luchangcs.swan.core.data.settings.NpButton.FAVORITE -> stringResource(R.string.player_favorite)
+    com.luchangcs.swan.core.data.settings.NpButton.SHUFFLE -> stringResource(R.string.player_shuffle)
+    com.luchangcs.swan.core.data.settings.NpButton.REPEAT -> stringResource(R.string.player_repeat)
 }

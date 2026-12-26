@@ -29,6 +29,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
 const val MAX_RECENT_SEARCHES = 10
 private const val MAX_RECENT_CONTEXTS = 20
 private const val CONTEXT_SEP = '\u001F'
+private const val NO_BUTTON = "NONE"
 
 @Singleton
 class SettingsRepository @Inject constructor(@ApplicationContext context: Context) {
@@ -60,6 +61,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val npButtons = stringPreferencesKey("np_buttons")
         val npShowFavorite = booleanPreferencesKey("np_show_favorite")
         val npShowShuffleRepeat = booleanPreferencesKey("np_show_shuffle_repeat")
+        val npTitleButton = stringPreferencesKey("np_title_button")
+        val npLeftButton = stringPreferencesKey("np_left_button")
+        val npRightButton = stringPreferencesKey("np_right_button")
         val npShowQuality = booleanPreferencesKey("np_show_quality")
         val startPage = stringPreferencesKey("start_page")
         val lastScan = longPreferencesKey("last_scan_at")
@@ -107,10 +111,19 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             npBackground = p[Keys.npBackground]?.let { runCatching { NpBackground.valueOf(it) }.getOrNull() } ?: d.npBackground,
             cornerStyle = p[Keys.corner]?.let { runCatching { CornerStyle.valueOf(it) }.getOrNull() } ?: d.cornerStyle,
             appFont = p[Keys.font]?.let { runCatching { AppFont.valueOf(it) }.getOrNull() } ?: d.appFont,
-            npButtons = p[Keys.npButtons]?.let { raw -> raw.split(',').mapNotNull { runCatching { NpButton.valueOf(it) }.getOrNull() }.distinct() } ?: d.npButtons,
             startPage = p[Keys.startPage]?.let { runCatching { StartPage.valueOf(it) }.getOrNull() } ?: d.startPage,
-            npShowFavorite = p[Keys.npShowFavorite] ?: d.npShowFavorite,
-            npShowShuffleRepeat = p[Keys.npShowShuffleRepeat] ?: d.npShowShuffleRepeat,
+            npLayout = run {
+                // Before slots, the favorite and shuffle / repeat buttons could only be switched on or off.
+                val favorite = p[Keys.npShowFavorite] ?: true
+                val shuffleRepeat = p[Keys.npShowShuffleRepeat] ?: true
+                fun slot(key: Preferences.Key<String>, legacy: NpButton?) =
+                    p[key]?.let { v -> NpButton.entries.firstOrNull { it.name == v } } ?: if (p[key] == null) legacy else null
+                val title = slot(Keys.npTitleButton, NpButton.FAVORITE.takeIf { favorite })
+                val left = slot(Keys.npLeftButton, NpButton.SHUFFLE.takeIf { shuffleRepeat }).takeIf { it != title }
+                val right = slot(Keys.npRightButton, NpButton.REPEAT.takeIf { shuffleRepeat }).takeIf { it != title && it != left }
+                val bottom = p[Keys.npButtons]?.let { raw -> raw.split(',').mapNotNull { v -> NpButton.entries.firstOrNull { it.name == v } }.distinct() } ?: DefaultNpButtons
+                NpLayout(title, left, right, (bottom - setOfNotNull(title, left, right)).take(MAX_NP_BUTTONS))
+            },
             npShowQuality = p[Keys.npShowQuality] ?: d.npShowQuality,
         )
     }.distinctUntilChanged()
@@ -158,10 +171,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             p[Keys.npBackground] = next.npBackground.name
             p[Keys.corner] = next.cornerStyle.name
             p[Keys.font] = next.appFont.name
-            p[Keys.npButtons] = next.npButtons.joinToString(",") { it.name }
+            p[Keys.npButtons] = next.npLayout.bottom.joinToString(",") { it.name }
             p[Keys.startPage] = next.startPage.name
-            p[Keys.npShowFavorite] = next.npShowFavorite
-            p[Keys.npShowShuffleRepeat] = next.npShowShuffleRepeat
+            p[Keys.npTitleButton] = next.npLayout.title?.name ?: NO_BUTTON
+            p[Keys.npLeftButton] = next.npLayout.left?.name ?: NO_BUTTON
+            p[Keys.npRightButton] = next.npLayout.right?.name ?: NO_BUTTON
             p[Keys.npShowQuality] = next.npShowQuality
         }
     }

@@ -193,6 +193,10 @@
     <string name="np_btn_ab">A-B repeat</string>
     <string name="np_btn_add">Add to playlist</string>
     <string name="np_btn_info">Audio info</string>
+    <string name="np_btn_favorite">Favorite</string>
+    <string name="np_btn_shuffle">Shuffle</string>
+    <string name="np_btn_repeat">Repeat mode</string>
+    <string name="np_buttons_hint">For the buttons next to the title and the play controls, long-press any button on Now Playing.</string>
     <string name="settings_np_card">Cover card</string>
     <string name="settings_np_vinyl">Vinyl</string>
     <string name="settings_np_fullbleed">Full-bleed cover</string>

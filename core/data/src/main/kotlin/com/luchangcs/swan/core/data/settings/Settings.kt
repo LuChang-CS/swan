@@ -30,10 +30,75 @@ enum class CornerStyle(val scale: Float) { SMALL(0.5f), MEDIUM(1f), LARGE(1.3f) 
 enum class AppFont { SYSTEM, SERIF, CUSTOM }
 /** Screen shown when Swan opens. */
 enum class StartPage { HOME, SONGS }
-/** Buttons in the Now Playing bottom row, in user order. */
-enum class NpButton { LYRICS, DEVICE, SLEEP, QUEUE, SPEED, EQUALIZER, SHARE, AB_REPEAT, ADD_TO_PLAYLIST, INFO }
+/** Actions that can sit in a Now Playing button slot (each in at most one slot). */
+enum class NpButton { LYRICS, DEVICE, SLEEP, QUEUE, SPEED, EQUALIZER, SHARE, AB_REPEAT, ADD_TO_PLAYLIST, INFO, FAVORITE, SHUFFLE, REPEAT }
 val DefaultNpButtons = listOf(NpButton.LYRICS, NpButton.DEVICE, NpButton.SLEEP, NpButton.QUEUE)
 const val MAX_NP_BUTTONS = 5
+
+/** The Now Playing button slots: beside the title, either side of the play controls, and the bottom row. */
+data class NpLayout(
+    val title: NpButton? = NpButton.FAVORITE,
+    val left: NpButton? = NpButton.SHUFFLE,
+    val right: NpButton? = NpButton.REPEAT,
+    val bottom: List<NpButton> = DefaultNpButtons,
+) {
+    sealed interface Slot {
+        data object Title : Slot
+        data object Left : Slot
+        data object Right : Slot
+        /** A bottom row position; `index == bottom.size` is the free spot at the end. */
+        data class Bottom(val index: Int) : Slot
+    }
+
+    operator fun get(slot: Slot): NpButton? = when (slot) {
+        Slot.Title -> title
+        Slot.Left -> left
+        Slot.Right -> right
+        is Slot.Bottom -> bottom.getOrNull(slot.index)
+    }
+
+    fun slotOf(button: NpButton): Slot? = when (button) {
+        title -> Slot.Title
+        left -> Slot.Left
+        right -> Slot.Right
+        else -> bottom.indexOf(button).takeIf { it >= 0 }?.let { Slot.Bottom(it) }
+    }
+
+    /**
+     * Puts [button] into [slot] (null empties it). A button already shown elsewhere trades places with what [slot]
+     * held, so nothing is lost by accident and no action appears twice.
+     */
+    fun assign(slot: Slot, button: NpButton?): NpLayout {
+        if (button == null) return set(slot, null)
+        if (slot is Slot.Bottom && slot.index >= bottom.size && bottom.size >= MAX_NP_BUTTONS && button !in bottom) return this
+        val from = slotOf(button)
+        if (from == slot) return this
+        val old = get(slot)
+        val placed = set(slot, button)
+        return if (from == null) placed else placed.set(from, old)
+    }
+
+    /** Moves a bottom row button from one position to another. */
+    fun moveBottom(from: Int, to: Int): NpLayout {
+        if (from !in bottom.indices || to !in bottom.indices || from == to) return this
+        return copy(bottom = bottom.toMutableList().apply { add(to, removeAt(from)) })
+    }
+
+    private fun set(slot: Slot, button: NpButton?): NpLayout = when (slot) {
+        Slot.Title -> copy(title = button)
+        Slot.Left -> copy(left = button)
+        Slot.Right -> copy(right = button)
+        is Slot.Bottom -> {
+            val list = bottom.toMutableList()
+            when {
+                slot.index < list.size && button == null -> list.removeAt(slot.index)
+                slot.index < list.size -> list[slot.index] = button!!
+                button != null -> list.add(button)
+            }
+            copy(bottom = list)
+        }
+    }
+}
 /** Now Playing lyrics size in sp. */
 enum class LyricsSize(val sp: Int) { SMALL(18), MEDIUM(22), LARGE(26) }
 
@@ -52,13 +117,13 @@ data class UiSettings(
     val npBackground: NpBackground = NpBackground.FLOW,
     val cornerStyle: CornerStyle = CornerStyle.MEDIUM,
     val appFont: AppFont = AppFont.SYSTEM,
-    val npButtons: List<NpButton> = DefaultNpButtons,
     val startPage: StartPage = StartPage.HOME,
-    /** What Now Playing shows besides the essentials (long-press an element there to change). */
-    val npShowFavorite: Boolean = true,
-    val npShowShuffleRepeat: Boolean = true,
+    /** Now Playing buttons (long-press one there to edit the layout). */
+    val npLayout: NpLayout = NpLayout(),
     val npShowQuality: Boolean = true,
-)
+) {
+    val npButtons: List<NpButton> get() = npLayout.bottom
+}
 
 /** Desktop (floating) and status bar lyrics. Colors are ARGB. */
 data class LyricsDisplaySettings(
