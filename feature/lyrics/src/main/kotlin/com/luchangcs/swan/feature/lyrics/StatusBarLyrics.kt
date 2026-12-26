@@ -39,9 +39,11 @@ class StatusBarLyricsController @Inject constructor(
 
     private data class Shown(val text: String?, val chip: String, val title: String, val playing: Boolean)
     private var lastBroadcast: String? = null
+    private var appContext: Context? = null
 
     override fun onServiceStarted(context: Context) {
         val app = context.applicationContext
+        appContext = app
         if (job != null) return
         createChannel(app)
         job = scope.launch {
@@ -69,6 +71,8 @@ class StatusBarLyricsController @Inject constructor(
     override fun onServiceStopped() {
         job?.cancel()
         job = null
+        // Otherwise an ongoing lyric notification can outlive playback.
+        appContext?.let(::cancel)
     }
 
     private fun createChannel(context: Context) {

@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
@@ -205,22 +206,25 @@ class PlayerController @Inject constructor(
         if (idx > 0) c.removeMediaItems(0, idx)
     }
 
-    fun skipTo(index: Int) = command { c ->
+    fun skipTo(index: Int) = transport { c ->
+        if (index !in 0 until c.mediaItemCount) return@transport
         c.seekTo(index, 0)
         c.play()
     }
 
-    fun togglePlay() = command { c ->
+    fun togglePlay() = transport { c ->
         if (c.isPlaying) c.pause() else {
             if (c.playbackState == Player.STATE_ENDED) c.seekTo(0, 0)
             c.play()
         }
     }
 
-    fun next() = command { it.seekToNextMediaItem() }
+    fun pause() = transport { it.pause() }
+
+    fun next() = transport { it.seekToNextMediaItem() }
 
     /** Restarts the song when more than 3 s were played, otherwise goes to the previous one. */
-    fun previous() = command { it.seekToPrevious() }
+    fun previous() = transport { it.seekToPrevious() }
 
     fun seekTo(positionMs: Long) = command { it.seekTo(positionMs) }
 
@@ -251,7 +255,9 @@ class PlayerController @Inject constructor(
             val target = original + extra
             // Map target ids to current indices, consuming duplicates in order.
             val used = BooleanArray(ids.size)
-            val order = target.map { id -> ids.indices.first { !used[it] && ids[it] == id }.also { used[it] = true } }
+            // An id listed more often than it is queued (queue edited meanwhile) is skipped, not a crash.
+            val mapped = target.mapNotNull { id -> ids.indices.firstOrNull { !used[it] && ids[it] == id }?.also { used[it] = true } }
+            val order = mapped + ids.indices.filter { !used[it] }
             reorder(c, order)
         }
         shared.shuffled = enabled
@@ -306,5 +312,21 @@ class PlayerController @Inject constructor(
 
     private fun command(block: suspend (MediaController) -> Unit) {
         scope.launch { block(ensureController()) }
+    }
+
+    /**
+     * Commands on the existing queue: when the tap started the service (widget, tile, app just launched) they wait
+     * until the saved queue is back, otherwise "next" would act on an empty player.
+     */
+    private fun transport(block: suspend (MediaController) -> Unit) {
+        scope.launch {
+            val c = ensureController()
+            kotlinx.coroutines.withTimeoutOrNull(RESTORE_WAIT_MS) { shared.queueRestored.first { it } }
+            block(c)
+        }
+    }
+
+    private companion object {
+        const val RESTORE_WAIT_MS = 3_000L
     }
 }

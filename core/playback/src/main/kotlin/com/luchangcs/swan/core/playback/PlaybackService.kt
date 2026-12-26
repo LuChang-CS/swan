@@ -56,6 +56,9 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var decoderPack: com.luchangcs.swan.core.playback.pack.DecoderPack
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /** Saves (statistics, audiobook positions) that must finish even while the service is being destroyed. */
+    private val persistScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val restoredSignal = kotlinx.coroutines.CompletableDeferred<Unit>()
     private lateinit var player: ExoPlayer
     private lateinit var session: MediaLibrarySession
     private lateinit var statsTracker: PlayStatsTracker
@@ -124,7 +127,7 @@ class PlaybackService : MediaLibraryService() {
             },
         )
         crossfader.start()
-        statsTracker = PlayStatsTracker(player, scope, library, stats)
+        statsTracker = PlayStatsTracker(player, persistScope, library, stats)
         player.addListener(statsTracker)
         player.addListener(persistListener)
 
@@ -156,15 +159,43 @@ class PlaybackService : MediaLibraryService() {
             val index = intent.getIntExtra(EXTRA_INDEX, -1)
             scope.launch {
                 // Started cold from the widget: wait for the saved queue to come back first.
-                while (!restored) delay(30)
-                if (index in 0 until player.mediaItemCount) {
-                    player.seekTo(index, 0)
-                    player.prepare()
-                    player.play()
-                }
+                restoredSignal.await()
+                if (player.mediaItemCount == 0) return@launch
+                // The widget's list may be older than the queue: then just resume.
+                if (index in 0 until player.mediaItemCount) player.seekTo(index, 0)
+                player.prepare()
+                player.play()
             }
         }
+        if (intent?.action == ACTION_SKIP_TO || intent?.action == Intent.ACTION_MEDIA_BUTTON) ensureForegroundStarted()
         return super.onStartCommand(intent, flags, startId)
+    }
+
+    /**
+     * These intents arrive through startForegroundService (widget, tile, media buttons). Media3 only goes to the
+     * foreground once something plays; when nothing will (empty library, nothing saved), Android would crash the app
+     * for not calling startForeground in time, so do it briefly here and stop again.
+     */
+    private fun ensureForegroundStarted() {
+        scope.launch {
+            restoredSignal.await()
+            delay(FOREGROUND_GRACE_MS)
+            if (foregroundServiceType != 0 || player.playWhenReady && player.mediaItemCount > 0) return@launch
+            val nm = getSystemService(android.app.NotificationManager::class.java)
+            nm.createNotificationChannel(
+                android.app.NotificationChannel(IDLE_CHANNEL, getString(R.string.playback_idle_channel), android.app.NotificationManager.IMPORTANCE_MIN),
+            )
+            val n = androidx.core.app.NotificationCompat.Builder(this@PlaybackService, IDLE_CHANNEL)
+                .setSmallIcon(androidx.media3.session.R.drawable.media3_notification_small_icon)
+                .setContentTitle(getString(R.string.playback_idle_channel))
+                .setPriority(androidx.core.app.NotificationCompat.PRIORITY_MIN)
+                .build()
+            runCatching {
+                startForeground(IDLE_NOTIFICATION_ID, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            }
+            if (!player.playWhenReady) stopSelf()
+        }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -181,6 +212,8 @@ class PlaybackService : MediaLibraryService() {
         )
         plugins.forEach { it.onServiceStopped() }
         statsTracker.release()
+        restoredSignal.cancel()
+        shared.queueRestored.value = false
         crossfader.release()
         decoderPack.release()
         session.release()
@@ -193,7 +226,8 @@ class PlaybackService : MediaLibraryService() {
 
     private val persistListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            if (pauseAtTransition && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) stopForSleep()
+            // With repeat-one the song "transitions" to itself (REPEAT) and the player never ends.
+            if (pauseAtTransition && (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)) stopForSleep()
             updateButtons()
             updateReplayGainSource()
             val id = MediaItems.songId(mediaItem)
@@ -219,10 +253,10 @@ class PlaybackService : MediaLibraryService() {
             val needsPack = generateSequence<Throwable>(error) { it.cause }.any { it is com.luchangcs.swan.core.playback.pack.PackMissingException }
             shared.report(PlaybackIssue(title, if (needsPack) PlaybackIssue.Kind.NEEDS_DECODER_PACK else PlaybackIssue.Kind.FAILED))
             // Skip the broken song, but don't spin through a whole queue of unplayable files.
+            // playWhenReady survives the error, so this keeps playing only if the user was playing (not after a restore).
             if (++consecutiveErrors <= MAX_CONSECUTIVE_ERRORS && player.hasNextMediaItem()) {
                 player.seekToNextMediaItem()
                 player.prepare()
-                player.play()
             }
         }
 
@@ -262,21 +296,44 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private suspend fun restoreQueue() {
-        val saved = queueStore.load()
-        if (player.mediaItemCount == 0 && saved.songIds.isNotEmpty()) {
-            val songs = library.songsByIds(saved.songIds)
-            // Re-check: a play request (voice search, "open with", widget) may have set a new queue while loading.
-            if (songs.isNotEmpty() && player.mediaItemCount == 0) {
-                val index = saved.index.coerceIn(0, songs.lastIndex)
-                player.setMediaItems(songs.map(MediaItems::fromSong), index, saved.positionMs)
-                player.repeatMode = saved.repeatMode
-                player.playbackParameters = PlaybackParameters(saved.speed, saved.pitch)
-                player.prepare()
-                shared.shuffled = saved.shuffled
-                shared.originalOrder = saved.originalOrder
+        try {
+            val saved = queueStore.load()
+            if (player.mediaItemCount == 0 && saved.songIds.isNotEmpty()) {
+                val songs = library.songsByIds(saved.songIds)
+                // Re-check: a play request (voice search, "open with", widget) may have set a new queue while loading.
+                if (songs.isNotEmpty() && player.mediaItemCount == 0) {
+                    val (index, position) = restoredIndex(saved, songs)
+                    player.setMediaItems(songs.map(MediaItems::fromSong), index, position)
+                    player.repeatMode = saved.repeatMode
+                    player.playbackParameters = PlaybackParameters(saved.speed, saved.pitch)
+                    player.prepare()
+                    shared.shuffled = saved.shuffled
+                    shared.originalOrder = saved.originalOrder
+                }
             }
+        } catch (e: Exception) {
+            android.util.Log.w("PlaybackService", "restoring the queue failed", e)
+        } finally {
+            restored = true
+            restoredSignal.complete(Unit)
+            shared.queueRestored.value = true
         }
-        restored = true
+    }
+
+    /**
+     * Where to resume in a restored queue whose deleted songs were dropped: the saved song if it's still there
+     * (with its position), otherwise the song that followed it, from the start.
+     */
+    private fun restoredIndex(saved: SavedQueue, songs: List<com.luchangcs.swan.core.model.Song>): Pair<Int, Long> {
+        val currentId = saved.songIds.getOrNull(saved.index)
+        val present = songs.mapTo(HashSet()) { it.id }
+        if (currentId != null && currentId in present) {
+            // Count surviving entries before it, so duplicates of the same song resolve to the right one.
+            val before = saved.songIds.take(saved.index).count { it in present }
+            return before.coerceIn(0, songs.lastIndex) to saved.positionMs
+        }
+        val before = saved.songIds.take(saved.index.coerceAtLeast(0)).count { it in present }
+        return before.coerceIn(0, songs.lastIndex) to 0L
     }
 
     // ---------- audio effects ----------
@@ -438,7 +495,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun persistLong(id: Long, pos: Long, duration: Long) {
         val keep = pos > 10_000 && pos < duration - 15_000
-        scope.launch { longPositions.set(id, if (keep) pos else null) }
+        persistScope.launch { longPositions.set(id, if (keep) pos else null) }
     }
 
     private fun onLongAudioTransition(newId: Long?, item: MediaItem?, reason: Int) {
@@ -511,7 +568,8 @@ class PlaybackService : MediaLibraryService() {
         timer ?: return
         sleepJob = scope.launch {
             val fadeMs = if (timer.fadeOut && !timer.finishCurrentSong) FADE_MS else 0L
-            delay((timer.endsAt - System.currentTimeMillis() - fadeMs).coerceAtLeast(0))
+            // Short steps against the wall clock: a single long delay doesn't advance while the phone sleeps.
+            while (System.currentTimeMillis() < timer.endsAt - fadeMs) delay((timer.endsAt - fadeMs - System.currentTimeMillis()).coerceIn(1, 5_000))
             if (timer.finishCurrentSong && player.isPlaying) {
                 // Stop when the current song ends: see persistListener.
                 pauseAtTransition = true
@@ -636,13 +694,10 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
             isForPlayback: Boolean,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
-            val saved = queueStore.load()
-            val songs = library.songsByIds(saved.songIds)
-            MediaSession.MediaItemsWithStartPosition(
-                songs.map(MediaItems::fromSong),
-                saved.index.coerceIn(0, (songs.size - 1).coerceAtLeast(0)),
-                saved.positionMs,
-            )
+            // The service restores the saved queue (with repeat mode, speed, shuffle order) as it starts; reuse that.
+            restoredSignal.await()
+            val items = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
+            MediaSession.MediaItemsWithStartPosition(items, player.currentMediaItemIndex.coerceAtLeast(0), player.currentPosition.coerceAtLeast(0))
         }
     }
 
@@ -668,5 +723,8 @@ class PlaybackService : MediaLibraryService() {
         private const val ARTIST_PREFIX = "artist:"
         private const val FADE_MS = 15_000L
         private const val MAX_CONSECUTIVE_ERRORS = 5
+        private const val FOREGROUND_GRACE_MS = 1_500L
+        private const val IDLE_CHANNEL = "swan_idle"
+        private const val IDLE_NOTIFICATION_ID = 7341
     }
 }

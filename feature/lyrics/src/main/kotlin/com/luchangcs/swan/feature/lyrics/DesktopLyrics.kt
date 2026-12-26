@@ -145,10 +145,24 @@ class DesktopLyricsController @Inject constructor(
     }
 
     fun requestPermission(context: Context) {
-        Toast.makeText(context, R.string.lyrics_overlay_permission, Toast.LENGTH_LONG).show()
-        context.startActivity(
-            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (context is android.app.Activity) {
+            Toast.makeText(context, R.string.lyrics_overlay_permission, Toast.LENGTH_LONG).show()
+            context.startActivity(intent)
+            return
+        }
+        // From the media notification Android doesn't allow opening a screen directly: offer a tappable notice instead.
+        val nm = context.getSystemService(android.app.NotificationManager::class.java)
+        nm.createNotificationChannel(android.app.NotificationChannel(HINT_CHANNEL, context.getString(R.string.lyrics_desktop), android.app.NotificationManager.IMPORTANCE_DEFAULT))
+        val pending = android.app.PendingIntent.getActivity(context, 0, intent, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = androidx.core.app.NotificationCompat.Builder(context, HINT_CHANNEL)
+            .setSmallIcon(com.luchangcs.swan.core.playback.R.drawable.ic_notification_lyrics)
+            .setContentTitle(context.getString(R.string.lyrics_desktop))
+            .setContentText(context.getString(R.string.lyrics_overlay_permission))
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .build()
+        runCatching { nm.notify(HINT_NOTIFICATION_ID, n) }
     }
 
     private fun show(s: LyricsDisplaySettings) {
@@ -224,6 +238,8 @@ class DesktopLyricsController @Inject constructor(
 
     companion object {
         const val ACTION_TOGGLE = "swan.DESKTOP_LYRICS"
+        private const val HINT_CHANNEL = "swan_hints"
+        private const val HINT_NOTIFICATION_ID = 7342
     }
 }
 

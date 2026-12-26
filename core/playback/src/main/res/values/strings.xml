@@ -4,4 +4,5 @@
     <string name="playback_browse_albums">Albums</string>
     <string name="playback_browse_artists">Artists</string>
     <string name="playback_favorite">Favorite</string>
+    <string name="playback_idle_channel">Swan player</string>
 </resources>

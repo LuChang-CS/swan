@@ -113,14 +113,21 @@ internal class Crossfader(
         val remaining = duration - main.currentPosition
         if (remaining > cfg.durationMs || remaining < 400) return
         val nextIndex = main.nextMediaItemIndex
-        if (nextIndex == C.INDEX_UNSET) return
+        val currentIndex = main.currentMediaItemIndex
+        // A one-song queue on repeat would fade into itself.
+        if (nextIndex == C.INDEX_UNSET || nextIndex == currentIndex) return
         val current = main.currentMediaItem ?: return
         val next = main.getMediaItemAt(nextIndex)
         if (cfg.keepAlbumsGapless && isSameAlbumInOrder(current, next)) return
-        if (fadingFromIndex == main.currentMediaItemIndex) return
+        if (fadingFromIndex == currentIndex) return
 
+        val params = paramsFor(next)
+        // The queue may have changed (or playback stopped) while the parameters were loading.
+        if (!main.isPlaying || main.currentMediaItemIndex != currentIndex || main.nextMediaItemIndex != nextIndex ||
+            main.getMediaItemAt(nextIndex).mediaId != next.mediaId
+        ) return
         val player = incomingPlayer()
-        incomingEffects.params = paramsFor(next)
+        incomingEffects.params = params
         player.setMediaItem(next)
         player.volume = 0f
         player.prepare()
@@ -165,7 +172,10 @@ internal class Crossfader(
             return
         }
         val player = incoming
-        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && player != null && player.isPlaying) {
+        // Only hand over if the main player really moved on to the song that is fading in (not after a queue edit).
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && player != null && player.isPlaying &&
+            mediaItem?.mediaId == player.currentMediaItem?.mediaId
+        ) {
             main.volume = 0f
             ownSeek = true
             main.seekTo(player.currentPosition + HANDOVER_LEAD_MS)
@@ -189,6 +199,12 @@ internal class Crossfader(
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         if (!playWhenReady && phase != Phase.IDLE) cancel()
+    }
+
+    // A call, the assistant or an alarm pauses the main player through audio focus without changing playWhenReady;
+    // the incoming player has no focus of its own and must stop too.
+    override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+        if (playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE && phase != Phase.IDLE) cancel()
     }
 
     private companion object {

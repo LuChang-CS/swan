@@ -16,6 +16,9 @@ class SharedPlaybackState @Inject constructor() {
     @Volatile var originalOrder: List<Long> = emptyList()
     @Volatile var audioSessionId: Int = 0
 
+    /** True once the running service has put the saved queue back (or found none). */
+    val queueRestored = MutableStateFlow(false)
+
     private val _sleepTimer = MutableStateFlow<SleepTimer?>(null)
     val sleepTimer: StateFlow<SleepTimer?> = _sleepTimer.asStateFlow()
 

@@ -59,11 +59,15 @@ class DecoderPack @Inject constructor(@ApplicationContext private val context: C
         }
     }
 
+    // Only the real pack: any app could declare the action and would then be handed the user's music files.
     private fun packPackage(): String? = context.packageManager
-        .queryIntentServices(Intent(DecoderContract.ACTION_BIND), 0)
+        .queryIntentServices(Intent(DecoderContract.ACTION_BIND).setPackage(DecoderContract.PACK_PACKAGE), 0)
         .firstOrNull()?.serviceInfo?.packageName
 
     val isInstalled: Boolean get() = packPackage() != null
+
+    /** False after the pack's process died (updated, uninstalled, killed) until it is bound again. */
+    val isConnected: Boolean get() = binder?.asBinder()?.isBinderAlive == true
 
     suspend fun status(): PackStatus = withContext(Dispatchers.IO) {
         val pkg = packPackage() ?: return@withContext PackStatus(false, null, emptyList())

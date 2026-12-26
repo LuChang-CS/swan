@@ -98,4 +98,12 @@ class ReplayGainTest {
         assertThat(g.gainDb(base.copy(rgPreampDb = 10f, preventClipping = false), info, false)).isEqualTo(2f)
         assertThat(g.gainDb(base.copy(noRgPreampDb = -4f), null, false)).isEqualTo(-4f)
     }
+
+    @Test fun garbageTagsAreIgnored() {
+        val g = com.luchangcs.swan.core.playback.audio.ReplayGain
+        val bad = info.copy(trackGain = 999f, trackPeak = Float.NaN, albumGain = Float.POSITIVE_INFINITY)
+        // No usable gain: treated like a song without ReplayGain tags.
+        assertThat(g.gainDb(base.copy(noRgPreampDb = -3f), bad, false)).isEqualTo(-3f)
+        assertThat(g.gainDb(base, info.copy(trackGain = 999f), false)).isEqualTo(-6f)
+    }
 }

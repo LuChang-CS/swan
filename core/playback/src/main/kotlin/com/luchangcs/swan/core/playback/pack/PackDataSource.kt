@@ -29,6 +29,8 @@ internal class PackDataSource(private val pack: DecoderPack) : BaseDataSource(/*
     private var skip = 0L
     private var remaining = 0L
     private var opened = false
+    /** Bytes of audio still expected when the length is known, to tell a finished song from a pack that died. */
+    private var earlyEndTolerance = Long.MAX_VALUE
 
     override fun open(dataSpec: DataSpec): Long {
         uri = dataSpec.uri
@@ -57,6 +59,7 @@ internal class PackDataSource(private val pack: DecoderPack) : BaseDataSource(/*
         pipe[1].close()
         input = ParcelFileDescriptor.AutoCloseInputStream(pipe[0])
         remaining = if (dataSpec.length != C.LENGTH_UNSET.toLong()) dataSpec.length else total - position
+        earlyEndTolerance = if (format.durationUs > 0) (format.sampleRate.toLong() * blockAlign * EARLY_END_SECONDS) else Long.MAX_VALUE
         opened = true
         transferStarted(dataSpec)
         return remaining
@@ -79,7 +82,12 @@ internal class PackDataSource(private val pack: DecoderPack) : BaseDataSource(/*
                 skip -= s
             }
             val r = stream.read(buffer, offset, want)
-            if (r < 0) return C.RESULT_END_OF_INPUT
+            if (r < 0) {
+                // Much of a known length missing and the pack gone: an error, not the end of the song (which
+                // would skip ahead silently and count as a full play).
+                if (remaining > earlyEndTolerance && !pack.isConnected) throw java.io.IOException("The decoder pack stopped")
+                return C.RESULT_END_OF_INPUT
+            }
             r
         }
         remaining -= n
@@ -104,6 +112,7 @@ internal class PackDataSource(private val pack: DecoderPack) : BaseDataSource(/*
 
     companion object {
         private const val MAX_DATA_SIZE = 0xFFFF_FFFFL - 64
+        private const val EARLY_END_SECONDS = 5L
 
         /** 44-byte RIFF/WAVE header for interleaved 32-bit float PCM. */
         fun wavHeader(sampleRate: Int, channels: Int, dataSize: Long): ByteArray {

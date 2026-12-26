@@ -26,6 +26,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.action.actionParametersOf
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.action.actionStartService
@@ -191,6 +192,30 @@ class ToggleFavoriteAction : ActionCallback {
     }
 }
 
+/**
+ * Previous / next / pause don't start playback, so they go through the media controller (binding the service, no
+ * foreground promise to keep); see [TransportAction].
+ */
+private fun transport(command: String): Action = actionRunCallback<TransportAction>(actionParametersOf(TransportAction.COMMAND to command))
+
+class TransportAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val c = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java).controller()
+        when (parameters[COMMAND]) {
+            PREVIOUS -> c.previous()
+            NEXT -> c.next()
+            PAUSE -> c.pause()
+        }
+    }
+
+    companion object {
+        val COMMAND = ActionParameters.Key<String>("command")
+        const val PREVIOUS = "previous"
+        const val NEXT = "next"
+        const val PAUSE = "pause"
+    }
+}
+
 /** Media button intent handled by Media3's MediaSessionService; starting it from a widget tap is allowed in the background. */
 private fun mediaKey(context: Context, keyCode: Int): Action = actionStartService(
     Intent(Intent.ACTION_MEDIA_BUTTON)
@@ -221,7 +246,12 @@ private fun WidgetContent(context: Context, d: WidgetData) {
     val size = LocalSize.current
     val white = ColorProvider(Color.White)
     val dim = ColorProvider(Color.White.copy(alpha = 0.72f))
-    val playAction = mediaKey(context, if (d.playing) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY)
+    val playAction = when {
+        d.playing -> transport(TransportAction.PAUSE)
+        // Nothing to resume: open the app instead of starting a service that would have nothing to play.
+        d.song == null -> openPlayer(context)
+        else -> mediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY)
+    }
     val title = d.song?.title ?: context.getString(R.string.widget_nothing)
     val artist = d.song?.artist.orEmpty()
 
@@ -265,11 +295,11 @@ private fun WidgetContent(context: Context, d: WidgetData) {
             )
             Spacer(GlanceModifier.width(4.dp))
         }
-        Button(R.drawable.ic_w_prev, R.string.widget_previous, mediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS))
+        Button(R.drawable.ic_w_prev, R.string.widget_previous, transport(TransportAction.PREVIOUS))
         Spacer(GlanceModifier.width(4.dp))
         Button(if (d.playing) R.drawable.ic_w_pause else R.drawable.ic_w_play, if (d.playing) R.string.widget_pause else R.string.widget_play, playAction, big = true)
         Spacer(GlanceModifier.width(4.dp))
-        Button(R.drawable.ic_w_next, R.string.widget_next, mediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT))
+        Button(R.drawable.ic_w_next, R.string.widget_next, transport(TransportAction.NEXT))
     }
 
     val bg = GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ColorProvider(d.background))
