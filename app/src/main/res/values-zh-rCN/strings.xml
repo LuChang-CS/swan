@@ -44,4 +44,8 @@
     <string name="recently_added">最近添加</string>
     <string name="most_played">最常播放</string>
     <string name="never_played">从未播放</string>
+    <plurals name="new_songs">
+        <item quantity="other">新增了 %d 首歌</item>
+    </plurals>
+    <string name="new_songs_show">查看</string>
 </resources>

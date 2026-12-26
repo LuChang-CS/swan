@@ -66,8 +66,23 @@ class LibraryScanner @Inject constructor(
     /** Missing songs the last scan kept back until the user confirms (see [ScanState.Finished.held]). */
     @Volatile private var held: List<Long> = emptyList()
 
-    /** Starts a scan that keeps going when the screen that asked for it is closed. */
-    fun scanInBackground(force: Boolean = false, allowRemoval: Boolean = false): Job = scope.launch { scan(force, allowRemoval) }
+    private val queued = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * Starts a scan that keeps going when the screen that asked for it is closed. Requests made while one is already
+     * waiting to start are folded into it (a burst of file changes rescans once).
+     */
+    fun scanInBackground(force: Boolean = false, allowRemoval: Boolean = false): Job? {
+        if (!force && !allowRemoval && !queued.compareAndSet(false, true)) return null
+        return scope.launch {
+            mutex.withLock { queued.set(false) }
+            scan(force, allowRemoval)
+        }
+    }
+
+    private val _removed = kotlinx.coroutines.flow.MutableSharedFlow<List<Long>>(extraBufferCapacity = 4)
+    /** Ids of songs a scan (or a confirmed removal) took out of the library, e.g. to drop them from the play queue. */
+    val removed: kotlinx.coroutines.flow.SharedFlow<List<Long>> = _removed
 
     /**
      * @param force re-read every file (used after changing separators / sort options).
@@ -100,6 +115,7 @@ class LibraryScanner @Inject constructor(
                 dao.deleteOrphanGenres()
                 dao.deleteOrphanArtists()
             }
+            if (ids.isNotEmpty()) _removed.tryEmit(ids)
             (_state.value as? ScanState.Finished)?.let { _state.value = it.copy(removed = it.removed + ids.size, held = 0) }
         }
     }
@@ -195,6 +211,7 @@ class LibraryScanner @Inject constructor(
             dao.deleteOrphanGenres()
             dao.deleteOrphanArtists()
         }
+        if (removedIds.isNotEmpty()) _removed.tryEmit(removedIds)
         settings.setLastScanAt(System.currentTimeMillis())
         val elapsed = System.currentTimeMillis() - started
         Log.i(TAG, "scan: ${discovered.size} files, +$added ~$updated -${removedIds.size} junk $junk held ${held.size} (moved ${relinked.size}) in ${elapsed}ms")

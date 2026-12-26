@@ -230,6 +230,9 @@ private fun MainScaffold(
             isAppearanceLightNavigationBars = lightBars
         }
     }
+    val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+    NewSongsNotice(snackbar, onShow = { nav.navigate(Routes.collection("added")) })
+    CompositionLocalProvider(com.luchangcs.swan.core.designsystem.component.LocalSnackbarHost provides snackbar) {
     Box(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxSize().background(
@@ -241,6 +244,7 @@ private fun MainScaffold(
             Scaffold(
                 modifier = Modifier.weight(1f),
                 containerColor = Color.Transparent,
+                snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
                 bottomBar = {
                     if (route == Routes.WRAPPED) return@Scaffold
                     Column(
@@ -368,6 +372,30 @@ private fun MainScaffold(
                     onEditTags = { id -> playerOpen = false; nav.navigate("tags/$id") },
                 )
             }
+        }
+    }
+    }
+}
+
+/**
+ * After a scan that found new songs (a download, files copied from a PC), a short notice with a shortcut to them.
+ * The play queue isn't changed: it's what the user chose to play.
+ */
+@Composable
+private fun NewSongsNotice(snackbar: androidx.compose.material3.SnackbarHostState, onShow: () -> Unit) {
+    val appVm: AppViewModel = hiltViewModel()
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scan by appVm.scanState.collectAsStateWithLifecycle()
+    LaunchedEffect(scan) {
+        val s = scan as? com.luchangcs.swan.core.model.ScanState.Finished ?: return@LaunchedEffect
+        // The first scan of an empty library isn't news.
+        if (s.added == 0 || s.added >= s.total || appVm.consumeNotice(s)) return@LaunchedEffect
+        snackbar.currentSnackbarData?.dismiss()
+        val text = context.resources.getQuantityString(R.plurals.new_songs, s.added, s.added)
+        scope.launch {
+            val r = snackbar.showSnackbar(text, context.getString(R.string.new_songs_show), duration = androidx.compose.material3.SnackbarDuration.Long)
+            if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) onShow()
         }
     }
 }

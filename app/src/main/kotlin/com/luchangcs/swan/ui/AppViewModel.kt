@@ -63,6 +63,17 @@ class AppViewModel @Inject constructor(
 
     fun keepMissing() = scanner.keepHeld()
 
+    private var noticed: com.luchangcs.swan.core.model.ScanState.Finished? = null
+
+    /** True if [s] was already announced (the screen was recreated, e.g. on rotation). */
+    fun consumeNotice(s: com.luchangcs.swan.core.model.ScanState.Finished): Boolean {
+        // held / removed may change afterwards (the user answered a prompt); it's still the same scan.
+        val seen = noticed
+        if (seen != null && seen.durationMs == s.durationMs && seen.added == s.added && seen.total == s.total) return true
+        noticed = s
+        return false
+    }
+
     private companion object {
         const val STARTUP_SCAN_DELAY_MS = 1_500L
     }

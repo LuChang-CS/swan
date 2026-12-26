@@ -24,6 +24,7 @@ import javax.inject.Inject
 class MainActivity : AppCompatActivity() {
     @Inject lateinit var player: PlayerController
     @Inject lateinit var library: LibraryRepository
+    @Inject lateinit var watcher: com.luchangcs.swan.core.data.scan.LibraryWatcher
 
     /** Set when the activity was opened from the playback notification. */
     private val openPlayer = MutableStateFlow(false)
@@ -55,6 +56,16 @@ class MainActivity : AppCompatActivity() {
                 return ready
             }
         })
+    }
+
+    override fun onStart() {
+        super.onStart()
+        watcher.onForeground()
+    }
+
+    override fun onStop() {
+        watcher.onBackground()
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {

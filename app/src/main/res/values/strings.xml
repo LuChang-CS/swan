@@ -48,4 +48,9 @@
     <string name="recently_added">Recently added</string>
     <string name="most_played">Most played</string>
     <string name="never_played">Never played</string>
+    <plurals name="new_songs">
+        <item quantity="one">%d new song added</item>
+        <item quantity="other">%d new songs added</item>
+    </plurals>
+    <string name="new_songs_show">Show</string>
 </resources>

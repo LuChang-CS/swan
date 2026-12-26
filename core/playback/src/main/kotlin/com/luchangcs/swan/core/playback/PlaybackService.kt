@@ -54,6 +54,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var settings: com.luchangcs.swan.core.data.settings.SettingsRepository
     @Inject lateinit var longPositions: LongAudioPositions
     @Inject lateinit var decoderPack: com.luchangcs.swan.core.playback.pack.DecoderPack
+    @Inject lateinit var scanner: com.luchangcs.swan.core.data.scan.LibraryScanner
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     /** Saves (statistics, audiobook positions) that must finish even while the service is being destroyed. */
@@ -150,6 +151,20 @@ class PlaybackService : MediaLibraryService() {
         scope.launch { applyAudioSettings() }
         scope.launch { runAbRepeat() }
         scope.launch { trackLongAudio() }
+        scope.launch { scanner.removed.collect(::dropRemovedSongs) }
+    }
+
+    /**
+     * Songs deleted from the device leave the queue right away instead of failing one by one later. The one playing
+     * is left alone: its file is usually still open and can finish (or fails and is skipped like any broken file).
+     */
+    private fun dropRemovedSongs(ids: List<Long>) {
+        val gone = ids.toHashSet()
+        val current = player.currentMediaItemIndex
+        for (i in player.mediaItemCount - 1 downTo 0) {
+            if (i != current && MediaItems.songId(player.getMediaItemAt(i)) in gone) player.removeMediaItem(i)
+        }
+        if (shared.shuffled) shared.originalOrder = shared.originalOrder.filterNot { it in gone }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession = session

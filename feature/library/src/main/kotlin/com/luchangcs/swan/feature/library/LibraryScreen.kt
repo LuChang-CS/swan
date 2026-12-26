@@ -124,7 +124,27 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
             )
         }
-        HorizontalPager(pager, modifier = Modifier.weight(1f), beyondViewportPageCount = 1) { page ->
+        // Pull down on any list to rescan (new downloads also appear by themselves after a few seconds).
+        var pulledAt by remember { mutableStateOf<ScanState?>(null) }
+        LaunchedEffect(scan) {
+            val from = pulledAt ?: return@LaunchedEffect
+            if (scan !== from && scan !is ScanState.Running) pulledAt = null
+        }
+        LaunchedEffect(pulledAt) {
+            if (pulledAt != null) {
+                kotlinx.coroutines.delay(PULL_TIMEOUT_MS)
+                pulledAt = null
+            }
+        }
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            isRefreshing = pulledAt != null,
+            onRefresh = {
+                pulledAt = scan
+                viewModel.scan()
+            },
+            modifier = Modifier.weight(1f),
+        ) {
+        HorizontalPager(pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
             when (page) {
                 0 -> SongsPage(viewModel, nav, contentPadding)
                 1 -> AlbumsPage(viewModel, nav, contentPadding)
@@ -133,6 +153,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
                 4 -> GenresPage(viewModel, nav, contentPadding)
                 else -> FoldersPage(viewModel, nav, contentPadding)
             }
+        }
         }
     }
     }
@@ -531,3 +552,5 @@ private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
         }
     }
 }
+
+private const val PULL_TIMEOUT_MS = 60_000L
