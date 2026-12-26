@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -200,6 +201,7 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
     }
     val songs = remember(list) { list.map { it.song } }
     var actions by remember { mutableStateOf<com.luchangcs.swan.core.model.Song?>(null) }
+    val selection = rememberSongSelection()
     val grouped = sort.field in setOf(SongSortField.TITLE, SongSortField.ARTIST, SongSortField.ALBUM, SongSortField.YEAR, SongSortField.DATE_ADDED)
     // Lazy items: [toolbar] + (header + songs)…
     val rows = remember(list, grouped) {
@@ -225,11 +227,12 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
     val listState = rememberLazyListState()
     val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + if (selection.active) SelectionBarSpace else 16.dp)) {
             item(key = "toolbar") {
                 ListToolbar(
                     count = list.size,
                     onShuffle = { viewModel.shuffle(songs) },
+                    onSelect = selection::begin,
                     sortLabel = stringResource(sortLabel(sort.field)) + if (sort.direction == SortDirection.DESCENDING) " ↓" else "",
                 ) { dismiss ->
                     SongSortField.entries.filter { it != SongSortField.TRACK }.forEach { f ->
@@ -254,9 +257,10 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
                             song = item.song,
                             playing = item.song.id == current,
                             favorite = item.favorite,
-                            onClick = { viewModel.play(songs, i) },
-                            onMore = { actions = item.song },
+                            onClick = { if (selection.active) selection.toggle(item.song.id) else viewModel.play(songs, i) },
+                            onMore = { if (selection.active) selection.toggle(item.song.id) else actions = item.song },
                             trailingEndPadding = ui.showIndexBar,
+                            selected = if (selection.active) item.song.id in selection else null,
                         )
                     }
                 }
@@ -273,11 +277,18 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
                 modifier = Modifier.padding(top = 56.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
             )
         }
+        SelectionBar(
+            selection, allKeys = remember(songs) { songs.map { it.id } }, selected = { songs.filter { it.id in selection } }, viewModel = viewModel,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = contentPadding.calculateBottomPadding()),
+        )
     }
     actions?.let { song ->
-        SongActionsSheet(song, viewModel, nav, onDismiss = { actions = null })
+        SongActionsSheet(song, viewModel, nav, onDismiss = { actions = null }, onSelect = { selection.start(song.id) })
     }
 }
+
+/** Extra list padding so the last rows can scroll above the selection bar. */
+internal val SelectionBarSpace = 150.dp
 
 @Composable
 internal fun ListToolbar(
@@ -285,6 +296,7 @@ internal fun ListToolbar(
     onShuffle: () -> Unit,
     sortLabel: String,
     shuffleLabel: String = pluralStringResource(R.plurals.library_shuffle_count, count, count),
+    onSelect: (() -> Unit)? = null,
     menu: @Composable (dismiss: () -> Unit) -> Unit,
 ) {
     val style = LocalSwanMetrics.current.style
@@ -302,6 +314,7 @@ internal fun ListToolbar(
             Text(shuffleLabel, style = MaterialTheme.typography.labelLarge)
         }
         Spacer(Modifier.weight(1f))
+        onSelect?.let { IconButton(onClick = it) { Icon(Icons.Rounded.Checklist, stringResource(R.string.select_start), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
         Box {
             Row(Modifier.clip(RoundedCornerShape(50)).clickable { open = true }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.AutoMirrored.Rounded.Sort, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)

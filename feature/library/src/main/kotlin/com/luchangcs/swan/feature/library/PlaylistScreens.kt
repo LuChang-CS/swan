@@ -2,6 +2,7 @@ package com.luchangcs.swan.feature.library
 
 import android.content.Context
 import com.luchangcs.swan.core.designsystem.component.CoverImage
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -220,6 +221,7 @@ class PlaylistViewModel @Inject constructor(
     }
     fun delete(onDone: () -> Unit) = viewModelScope.launch { playlistRepository.delete(id); onDone() }
     fun remove(entryId: Long) = viewModelScope.launch { playlistRepository.remove(id, listOf(entryId)) }
+    fun removeEntries(entryIds: List<Long>) = viewModelScope.launch { if (entryIds.isNotEmpty()) playlistRepository.remove(id, entryIds) }
     fun move(from: Int, to: Int) = viewModelScope.launch { playlistRepository.move(id, from, to) }
     fun setCoverSong(songId: Long) = viewModelScope.launch { playlistRepository.setCoverSong(id, songId) }
     fun clearCover() = viewModelScope.launch { playlistRepository.clearCover(id) }
@@ -260,6 +262,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
         uri?.let { viewModel.export(context, it) }
     }
     val listState = rememberLazyListState()
+    val selection = rememberSongSelection()
     var dragFrom by remember { mutableStateOf(-1) }
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
         val f = items.indexOfFirst { it.entryId == from.key }
@@ -267,7 +270,8 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
         if (f >= 0 && t >= 0) items = items.toMutableList().apply { add(t, removeAt(f)) }
     }
 
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + if (selection.active) SelectionBarSpace else 16.dp)) {
         item(key = "header") {
             val subtitle = listOfNotNull(
                 if (smart) stringResource(R.string.playlist_smart_label) else null,
@@ -283,6 +287,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
                 onPlay = { if (plain.isNotEmpty()) viewModel.play(plain, 0) },
                 onShuffle = { if (plain.isNotEmpty()) viewModel.shuffle(plain) },
                 actions = {
+                    if (items.isNotEmpty()) IconButton(onClick = selection::begin) { Icon(Icons.Rounded.Checklist, stringResource(R.string.select_start)) }
                     if (smart) IconButton(onClick = { editing = true }) { Icon(Icons.Rounded.Tune, stringResource(R.string.playlist_edit_rules)) }
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(DsR.string.ds_more)) }
@@ -303,12 +308,13 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
         }
         items(items, key = { it.entryId }) { entry ->
             val index = items.indexOf(entry)
-            ReorderableItem(reorderState, key = entry.entryId, enabled = !smart) { isDragging ->
+            ReorderableItem(reorderState, key = entry.entryId, enabled = !smart && !selection.active) { isDragging ->
                 SongRow(
                     song = entry.song,
                     playing = entry.song.id == current,
-                    onClick = { viewModel.play(plain, index) },
-                    onMore = { actions = entry },
+                    onClick = { if (selection.active) selection.toggle(entry.entryId) else viewModel.play(plain, index) },
+                    onMore = { if (selection.active) selection.toggle(entry.entryId) else actions = entry },
+                    selected = if (selection.active) entry.entryId in selection else null,
                     trailingEndPadding = false,
                     modifier = if (isDragging) Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest) else Modifier,
                     trailing = if (smart) null else {
@@ -333,10 +339,18 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
         }
     }
 
+    SelectionBar(
+        selection, allKeys = remember(items) { items.map { it.entryId } }, selected = { items.filter { it.entryId in selection }.map { it.song } }, viewModel = viewModel,
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = contentPadding.calculateBottomPadding()),
+        onRemove = if (smart) null else ({ viewModel.removeEntries(items.filter { it.entryId in selection }.map { it.entryId }) }),
+    )
+    }
+
     actions?.let { entry ->
         SongActionsSheet(
             entry.song, viewModel, nav, onDismiss = { actions = null },
             onRemoveFromPlaylist = if (smart) null else ({ viewModel.remove(entry.entryId) }),
+            onSelect = { selection.start(entry.entryId) },
         )
     }
     if (choosingCover) {

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
@@ -155,6 +156,7 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
     val list = songs ?: emptyList()
     var actions by remember { mutableStateOf<Song?>(null) }
     var addAll by remember { mutableStateOf(false) }
+    val selection = rememberSongSelection()
     val headerTitle = when (viewModel.kind) {
         "album" -> album?.title ?: title
         "artist" -> artistName ?: title
@@ -169,7 +171,8 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
     val multiDisc = viewModel.kind == "album" && list.mapNotNull { it.discNumber }.distinct().size > 1
 
     ProvideCollectionMenu(viewModel, nav) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + if (selection.active) SelectionBarSpace else 16.dp)) {
         item(key = "header") {
             CollectionHeader(
                 title = headerTitle,
@@ -181,6 +184,7 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
                 onShuffle = { viewModel.shuffle(list) },
                 actions = {
                     if (list.isNotEmpty()) {
+                        IconButton(onClick = selection::begin) { Icon(Icons.Rounded.Checklist, stringResource(R.string.select_start)) }
                         IconButton(onClick = { addAll = true }) { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.action_add_to_playlist)) }
                     }
                 },
@@ -205,9 +209,10 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
                 SongRow(
                     song = song,
                     playing = song.id == current,
-                    onClick = { viewModel.play(list, i) },
-                    onMore = { actions = song },
+                    onClick = { if (selection.active) selection.toggle(song.id) else viewModel.play(list, i) },
+                    onMore = { if (selection.active) selection.toggle(song.id) else actions = song },
                     trailingEndPadding = false,
+                    selected = if (selection.active) song.id in selection else null,
                     leading = if (viewModel.kind == "album") {
                         {
                             Box(Modifier.size(LocalSwanMetrics.current.listCoverSize), contentAlignment = Alignment.Center) {
@@ -220,8 +225,13 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
             }
         }
     }
+    SelectionBar(
+        selection, allKeys = remember(list) { list.map { it.id } }, selected = { list.filter { it.id in selection } }, viewModel = viewModel,
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = contentPadding.calculateBottomPadding()),
+    )
     }
-    actions?.let { SongActionsSheet(it, viewModel, nav, onDismiss = { actions = null }) }
+    }
+    actions?.let { s -> SongActionsSheet(s, viewModel, nav, onDismiss = { actions = null }, onSelect = { selection.start(s.id) }) }
     if (addAll) AddToPlaylistFlow(list, viewModel, onDismiss = { addAll = false })
 }
 
@@ -284,7 +294,15 @@ internal fun CollectionHeader(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SongActionsSheet(song: Song, viewModel: SongActionsViewModel, nav: LibraryNav, onDismiss: () -> Unit, onRemoveFromPlaylist: (() -> Unit)? = null) {
+fun SongActionsSheet(
+    song: Song,
+    viewModel: SongActionsViewModel,
+    nav: LibraryNav,
+    onDismiss: () -> Unit,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
+    /** Enters multi-select with this song selected; null where the list has no selection mode. */
+    onSelect: (() -> Unit)? = null,
+) {
     val scope = rememberCoroutineScope()
     val favorite by viewModel.isFavorite(song.id).collectAsState(initial = false)
     var addTo by remember { mutableStateOf(false) }
@@ -325,6 +343,7 @@ fun SongActionsSheet(song: Song, viewModel: SongActionsViewModel, nav: LibraryNa
         action(Icons.AutoMirrored.Rounded.QueueMusic, R.string.action_add_to_queue) { viewModel.addToQueue(song) }
         action(Icons.AutoMirrored.Rounded.PlaylistAdd, R.string.action_add_to_playlist, dismiss = false) { addTo = true }
         onRemoveFromPlaylist?.let { remove -> action(Icons.Rounded.PlaylistRemove, R.string.action_remove_from_playlist) { remove() } }
+        onSelect?.let { select -> action(Icons.Rounded.Checklist, R.string.select_start) { select() } }
         action(if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (favorite) R.string.action_unfavorite else R.string.action_favorite) {
             viewModel.setFavorite(song, !favorite)
         }

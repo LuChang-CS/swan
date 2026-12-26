@@ -189,4 +189,15 @@
     <string name="tags_field_lyrics">Lyrics (LRC or plain text)</string>
     <string name="tags_multi_hint">Separate several values with ;</string>
     <string name="tags_file">File</string>
+    <string name="select_cancel">Cancel selection</string>
+    <string name="select_all">Select all</string>
+    <string name="select_none">Select none</string>
+    <string name="select_queue">Queue</string>
+    <string name="select_add_to_playlist">Playlist</string>
+    <string name="select_remove">Remove</string>
+    <string name="select_start">Select</string>
+    <plurals name="select_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
 </resources>

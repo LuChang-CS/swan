@@ -183,4 +183,14 @@
     <string name="tags_field_lyrics">歌词（LRC 或纯文本）</string>
     <string name="tags_multi_hint">多个值用 ; 分隔</string>
     <string name="tags_file">文件</string>
+    <string name="select_cancel">取消多选</string>
+    <string name="select_all">全选</string>
+    <string name="select_none">全不选</string>
+    <string name="select_queue">加入队列</string>
+    <string name="select_add_to_playlist">加入歌单</string>
+    <string name="select_remove">移除</string>
+    <string name="select_start">多选</string>
+    <plurals name="select_count">
+        <item quantity="other">已选 %d 首</item>
+    </plurals>
 </resources>

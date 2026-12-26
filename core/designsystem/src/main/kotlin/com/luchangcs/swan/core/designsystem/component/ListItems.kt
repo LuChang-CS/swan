@@ -71,6 +71,8 @@ fun SongRow(
     trailingEndPadding: Boolean = true,
     subtitle: String = listOf(song.artist, song.album.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
     trailing: (@Composable () -> Unit)? = null,
+    /** Non-null while the list is in multi-select mode. */
+    selected: Boolean? = null,
 ) {
     val metrics = LocalSwanMetrics.current
     val style = metrics.style
@@ -81,7 +83,13 @@ fun SongRow(
                 .height(metrics.listRowHeight)
                 .padding(start = 12.dp, end = if (trailingEndPadding) 26.dp else 8.dp)
                 .clip(RoundedCornerShape(metrics.cardRadius / 1.6f))
-                .then(if (playing && style != SwanStyle.MINIMAL) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.09f)) else Modifier)
+                .then(
+                    when {
+                        selected == true -> Modifier.background(MaterialTheme.colorScheme.secondaryContainer)
+                        playing && style != SwanStyle.MINIMAL -> Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.09f))
+                        else -> Modifier
+                    },
+                )
                 .combinedClickable(onClick = onClick, onLongClick = onMore)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -120,6 +128,7 @@ fun SongRow(
                 }
             }
             when {
+                selected != null -> androidx.compose.material3.Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(horizontal = 12.dp))
                 trailing != null -> trailing()
                 playing -> Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp).size(22.dp))
                 style == SwanStyle.MINIMAL -> Text(
