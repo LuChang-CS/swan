@@ -18,6 +18,12 @@
     <string name="stats_top_artists">Top artists</string>
     <string name="stats_top_songs">Top songs</string>
     <string name="stats_top_albums">Top albums</string>
+    <string name="stats_top_more">Full list</string>
+    <string name="stats_top_full">All</string>
+    <string name="stats_top_count">Showing %1$d of %2$d</string>
+    <string name="stats_kind_songs">Songs</string>
+    <string name="stats_kind_artists">Artists</string>
+    <string name="stats_kind_albums">Albums</string>
     <string name="stats_hours">Time of day</string>
     <string name="stats_peak_hour">Most active around %1$d:00</string>
     <plurals name="stats_plays_count">

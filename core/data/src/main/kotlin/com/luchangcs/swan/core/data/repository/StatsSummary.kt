@@ -22,6 +22,7 @@ data class StatsSummary(
     val daily: Map<LocalDate, Long> = emptyMap(),
     /** Played time per hour of day (0..23). */
     val hourly: LongArray = LongArray(24),
+    /** Full rankings (the Stats cards show the first few, top lists the rest). */
     val topSongs: List<RankedItem> = emptyList(),
     val topArtists: List<RankedItem> = emptyList(),
     val topAlbums: List<RankedItem> = emptyList(),
@@ -84,13 +85,13 @@ object StatsCalculator {
         }
         val topSongs = counted.groupBy { it.songId?.toString() ?: "${it.title}\u0001${it.artistText}" }
             .map { (k, list) -> RankedItem(k, list.first().title, list.first().artistText, list.first().songId, list.size, list.sumOf { it.playedMs }) }
-            .sortedWith(compareByDescending<RankedItem> { it.plays }.thenByDescending { it.playedMs }).take(10)
+            .sortedWith(compareByDescending<RankedItem> { it.plays }.thenByDescending { it.playedMs })
         val topArtists = counted.flatMap { e -> artistsOf(e).map { it to e } }.groupBy({ it.first }, { it.second })
             .map { (name, list) -> RankedItem(name, name, null, list.first().songId, list.size, list.sumOf { it.playedMs }) }
-            .sortedWith(compareByDescending<RankedItem> { it.plays }.thenByDescending { it.playedMs }).take(10)
+            .sortedWith(compareByDescending<RankedItem> { it.plays }.thenByDescending { it.playedMs })
         val topAlbums = counted.filter { !it.album.isNullOrBlank() }.groupBy { it.album!! }
             .map { (album, list) -> RankedItem(album, album, list.first().artistText, list.first().songId, list.size, list.sumOf { it.playedMs }) }
-            .sortedWith(compareByDescending<RankedItem> { it.plays }.thenByDescending { it.playedMs }).take(10)
+            .sortedWith(compareByDescending<RankedItem> { it.plays }.thenByDescending { it.playedMs })
 
         return StatsSummary(
             range = range,

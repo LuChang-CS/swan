@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Album
@@ -91,13 +92,21 @@ data class LibraryProfile(
 )
 
 @HiltViewModel
-class StatsViewModel @Inject constructor(private val stats: StatsRepository, library: LibraryRepository) : ViewModel() {
+class StatsViewModel @Inject constructor(
+    private val stats: StatsRepository,
+    library: LibraryRepository,
+    private val player: com.luchangcs.swan.core.playback.PlayerController,
+    savedState: androidx.lifecycle.SavedStateHandle,
+) : ViewModel() {
     fun songStats(songId: Long) = stats.songStats(songId)
 
     val achievements: StateFlow<List<com.luchangcs.swan.core.data.repository.Achievement>> = stats.achievements()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val range = MutableStateFlow(StatsRange.MONTH)
+    // A top list opens on the range the Stats page was showing.
+    val range = MutableStateFlow(savedState.get<String>("range")?.let { r -> StatsRange.entries.firstOrNull { it.name == r } } ?: StatsRange.MONTH)
+
+    fun play(songs: List<Song>) = player.play(songs, 0)
     val summary: StateFlow<StatsSummary?> = range.flatMapLatest { stats.summary(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -126,6 +135,8 @@ fun StatsScreen(
     onOpenArtist: (String) -> Unit = {},
     onOpenWrapped: (com.luchangcs.swan.core.data.repository.WrappedPeriod) -> Unit = {},
     onOpenAchievements: () -> Unit = {},
+    onOpenTop: (TopKind, StatsRange) -> Unit = { _, _ -> },
+    onOpenAlbum: (Long) -> Unit = {},
 ) {
     val achievements by viewModel.achievements.collectAsStateWithLifecycle()
     val range by viewModel.range.collectAsStateWithLifecycle()
@@ -186,7 +197,7 @@ fun StatsScreen(
             item { InsightsCard(s.insights, style) }
             item { Card(style, stringResource(R.string.stats_calendar), stringResource(R.string.stats_calendar_sub)) { Heatmap(s.daily) } }
             if (s.topArtists.isNotEmpty()) item {
-                Card(style, stringResource(R.string.stats_top_artists), null) {
+                Card(style, stringResource(R.string.stats_top_artists), null, onMore = { onOpenTop(TopKind.ARTISTS, range) }) {
                     val max = s.topArtists.first().plays.coerceAtLeast(1)
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         s.topArtists.take(5).forEachIndexed { i, a -> RankRow(i + 1, a.title, null, cover(a), a.plays, max, circle = true) { onOpenArtist(a.title) } }
@@ -194,7 +205,7 @@ fun StatsScreen(
                 }
             }
             if (s.topSongs.isNotEmpty()) item {
-                Card(style, stringResource(R.string.stats_top_songs), null) {
+                Card(style, stringResource(R.string.stats_top_songs), null, onMore = { onOpenTop(TopKind.SONGS, range) }) {
                     val max = s.topSongs.first().plays.coerceAtLeast(1)
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         s.topSongs.take(5).forEachIndexed { i, t ->
@@ -204,10 +215,10 @@ fun StatsScreen(
                 }
             }
             if (s.topAlbums.isNotEmpty()) item {
-                Card(style, stringResource(R.string.stats_top_albums), null) {
+                Card(style, stringResource(R.string.stats_top_albums), null, onMore = { onOpenTop(TopKind.ALBUMS, range) }) {
                     val max = s.topAlbums.first().plays.coerceAtLeast(1)
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        s.topAlbums.take(5).forEachIndexed { i, t -> RankRow(i + 1, t.title, t.subtitle, cover(t), t.plays, max, circle = false) {} }
+                        s.topAlbums.take(5).forEachIndexed { i, t -> RankRow(i + 1, t.title, t.subtitle, cover(t), t.plays, max, circle = false) { t.songId?.let { songs[it] }?.albumId?.let(onOpenAlbum) } }
                     }
                 }
             }
@@ -221,7 +232,7 @@ fun StatsScreen(
 }
 
 @Composable
-private fun RangeSelector(selected: StatsRange, onSelect: (StatsRange) -> Unit) {
+internal fun RangeSelector(selected: StatsRange, onSelect: (StatsRange) -> Unit) {
     val ranges = listOf(StatsRange.WEEK to R.string.stats_week, StatsRange.MONTH to R.string.stats_month, StatsRange.YEAR to R.string.stats_year, StatsRange.ALL to R.string.stats_all)
     // Scrolls instead of squeezing a label away on narrow screens or with large fonts.
     Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(4.dp)) {
@@ -283,7 +294,7 @@ private fun MiniStat(icon: ImageVector, value: String, label: String, accent: Co
 }
 
 @Composable
-internal fun Card(style: SwanStyle, title: String, subtitle: String?, content: @Composable () -> Unit) {
+internal fun Card(style: SwanStyle, title: String, subtitle: String?, onMore: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val metrics = LocalSwanMetrics.current
     val bg = when (style) {
         SwanStyle.EXPRESSIVE -> MaterialTheme.colorScheme.surfaceContainerLow
@@ -291,9 +302,18 @@ internal fun Card(style: SwanStyle, title: String, subtitle: String?, content: @
         SwanStyle.VIVID -> MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
     }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(metrics.cardRadius)).background(bg).padding(18.dp)) {
-        Row(verticalAlignment = Alignment.Bottom) {
+        Row(
+            if (onMore != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onMore) else Modifier,
+            verticalAlignment = if (onMore != null) Alignment.CenterVertically else Alignment.Bottom,
+        ) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (onMore != null) {
+                Icon(
+                    androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.stats_top_more),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp),
+                )
+            }
         }
         Spacer(Modifier.height(14.dp))
         content()
@@ -347,10 +367,13 @@ private fun HourBars(hourly: LongArray, peak: Int) {
 }
 
 @Composable
-private fun RankRow(rank: Int, title: String, subtitle: String?, cover: ArtworkRef?, plays: Int, max: Int, circle: Boolean, onClick: () -> Unit) {
+internal fun RankRow(
+    rank: Int, title: String, subtitle: String?, cover: ArtworkRef?, plays: Int, max: Int, circle: Boolean,
+    rankWidth: androidx.compose.ui.unit.Dp = 22.dp, onClick: () -> Unit,
+) {
     val metrics = LocalSwanMetrics.current
     Row(Modifier.clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
-        Text("$rank", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(22.dp))
+        Text("$rank", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, softWrap = false, modifier = Modifier.width(rankWidth))
         CoverImage(cover, title, if (circle) CircleShape else RoundedCornerShape(metrics.listCoverRadius), Modifier.size(44.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

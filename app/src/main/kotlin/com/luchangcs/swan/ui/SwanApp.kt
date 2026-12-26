@@ -99,6 +99,7 @@ private object Routes {
     const val COLLECTION = "collection/{kind}?id={id}&key={key}&title={title}"
     const val PLAYLIST = "playlist/{id}"
     const val WRAPPED = "stats/wrapped/{period}"
+    const val TOP = "stats/top/{kind}?range={range}"
     const val TAGS = "tags/{id}"
     const val ACHIEVEMENTS = "stats/achievements"
 
@@ -332,6 +333,23 @@ private fun MainScaffold(
                             hiltViewModel(), padding, onOpenArtist = openArtistByName,
                             onOpenWrapped = { nav.navigate("stats/wrapped/${it.name}") },
                             onOpenAchievements = { nav.navigate(Routes.ACHIEVEMENTS) },
+                            onOpenTop = { kind, range -> nav.navigate("stats/top/${kind.name}?range=${range.name}") },
+                            onOpenAlbum = libraryNav.openAlbum,
+                        )
+                    }
+                    composable(
+                        Routes.TOP,
+                        arguments = listOf(
+                            navArgument("kind") { type = NavType.StringType },
+                            navArgument("range") { type = NavType.StringType; nullable = true; defaultValue = null },
+                        ),
+                    ) { entry ->
+                        val kind = entry.arguments?.getString("kind")
+                            ?.let { k -> com.luchangcs.swan.feature.stats.TopKind.entries.firstOrNull { it.name == k } }
+                            ?: com.luchangcs.swan.feature.stats.TopKind.SONGS
+                        com.luchangcs.swan.feature.stats.TopListScreen(
+                            hiltViewModel(), kind, padding, onBack = { nav.popBackStack() },
+                            onOpenArtist = openArtistByName, onOpenAlbum = libraryNav.openAlbum,
                         )
                     }
                     composable(Routes.WRAPPED, arguments = listOf(navArgument("period") { type = NavType.StringType })) {
@@ -448,6 +466,15 @@ private fun versionName(): String {
     return runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
 }
 
+/** Sub-pages (a top list, achievements) keep their tab highlighted. */
+private fun String?.isUnder(tab: String) = this == tab || this?.startsWith("$tab/") == true
+
+/** Tapping the current tab from one of its sub-pages goes back to the tab itself. */
+private fun NavHostController.selectTab(tab: String, current: String?) {
+    if (current != tab && current.isUnder(tab) && popBackStack(tab, inclusive = false)) return
+    navigateTab(tab)
+}
+
 private fun NavHostController.navigateTab(route: String) = navigate(route) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
     launchSingleTop = true
@@ -476,8 +503,8 @@ private fun SideRail(nav: NavHostController, style: SwanStyle) {
         Spacer(Modifier.weight(1f))
         TopLevel.forEach { (r, icon, label) ->
             androidx.compose.material3.NavigationRailItem(
-                selected = route == r,
-                onClick = { nav.navigateTab(r) },
+                selected = route.isUnder(r),
+                onClick = { nav.selectTab(r, route) },
                 icon = { Icon(icon, null) },
                 label = { Text(stringResource(label)) },
                 colors = if (style == SwanStyle.MINIMAL) {
@@ -501,8 +528,8 @@ private fun BottomBar(nav: NavHostController, style: SwanStyle) {
     NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
         items.forEach { (r, icon, label) ->
             NavigationBarItem(
-                selected = route == r,
-                onClick = { nav.navigateTab(r) },
+                selected = route.isUnder(r),
+                onClick = { nav.selectTab(r, route) },
                 icon = { Icon(icon, null) },
                 label = { Text(stringResource(label)) },
                 colors = if (style == SwanStyle.MINIMAL) {
