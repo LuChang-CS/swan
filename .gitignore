@@ -26,3 +26,6 @@ keystore.properties
 # Local planning tools (not part of the app)
 /plan-board/
 /task.md
+
+# Locally built release APKs
+/dist/

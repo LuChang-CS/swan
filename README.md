@@ -82,6 +82,16 @@ Requirements: JDK 17+ and the Android SDK (compileSdk 37). minSdk is 29 (Android
 ./gradlew :app:assembleRelease   # release build
 ```
 
+Release builds are unsigned unless a `keystore.properties` file is found (it is never read from the repository):
+`-Pswan.signing=<path>`, the `SWAN_SIGNING` environment variable, or `~/.swan-keys/keystore.properties`.
+
+```properties
+storeFile=swan-release.jks   # relative to the properties file
+storePassword=…
+keyAlias=swan
+keyPassword=…
+```
+
 The app icon is generated from code: `python tools/make_icon.py` (needs Pillow) rewrites the vector drawables and `docs/icon.svg`.
 
 ## Project structure
