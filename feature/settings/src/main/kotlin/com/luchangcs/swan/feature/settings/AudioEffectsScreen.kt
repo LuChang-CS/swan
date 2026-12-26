@@ -262,6 +262,10 @@ fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, con
                 }
             }
         }
+        item { SectionHeader(stringResource(R.string.audio_focus_title)) }
+        item { ToggleRow(stringResource(R.string.audio_resume_connect), stringResource(R.string.audio_resume_connect_desc), audio.resumeOnConnect) { v -> viewModel.update { it.copy(resumeOnConnect = v) } } }
+        item { ToggleRow(stringResource(R.string.audio_resume_interrupt), stringResource(R.string.audio_resume_interrupt_desc), audio.resumeAfterInterruption) { v -> viewModel.update { it.copy(resumeAfterInterruption = v) } } }
+        item { ToggleRow(stringResource(R.string.audio_duck), stringResource(R.string.audio_duck_desc), audio.pauseForShortSounds) { v -> viewModel.update { it.copy(pauseForShortSounds = v) } } }
     }
 }
 

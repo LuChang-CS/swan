@@ -96,6 +96,7 @@ private object Routes {
     const val AUDIO_SETTINGS = "settings/audio"
     const val APPEARANCE = "settings/appearance"
     const val HELP = "settings/help"
+    const val SETTINGS_PAGE = "settings/c/{category}?focus={focus}"
     const val COLLECTION = "collection/{kind}?id={id}&key={key}&title={title}"
     const val PLAYLIST = "playlist/{id}"
     const val WRAPPED = "stats/wrapped/{period}"
@@ -364,9 +365,25 @@ private fun MainScaffold(
                     composable(Routes.SETTINGS) {
                         SettingsScreen(
                             hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, versionName = versionName(),
-                            onOpenLyrics = { nav.navigate(Routes.LYRICS_SETTINGS) },
-                            onOpenAudio = { nav.navigate(Routes.AUDIO_SETTINGS) },
-                            onOpenAppearance = { nav.navigate(Routes.APPEARANCE) },
+                            onOpenCategory = { c, focus -> nav.openSettings(c, focus) },
+                            onOpenHelp = { nav.navigate(Routes.HELP) },
+                        )
+                    }
+                    composable(
+                        Routes.SETTINGS_PAGE,
+                        arguments = listOf(
+                            navArgument("category") { type = NavType.StringType },
+                            navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null },
+                        ),
+                    ) { entry ->
+                        val category = entry.arguments?.getString("category")
+                            ?.let { c -> com.luchangcs.swan.feature.settings.SettingsCategory.entries.firstOrNull { it.name == c } }
+                            ?: com.luchangcs.swan.feature.settings.SettingsCategory.GENERAL
+                        SettingsScreen(
+                            hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, versionName = versionName(),
+                            category = category, focus = entry.arguments?.getString("focus"),
+                            onOpenCategory = { c, focus -> nav.openSettings(c, focus) },
+                            onOpenHelp = { nav.navigate(Routes.HELP) },
                         )
                     }
                     composable(Routes.APPEARANCE) {
@@ -465,6 +482,16 @@ private fun versionName(): String {
     val context = LocalContext.current
     return runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
 }
+
+/** Opens a settings page; [focus] names a setting there to scroll to and highlight. */
+private fun NavHostController.openSettings(category: com.luchangcs.swan.feature.settings.SettingsCategory, focus: String? = null) = navigate(
+    when (category) {
+        com.luchangcs.swan.feature.settings.SettingsCategory.APPEARANCE -> Routes.APPEARANCE
+        com.luchangcs.swan.feature.settings.SettingsCategory.PLAYBACK -> Routes.AUDIO_SETTINGS
+        com.luchangcs.swan.feature.settings.SettingsCategory.LYRICS -> Routes.LYRICS_SETTINGS
+        else -> "settings/c/${category.name}" + (focus?.let { "?focus=$it" } ?: "")
+    },
+)
 
 /** Sub-pages (a top list, achievements) keep their tab highlighted. */
 private fun String?.isUnder(tab: String) = this == tab || this?.startsWith("$tab/") == true

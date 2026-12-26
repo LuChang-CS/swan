@@ -33,6 +33,12 @@ data class AudioSettings(
     /** Overlap between tracks in seconds; 0 = off (gapless). */
     val crossfadeSec: Int = 0,
     val crossfadeKeepAlbums: Boolean = true,
+    /** Start playing when headphones or a Bluetooth audio device connect. */
+    val resumeOnConnect: Boolean = false,
+    /** Carry on after a call or another app's short interruption. */
+    val resumeAfterInterruption: Boolean = true,
+    /** Pause for navigation prompts and other short sounds instead of playing on more quietly. */
+    val pauseForShortSounds: Boolean = false,
 ) {
     fun profileFor(outputKey: String): EqProfile =
         (if (perDevice) profiles[outputKey] else null) ?: profiles[DEFAULT_PROFILE] ?: EqProfile()

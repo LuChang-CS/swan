@@ -254,4 +254,37 @@ Install it from the same place you got Swan (F-Droid or the project’s releases
         <item quantity="one">%d song</item>
         <item quantity="other">%d songs</item>
     </plurals>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_clear">Clear</string>
+    <string name="settings_search_empty">No matching settings. Try another word, such as “equalizer”, “Bluetooth” or “backup”.</string>
+    <string name="settings_cat_appearance">Appearance</string>
+    <string name="settings_cat_appearance_items">Skins · Theme · Now Playing · Font · App icon</string>
+    <string name="settings_cat_playback">Playback &amp; sound</string>
+    <string name="settings_cat_playback_items">Equalizer · Fades · ReplayGain · Headphones &amp; Bluetooth</string>
+    <string name="settings_cat_lyrics">Lyrics</string>
+    <string name="settings_cat_lyrics_items">Floating lyrics · Status bar · Car lyrics · Lyrics folders</string>
+    <string name="settings_cat_library">Library &amp; scanning</string>
+    <string name="settings_cat_library_items">Scan · Excluded folders · Hidden songs · Artist splitting · Decoder pack</string>
+    <string name="settings_cat_general">Interface &amp; behavior</string>
+    <string name="settings_cat_general_items">Language · Start page · Tapping a song · Index bar</string>
+    <string name="settings_cat_data">Data &amp; backup</string>
+    <string name="settings_cat_data_items">Backup · Restore · Clear history · Crash logs</string>
+    <string name="settings_cat_about">Help &amp; about</string>
+    <string name="settings_cat_about_items">FAQ · Version %1$s · MIT license</string>
+    <string name="settings_scan">Scanning</string>
+    <string name="settings_tags">Artists &amp; tags</string>
+    <string name="settings_formats">Formats</string>
+    <string name="settings_help_desc">Missing songs, formats, lyrics, background playback and more</string>
+    <string name="search_lyrics_desktop">Floating lyrics</string>
+    <string name="search_lyrics_status">Status bar lyrics</string>
+    <string name="search_lyrics_car">Bluetooth / car lyrics</string>
+    <string name="search_lyrics_style">Lyrics colors, size, outline, translation, karaoke</string>
+    <string name="search_lyrics_folders">Lyrics folders</string>
+    <string name="audio_focus_title">Headphones, Bluetooth &amp; interruptions</string>
+    <string name="audio_resume_connect">Play when headphones connect</string>
+    <string name="audio_resume_connect_desc">Carry on when wired headphones are plugged in or Bluetooth headphones or a car connect (unplugging always pauses). Swan must still be running in the background.</string>
+    <string name="audio_resume_interrupt">Resume after interruptions</string>
+    <string name="audio_resume_interrupt_desc">Carry on after a call, a voice message or another app’s short sound; when off, stay paused</string>
+    <string name="audio_duck">Pause for navigation prompts</string>
+    <string name="audio_duck_desc">Pause while navigation and other short sounds play, then carry on; when off, just lower the volume</string>
 </resources>

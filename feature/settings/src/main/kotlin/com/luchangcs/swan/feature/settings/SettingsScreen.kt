@@ -5,6 +5,8 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -164,7 +165,18 @@ class SettingsViewModel @Inject constructor(
 private enum class Picker { NONE, BUBBLE, LANGUAGE, MIN_DURATION, SEPARATORS, EXCEPTIONS, EXCLUDED, START_PAGE, HIDDEN, TAP }
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, versionName: String, onOpenLyrics: () -> Unit = {}, onOpenAudio: () -> Unit = {}, onOpenAppearance: () -> Unit = {}) {
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    onBack: () -> Unit,
+    contentPadding: PaddingValues,
+    versionName: String,
+    /** Null shows the settings home (search and categories). */
+    category: SettingsCategory? = null,
+    /** Key of a setting to scroll to and highlight on this page. */
+    focus: String? = null,
+    onOpenCategory: (SettingsCategory, String?) -> Unit = { _, _ -> },
+    onOpenHelp: () -> Unit = {},
+) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val lib by viewModel.library.collectAsStateWithLifecycle()
     val lastScan by viewModel.lastScan.collectAsStateWithLifecycle()
@@ -192,90 +204,102 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
     val restoreLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> restoreUri = uri }
     var crashes by remember { mutableStateOf(com.luchangcs.swan.core.data.backup.CrashLog.list(context)) }
     var showPackInfo by remember { mutableStateOf(false) }
+    // Highlighted once; coming back to this page later doesn't flash it again.
+    val pendingFocus = rememberSaveable { mutableStateOf(focus) }
 
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back)) }
-                Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall)
-            }
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back)) }
+            Text(stringResource(category?.titleRes() ?: R.string.settings_title), style = MaterialTheme.typography.headlineSmall)
         }
-        item { Header(stringResource(R.string.settings_common)) }
-        item { Entry(stringResource(R.string.appearance_title), stringResource(R.string.appearance_desc)) { onOpenAppearance() } }
-        item { Entry(stringResource(R.string.settings_start_page), startPageLabel(ui.startPage)) { picker = Picker.START_PAGE } }
-        item { Entry(stringResource(R.string.settings_tap), tapLabel(ui.tapToPlay)) { picker = Picker.TAP } }
-        item { Entry(stringResource(R.string.settings_audio), stringResource(R.string.settings_audio_desc)) { onOpenAudio() } }
-        item { Entry(stringResource(R.string.settings_lyrics), stringResource(R.string.settings_lyrics_desc)) { onOpenLyrics() } }
-        item { Entry(stringResource(R.string.settings_language), languageLabel(languageTag)) { picker = Picker.LANGUAGE } }
-        item {
-            val pack by viewModel.packStatus.collectAsStateWithLifecycle()
-            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-                viewModel.refreshPack()
-                onPauseOrDispose { }
-            }
-            Entry(
-                stringResource(R.string.settings_pack),
-                pack?.let { p ->
-                    if (p.installed) stringResource(R.string.settings_pack_installed, p.versionName.orEmpty(), p.extensions.joinToString(" ") { it.uppercase() })
-                    else stringResource(R.string.settings_pack_missing)
-                } ?: "…",
-            ) { showPackInfo = true }
+        if (category == null) {
+            SettingsHome(versionName, contentPadding.calculateBottomPadding(), onOpenCategory)
+            return@Column
         }
-        item {
-            Entry(
-                stringResource(R.string.settings_rescan),
-                stringResource(R.string.settings_rescan_desc, lastScan?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) } ?: stringResource(R.string.settings_never)),
-            ) { viewModel.scan(false) }
-        }
-        if (com.luchangcs.swan.core.data.scan.StorageAccess.canRequestAllFiles) item {
-            val granted = com.luchangcs.swan.core.data.scan.StorageAccess.hasAllFiles()
-            Entry(stringResource(R.string.settings_all_files), stringResource(if (granted) R.string.settings_all_files_on else R.string.settings_all_files_off)) {
-                runCatching {
-                    context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}")))
+        androidx.compose.runtime.CompositionLocalProvider(LocalSettingsFocus provides pendingFocus) {
+        Column(
+            // The viewport ends above the mini player, so a highlighted setting is scrolled fully into sight.
+            Modifier.fillMaxSize().padding(bottom = contentPadding.calculateBottomPadding())
+                .verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        ) {
+            when (category) {
+                SettingsCategory.GENERAL -> {
+                    Entry(stringResource(R.string.settings_language), languageLabel(languageTag), key = "language") { picker = Picker.LANGUAGE }
+                    Entry(stringResource(R.string.settings_start_page), startPageLabel(ui.startPage), key = "start_page") { picker = Picker.START_PAGE }
+                    Entry(stringResource(R.string.settings_tap), tapLabel(ui.tapToPlay), key = "tap") { picker = Picker.TAP }
+                    Toggle(stringResource(R.string.settings_index_bar), stringResource(R.string.settings_index_bar_desc), ui.showIndexBar, key = "index_bar") { v -> viewModel.updateUi { it.copy(showIndexBar = v) } }
+                    Entry(stringResource(R.string.settings_bubble), bubbleLabel(ui.scrollerBubble), key = "bubble") { picker = Picker.BUBBLE }
                 }
+                SettingsCategory.LIBRARY -> {
+                    Header(stringResource(R.string.settings_scan))
+                    Entry(
+                        stringResource(R.string.settings_rescan),
+                        stringResource(R.string.settings_rescan_desc, lastScan?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) } ?: stringResource(R.string.settings_never)),
+                        key = "rescan",
+                    ) { viewModel.scan(false) }
+                    Entry(stringResource(R.string.settings_full_rescan), stringResource(R.string.settings_full_rescan_desc), key = "full_rescan") { viewModel.scan(true) }
+                    if (com.luchangcs.swan.core.data.scan.StorageAccess.canRequestAllFiles) {
+                        val granted = com.luchangcs.swan.core.data.scan.StorageAccess.hasAllFiles()
+                        Entry(stringResource(R.string.settings_all_files), stringResource(if (granted) R.string.settings_all_files_on else R.string.settings_all_files_off), key = "all_files") {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}")))
+                            }
+                        }
+                    }
+                    Entry(stringResource(R.string.settings_excluded), lib.excludedFolders.joinToString().ifEmpty { "—" }, key = "excluded") { picker = Picker.EXCLUDED }
+                    Entry(stringResource(R.string.settings_min_duration), stringResource(R.string.settings_seconds, lib.minDurationSec), key = "min_duration") { picker = Picker.MIN_DURATION }
+                    Entry(
+                        stringResource(R.string.settings_hidden),
+                        if (lib.hiddenFiles.isEmpty()) stringResource(R.string.settings_hidden_none)
+                        else androidx.compose.ui.res.pluralStringResource(R.plurals.settings_hidden_count, lib.hiddenFiles.size, lib.hiddenFiles.size),
+                        key = "hidden",
+                    ) { if (lib.hiddenFiles.isNotEmpty()) picker = Picker.HIDDEN }
+                    Header(stringResource(R.string.settings_tags))
+                    Toggle(stringResource(R.string.settings_ignore_articles), stringResource(R.string.settings_ignore_articles_desc), lib.ignoreArticles, key = "ignore_articles") { v -> viewModel.updateLibrary { it.copy(ignoreArticles = v) } }
+                    Toggle(stringResource(R.string.settings_featured), stringResource(R.string.settings_featured_desc), lib.featuredFromTitle, key = "featured") { v -> viewModel.updateLibrary { it.copy(featuredFromTitle = v) } }
+                    Entry(stringResource(R.string.settings_separators), lib.artistSeparators.joinToString("  "), key = "separators") { picker = Picker.SEPARATORS }
+                    Entry(stringResource(R.string.settings_exceptions), stringResource(R.string.settings_exceptions_desc) + " · ${lib.artistExceptions.size}", key = "exceptions") { picker = Picker.EXCEPTIONS }
+                    Header(stringResource(R.string.settings_formats))
+                    val pack by viewModel.packStatus.collectAsStateWithLifecycle()
+                    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                        viewModel.refreshPack()
+                        onPauseOrDispose { }
+                    }
+                    Entry(
+                        stringResource(R.string.settings_pack),
+                        pack?.let { p ->
+                            if (p.installed) stringResource(R.string.settings_pack_installed, p.versionName.orEmpty(), p.extensions.joinToString(" ") { it.uppercase() })
+                            else stringResource(R.string.settings_pack_missing)
+                        } ?: "…",
+                        key = "pack",
+                    ) { showPackInfo = true }
+                }
+                SettingsCategory.DATA -> {
+                    Entry(stringResource(R.string.settings_backup), stringResource(R.string.settings_backup_desc), key = "backup") {
+                        backupLauncher.launch("swan-backup-${java.time.LocalDate.now()}.zip")
+                    }
+                    Entry(stringResource(R.string.settings_restore), stringResource(R.string.settings_restore_desc), key = "restore") { restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream")) }
+                    Entry(stringResource(R.string.settings_clear_history), stringResource(R.string.settings_clear_history_desc), key = "clear_history") { confirmClearHistory = true }
+                    Entry(
+                        stringResource(R.string.settings_crash_logs),
+                        if (crashes.isEmpty()) stringResource(R.string.settings_crash_none) else stringResource(R.string.settings_crash_logs_desc, crashes.size),
+                        key = "crash_logs",
+                    ) {
+                        crashes.firstOrNull()?.let { com.luchangcs.swan.core.designsystem.component.shareFile(context, it, "text/plain", context.getString(R.string.settings_crash_logs)) }
+                    }
+                    if (crashes.isNotEmpty()) {
+                        Entry(stringResource(R.string.settings_crash_clear), "") { com.luchangcs.swan.core.data.backup.CrashLog.clear(context); crashes = emptyList() }
+                    }
+                }
+                SettingsCategory.ABOUT -> {
+                    Entry(stringResource(R.string.help_title), stringResource(R.string.settings_help_desc), key = "help") { onOpenHelp() }
+                    Entry("Swan", stringResource(R.string.settings_version, versionName) + " · " + stringResource(R.string.settings_license), key = "version") {}
+                }
+                // These have their own screens.
+                SettingsCategory.APPEARANCE, SettingsCategory.PLAYBACK, SettingsCategory.LYRICS -> Unit
             }
         }
-
-        item { Header(stringResource(R.string.settings_advanced)) }
-        item { Toggle(stringResource(R.string.settings_index_bar), stringResource(R.string.settings_index_bar_desc), ui.showIndexBar) { v -> viewModel.updateUi { it.copy(showIndexBar = v) } } }
-        item { Entry(stringResource(R.string.settings_bubble), bubbleLabel(ui.scrollerBubble)) { picker = Picker.BUBBLE } }
-        item { Toggle(stringResource(R.string.settings_ignore_articles), stringResource(R.string.settings_ignore_articles_desc), lib.ignoreArticles) { v -> viewModel.updateLibrary { it.copy(ignoreArticles = v) } } }
-        item { Toggle(stringResource(R.string.settings_featured), stringResource(R.string.settings_featured_desc), lib.featuredFromTitle) { v -> viewModel.updateLibrary { it.copy(featuredFromTitle = v) } } }
-        item { Entry(stringResource(R.string.settings_separators), lib.artistSeparators.joinToString("  ")) { picker = Picker.SEPARATORS } }
-        item { Entry(stringResource(R.string.settings_exceptions), stringResource(R.string.settings_exceptions_desc) + " · ${lib.artistExceptions.size}") { picker = Picker.EXCEPTIONS } }
-        item { Entry(stringResource(R.string.settings_min_duration), stringResource(R.string.settings_seconds, lib.minDurationSec)) { picker = Picker.MIN_DURATION } }
-        item { Entry(stringResource(R.string.settings_excluded), lib.excludedFolders.joinToString().ifEmpty { "—" }) { picker = Picker.EXCLUDED } }
-        item {
-            Entry(
-                stringResource(R.string.settings_hidden),
-                if (lib.hiddenFiles.isEmpty()) stringResource(R.string.settings_hidden_none)
-                else androidx.compose.ui.res.pluralStringResource(R.plurals.settings_hidden_count, lib.hiddenFiles.size, lib.hiddenFiles.size),
-            ) { if (lib.hiddenFiles.isNotEmpty()) picker = Picker.HIDDEN }
         }
-        item { Entry(stringResource(R.string.settings_full_rescan), stringResource(R.string.settings_full_rescan_desc)) { viewModel.scan(true) } }
-
-        item { Header(stringResource(R.string.settings_data)) }
-        item {
-            Entry(stringResource(R.string.settings_backup), stringResource(R.string.settings_backup_desc)) {
-                backupLauncher.launch("swan-backup-${java.time.LocalDate.now()}.zip")
-            }
-        }
-        item { Entry(stringResource(R.string.settings_restore), stringResource(R.string.settings_restore_desc)) { restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream")) } }
-        item { Entry(stringResource(R.string.settings_clear_history), stringResource(R.string.settings_clear_history_desc)) { confirmClearHistory = true } }
-        item {
-            Entry(
-                stringResource(R.string.settings_crash_logs),
-                if (crashes.isEmpty()) stringResource(R.string.settings_crash_none) else stringResource(R.string.settings_crash_logs_desc, crashes.size),
-            ) {
-                crashes.firstOrNull()?.let { com.luchangcs.swan.core.designsystem.component.shareFile(context, it, "text/plain", context.getString(R.string.settings_crash_logs)) }
-            }
-        }
-        if (crashes.isNotEmpty()) {
-            item { Entry(stringResource(R.string.settings_crash_clear), "") { com.luchangcs.swan.core.data.backup.CrashLog.clear(context); crashes = emptyList() } }
-        }
-
-        item { Header(stringResource(R.string.settings_about)) }
-        item { Entry("Swan", stringResource(R.string.settings_version, versionName) + " · " + stringResource(R.string.settings_license)) {} }
     }
 
     if (showPackInfo) {
@@ -407,23 +431,23 @@ internal fun Header(text: String) {
 }
 
 @Composable
-private fun Entry(title: String, subtitle: String, onClick: () -> Unit) {
+private fun Entry(title: String, subtitle: String, key: String? = null, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(subtitle, maxLines = 2) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 4.dp),
+        modifier = Modifier.settingFocus(key).clickable(onClick = onClick).padding(horizontal = 4.dp),
     )
 }
 
 @Composable
-private fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun Toggle(title: String, subtitle: String, checked: Boolean, key: String? = null, onChange: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(subtitle) },
         trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable { onChange(!checked) }.padding(horizontal = 4.dp),
+        modifier = Modifier.settingFocus(key).clickable { onChange(!checked) }.padding(horizontal = 4.dp),
     )
 }
 

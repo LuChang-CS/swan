@@ -253,4 +253,37 @@
     <plurals name="settings_hidden_count">
         <item quantity="other">%d 首</item>
     </plurals>
+    <string name="settings_search_hint">搜索设置</string>
+    <string name="settings_search_clear">清除</string>
+    <string name="settings_search_empty">没有找到相关设置。试试别的关键词，比如「均衡器」「蓝牙」「备份」。</string>
+    <string name="settings_cat_appearance">外观</string>
+    <string name="settings_cat_appearance_items">皮肤 · 主题 · 播放页 · 字体 · 桌面图标</string>
+    <string name="settings_cat_playback">播放与音效</string>
+    <string name="settings_cat_playback_items">均衡器 · 淡入淡出 · ReplayGain · 耳机与蓝牙</string>
+    <string name="settings_cat_lyrics">歌词</string>
+    <string name="settings_cat_lyrics_items">桌面歌词 · 状态栏歌词 · 车机歌词 · 歌词文件夹</string>
+    <string name="settings_cat_library">曲库与扫描</string>
+    <string name="settings_cat_library_items">扫描 · 排除文件夹 · 隐藏的歌曲 · 解码扩展包</string>
+    <string name="settings_cat_general">界面与操作</string>
+    <string name="settings_cat_general_items">语言 · 启动页 · 点击歌曲时 · 索引条</string>
+    <string name="settings_cat_data">数据与备份</string>
+    <string name="settings_cat_data_items">备份 · 恢复 · 清除听歌记录 · 崩溃日志</string>
+    <string name="settings_cat_about">帮助与关于</string>
+    <string name="settings_cat_about_items">常见问题 · 版本 %1$s · MIT 许可证</string>
+    <string name="settings_scan">扫描</string>
+    <string name="settings_tags">歌手与标签</string>
+    <string name="settings_formats">格式支持</string>
+    <string name="settings_help_desc">歌曲没出现、格式、歌词、后台播放等常见问题</string>
+    <string name="search_lyrics_desktop">桌面歌词（悬浮歌词）</string>
+    <string name="search_lyrics_status">状态栏歌词</string>
+    <string name="search_lyrics_car">蓝牙 / 车机歌词</string>
+    <string name="search_lyrics_style">歌词颜色、字号、描边、翻译、逐字高亮</string>
+    <string name="search_lyrics_folders">歌词文件夹</string>
+    <string name="audio_focus_title">耳机、蓝牙与打断</string>
+    <string name="audio_resume_connect">连上耳机或蓝牙时自动播放</string>
+    <string name="audio_resume_connect_desc">插上有线耳机、连上蓝牙耳机或车机时继续播放（拔出 / 断开时总是会暂停）。Swan 需要仍在后台（通知栏还在）。</string>
+    <string name="audio_resume_interrupt">打断结束后继续播放</string>
+    <string name="audio_resume_interrupt_desc">来电、语音消息、其他 App 短暂播放结束后自动恢复；关闭后保持暂停</string>
+    <string name="audio_duck">导航语音时暂停</string>
+    <string name="audio_duck_desc">导航播报、提示音等短声音出现时暂停，说完再继续；关闭时只把音量调低</string>
 </resources>

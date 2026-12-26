@@ -72,6 +72,8 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var crossfader: Crossfader
     private var eqPreampDb = 0f
     private var consecutiveErrors = 0
+    private lateinit var audioFocus: AudioFocusHandler
+    private lateinit var headsetResume: HeadsetResume
 
     override fun onCreate() {
         super.onCreate()
@@ -95,7 +97,8 @@ class PlaybackService : MediaLibraryService() {
             .setMediaSourceFactory(mediaSources)
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
-                /* handleAudioFocus = */ true,
+                // Handled by AudioFocusHandler, which follows the user's interruption settings.
+                /* handleAudioFocus = */ false,
             )
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
@@ -137,6 +140,10 @@ class PlaybackService : MediaLibraryService() {
         statsTracker = PlayStatsTracker(player, persistScope, library, stats)
         player.addListener(statsTracker)
         player.addListener(persistListener)
+        audioFocus = AudioFocusHandler(this, player) { audioSettings }
+        player.addListener(audioFocus)
+        headsetResume = HeadsetResume(this, player, scope) { audioSettings }
+        headsetResume.start()
 
         val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -249,6 +256,8 @@ class PlaybackService : MediaLibraryService() {
                 .putExtra(android.media.audiofx.AudioEffect.EXTRA_PACKAGE_NAME, packageName),
         )
         plugins.forEach { it.onServiceStopped() }
+        headsetResume.stop()
+        audioFocus.release()
         statsTracker.release()
         restoredSignal.cancel()
         shared.queueRestored.value = false
@@ -391,6 +400,7 @@ class PlaybackService : MediaLibraryService() {
                     mono = a.mono,
                 )
                 if (player.skipSilenceEnabled != a.skipSilence) player.skipSilenceEnabled = a.skipSilence
+                audioFocus.onSettingsChanged()
             }
     }
 
