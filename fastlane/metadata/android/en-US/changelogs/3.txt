@@ -1,0 +1,1 @@
+Robustness: scans can no longer delete your library when permissions or storage go missing; crash-safe tag editing; widget, crossfade, sleep timer and restore fixes; large-font and short-screen layouts; delete song files; clear listening history; remembered sort orders.

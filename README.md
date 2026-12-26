@@ -25,7 +25,8 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - **Multi-select** in song lists, albums and playlists: play, play next, queue, add to a playlist or remove from a playlist in one go;
   long-press any album, artist or playlist for its own menu.
 - **Search lyrics**: find a song by a line you remember (works offline from your own lyrics files).
-- **Tag editor** for FLAC and MP3 that writes in place and keeps unknown tags; audio data stays byte-identical.
+- **Tag editor** for FLAC and MP3 that keeps unknown tags; audio data stays byte-identical, and an interrupted save
+  (storage full, card removed) is finished from a kept copy on the next start. Delete a song's file from its menu.
 
 **Playback**
 - Gapless playback, optional **crossfade** (equal-power, keeps albums gapless), fade on pause / resume, skip silence.
@@ -57,7 +58,10 @@ No ads, no tracking, no network, no Google Play Services.</p>
 
 **Sharing and data**
 - Share cover / lyrics / polaroid cards (rendered at 1080 px) or the audio file itself.
-- Backup and restore favorites, playlists (with custom covers), history, statistics and settings to a single zip.
+- Backup and restore favorites, playlists (with custom covers), history, statistics and settings to a single zip;
+  clear listening history.
+- **Your data is safe from scans**: losing the music permission, an unplugged memory card or a renamed folder never
+  deletes favorites, playlists or statistics; Swan asks before removing many missing songs.
   Crash logs stay on the device.
 
 ![Statistics](docs/screenshots/stats.jpg)
