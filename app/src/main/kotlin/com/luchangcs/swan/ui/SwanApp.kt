@@ -93,6 +93,7 @@ private object Routes {
     const val LYRICS_SETTINGS = "settings/lyrics"
     const val AUDIO_SETTINGS = "settings/audio"
     const val APPEARANCE = "settings/appearance"
+    const val HELP = "settings/help"
     const val COLLECTION = "collection/{kind}?id={id}&key={key}&title={title}"
     const val PLAYLIST = "playlist/{id}"
     const val WRAPPED = "stats/wrapped/{period}"
@@ -221,6 +222,8 @@ private fun MainScaffold(
         openCollection = { kind -> nav.navigate(Routes.collection(kind)) },
         editTags = { id -> nav.navigate("tags/$id") },
         openArtistAs = { id, role -> nav.navigate(Routes.collection("artist", id, key = role.name)) },
+        openAudioEffects = { nav.navigate(Routes.AUDIO_SETTINGS) },
+        openHelp = { nav.navigate(Routes.HELP) },
     )
     val openArtistByName: (String) -> Unit = { name -> scope.launch { libraryVm.artistIdByName(name)?.let(libraryNav.openArtist) } }
     val bg = MaterialTheme.colorScheme.surface
@@ -302,6 +305,9 @@ private fun MainScaffold(
                                 openAlbum = libraryNav.openAlbum,
                                 openArtist = libraryNav.openArtist,
                                 openSettings = libraryNav.openSettings,
+                                rescan = { libraryVm.scan() },
+                                openAudioEffects = libraryNav.openAudioEffects,
+                                openHelp = libraryNav.openHelp,
                                 openPlayer = { playerOpen = true },
                                 songActions = { homeActions = it },
                                 openContext = { ctx, title ->
@@ -351,6 +357,9 @@ private fun MainScaffold(
                             currentIcon = icon,
                             onIcon = { AppIcons.set(context, it); icon = AppIcons.current(context) },
                         )
+                    }
+                    composable(Routes.HELP) {
+                        com.luchangcs.swan.feature.settings.HelpScreen(onBack = { nav.popBackStack() }, contentPadding = padding)
                     }
                     composable(Routes.AUDIO_SETTINGS) {
                         com.luchangcs.swan.feature.settings.AudioEffectsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)

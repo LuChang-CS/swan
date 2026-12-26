@@ -67,6 +67,10 @@
     <string name="ds_clear">清除</string>
     <string name="ds_remove">移除</string>
     <string name="ds_undo">撤销</string>
+    <string name="ds_rescan">重新扫描曲库</string>
+    <string name="ds_rescan_started">正在重新扫描曲库…</string>
+    <string name="ds_audio_effects">音效与均衡器</string>
+    <string name="ds_help">帮助与常见问题</string>
     <string name="ds_queue_replaced">已换成新的播放队列（原来的你改动过）</string>
     <string name="ds_pause">暂停</string>
 </resources>

@@ -131,6 +131,9 @@ data class HomeNav(
     val openContext: (PlayContext, String) -> Unit = { _, _ -> },
     /** Long-press menu for an album / artist / playlist / … card. */
     val collectionMenu: (PlayContext, String, String?, ArtworkRef?) -> Unit = { _, _, _, _ -> },
+    val rescan: () -> Unit = {},
+    val openAudioEffects: () -> Unit = {},
+    val openHelp: () -> Unit = {},
 )
 
 @Composable
@@ -171,7 +174,9 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = nav.openSettings) { Icon(Icons.Rounded.Settings, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_settings)) }
+                com.luchangcs.swan.core.designsystem.component.AppOverflowMenu(
+                    onRescan = nav.rescan, onAudioEffects = nav.openAudioEffects, onSettings = nav.openSettings, onHelp = nav.openHelp,
+                )
             }
         }
         item {

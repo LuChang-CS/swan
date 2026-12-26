@@ -101,6 +101,8 @@ data class LibraryNav(
     val editTags: (Long) -> Unit = {},
     /** Opens an artist page listing their songs in a role (album artist, composer) rather than as performer. */
     val openArtistAs: (Long, com.luchangcs.swan.core.model.ArtistRole) -> Unit = { id, _ -> openArtist(id) },
+    val openAudioEffects: () -> Unit = {},
+    val openHelp: () -> Unit = {},
 )
 
 @Composable
@@ -123,7 +125,9 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = nav.openSearch) { Icon(Icons.Rounded.Search, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_search)) }
-            IconButton(onClick = nav.openSettings) { Icon(Icons.Rounded.Settings, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_settings)) }
+            com.luchangcs.swan.core.designsystem.component.AppOverflowMenu(
+                onRescan = { viewModel.scan() }, onAudioEffects = nav.openAudioEffects, onSettings = nav.openSettings, onHelp = nav.openHelp,
+            )
         }
         TabsRow(tabs.map { stringResource(it) }, pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
         (scan as? ScanState.Running)?.let { s ->

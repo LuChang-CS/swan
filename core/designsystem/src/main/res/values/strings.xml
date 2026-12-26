@@ -70,6 +70,10 @@
     <string name="ds_clear">Clear</string>
     <string name="ds_remove">Remove</string>
     <string name="ds_undo">Undo</string>
+    <string name="ds_rescan">Rescan library</string>
+    <string name="ds_rescan_started">Rescanning the library…</string>
+    <string name="ds_audio_effects">Audio effects &amp; EQ</string>
+    <string name="ds_help">Help &amp; FAQ</string>
     <string name="ds_queue_replaced">Started a new queue (the old one had your changes)</string>
     <string name="ds_pause">Pause</string>
 </resources>
