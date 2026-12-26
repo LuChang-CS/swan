@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
 import com.luchangcs.swan.core.model.Album
@@ -80,13 +81,14 @@ fun SongRow(
     val style = metrics.style
     val options = LocalSongRowOptions.current
     val secondLine = subtitle ?: listOf(song.artist, song.album.orEmpty().takeIf { options.album }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
-    val coverSize = if (options.compact) 40.dp else metrics.listCoverSize
+    // Compact: the cover is exactly as tall as the two text lines (24 + 20), so their edges line up.
+    val coverSize = if (options.compact) with(androidx.compose.ui.platform.LocalDensity.current) { 44.sp.toDp() }.coerceAtMost(60.dp) else metrics.listCoverSize
     Column(modifier) {
         Row(
             Modifier
                 .fillMaxWidth()
                 // Grows with large font sizes instead of clipping the second line.
-                .heightIn(min = if (options.compact || !options.cover) 52.dp else metrics.listRowHeight)
+                .heightIn(min = if (options.compact) 56.dp else if (!options.cover) 52.dp else metrics.listRowHeight)
                 .padding(start = 12.dp, end = if (trailingEndPadding) 26.dp else 8.dp)
                 .clip(RoundedCornerShape(metrics.cardRadius / 1.6f))
                 .then(
@@ -117,7 +119,7 @@ fun SongRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(2.dp))
+                if (!options.compact) Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (favorite) {
                         Icon(Icons.Rounded.Favorite, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(14.dp))
