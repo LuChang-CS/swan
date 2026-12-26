@@ -14,6 +14,8 @@ import javax.inject.Singleton
 class SharedPlaybackState @Inject constructor() {
     @Volatile var shuffled: Boolean = false
     @Volatile var originalOrder: List<Long> = emptyList()
+    /** The user changed the queue by hand (play next, add, move, remove) since it was last replaced. */
+    @Volatile var queueEdited: Boolean = false
     @Volatile var audioSessionId: Int = 0
 
     /** True once the running service has put the saved queue back (or found none). */

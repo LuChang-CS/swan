@@ -69,5 +69,7 @@
     <string name="ds_back">Back</string>
     <string name="ds_clear">Clear</string>
     <string name="ds_remove">Remove</string>
+    <string name="ds_undo">Undo</string>
+    <string name="ds_queue_replaced">Started a new queue (the old one had your changes)</string>
     <string name="ds_pause">Pause</string>
 </resources>

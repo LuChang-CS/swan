@@ -72,6 +72,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val songRowDuration = booleanPreferencesKey("song_row_duration")
         val albumView = stringPreferencesKey("album_view")
         val artistView = stringPreferencesKey("artist_view")
+        val tapToPlay = stringPreferencesKey("tap_to_play")
         val npShowQuality = booleanPreferencesKey("np_show_quality")
         val startPage = stringPreferencesKey("start_page")
         val lastScan = longPreferencesKey("last_scan_at")
@@ -144,6 +145,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             songRowDuration = p[Keys.songRowDuration] ?: d.songRowDuration,
             albumView = p[Keys.albumView]?.let { v -> AlbumView.entries.firstOrNull { it.name == v } } ?: d.albumView,
             artistView = p[Keys.artistView]?.let { v -> ArtistView.entries.firstOrNull { it.name == v } } ?: d.artistView,
+            tapToPlay = p[Keys.tapToPlay]?.let { v -> TapToPlay.entries.firstOrNull { it.name == v } } ?: d.tapToPlay,
         )
     }.distinctUntilChanged()
 
@@ -204,6 +206,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             p[Keys.songRowDuration] = next.songRowDuration
             p[Keys.albumView] = next.albumView.name
             p[Keys.artistView] = next.artistView.name
+            p[Keys.tapToPlay] = next.tapToPlay.name
         }
     }
 

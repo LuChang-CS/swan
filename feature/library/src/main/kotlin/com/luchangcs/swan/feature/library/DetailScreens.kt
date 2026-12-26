@@ -156,6 +156,7 @@ class CollectionViewModel @Inject constructor(
 
 @Composable
 fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: String, onBack: () -> Unit, contentPadding: PaddingValues) {
+    val queueReplaced = com.luchangcs.swan.core.designsystem.component.rememberUndoNotice(androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_queue_replaced))
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val album by viewModel.album.collectAsStateWithLifecycle()
     val artistName by viewModel.artistName.collectAsStateWithLifecycle()
@@ -225,7 +226,7 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
                 SongRow(
                     song = song,
                     playing = song.id == current,
-                    onClick = { if (selection.active) selection.toggle(song.id) else viewModel.play(list, i) },
+                    onClick = { if (selection.active) selection.toggle(song.id) else viewModel.playTapped(list, i) { u -> queueReplaced { u.undo() } } },
                     onMore = { if (selection.active) selection.toggle(song.id) else actions = song },
                     trailingEndPadding = false,
                     selected = if (selection.active) song.id in selection else null,

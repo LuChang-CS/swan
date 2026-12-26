@@ -54,6 +54,7 @@ class PlayerController @Inject constructor(
     @ApplicationContext private val context: Context,
     private val library: LibraryRepository,
     private val shared: SharedPlaybackState,
+    private val settings: com.luchangcs.swan.core.data.settings.SettingsRepository,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val connectMutex = Mutex()
@@ -140,8 +141,56 @@ class PlayerController @Inject constructor(
 
     // ---------- commands ----------
 
-    fun play(songs: List<Song>, startIndex: Int = 0, shuffle: Boolean = false) = command { c ->
-        if (songs.isEmpty()) return@command
+    fun play(songs: List<Song>, startIndex: Int = 0, shuffle: Boolean = false) = command { c -> playNow(c, songs, startIndex, shuffle) }
+
+    /**
+     * A song tapped in a list, handled as the user chose in Settings (play the list / only the song / insert it).
+     * The shuffle mode stays as it is. When this replaces a queue the user had edited, [onReplaced] can bring it back.
+     */
+    fun playTapped(songs: List<Song>, index: Int, onReplaced: (QueueUndo) -> Unit = {}) = command { c ->
+        if (index !in songs.indices) return@command
+        val song = songs[index]
+        val behavior = settings.ui.first().tapToPlay
+        if (behavior == com.luchangcs.swan.core.data.settings.TapToPlay.INSERT && c.mediaItemCount > 0) {
+            cache(listOf(song))
+            val at = c.currentMediaItemIndex + 1
+            c.addMediaItem(at, MediaItems.fromSong(song))
+            if (shared.shuffled) shared.originalOrder = shared.originalOrder + song.id
+            shared.queueEdited = true
+            c.seekTo(at, 0)
+            c.prepare()
+            c.play()
+            return@command
+        }
+        val undo = if (shared.queueEdited && c.mediaItemCount > 0) snapshot(c) else null
+        if (behavior == com.luchangcs.swan.core.data.settings.TapToPlay.SONG) playNow(c, listOf(song), 0, false)
+        else playNow(c, songs, index, shuffle = shared.shuffled && songs.size > 1)
+        undo?.let(onReplaced)
+    }
+
+    /** The queue as it is now, to put back with [QueueUndo.undo]. */
+    private fun snapshot(c: MediaController): QueueUndo {
+        val items = (0 until c.mediaItemCount).map(c::getMediaItemAt)
+        val index = c.currentMediaItemIndex
+        val position = c.currentPosition
+        val shuffled = shared.shuffled
+        val order = shared.originalOrder
+        return QueueUndo {
+            command { c2 ->
+                shared.shuffled = shuffled
+                shared.originalOrder = order
+                shared.queueEdited = true
+                c2.setMediaItems(items, index.coerceIn(0, (items.size - 1).coerceAtLeast(0)), position)
+                c2.prepare()
+                c2.play()
+                refresh()
+            }
+        }
+    }
+
+    private suspend fun playNow(c: MediaController, songs: List<Song>, startIndex: Int, shuffle: Boolean) {
+        if (songs.isEmpty()) return
+        shared.queueEdited = false
         cache(songs)
         var list = songs
         var start = startIndex.coerceIn(0, songs.lastIndex)
@@ -158,6 +207,7 @@ class PlayerController @Inject constructor(
         c.setMediaItems(list.map(MediaItems::fromSong), start, 0)
         c.prepare()
         c.play()
+        refresh()
     }
 
     fun shuffleAll(songs: List<Song>) = play(songs, startIndex = -1, shuffle = true)
@@ -178,20 +228,25 @@ class PlayerController @Inject constructor(
     fun playNext(songs: List<Song>) = command { c ->
         if (songs.isEmpty()) return@command
         cache(songs)
-        if (c.mediaItemCount == 0) return@command play(songs)
+        if (c.mediaItemCount == 0) return@command playNow(c, songs, 0, false)
         c.addMediaItems(c.currentMediaItemIndex + 1, songs.map(MediaItems::fromSong))
         if (shared.shuffled) shared.originalOrder = shared.originalOrder + songs.map { it.id }
+        shared.queueEdited = true
     }
 
     fun addToQueue(songs: List<Song>) = command { c ->
         if (songs.isEmpty()) return@command
         cache(songs)
-        if (c.mediaItemCount == 0) return@command play(songs)
+        if (c.mediaItemCount == 0) return@command playNow(c, songs, 0, false)
         c.addMediaItems(songs.map(MediaItems::fromSong))
         if (shared.shuffled) shared.originalOrder = shared.originalOrder + songs.map { it.id }
+        shared.queueEdited = true
     }
 
-    fun moveQueueItem(from: Int, to: Int) = command { c -> if (from != to) c.moveMediaItem(from, to) }
+    fun moveQueueItem(from: Int, to: Int) = command { c ->
+        if (from != to) c.moveMediaItem(from, to)
+        shared.queueEdited = true
+    }
 
     /** Takes every queue entry of a song out of the queue (its file was deleted). */
     fun removeSong(songId: Long) = command { c ->
@@ -206,6 +261,7 @@ class PlayerController @Inject constructor(
         val id = MediaItems.songId(item)
         val orderPos = if (shared.shuffled && id != null) shared.originalOrder.indexOf(id) else -1
         c.removeMediaItem(index)
+        shared.queueEdited = true
         if (orderPos >= 0) shared.originalOrder = shared.originalOrder.toMutableList().apply { removeAt(orderPos) }
         onDone(
             QueueUndo {

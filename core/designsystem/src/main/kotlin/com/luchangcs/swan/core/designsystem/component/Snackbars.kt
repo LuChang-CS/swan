@@ -18,3 +18,12 @@ fun SnackbarHostState.notify(scope: CoroutineScope, message: String, actionLabel
         if (r == SnackbarResult.ActionPerformed) onAction()
     }
 }
+
+/** Shows [message] with "Undo" in the app's snackbar; returns the function to call with the undo action. */
+@androidx.compose.runtime.Composable
+fun rememberUndoNotice(message: String): (onUndo: () -> Unit) -> Unit {
+    val host = LocalSnackbarHost.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val label = androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_undo)
+    return androidx.compose.runtime.remember(host, message, label) { { onUndo -> host?.notify(scope, message, label, onUndo) } }
+}

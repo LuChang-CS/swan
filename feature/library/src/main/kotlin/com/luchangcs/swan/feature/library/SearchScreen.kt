@@ -50,6 +50,7 @@ import com.luchangcs.swan.core.model.Song
 
 @Composable
 fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues, autoFocus: Boolean = true) {
+    val queueReplaced = com.luchangcs.swan.core.designsystem.component.rememberUndoNotice(androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_queue_replaced))
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.searchResults.collectAsStateWithLifecycle()
     val current by viewModel.currentSongId.collectAsStateWithLifecycle()
@@ -103,7 +104,7 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
                     item { SectionLabel(stringResource(R.string.search_songs)) }
                     items(results.songs.size, key = { "s${results.songs[it].id}" }) { i ->
                         val s = results.songs[i]
-                        SongRow(s, playing = s.id == current, onClick = { viewModel.rememberQuery(); viewModel.play(results.songs, i) }, onMore = { actions = s }, trailingEndPadding = false)
+                        SongRow(s, playing = s.id == current, onClick = { viewModel.rememberQuery(); viewModel.playTapped(results.songs, i) { u -> queueReplaced { u.undo() } } }, onMore = { actions = s }, trailingEndPadding = false)
                     }
                 }
                 if (lyricHits.isNotEmpty()) {
@@ -113,7 +114,7 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
                         SongRow(
                             hit.song, playing = hit.song.id == current, trailingEndPadding = false,
                             subtitle = "♪ ${hit.line}",
-                            onClick = { viewModel.rememberQuery(); viewModel.play(lyricHits.map { it.song }, i) },
+                            onClick = { viewModel.rememberQuery(); viewModel.playTapped(lyricHits.map { it.song }, i) { u -> queueReplaced { u.undo() } } },
                             onMore = { actions = hit.song },
                         )
                     }

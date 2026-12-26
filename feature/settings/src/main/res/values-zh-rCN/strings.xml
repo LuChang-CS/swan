@@ -222,6 +222,10 @@
     <string name="settings_clear_history_action">清除</string>
     <string name="settings_clear_history_done">已清除听歌记录</string>
     <string name="settings_hidden">隐藏的歌曲</string>
+    <string name="settings_tap">点击歌曲时</string>
+    <string name="settings_tap_list">播放所在列表（从这首开始，替换播放队列）</string>
+    <string name="settings_tap_song">只播放这一首</string>
+    <string name="settings_tap_insert">插入当前队列立即播放（原队列保留）</string>
     <string name="settings_hidden_none">没有。在歌曲菜单里可以隐藏，文件不会被删除</string>
     <string name="settings_hidden_restore">恢复</string>
     <string name="settings_hidden_restore_all">全部恢复</string>

@@ -263,6 +263,7 @@ class PlaylistViewModel @Inject constructor(
 
 @Composable
 fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> Unit, contentPadding: PaddingValues) {
+    val queueReplaced = com.luchangcs.swan.core.designsystem.component.rememberUndoNotice(androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_queue_replaced))
     val details by viewModel.details.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val current by viewModel.currentSongId.collectAsStateWithLifecycle()
@@ -342,7 +343,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
                 SongRow(
                     song = entry.song,
                     playing = entry.song.id == current,
-                    onClick = { if (selection.active) selection.toggle(entry.entryId) else viewModel.play(plain, index) },
+                    onClick = { if (selection.active) selection.toggle(entry.entryId) else viewModel.playTapped(plain, index) { u -> queueReplaced { u.undo() } } },
                     onMore = { if (selection.active) selection.toggle(entry.entryId) else actions = entry },
                     selected = if (selection.active) entry.entryId in selection else null,
                     trailingEndPadding = false,

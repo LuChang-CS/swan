@@ -105,6 +105,15 @@ data class NpLayout(
         }
     }
 }
+/** What tapping a song in a list does. */
+enum class TapToPlay {
+    /** Play the list from that song (the queue becomes the list). */
+    LIST,
+    /** Play only that song. */
+    SONG,
+    /** Play it now, inserted into the current queue (which is kept). */
+    INSERT,
+}
 /** Song rows: cover and height. */
 enum class SongRowStyle { STANDARD, COMPACT, NO_COVER }
 /** How the albums tab lays out albums. */
@@ -143,6 +152,7 @@ data class UiSettings(
     val songRowDuration: Boolean = false,
     val albumView: AlbumView = AlbumView.GRID,
     val artistView: ArtistView = ArtistView.LIST,
+    val tapToPlay: TapToPlay = TapToPlay.LIST,
 ) {
     val npButtons: List<NpButton> get() = npLayout.bottom
 }

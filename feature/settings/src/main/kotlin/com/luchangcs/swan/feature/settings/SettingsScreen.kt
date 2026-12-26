@@ -161,7 +161,7 @@ class SettingsViewModel @Inject constructor(
     fun scan(force: Boolean) = scanner.scanInBackground(force)
 }
 
-private enum class Picker { NONE, BUBBLE, LANGUAGE, MIN_DURATION, SEPARATORS, EXCEPTIONS, EXCLUDED, START_PAGE, HIDDEN }
+private enum class Picker { NONE, BUBBLE, LANGUAGE, MIN_DURATION, SEPARATORS, EXCEPTIONS, EXCLUDED, START_PAGE, HIDDEN, TAP }
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, versionName: String, onOpenLyrics: () -> Unit = {}, onOpenAudio: () -> Unit = {}, onOpenAppearance: () -> Unit = {}) {
@@ -203,6 +203,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
         item { Header(stringResource(R.string.settings_common)) }
         item { Entry(stringResource(R.string.appearance_title), stringResource(R.string.appearance_desc)) { onOpenAppearance() } }
         item { Entry(stringResource(R.string.settings_start_page), startPageLabel(ui.startPage)) { picker = Picker.START_PAGE } }
+        item { Entry(stringResource(R.string.settings_tap), tapLabel(ui.tapToPlay)) { picker = Picker.TAP } }
         item { Entry(stringResource(R.string.settings_audio), stringResource(R.string.settings_audio_desc)) { onOpenAudio() } }
         item { Entry(stringResource(R.string.settings_lyrics), stringResource(R.string.settings_lyrics_desc)) { onOpenLyrics() } }
         item { Entry(stringResource(R.string.settings_language), languageLabel(languageTag)) { picker = Picker.LANGUAGE } }
@@ -318,9 +319,19 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
             HiddenSongsDialog(lib.hiddenFiles.sortedBy { titles[it]?.first ?: it.substringAfterLast('/') }, titles, onDismiss = { picker = Picker.NONE }, onRestore = viewModel::unhide)
         }
         Picker.START_PAGE -> Choice(stringResource(R.string.settings_start_page), com.luchangcs.swan.core.data.settings.StartPage.entries, ui.startPage, { startPageLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(startPage = v) } }
+        Picker.TAP -> Choice(stringResource(R.string.settings_tap), com.luchangcs.swan.core.data.settings.TapToPlay.entries, ui.tapToPlay, { tapLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(tapToPlay = v) } }
         Picker.NONE -> Unit
     }
 }
+
+@Composable
+private fun tapLabel(t: com.luchangcs.swan.core.data.settings.TapToPlay) = stringResource(
+    when (t) {
+        com.luchangcs.swan.core.data.settings.TapToPlay.LIST -> R.string.settings_tap_list
+        com.luchangcs.swan.core.data.settings.TapToPlay.SONG -> R.string.settings_tap_song
+        com.luchangcs.swan.core.data.settings.TapToPlay.INSERT -> R.string.settings_tap_insert
+    },
+)
 
 @Composable
 internal fun seekLabel(s: com.luchangcs.swan.core.data.settings.SeekBarStyle) = stringResource(

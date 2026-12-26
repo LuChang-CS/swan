@@ -114,7 +114,7 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun play(songs: List<Song>, index: Int) = player.play(songs, index)
+    fun playTapped(songs: List<Song>, index: Int, onReplaced: (com.luchangcs.swan.core.playback.QueueUndo) -> Unit) = player.playTapped(songs, index, onReplaced)
 
     fun shuffleAll() {
         viewModelScope.launch { player.shuffleAll(library.songs().first().map { it.song }) }
@@ -135,6 +135,7 @@ data class HomeNav(
 
 @Composable
 fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingValues) {
+    val queueReplaced = com.luchangcs.swan.core.designsystem.component.rememberUndoNotice(androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_queue_replaced))
     val player by viewModel.playerState.collectAsStateWithLifecycle()
     val count by viewModel.songCount.collectAsStateWithLifecycle()
     val albums by viewModel.newAlbums.collectAsStateWithLifecycle()
@@ -230,11 +231,11 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
         }
         if (most.isNotEmpty()) item {
             SectionTitle(stringResource(R.string.home_most_played))
-            Column { most.forEachIndexed { i, s -> SongRow(s, s.id == current, onClick = { viewModel.play(most, i) }, onMore = { nav.songActions(s) }, trailingEndPadding = false) } }
+            Column { most.forEachIndexed { i, s -> SongRow(s, s.id == current, onClick = { viewModel.playTapped(most, i) { u -> queueReplaced { u.undo() } } }, onMore = { nav.songActions(s) }, trailingEndPadding = false) } }
         }
         if (rediscover.isNotEmpty()) item {
             SectionTitle(stringResource(R.string.home_rediscover))
-            Column { rediscover.forEachIndexed { i, s -> SongRow(s, s.id == current, onClick = { viewModel.play(rediscover, i) }, onMore = { nav.songActions(s) }, trailingEndPadding = false) } }
+            Column { rediscover.forEachIndexed { i, s -> SongRow(s, s.id == current, onClick = { viewModel.playTapped(rediscover, i) { u -> queueReplaced { u.undo() } } }, onMore = { nav.songActions(s) }, trailingEndPadding = false) } }
         }
         if (count == 0) item {
             Text(stringResource(R.string.home_empty), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))

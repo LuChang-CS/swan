@@ -221,6 +221,7 @@ internal fun bubbleFor(setting: ScrollerBubble): Pair<BubbleShape, Brush?> {
 
 @Composable
 private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues) {
+    val queueReplaced = com.luchangcs.swan.core.designsystem.component.rememberUndoNotice(androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_queue_replaced))
     val items by viewModel.songs.collectAsStateWithLifecycle()
     val sort by viewModel.songSort.collectAsStateWithLifecycle()
     val current by viewModel.currentSongId.collectAsStateWithLifecycle()
@@ -289,7 +290,7 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
                             song = item.song,
                             playing = item.song.id == current,
                             favorite = item.favorite,
-                            onClick = { if (selection.active) selection.toggle(item.song.id) else viewModel.play(songs, i) },
+                            onClick = { if (selection.active) selection.toggle(item.song.id) else viewModel.playTapped(songs, i) { u -> queueReplaced { u.undo() } } },
                             onMore = { if (selection.active) selection.toggle(item.song.id) else actions = item.song },
                             trailingEndPadding = ui.showIndexBar,
                             selected = if (selection.active) item.song.id in selection else null,
@@ -605,6 +606,7 @@ private fun GenresPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
 
 @Composable
 private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues, active: Boolean) {
+    val queueReplaced = com.luchangcs.swan.core.designsystem.component.rememberUndoNotice(androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_queue_replaced))
     val folders by viewModel.folders.collectAsStateWithLifecycle()
     val list = folders ?: return
     var flat by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -670,7 +672,7 @@ private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
                     SongRow(
                         song = song,
                         playing = song.id == playing,
-                        onClick = { viewModel.play(songs, i) },
+                        onClick = { viewModel.playTapped(songs, i) { u -> queueReplaced { u.undo() } } },
                         onMore = { actions = song },
                     )
                 }

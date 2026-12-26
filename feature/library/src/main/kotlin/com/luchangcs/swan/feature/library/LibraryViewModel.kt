@@ -69,6 +69,12 @@ abstract class SongActionsViewModel(
         playContext?.let { viewModelScope.launch { recents.note(it) } }
     }
 
+    /** A song row was tapped: plays as chosen in Settings; [onReplaced] offers to undo replacing an edited queue. */
+    fun playTapped(songs: List<Song>, index: Int, onReplaced: (com.luchangcs.swan.core.playback.QueueUndo) -> Unit) {
+        player.playTapped(songs, index, onReplaced)
+        playContext?.let { viewModelScope.launch { recents.note(it) } }
+    }
+
     fun shuffle(songs: List<Song>) {
         player.shuffleAll(songs)
         playContext?.let { viewModelScope.launch { recents.note(it) } }
