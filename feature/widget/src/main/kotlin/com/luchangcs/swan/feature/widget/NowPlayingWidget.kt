@@ -295,23 +295,33 @@ private fun WidgetContent(context: Context, d: WidgetData) {
                     }
                 }
                 Spacer(GlanceModifier.defaultWeight())
-                Column(GlanceModifier.fillMaxWidth().background(ImageProvider(R.drawable.widget_scrim)).padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 12.dp)) {
+                Column(GlanceModifier.fillMaxWidth().background(ImageProvider(R.drawable.widget_scrim)).padding(start = 16.dp, end = 8.dp, top = 40.dp, bottom = 4.dp)) {
                     Text(title, maxLines = 1, style = TextStyle(color = white, fontSize = 20.sp, fontWeight = FontWeight.Bold))
                     val line = listOfNotNull(artist.ifBlank { null }, d.song?.album?.ifBlank { null }).joinToString(" · ")
                     if (line.isNotEmpty()) Text(line, maxLines = 1, style = TextStyle(color = dim, fontSize = 13.sp))
                     Spacer(GlanceModifier.height(8.dp))
+                    // Previous / play / next stay centered; the heart sits in the bottom-right corner next to "Next: …".
                     Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
-                        Controls(favorite = true)
+                        Controls(favorite = false)
                     }
-                    if (d.song != null) {
-                        Spacer(GlanceModifier.height(6.dp))
+                    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         val next = d.upNext.firstOrNull()
                         Text(
-                            next?.let { context.getString(R.string.widget_next_song, it.title) } ?: context.getString(R.string.widget_up_next_empty),
+                            when {
+                                d.song == null -> ""
+                                next != null -> context.getString(R.string.widget_next_song, next.title)
+                                else -> context.getString(R.string.widget_up_next_empty)
+                            },
                             maxLines = 1,
                             style = TextStyle(color = dim, fontSize = 12.sp),
-                            modifier = GlanceModifier.fillMaxWidth().let { m -> next?.let { m.clickable(skipTo(context, it.index)) } ?: m },
+                            modifier = GlanceModifier.defaultWeight().let { m -> next?.let { m.clickable(skipTo(context, it.index)) } ?: m },
                         )
+                        if (d.song != null) {
+                            Button(
+                                if (d.favorite) R.drawable.ic_w_heart else R.drawable.ic_w_heart_border, R.string.widget_favorite,
+                                actionRunCallback<ToggleFavoriteAction>(), tint = if (d.favorite) ColorProvider(d.accent) else white,
+                            )
+                        }
                     }
                 }
             }

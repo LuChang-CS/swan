@@ -53,6 +53,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val corner = stringPreferencesKey("corner_style")
         val font = stringPreferencesKey("app_font")
         val npButtons = stringPreferencesKey("np_buttons")
+        val npShowFavorite = booleanPreferencesKey("np_show_favorite")
+        val npShowShuffleRepeat = booleanPreferencesKey("np_show_shuffle_repeat")
+        val npShowQuality = booleanPreferencesKey("np_show_quality")
         val startPage = stringPreferencesKey("start_page")
         val lastScan = longPreferencesKey("last_scan_at")
         val onboarded = booleanPreferencesKey("onboarded")
@@ -99,6 +102,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             appFont = p[Keys.font]?.let { runCatching { AppFont.valueOf(it) }.getOrNull() } ?: d.appFont,
             npButtons = p[Keys.npButtons]?.let { raw -> raw.split(',').mapNotNull { runCatching { NpButton.valueOf(it) }.getOrNull() }.distinct() } ?: d.npButtons,
             startPage = p[Keys.startPage]?.let { runCatching { StartPage.valueOf(it) }.getOrNull() } ?: d.startPage,
+            npShowFavorite = p[Keys.npShowFavorite] ?: d.npShowFavorite,
+            npShowShuffleRepeat = p[Keys.npShowShuffleRepeat] ?: d.npShowShuffleRepeat,
+            npShowQuality = p[Keys.npShowQuality] ?: d.npShowQuality,
         )
     }.distinctUntilChanged()
 
@@ -145,6 +151,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             p[Keys.font] = next.appFont.name
             p[Keys.npButtons] = next.npButtons.joinToString(",") { it.name }
             p[Keys.startPage] = next.startPage.name
+            p[Keys.npShowFavorite] = next.npShowFavorite
+            p[Keys.npShowShuffleRepeat] = next.npShowShuffleRepeat
+            p[Keys.npShowQuality] = next.npShowQuality
         }
     }
 

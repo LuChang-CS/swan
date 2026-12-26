@@ -52,6 +52,10 @@ data class UiSettings(
     val appFont: AppFont = AppFont.SYSTEM,
     val npButtons: List<NpButton> = DefaultNpButtons,
     val startPage: StartPage = StartPage.HOME,
+    /** What Now Playing shows besides the essentials (long-press an element there to change). */
+    val npShowFavorite: Boolean = true,
+    val npShowShuffleRepeat: Boolean = true,
+    val npShowQuality: Boolean = true,
 )
 
 /** Desktop (floating) and status bar lyrics. Colors are ARGB. */

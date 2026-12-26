@@ -241,12 +241,15 @@ fun LyricsOffsetSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
 /** Quick look settings from Now Playing: layout, background, visualizer, progress bar style (with live previews) and lyrics size. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
+fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onCustomize: () -> Unit = {}) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val waveform = remember { com.luchangcs.swan.core.designsystem.component.pseudoWaveform(7) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
+            androidx.compose.material3.OutlinedButton(onClick = onCustomize, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                Text(stringResource(R.string.np_customize_open))
+            }
             Text(stringResource(R.string.player_style), style = MaterialTheme.typography.titleMedium)
             ChipRow(com.luchangcs.swan.core.data.settings.NowPlayingStyle.entries, ui.nowPlayingStyle, { styleLabel(it) }) { viewModel.setNowPlayingStyle(it) }
             Spacer(Modifier.height(8.dp))
@@ -357,3 +360,63 @@ fun visualizerLabel(v: com.luchangcs.swan.core.data.settings.VisualizerStyle) = 
         com.luchangcs.swan.core.data.settings.VisualizerStyle.NEBULA -> R.string.vis_nebula
     },
 )
+
+
+/** What Now Playing shows: opened by long-pressing an element there (or from the look sheet). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NpCustomizeSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
+            Text(stringResource(R.string.np_customize_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.np_customize_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+
+            @Composable
+            fun toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) = Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onChange(!checked) }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                androidx.compose.material3.Switch(checked = checked, onCheckedChange = onChange)
+            }
+            toggle(stringResource(R.string.np_show_favorite), ui.npShowFavorite) { v -> viewModel.updateUi { it.copy(npShowFavorite = v) } }
+            toggle(stringResource(R.string.np_show_shuffle_repeat), ui.npShowShuffleRepeat) { v -> viewModel.updateUi { it.copy(npShowShuffleRepeat = v) } }
+            toggle(stringResource(R.string.np_show_quality), ui.npShowQuality) { v -> viewModel.updateUi { it.copy(npShowQuality = v) } }
+
+            Text(stringResource(R.string.np_customize_buttons), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+            com.luchangcs.swan.core.data.settings.NpButton.entries.forEach { b ->
+                val on = b in ui.npButtons
+                toggle(npButtonName(b), on) { v ->
+                    // Keep the user's order; newly enabled buttons go to the end (at most five fit in one row).
+                    viewModel.updateUi { s -> s.copy(npButtons = if (v) (s.npButtons + b).distinct().takeLast(5) else s.npButtons - b) }
+                }
+            }
+            if (ui.npButtons != com.luchangcs.swan.core.data.settings.DefaultNpButtons || !ui.npShowFavorite || !ui.npShowShuffleRepeat || !ui.npShowQuality) {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        viewModel.updateUi {
+                            it.copy(npButtons = com.luchangcs.swan.core.data.settings.DefaultNpButtons, npShowFavorite = true, npShowShuffleRepeat = true, npShowQuality = true)
+                        }
+                    },
+                    modifier = Modifier.padding(top = 4.dp),
+                ) { Text(stringResource(R.string.np_customize_reset)) }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun npButtonName(b: com.luchangcs.swan.core.data.settings.NpButton): String = when (b) {
+    com.luchangcs.swan.core.data.settings.NpButton.LYRICS -> stringResource(R.string.player_lyrics)
+    com.luchangcs.swan.core.data.settings.NpButton.DEVICE -> stringResource(R.string.np_btn_output)
+    com.luchangcs.swan.core.data.settings.NpButton.SLEEP -> stringResource(R.string.player_sleep_timer)
+    com.luchangcs.swan.core.data.settings.NpButton.QUEUE -> stringResource(R.string.player_queue)
+    com.luchangcs.swan.core.data.settings.NpButton.SPEED -> stringResource(R.string.player_speed)
+    com.luchangcs.swan.core.data.settings.NpButton.EQUALIZER -> stringResource(R.string.player_audio_effects)
+    com.luchangcs.swan.core.data.settings.NpButton.SHARE -> stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_share)
+    com.luchangcs.swan.core.data.settings.NpButton.AB_REPEAT -> stringResource(R.string.np_btn_ab)
+    com.luchangcs.swan.core.data.settings.NpButton.ADD_TO_PLAYLIST -> stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist)
+    com.luchangcs.swan.core.data.settings.NpButton.INFO -> stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_song_info)
+}

@@ -10,6 +10,7 @@ import kotlinx.coroutines.isActive
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -109,7 +110,7 @@ import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
 import com.luchangcs.swan.core.playback.RepeatMode
 
-private enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_TO_PLAYLIST, LYRICS_EDITOR, LOOK, SHARE }
+private enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_TO_PLAYLIST, LYRICS_EDITOR, LOOK, SHARE, CUSTOMIZE }
 
 /** Full-screen immersive player with five layouts. */
 @Composable
@@ -188,6 +189,7 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
             onShareLine = { i -> shareLine = i; sheet = Sheet.SHARE },
             onSheet = { s -> if (s == Sheet.SHARE) shareLine = -1; sheet = s },
             onAudioEffects = onOpenAudioEffects,
+            onCustomize = { sheet = Sheet.CUSTOMIZE },
         )
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             // Landscape phones, tablets and unfolded foldables get a two-pane player.
@@ -219,7 +221,8 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
         }
         Sheet.LYRICS_OFFSET -> LyricsOffsetSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.LYRICS_EDITOR -> LyricsEditorDialog(viewModel, onDismiss = { sheet = Sheet.NONE })
-        Sheet.LOOK -> LookSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
+        Sheet.LOOK -> LookSheet(viewModel, onDismiss = { sheet = Sheet.NONE }, onCustomize = { sheet = Sheet.CUSTOMIZE })
+        Sheet.CUSTOMIZE -> NpCustomizeSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.SHARE -> {
             val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()
             val position by viewModel.position.collectAsStateWithLifecycle()
@@ -269,6 +272,8 @@ private class NpCommon(
     val onShareLine: (Int) -> Unit,
     val onSheet: (Sheet) -> Unit,
     val onAudioEffects: () -> Unit,
+    /** Long-press on most elements: choose what Now Playing shows. */
+    val onCustomize: () -> Unit,
 )
 
 @Composable
@@ -353,8 +358,9 @@ private fun NpTopBar(
 @Composable
 private fun NpInfo(c: NpCommon) {
     val fav by c.viewModel.isFavorite.collectAsStateWithLifecycle()
+    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).combinedClickable(onClick = {}, onLongClick = c.onCustomize, indication = null, interactionSource = null)) {
             Text(c.song.title, style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
             Text(
@@ -362,15 +368,26 @@ private fun NpInfo(c: NpCommon) {
                 style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(onClick = c.viewModel::toggleFavorite) {
-            Icon(
-                if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                stringResource(R.string.player_favorite),
-                tint = if (fav) Color(0xFFFF5C8A) else Color.White,
-                modifier = Modifier.size(28.dp),
-            )
+        if (ui.npShowFavorite) {
+            NpIconButton(onClick = c.viewModel::toggleFavorite, onLongClick = c.onCustomize) {
+                Icon(
+                    if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    stringResource(R.string.player_favorite),
+                    tint = if (fav) Color(0xFFFF5C8A) else Color.White,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
         }
     }
+}
+
+/** Icon button that also opens the "what to show" sheet on long-press. */
+@Composable
+private fun NpIconButton(onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 48.dp, content: @Composable () -> Unit) {
+    Box(
+        modifier.size(size).clip(CircleShape).combinedClickable(onClick = onClick, onLongClick = onLongClick, role = androidx.compose.ui.semantics.Role.Button),
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }
 
 @Composable
@@ -402,7 +419,12 @@ private fun NpSeek(c: NpCommon) {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             Text(formatDuration(position), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
             Spacer(Modifier.weight(1f))
-            Text(qualityLabel(c.song), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.55f))
+            if (ui.npShowQuality) {
+                Text(
+                    qualityLabel(c.song), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.55f),
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).combinedClickable(onClick = { c.onSheet(Sheet.INFO) }, onLongClick = c.onCustomize),
+                )
+            }
             Spacer(Modifier.weight(1f))
             Text(formatDuration(duration), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
         }
@@ -413,8 +435,14 @@ private fun NpSeek(c: NpCommon) {
 private fun NpControls(c: NpCommon) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
     val playScale by animateFloatAsState(if (state.isPlaying) 1f else 0.92f, label = "playScale")
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = c.viewModel::toggleShuffle) {
+    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
+    val extras = ui.npShowShuffleRepeat
+    Row(
+        Modifier.fillMaxWidth().padding(top = 12.dp),
+        horizontalArrangement = if (extras) Arrangement.SpaceBetween else Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (extras) NpIconButton(onClick = c.viewModel::toggleShuffle, onLongClick = c.onCustomize) {
             Icon(Icons.Rounded.Shuffle, stringResource(R.string.player_shuffle), tint = if (state.shuffled) Color.White else Color.White.copy(alpha = 0.45f))
         }
         IconButton(onClick = c.viewModel::previous, modifier = Modifier.size(56.dp)) {
@@ -434,7 +462,7 @@ private fun NpControls(c: NpCommon) {
         IconButton(onClick = c.viewModel::next, modifier = Modifier.size(56.dp)) {
             Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), tint = Color.White, modifier = Modifier.size(40.dp))
         }
-        IconButton(onClick = c.viewModel::cycleRepeat) {
+        if (extras) NpIconButton(onClick = c.viewModel::cycleRepeat, onLongClick = c.onCustomize) {
             Icon(
                 if (state.repeat == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                 stringResource(R.string.player_repeat),
@@ -456,14 +484,14 @@ private fun NpBottomRow(c: NpCommon, lyricsActive: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         ui.npButtons.forEach { b ->
             when (b) {
-                NpButton.LYRICS -> IconButton(onClick = c.onLyrics) {
+                NpButton.LYRICS -> NpIconButton(onClick = c.onLyrics, onLongClick = c.onCustomize) {
                     Icon(Icons.Rounded.Lyrics, stringResource(R.string.player_lyrics), tint = if (lyricsActive) Color.White else dim)
                 }
                 NpButton.DEVICE -> {
                     val device = rememberOutputDeviceName()
                     Row(
                         Modifier.weight(1f, fill = false).padding(horizontal = 4.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f))
-                            .clickable { showOutputSwitcher(context) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                            .combinedClickable(onClick = { showOutputSwitcher(context) }, onLongClick = c.onCustomize).padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(Icons.Rounded.Speaker, null, tint = Color.White, modifier = Modifier.size(18.dp))
@@ -471,27 +499,27 @@ private fun NpBottomRow(c: NpCommon, lyricsActive: Boolean = false) {
                         Text(device, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = IntrinsicWidthLimit))
                     }
                 }
-                NpButton.SLEEP -> IconButton(onClick = c.onSleep) {
+                NpButton.SLEEP -> NpIconButton(onClick = c.onSleep, onLongClick = c.onCustomize) {
                     Icon(Icons.Rounded.Timer, stringResource(R.string.player_sleep_timer), tint = if (sleep != null) on else dim)
                 }
-                NpButton.QUEUE -> IconButton(onClick = c.onQueue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.player_queue), tint = dim) }
-                NpButton.SPEED -> IconButton(onClick = { c.onSheet(Sheet.SPEED) }) {
+                NpButton.QUEUE -> NpIconButton(onClick = c.onQueue, onLongClick = c.onCustomize) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.player_queue), tint = dim) }
+                NpButton.SPEED -> NpIconButton(onClick = { c.onSheet(Sheet.SPEED) }, onLongClick = c.onCustomize) {
                     Icon(Icons.Rounded.Speed, stringResource(R.string.player_speed), tint = if (state.speed != 1f) on else dim)
                 }
-                NpButton.EQUALIZER -> IconButton(onClick = c.onAudioEffects) { Icon(Icons.Rounded.Equalizer, stringResource(R.string.player_audio_effects), tint = dim) }
-                NpButton.SHARE -> IconButton(onClick = { c.onSheet(Sheet.SHARE) }) {
+                NpButton.EQUALIZER -> NpIconButton(onClick = c.onAudioEffects, onLongClick = c.onCustomize) { Icon(Icons.Rounded.Equalizer, stringResource(R.string.player_audio_effects), tint = dim) }
+                NpButton.SHARE -> NpIconButton(onClick = { c.onSheet(Sheet.SHARE) }, onLongClick = c.onCustomize) {
                     Icon(Icons.Rounded.Share, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_share), tint = dim)
                 }
-                NpButton.AB_REPEAT -> IconButton(onClick = c.viewModel::cycleAbRepeat) {
+                NpButton.AB_REPEAT -> NpIconButton(onClick = c.viewModel::cycleAbRepeat, onLongClick = c.onCustomize) {
                     Text(
                         if (ab == null) "A-B" else if (ab?.endMs == null) "A…" else "A-B",
                         style = MaterialTheme.typography.labelLarge, color = if (ab != null) on else dim,
                     )
                 }
-                NpButton.ADD_TO_PLAYLIST -> IconButton(onClick = { c.onSheet(Sheet.ADD_TO_PLAYLIST) }) {
+                NpButton.ADD_TO_PLAYLIST -> NpIconButton(onClick = { c.onSheet(Sheet.ADD_TO_PLAYLIST) }, onLongClick = c.onCustomize) {
                     Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist), tint = dim)
                 }
-                NpButton.INFO -> IconButton(onClick = { c.onSheet(Sheet.INFO) }) { Icon(Icons.Rounded.Info, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_song_info), tint = dim) }
+                NpButton.INFO -> NpIconButton(onClick = { c.onSheet(Sheet.INFO) }, onLongClick = c.onCustomize) { Icon(Icons.Rounded.Info, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_song_info), tint = dim) }
             }
         }
     }
@@ -729,6 +757,7 @@ private fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlayi
 @Composable
 private fun LyricsLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     val fav by c.viewModel.isFavorite.collectAsStateWithLifecycle()
+    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
         CoverImage(c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(12.dp), Modifier.size(56.dp).clickable(onClick = c.onLyrics))
         Spacer(Modifier.width(14.dp))
@@ -736,8 +765,8 @@ private fun LyricsLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) 
             Text(c.song.title, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(c.song.artist, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
         }
-        IconButton(onClick = c.viewModel::toggleFavorite) {
-            Icon(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null, tint = if (fav) Color(0xFFFF5C8A) else Color.White)
+        if (ui.npShowFavorite) NpIconButton(onClick = c.viewModel::toggleFavorite, onLongClick = c.onCustomize) {
+            Icon(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(R.string.player_favorite), tint = if (fav) Color(0xFFFF5C8A) else Color.White)
         }
     }
     LyricsView(c.viewModel, Modifier.weight(1f).fillMaxWidth(), onLongPressLine = c.onShareLine)

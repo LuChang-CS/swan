@@ -87,4 +87,14 @@
     <string name="vis_scope">示波器</string>
     <string name="vis_particles">粒子</string>
     <string name="vis_nebula">星云</string>
+    <string name="np_customize_open">自定义播放页显示内容…</string>
+    <string name="np_customize_title">播放页显示内容</string>
+    <string name="np_customize_hint">小提示：在播放页长按按钮或音质信息，也能打开这里。</string>
+    <string name="np_show_favorite">收藏按钮</string>
+    <string name="np_show_shuffle_repeat">随机和循环按钮</string>
+    <string name="np_show_quality">音质信息（格式 · 位深 · 采样率）</string>
+    <string name="np_customize_buttons">底部按钮</string>
+    <string name="np_customize_reset">恢复默认</string>
+    <string name="np_btn_output">输出设备</string>
+    <string name="np_btn_ab">A-B 循环</string>
 </resources>
