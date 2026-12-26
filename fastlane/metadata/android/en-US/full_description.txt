@@ -5,7 +5,7 @@
 <li>Pinyin sorting that mixes naturally with Latin titles, an A–Z fast scroller and index bar, search by pinyin or initials</li>
 <li>Multiple artists per song with configurable separators and feat. detection</li>
 <li>Albums, artists, album artists, composers, genres, folders and years</li>
-<li>Playlists, smart playlists, automatic playlists, M3U import and export</li>
+<li>Playlists with custom covers, smart playlists, automatic playlists, M3U import and export, save the queue as a playlist</li>
 <li>FLAC and MP3 tag editor that keeps your audio byte-identical</li>
 </ul>
 
@@ -14,7 +14,7 @@
 <li>Gapless playback and optional crossfade</li>
 <li>10-band equalizer remembered per output device, ReplayGain, balance, mono</li>
 <li>Speed and pitch, A-B repeat, sleep timer, resume position for audiobooks</li>
-<li>Widget, quick settings tile, Android Auto, Bluetooth and lock screen controls</li>
+<li>Widgets up to 4×4 with an up-next list, quick settings tile, Android Auto, Bluetooth and lock screen controls</li>
 </ul>
 
 <p><b>Lyrics</b></p>
@@ -27,6 +27,7 @@
 <p><b>Look and feel</b></p>
 <ul>
 <li>Three styles, light / dark / black themes, colors from the cover, the wallpaper or your choice, custom fonts</li>
+<li>Skins: six built-in looks plus shareable .swanskin files; five launcher icons</li>
 <li>Five Now Playing layouts, flowing background, real waveform seek bar</li>
 <li>Visualizers without microphone permission: spectrum ring, bars, oscilloscope, particles, shader nebula</li>
 <li>Tablet, landscape and foldable layouts</li>

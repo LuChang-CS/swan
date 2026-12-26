@@ -32,7 +32,7 @@ class SkinRepository @Inject constructor(@ApplicationContext private val context
     /** Reads and stores a skin file; fails for files that aren't skins or are suspiciously large. */
     suspend fun import(uri: Uri): Result<Skin> = withContext(Dispatchers.IO) {
         runCatching {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readNBytes(MAX_BYTES + 1) } ?: error("Can't open file")
+            val bytes = context.contentResolver.openInputStream(uri)?.use { readAtMost(it, MAX_BYTES + 1) } ?: error("Can't open file")
             require(bytes.size <= MAX_BYTES) { "File too large" }
             val parsed = Skin.json.decodeFromString(Skin.serializer(), bytes.decodeToString())
             require(parsed.name.isNotBlank()) { "Skin has no name" }
@@ -56,5 +56,17 @@ class SkinRepository @Inject constructor(@ApplicationContext private val context
 
     private companion object {
         const val MAX_BYTES = 64 * 1024
+    }
+
+    /** InputStream.readNBytes needs API 33. */
+    private fun readAtMost(input: java.io.InputStream, limit: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        while (out.size() < limit) {
+            val n = input.read(buf, 0, minOf(buf.size, limit - out.size()))
+            if (n < 0) break
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
     }
 }

@@ -280,7 +280,13 @@ private fun WidgetContent(context: Context, d: WidgetData) {
             Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
                 Controls(favorite = true)
             }
-            val rowsFit = ((size.height.value - 32 - cover - 12 - 48 - 14 - 20) / 38).toInt().coerceIn(0, d.upNext.size)
+            val capacity = ((size.height.value - 32 - cover - 12 - 48 - 14 - 20) / 38).toInt().coerceAtLeast(0)
+            val rowsFit = capacity.coerceAtMost(d.upNext.size)
+            if (rowsFit == 0 && capacity > 0 && d.song != null) {
+                Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
+                    Text(context.getString(R.string.widget_up_next_empty), style = TextStyle(color = dim, fontSize = 13.sp))
+                }
+            }
             if (rowsFit > 0) {
                 Spacer(GlanceModifier.height(14.dp))
                 Text(context.getString(R.string.widget_up_next), style = TextStyle(color = dim, fontSize = 12.sp, fontWeight = FontWeight.Medium))

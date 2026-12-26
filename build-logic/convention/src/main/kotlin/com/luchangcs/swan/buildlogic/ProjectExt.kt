@@ -39,6 +39,8 @@ internal fun Project.configureAndroidCommon(extension: CommonExtension) {
         testOptions.unitTests.isReturnDefaultValues = true
         lint.abortOnError = false
     }
+    // Hilt generates unit-test sources even in modules without tests; don't fail `./gradlew test` there.
+    tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach { failOnNoDiscoveredTests.set(false) }
     configureKotlin()
 }
 

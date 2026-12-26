@@ -126,6 +126,8 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     var shareLine by rememberSaveable { mutableStateOf(-1) }
     val style = ui.nowPlayingStyle
+    // Back leaves the inline lyrics view before collapsing the player.
+    BackHandler(enabled = showLyrics && style != NowPlayingStyle.LYRICS) { showLyrics = false }
     val ab by viewModel.abRepeat.collectAsStateWithLifecycle()
     val colors = LocalCoverColors.current
     val base = colors?.darkMuted ?: Color(0xFF1B1B21)
@@ -161,8 +163,6 @@ fun NowPlayingScreen(viewModel: PlayerViewModel, onCollapse: () -> Unit, onOpenA
         val topBar: @Composable () -> Unit = {
             NpTopBar(
                 onCollapse = onCollapse,
-                style = style,
-                onStyle = viewModel::setNowPlayingStyle,
                 onInfo = { sheet = Sheet.INFO },
                 onSpeed = { sheet = Sheet.SPEED },
                 onLyricsOffset = { sheet = Sheet.LYRICS_OFFSET },
@@ -274,8 +274,6 @@ private class NpCommon(
 @Composable
 private fun NpTopBar(
     onCollapse: () -> Unit,
-    style: NowPlayingStyle,
-    onStyle: (NowPlayingStyle) -> Unit,
     onInfo: () -> Unit,
     onSpeed: () -> Unit,
     onLyricsOffset: () -> Unit,
@@ -321,18 +319,6 @@ private fun NpTopBar(
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.player_more), tint = Color.White) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                listOf(
-                    NowPlayingStyle.CARD to R.string.player_style_card,
-                    NowPlayingStyle.VINYL to R.string.player_style_vinyl,
-                    NowPlayingStyle.FULLBLEED to R.string.player_style_fullbleed,
-                    NowPlayingStyle.VISUALIZER to R.string.player_style_visualizer,
-                    NowPlayingStyle.LYRICS to R.string.player_style_lyrics,
-                ).forEach { (s, label) ->
-                    DropdownMenuItem(
-                        text = { Text((if (s == style) "● " else "    ") + stringResource(label)) },
-                        onClick = { menu = false; onStyle(s) },
-                    )
-                }
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_look)) }, onClick = { menu = false; onLook() })
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_share)) }, onClick = { menu = false; onShare() })

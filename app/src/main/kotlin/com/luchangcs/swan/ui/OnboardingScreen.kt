@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.luchangcs.swan.core.data.scan.StorageAccess
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,7 +65,8 @@ fun OnboardingScreen(onDone: () -> Unit) {
     fun granted(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
     val audioOk = remember(refresh) { granted(AUDIO_PERMISSION) }
     val notifOk = remember(refresh) { Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || granted(Manifest.permission.POST_NOTIFICATIONS) }
-    val filesOk = remember(refresh) { Environment.isExternalStorageManager() }
+    // Android 10 has no "All files access" screen; legacy storage comes with the audio (storage) permission there.
+    val filesOk = remember(refresh) { StorageAccess.canRequestAllFiles && StorageAccess.hasAllFiles() }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
 
     // Re-check after returning from the system "all files access" screen.
@@ -94,10 +95,12 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 launcher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
             }
         }
-        PermissionCard(Icons.Rounded.FolderOpen, stringResource(R.string.onboarding_files), stringResource(R.string.onboarding_files_desc), filesOk) {
-            runCatching {
-                context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}")))
-            }.onFailure { context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+        if (StorageAccess.canRequestAllFiles) {
+            PermissionCard(Icons.Rounded.FolderOpen, stringResource(R.string.onboarding_files), stringResource(R.string.onboarding_files_desc), filesOk) {
+                runCatching {
+                    context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}")))
+                }.onFailure { context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+            }
         }
         Spacer(Modifier.weight(1f))
         Button(onClick = onDone, enabled = audioOk || filesOk, modifier = Modifier.fillMaxWidth().height(56.dp)) {

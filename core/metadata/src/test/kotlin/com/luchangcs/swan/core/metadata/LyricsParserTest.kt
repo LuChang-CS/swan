@@ -82,4 +82,37 @@ class LyricsParserTest {
         assertThat(TextDecoding.decodeFile(byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + text.toByteArray(Charsets.UTF_16LE))).isEqualTo(text)
         assertThat(TextDecoding.decodeFile(text.toByteArray(charset("Big5")))).isEqualTo(text.replace("月亮代表我的心", "月亮代表我的心"))
     }
+
+    @Test
+    fun `credit lines are dropped for live lyrics but duet markers stay`() {
+        val l = LyricsParser.parse(
+            """
+            [00:00.00]作词 : 林夕
+            [00:00.50]作曲：陈小霞
+            [00:01.00]Producer: Someone
+            [00:12.00]合：啊 拥起落落
+            [00:15.00]女：这次是我真的决定离开
+            [03:00.00]混音 : 某人
+            """.trimIndent(),
+        )
+        assertThat(l.lines.map { it.isCredit }).containsExactly(true, true, true, false, false, true).inOrder()
+        val live = l.withoutCredits()
+        assertThat(live.lines.map { it.text }).containsExactly("合：啊 拥起落落", "女：这次是我真的决定离开").inOrder()
+        assertThat(live.indexAt(5_000)).isEqualTo(-1)
+    }
+
+    @Test
+    fun `leading title line is dropped for live lyrics`() {
+        val l = LyricsParser.parse(
+            """
+            [ti:一剪梅]
+            [ar:费玉清]
+            [00:00.00]一剪梅 (Single Version) - 费玉清
+            [00:08.42]词：娃娃
+            [00:18.35]曲：陈信义（陈怡）
+            [00:30.00]真情像草原广阔
+            """.trimIndent(),
+        )
+        assertThat(l.withoutCredits().lines.map { it.text }).containsExactly("真情像草原广阔")
+    }
 }

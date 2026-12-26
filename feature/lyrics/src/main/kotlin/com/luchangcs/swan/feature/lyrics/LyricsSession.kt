@@ -62,7 +62,7 @@ class LyricsSession @Inject constructor(
             if (song == null || song.path.isEmpty()) {
                 flowOf<Pair<Song?, Lyrics?>>(song to null)
             } else {
-                combine(repository.observe(song), repository.offset(song.id)) { l, off -> Pair<Song?, Lyrics?>(song, l?.lyrics?.shifted(off)) }
+                combine(repository.observe(song), repository.offset(song.id)) { l, off -> Pair<Song?, Lyrics?>(song, l?.lyrics?.shifted(off)?.withoutCredits()) }
             }
         }
 

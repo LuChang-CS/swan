@@ -400,11 +400,13 @@ private fun SkinCard(skin: com.luchangcs.swan.core.data.skin.Skin, name: String,
     }
     val radius = when (skin.corners?.uppercase()) { "SMALL" -> 6.dp; "LARGE" -> 18.dp; else -> 12.dp }
     val shape = RoundedCornerShape(radius + 4.dp)
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(104.dp)) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.width(104.dp).clip(RoundedCornerShape(radius + 4.dp)).clickable(onClick = onClick),
+    ) {
         Box(
             Modifier.size(width = 104.dp, height = 132.dp).clip(shape).background(surface)
-                .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
-                .clickable(onClick = onClick),
+                .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape),
         ) {
             Column(Modifier.fillMaxSize().padding(10.dp)) {
                 Box(

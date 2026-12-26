@@ -20,6 +20,8 @@ import javax.inject.Singleton
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
+const val MAX_RECENT_SEARCHES = 10
+
 @Singleton
 class SettingsRepository @Inject constructor(@ApplicationContext context: Context) {
     private val store = context.dataStore
@@ -53,6 +55,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val lyricsDisplay = stringPreferencesKey("lyrics_display")
         val audio = stringPreferencesKey("audio")
         val lyricsFolders = stringPreferencesKey("lyrics_folders")
+        val recentSearches = stringPreferencesKey("recent_searches")
     }
 
     // Lists are stored as text with one entry per line (entries may contain any symbol but newlines).
@@ -182,6 +185,26 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     }
 
     /** Extra folders searched for .lrc files (besides the song's own folder). */
+    /** Most recent first, capped at [MAX_RECENT_SEARCHES]. */
+    val recentSearches: Flow<List<String>> = store.data.map { p -> p[Keys.recentSearches]?.decodeList() ?: emptyList() }.distinctUntilChanged()
+
+    suspend fun addRecentSearch(query: String) {
+        val q = query.trim().replace('\n', ' ')
+        if (q.isEmpty()) return
+        store.edit { p ->
+            val old = p[Keys.recentSearches]?.decodeList() ?: emptyList()
+            p[Keys.recentSearches] = (listOf(q) + old.filterNot { it.equals(q, ignoreCase = true) }).take(MAX_RECENT_SEARCHES).encode()
+        }
+    }
+
+    suspend fun removeRecentSearch(query: String) {
+        store.edit { p -> p[Keys.recentSearches] = (p[Keys.recentSearches]?.decodeList() ?: emptyList()).filterNot { it == query }.encode() }
+    }
+
+    suspend fun clearRecentSearches() {
+        store.edit { it.remove(Keys.recentSearches) }
+    }
+
     val lyricsFolders: Flow<List<String>> = store.data.map { p -> p[Keys.lyricsFolders]?.decodeList() ?: emptyList() }.distinctUntilChanged()
 
     suspend fun setLyricsFolders(folders: List<String>) {

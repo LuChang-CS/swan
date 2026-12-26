@@ -1,6 +1,7 @@
 package com.luchangcs.swan.decoder
 
 import android.app.Activity
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowInsets
 import android.widget.LinearLayout
@@ -32,14 +33,16 @@ class InfoActivity : Activity() {
         }
         val scroll = ScrollView(this).apply { addView(column) }
         // Edge-to-edge is enforced on recent Android: keep the text clear of the status and navigation bars.
-        scroll.setOnApplyWindowInsetsListener { v, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            scroll.setOnApplyWindowInsetsListener { v, insets ->
+                val bars = insets.getInsets(WindowInsets.Type.systemBars())
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                insets
+            }
         }
         setContentView(scroll)
         val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        if (!night) {
+        if (!night && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             window.insetsController?.setSystemBarsAppearance(light, light)
         }

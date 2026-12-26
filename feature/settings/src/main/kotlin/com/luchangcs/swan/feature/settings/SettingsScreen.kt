@@ -2,7 +2,6 @@ package com.luchangcs.swan.feature.settings
 
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
 import android.provider.Settings
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
@@ -190,8 +189,8 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
                 stringResource(R.string.settings_rescan_desc, lastScan?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) } ?: stringResource(R.string.settings_never)),
             ) { viewModel.scan(false) }
         }
-        item {
-            val granted = Environment.isExternalStorageManager()
+        if (com.luchangcs.swan.core.data.scan.StorageAccess.canRequestAllFiles) item {
+            val granted = com.luchangcs.swan.core.data.scan.StorageAccess.hasAllFiles()
             Entry(stringResource(R.string.settings_all_files), stringResource(if (granted) R.string.settings_all_files_on else R.string.settings_all_files_off)) {
                 runCatching {
                     context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}")))

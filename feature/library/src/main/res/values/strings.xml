@@ -35,6 +35,10 @@
     <string name="action_unfavorite">Remove from favorites</string>
     <string name="action_info">Song info</string>
     <string name="search_hint">Songs, artists, albums · pinyin works too</string>
+    <string name="search_start">Search your library</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_recent_clear">Clear</string>
+    <string name="search_recent_remove">Remove “%1$s”</string>
     <string name="search_songs">Songs</string>
     <string name="search_albums">Albums</string>
     <string name="search_artists">Artists</string>

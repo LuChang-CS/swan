@@ -2,6 +2,7 @@
 <resources>
     <string name="player_now_playing">正在播放</string>
     <string name="player_queue">播放队列</string>
+    <string name="player_queue_save">存为歌单</string>
     <string name="player_queue_clear">清空后续</string>
     <string name="player_lyrics">歌词</string>
     <string name="player_no_lyrics">暂无歌词</string>

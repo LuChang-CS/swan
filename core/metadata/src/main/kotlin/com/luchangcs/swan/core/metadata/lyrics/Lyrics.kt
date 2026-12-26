@@ -10,6 +10,15 @@ data class LyricsLine(
     val translation: String? = null,
     /** Word / syllable timing (enhanced LRC, TTML); empty for line-synced lyrics. */
     val words: List<LyricsWord> = emptyList(),
+) {
+    /** Credit lines such as "作词 : 方文山" or "Composer: …" that many LRC sources prepend. */
+    val isCredit: Boolean get() = text.length <= 80 && CREDIT.containsMatchIn(text)
+}
+
+private val CREDIT = Regex(
+    """^\s*(作词|作曲|编曲|词|曲|制作人|制作|监制|混音|母带|录音|和声|吉他|贝斯|鼓|键盘|弦乐|出品|发行|企划|统筹|""" +
+        """lyrics?|lyricist|composer|composed by|written by|arranger|arranged by|producer|produced by|mixed by|mastered by)\s*[:：]""",
+    RegexOption.IGNORE_CASE,
 )
 
 data class Lyrics(
@@ -32,6 +41,21 @@ data class Lyrics(
             if (lines[mid].startMs <= positionMs) { ans = mid; lo = mid + 1 } else hi = mid - 1
         }
         return ans
+    }
+
+    /** Drops leading and trailing credit lines, for places that only show what's being sung (desktop / status bar). */
+    fun withoutCredits(): Lyrics {
+        if (!synced) return this
+        val title = tags["ti"]?.takeIf { it.isNotBlank() }
+        val artist = tags["ar"]?.takeIf { it.isNotBlank() }
+        // Some sources open with a "Title - Artist" line at 0:00.
+        fun LyricsLine.isTitleLine() = startMs < 1_000 && " - " in text &&
+            (title != null && text.startsWith(title, ignoreCase = true) || artist != null && text.endsWith(artist, ignoreCase = true))
+        val start = lines.withIndex().indexOfFirst { (i, l) -> !l.isCredit && !(i == 0 && l.isTitleLine()) }
+        if (start < 0) return copy(lines = emptyList())
+        var end = lines.size
+        while (end > start && lines[end - 1].isCredit) end--
+        return if (start == 0 && end == lines.size) this else copy(lines = lines.subList(start, end))
     }
 
     fun shifted(offsetMs: Long): Lyrics = if (offsetMs == 0L) this else copy(

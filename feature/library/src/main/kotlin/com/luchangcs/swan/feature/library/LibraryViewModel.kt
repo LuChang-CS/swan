@@ -97,7 +97,7 @@ class LibraryViewModel @Inject constructor(
     library: LibraryRepository,
     player: PlayerController,
     private val scanner: LibraryScanner,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     private val savedState: SavedStateHandle,
     playlistRepository: PlaylistRepository,
     lyricsRepository: com.luchangcs.swan.core.data.repository.LyricsRepository,
@@ -152,4 +152,20 @@ class LibraryViewModel @Inject constructor(
     val searchResults: StateFlow<SearchResults> = query.debounce(120).distinctUntilChanged()
         .flatMapLatest { q -> if (q.isBlank()) flowOf(SearchResults()) else library.search(q) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchResults())
+
+    val recentSearches: StateFlow<List<String>> = settings.recentSearches.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Remembers the current query once the user acts on it (submits, or opens / plays a result). */
+    fun rememberQuery() {
+        val q = query.value
+        if (q.isNotBlank()) viewModelScope.launch { settings.addRecentSearch(q) }
+    }
+
+    fun removeRecentSearch(q: String) {
+        viewModelScope.launch { settings.removeRecentSearch(q) }
+    }
+
+    fun clearRecentSearches() {
+        viewModelScope.launch { settings.clearRecentSearches() }
+    }
 }

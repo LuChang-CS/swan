@@ -60,7 +60,7 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /** BlackPlayer-style editable queue: drag to reorder, tap to jump, ✕ to remove. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -76,10 +76,30 @@ fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     }
     LaunchedEffect(Unit) { if (state.currentIndex > 1) listState.scrollToItem(state.currentIndex) }
 
+    var naming by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (naming) {
+        com.luchangcs.swan.core.designsystem.component.NameDialog(
+            stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_new_playlist), "",
+            stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_create),
+            onConfirm = { name ->
+                naming = false
+                viewModel.saveQueueAsPlaylist(name) { n ->
+                    android.widget.Toast.makeText(context, context.getString(com.luchangcs.swan.core.designsystem.R.string.ds_added_to, n, name), android.widget.Toast.LENGTH_SHORT).show()
+                }
+            },
+            onDismiss = { naming = false },
+        )
+    }
+
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
-            item(key = "header") {
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Sticky so the title and actions stay reachable when the list opens scrolled to the current song.
+            stickyHeader(key = "header") {
+                Row(
+                    Modifier.fillMaxWidth().background(androidx.compose.material3.BottomSheetDefaults.ContainerColor).padding(start = 20.dp, end = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.player_queue), style = MaterialTheme.typography.titleLarge)
                         Text(
@@ -87,6 +107,7 @@ fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    TextButton(onClick = { naming = true }, enabled = items.any { (it.song?.id ?: 0) > 0 }) { Text(stringResource(R.string.player_queue_save)) }
                     TextButton(onClick = viewModel::clearUpcoming) { Text(stringResource(R.string.player_queue_clear)) }
                 }
             }
@@ -217,7 +238,7 @@ fun LyricsOffsetSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     }
 }
 
-/** Quick look settings from Now Playing: progress bar style (with live previews) and lyrics size. */
+/** Quick look settings from Now Playing: layout, background, visualizer, progress bar style (with live previews) and lyrics size. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
@@ -226,6 +247,9 @@ fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     val waveform = remember { com.luchangcs.swan.core.designsystem.component.pseudoWaveform(7) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
+            Text(stringResource(R.string.player_style), style = MaterialTheme.typography.titleMedium)
+            ChipRow(com.luchangcs.swan.core.data.settings.NowPlayingStyle.entries, ui.nowPlayingStyle, { styleLabel(it) }) { viewModel.setNowPlayingStyle(it) }
+            Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.player_background), style = MaterialTheme.typography.titleMedium)
             ChipRow(com.luchangcs.swan.core.data.settings.NpBackground.entries, ui.npBackground, { backgroundLabel(it) }) { v -> viewModel.updateUi { it.copy(npBackground = v) } }
             Spacer(Modifier.height(8.dp))
@@ -277,6 +301,17 @@ fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
         }
     }
 }
+
+@Composable
+private fun styleLabel(st: com.luchangcs.swan.core.data.settings.NowPlayingStyle) = stringResource(
+    when (st) {
+        com.luchangcs.swan.core.data.settings.NowPlayingStyle.CARD -> R.string.player_style_card
+        com.luchangcs.swan.core.data.settings.NowPlayingStyle.VINYL -> R.string.player_style_vinyl
+        com.luchangcs.swan.core.data.settings.NowPlayingStyle.FULLBLEED -> R.string.player_style_fullbleed
+        com.luchangcs.swan.core.data.settings.NowPlayingStyle.VISUALIZER -> R.string.player_style_visualizer
+        com.luchangcs.swan.core.data.settings.NowPlayingStyle.LYRICS -> R.string.player_style_lyrics
+    },
+)
 
 @Composable
 fun seekStyleLabel(st: com.luchangcs.swan.core.data.settings.SeekBarStyle) = stringResource(

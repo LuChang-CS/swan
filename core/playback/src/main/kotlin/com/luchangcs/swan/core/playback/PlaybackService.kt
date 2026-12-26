@@ -524,7 +524,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> =
             scope.future {
                 val song = mediaId.toLongOrNull()?.let { library.songsByIds(listOf(it)).firstOrNull() }
-                if (song != null) LibraryResult.ofItem(MediaItems.fromSong(song), null) else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+                if (song != null) LibraryResult.ofItem(MediaItems.fromSong(song), null) else LibraryResult.ofError(androidx.media3.session.SessionError.ERROR_BAD_VALUE)
             }
 
         override fun onGetChildren(
@@ -553,12 +553,40 @@ class PlaybackService : MediaLibraryService() {
             LibraryResult.ofItemList(ImmutableList.copyOf(items.subList(from, to)), params)
         }
 
-        /** Controllers such as Android Auto send media IDs only; resolve them to playable items. */
+        override fun onSearch(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> = scope.future {
+            session.notifySearchResultChanged(browser, query, library.bestMatch(query, shuffleAll = false).size, params)
+            LibraryResult.ofVoid()
+        }
+
+        override fun onGetSearchResult(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
+            val items = library.bestMatch(query, shuffleAll = false).map(MediaItems::fromSong)
+            val from = (page * pageSize).coerceAtMost(items.size)
+            LibraryResult.ofItemList(ImmutableList.copyOf(items.subList(from, (from + pageSize).coerceAtMost(items.size))), params)
+        }
+
+        /**
+         * Controllers such as Android Auto send media IDs only; resolve them to playable items.
+         * Voice requests ("play Jay Chou on Swan") arrive as a single item with only a search query.
+         */
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> = scope.future {
+            val voice = mediaItems.singleOrNull()?.takeIf { it.mediaId.isEmpty() && it.localConfiguration == null }?.requestMetadata?.searchQuery
+            if (voice != null) return@future library.bestMatch(voice, shuffleAll = true).map(MediaItems::fromSong).toMutableList()
             val missing = mediaItems.filter { it.localConfiguration == null }.mapNotNull { MediaItems.songId(it) }
             val resolved: Map<Long, Song> = if (missing.isEmpty()) emptyMap() else library.songsByIds(missing).associateBy { it.id }
             mediaItems.map { item ->

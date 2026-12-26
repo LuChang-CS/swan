@@ -13,4 +13,5 @@
     <string name="tile_label">Swan</string>
     <string name="tile_idle">Play music</string>
     <string name="widget_up_next">Up next</string>
+    <string name="widget_up_next_empty">Nothing up next</string>
 </resources>

@@ -16,8 +16,8 @@ No ads, no tracking, no network, no Google Play Services.</p>
   an A–Z bubble and index bar, and search by full pinyin or initials (`zjl` → 周杰伦). Sorting is pluggable for more languages.
 - **Multiple artists**: multi-value tags, configurable separators with exceptions (e.g. `AC/DC`), `feat.` detection from titles.
 - Songs, albums, artists / album artists / composers, genres, folders, years; multi-disc albums; incremental scanning.
-- Playlists with drag-to-reorder, **smart playlists** (15 rule types), automatic playlists, **M3U import / export**
-  (understands Windows paths and GBK encoding).
+- Playlists with drag-to-reorder, custom covers (a song's artwork or any picture), **smart playlists** (15 rule types),
+  automatic playlists, **M3U import / export** (understands Windows paths and GBK encoding); save the play queue as a playlist.
 - **Tag editor** for FLAC and MP3 that writes in place and keeps unknown tags; audio data stays byte-identical.
 
 **Playback**
@@ -25,7 +25,8 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - Swan's own DSP: **10-band EQ remembered per output device**, ReplayGain (track / album / smart) with clipping prevention,
   balance, mono, soft limiter. Works the same on every phone; system equalizers can still attach.
 - Speed and pitch, A-B repeat, sleep timer (with fade and "finish current song"), resume position for long audio.
-- Android Auto, Bluetooth, notification and lock-screen controls; home-screen widget (4 layouts) and quick-settings tile.
+- Android Auto, Bluetooth, notification and lock-screen controls; home-screen widget (from 2×1 up to a 4×4 with the up-next
+  list) and quick-settings tile.
 
 **Lyrics**
 - LRC, enhanced (word-by-word) LRC, TTML and bilingual lyrics, from `.lrc` files, embedded tags or your own folders.
@@ -36,6 +37,7 @@ No ads, no tracking, no network, no Google Play Services.</p>
 **Look and feel**
 - Three styles (Expressive / Minimal / Vivid), light / dark / AMOLED black, colors from the cover, the wallpaper or your pick,
   your own font file, adjustable corners.
+- **Skins**: six built-in looks plus shareable `.swanskin` files ([format](docs/skins.md)), and five launcher icons.
 - Five Now Playing layouts, a flowing cover-color background, a **real waveform** seek bar and five other seek bar styles.
 - **Visualizers** computed from decoded PCM (no microphone permission): spectrum ring, reflected bars, oscilloscope, particles,
   an AGSL nebula shader (Android 13+), beat-pulsing cover.
@@ -47,7 +49,8 @@ No ads, no tracking, no network, no Google Play Services.</p>
 
 **Sharing and data**
 - Share cover / lyrics / polaroid cards (rendered at 1080 px) or the audio file itself.
-- Backup and restore favorites, playlists, history, statistics and settings to a single zip. Crash logs stay on the device.
+- Backup and restore favorites, playlists (with custom covers), history, statistics and settings to a single zip.
+  Crash logs stay on the device.
 
 ![Statistics](docs/screenshots/stats.jpg)
 

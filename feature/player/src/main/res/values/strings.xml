@@ -2,6 +2,7 @@
 <resources>
     <string name="player_now_playing">Now playing</string>
     <string name="player_queue">Queue</string>
+    <string name="player_queue_save">Save</string>
     <string name="player_queue_clear">Clear upcoming</string>
     <string name="player_lyrics">Lyrics</string>
     <string name="player_no_lyrics">No lyrics</string>

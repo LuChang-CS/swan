@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaScannerConnection
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import coil3.SingletonImageLoader
@@ -56,7 +57,8 @@ class TagEditorRepository @Inject constructor(
 
     suspend fun save(song: Song, edit: TagEdit): SaveResult = withContext(Dispatchers.IO) {
         val result = runCatching {
-            if (Environment.isExternalStorageManager()) {
+            // On Android 10 legacy storage can read but not write without WRITE_EXTERNAL_STORAGE, so go through MediaStore.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
                 TagWriter.write(File(song.path), edit, File(context.cacheDir, "tagwriter"))
             } else {
                 val uri = contentUri(song) ?: return@withContext SaveResult.Failed("not in MediaStore")
@@ -68,10 +70,13 @@ class TagEditorRepository @Inject constructor(
                             }
                         }
                     }
-                } catch (e: RecoverableSecurityException) {
-                    return@withContext SaveResult.NeedsPermission(MediaStore.createWriteRequest(context.contentResolver, listOf(uri)).intentSender)
                 } catch (e: SecurityException) {
-                    return@withContext SaveResult.NeedsPermission(MediaStore.createWriteRequest(context.contentResolver, listOf(uri)).intentSender)
+                    val sender = when {
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> MediaStore.createWriteRequest(context.contentResolver, listOf(uri)).intentSender
+                        e is RecoverableSecurityException -> e.userAction.actionIntent.intentSender
+                        else -> throw e
+                    }
+                    return@withContext SaveResult.NeedsPermission(sender)
                 }
             }
         }

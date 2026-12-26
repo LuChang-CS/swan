@@ -59,6 +59,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -222,10 +226,21 @@ internal fun CollectionHeader(
     actions: @Composable () -> Unit = {},
 ) {
     Box(Modifier.fillMaxWidth()) {
-        CoverImage(cover, title, RoundedCornerShape(0.dp), Modifier.matchParentSize().blur(60.dp), sizePx = 200)
+        // The blurred backdrop fades out to transparent so it blends into whatever page background the style draws.
+        CoverImage(
+            cover, title, RoundedCornerShape(0.dp),
+            Modifier.matchParentSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(Brush.verticalGradient(0.35f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                }
+                .blur(60.dp),
+            sizePx = 200,
+        )
         Box(
             Modifier.matchParentSize().background(
-                Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surface.copy(alpha = 0.3f), MaterialTheme.colorScheme.surface)),
+                Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surface.copy(alpha = 0.3f), Color.Transparent)),
             ),
         )
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {

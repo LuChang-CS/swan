@@ -132,6 +132,12 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch { playlistRepository.create(name, listOf(id)); onDone() }
     }
 
+    fun saveQueueAsPlaylist(name: String, onDone: (Int) -> Unit) {
+        val ids = state.value.queue.mapNotNull { it.song?.id?.takeIf { id -> id > 0 } }.distinct()
+        if (ids.isEmpty()) return
+        viewModelScope.launch { playlistRepository.create(name, ids); onDone(ids.size) }
+    }
+
     fun saveLyrics(text: String) {
         val id = state.value.current?.id ?: return
         viewModelScope.launch {

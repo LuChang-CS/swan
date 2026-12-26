@@ -51,7 +51,6 @@ import com.luchangcs.swan.core.designsystem.theme.SwanStyle
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
-import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -62,13 +61,14 @@ internal fun durationText(ms: Long): String {
 
 @Composable
 internal fun InsightsCard(i: Insights, style: SwanStyle) {
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val lines = buildList<Triple<ImageVector, Color, String>> {
         val pct = { f: Float -> (f * 100).roundToInt() }
         when {
             i.nightShare >= 0.2f -> add(Triple(Icons.Rounded.Bedtime, Color(0xFF8B5CF6), stringResource(R.string.insight_night, pct(i.nightShare))))
             i.morningShare >= 0.2f -> add(Triple(Icons.Rounded.WbSunny, Color(0xFFF59E0B), stringResource(R.string.insight_morning, pct(i.morningShare))))
         }
-        i.busiestWeekday?.let { add(Triple(Icons.Rounded.CalendarMonth, Color(0xFF3B82F6), stringResource(R.string.insight_weekday, it.getDisplayName(TextStyle.FULL, Locale.getDefault())))) }
+        i.busiestWeekday?.let { add(Triple(Icons.Rounded.CalendarMonth, Color(0xFF3B82F6), stringResource(R.string.insight_weekday, it.getDisplayName(TextStyle.FULL, locale)))) }
         if (i.activeDays > 0) add(Triple(Icons.Rounded.Timer, Color(0xFF10B981), stringResource(R.string.insight_avg, durationText(i.avgActiveDayMs))))
         i.repeatSong?.let { r ->
             val day = i.repeatDay?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)).orEmpty()

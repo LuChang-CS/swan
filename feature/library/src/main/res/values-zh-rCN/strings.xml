@@ -35,6 +35,10 @@
     <string name="action_unfavorite">取消收藏</string>
     <string name="action_info">歌曲信息</string>
     <string name="search_hint">歌曲、歌手、专辑 · 支持拼音</string>
+    <string name="search_start">搜索你的曲库</string>
+    <string name="search_recent">最近搜索</string>
+    <string name="search_recent_clear">清除</string>
+    <string name="search_recent_remove">删除「%1$s」</string>
     <string name="search_songs">歌曲</string>
     <string name="search_albums">专辑</string>
     <string name="search_artists">歌手</string>

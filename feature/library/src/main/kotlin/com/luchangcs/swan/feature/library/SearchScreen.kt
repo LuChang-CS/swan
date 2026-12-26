@@ -2,11 +2,19 @@ package com.luchangcs.swan.feature.library
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -45,6 +53,8 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.searchResults.collectAsStateWithLifecycle()
     val current by viewModel.currentSongId.collectAsStateWithLifecycle()
+    val recent by viewModel.recentSearches.collectAsStateWithLifecycle()
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var actions by remember { mutableStateOf<Song?>(null) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (autoFocus) runCatching { focus.requestFocus() } }
@@ -53,28 +63,37 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
             value = query,
             onValueChange = { viewModel.query.value = it },
             modifier = Modifier.fillMaxWidth().padding(16.dp).focusRequester(focus),
-            placeholder = { Text(stringResource(R.string.search_hint)) },
+            placeholder = { Text(stringResource(R.string.search_hint), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
             trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { viewModel.query.value = "" }) { Icon(Icons.Rounded.Close, null) } },
             singleLine = true,
             shape = RoundedCornerShape(50),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { viewModel.rememberQuery(); keyboard?.hide() }),
         )
+        // Keep the empty state above both the keyboard and the mini player / bottom bar.
+        val emptyInsets = Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets(bottom = contentPadding.calculateBottomPadding())))
         when {
-            query.isBlank() -> EmptyState(Icons.Rounded.Search, stringResource(R.string.search_songs), stringResource(R.string.search_tip))
-            results.isEmpty -> EmptyState(Icons.Rounded.Search, stringResource(R.string.search_empty, query), stringResource(R.string.search_tip))
+            query.isBlank() && recent.isNotEmpty() -> RecentSearches(
+                recent,
+                onPick = { viewModel.query.value = it },
+                onRemove = viewModel::removeRecentSearch,
+                onClear = viewModel::clearRecentSearches,
+            )
+            query.isBlank() -> EmptyState(Icons.Rounded.Search, stringResource(R.string.search_start), stringResource(R.string.search_tip), emptyInsets)
+            results.isEmpty -> EmptyState(Icons.Rounded.Search, stringResource(R.string.search_empty, query), stringResource(R.string.search_tip), emptyInsets)
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
                 if (results.artists.isNotEmpty()) {
                     item { SectionLabel(stringResource(R.string.search_artists)) }
                     items(results.artists.take(5), key = { "ar${it.id}" }) { a ->
-                        ArtistRow(a, "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_albums, a.albumCount, a.albumCount)} · ${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, a.songCount, a.songCount)}", onClick = { nav.openArtist(a.id) })
+                        ArtistRow(a, "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_albums, a.albumCount, a.albumCount)} · ${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, a.songCount, a.songCount)}", onClick = { viewModel.rememberQuery(); nav.openArtist(a.id) })
                     }
                 }
                 if (results.albums.isNotEmpty()) {
                     item {
                         SectionLabel(stringResource(R.string.search_albums))
                         LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
-                            items(results.albums, key = { "al${it.id}" }) { a -> AlbumCard(a, onClick = { nav.openAlbum(a.id) }, modifier = Modifier.width(150.dp)) }
+                            items(results.albums, key = { "al${it.id}" }) { a -> AlbumCard(a, onClick = { viewModel.rememberQuery(); nav.openAlbum(a.id) }, modifier = Modifier.width(150.dp)) }
                         }
                     }
                 }
@@ -82,13 +101,40 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
                     item { SectionLabel(stringResource(R.string.search_songs)) }
                     items(results.songs.size, key = { "s${results.songs[it].id}" }) { i ->
                         val s = results.songs[i]
-                        SongRow(s, playing = s.id == current, onClick = { viewModel.play(results.songs, i) }, onMore = { actions = s }, trailingEndPadding = false)
+                        SongRow(s, playing = s.id == current, onClick = { viewModel.rememberQuery(); viewModel.play(results.songs, i) }, onMore = { actions = s }, trailingEndPadding = false)
                     }
                 }
             }
         }
     }
     actions?.let { SongActionsSheet(it, viewModel, nav, onDismiss = { actions = null }) }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun RecentSearches(recent: List<String>, onPick: (String) -> Unit, onRemove: (String) -> Unit, onClear: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(stringResource(R.string.search_recent), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 4.dp))
+            androidx.compose.material3.TextButton(onClick = onClear) { Text(stringResource(R.string.search_recent_clear)) }
+        }
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            recent.forEach { q ->
+                androidx.compose.material3.InputChip(
+                    selected = false,
+                    onClick = { onPick(q) },
+                    label = { Text(q, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                    trailingIcon = {
+                        Icon(
+                            Icons.Rounded.Close, stringResource(R.string.search_recent_remove, q),
+                            Modifier.size(18.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { onRemove(q) },
+                        )
+                    },
+                    modifier = Modifier.widthIn(max = 240.dp),
+                )
+            }
+        }
+    }
 }
 
 @Composable

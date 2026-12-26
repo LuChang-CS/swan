@@ -27,6 +27,7 @@ import com.luchangcs.swan.core.model.SongSortField
 import com.luchangcs.swan.core.model.SortDirection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -113,6 +114,19 @@ class LibraryRepository @Inject constructor(private val db: SwanDatabase) {
 
     fun folders(): Flow<List<Folder>> = dao.observeFolders().map { rows ->
         rows.map { Folder(it.folder, it.folder.substringAfterLast('/').ifEmpty { "/" }, it.songCount, cover(it.coverSongId, it.coverPath, it.coverMediaStoreId)) }
+    }
+
+    /** Best match for a free-text request (voice, Android Auto): an exact artist or album, else matching songs; blank shuffles everything. */
+    suspend fun bestMatch(query: String, shuffleAll: Boolean): List<Song> {
+        val q = query.trim()
+        if (q.isEmpty()) return if (shuffleAll) songs().first().map { it.song }.shuffled() else emptyList()
+        val r = search(q).first()
+        r.artists.firstOrNull { it.name.equals(q, ignoreCase = true) }?.let { return artistSongs(it.id).first() }
+        r.albums.firstOrNull { it.title.equals(q, ignoreCase = true) }?.let { return albumSongs(it.id).first() }
+        if (r.songs.isNotEmpty()) return r.songs
+        r.artists.firstOrNull()?.let { return artistSongs(it.id).first() }
+        r.albums.firstOrNull()?.let { return albumSongs(it.id).first() }
+        return emptyList()
     }
 
     fun search(query: String): Flow<SearchResults> {

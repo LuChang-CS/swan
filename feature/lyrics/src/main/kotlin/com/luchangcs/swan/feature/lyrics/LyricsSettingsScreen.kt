@@ -112,7 +112,7 @@ fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit,
                 supportingContent = {
                     Text(
                         stringResource(R.string.lyrics_folders_desc) +
-                            if (!android.os.Environment.isExternalStorageManager()) "\n" + stringResource(R.string.lyrics_folders_permission) else "",
+                            if (!com.luchangcs.swan.core.data.scan.StorageAccess.hasAllFiles()) "\n" + stringResource(R.string.lyrics_folders_permission) else "",
                     )
                 },
                 trailingContent = { androidx.compose.material3.TextButton(onClick = { folderPicker.launch(null) }) { Text(stringResource(R.string.lyrics_folders_add)) } },

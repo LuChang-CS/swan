@@ -1,11 +1,13 @@
 package com.luchangcs.swan
 
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -29,8 +31,11 @@ class MainActivity : AppCompatActivity() {
     private val appVm: com.luchangcs.swan.ui.AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // Transparent bars on both sides; SwanApp sets the icon contrast from the in-app theme.
+        val clear = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = clear, navigationBarStyle = clear)
         super.onCreate(savedInstanceState)
+        window.isNavigationBarContrastEnforced = false
         keepSplashUntilReady()
         handleIntent(intent)
         setContent { SwanApp(openPlayerRequests = openPlayer, onPlayerOpened = { openPlayer.value = false }) }
@@ -58,6 +63,15 @@ class MainActivity : AppCompatActivity() {
         intent ?: return
         if (intent.getBooleanExtra(PlaybackService.EXTRA_OPEN_PLAYER, false)) openPlayer.value = true
         if (intent.action == Intent.ACTION_VIEW) intent.data?.let(::openExternal)
+        if (intent.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) playFromSearch(intent.getStringExtra(android.app.SearchManager.QUERY).orEmpty())
+    }
+
+    /** Assistant: "play <query> on Swan". */
+    private fun playFromSearch(query: String) {
+        lifecycleScope.launch {
+            val songs = library.bestMatch(query, shuffleAll = true)
+            if (songs.isNotEmpty()) player.play(songs)
+        }
     }
 
     /** "Open with Swan" from a file manager: play the library song if known, else the raw URI. */

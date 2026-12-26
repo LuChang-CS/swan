@@ -132,14 +132,14 @@ internal fun PlaylistsPage(viewModel: LibraryViewModel, nav: LibraryNav, content
         }
         item(key = "auto_title") { SectionTitle(stringResource(R.string.playlists_auto)) }
         val auto = listOf(
-            AutoList("favorites", R.string.auto_favorites, R.string.auto_favorites_desc, Icons.Rounded.Favorite, Color(0xFFE5487D)),
-            AutoList("added", R.string.auto_recently_added, R.string.auto_recently_added_desc, Icons.Rounded.LibraryAdd, Color(0xFF10B981)),
-            AutoList("most", R.string.auto_most_played, R.string.auto_most_played_desc, Icons.AutoMirrored.Rounded.TrendingUp, Color(0xFFF97316)),
-            AutoList("recent", R.string.auto_recently_played, R.string.auto_recently_played_desc, Icons.Rounded.History, Color(0xFF3B82F6)),
-            AutoList("never", R.string.auto_never_played, R.string.auto_never_played_desc, Icons.Rounded.VisibilityOff, Color(0xFF8B5CF6)),
+            AutoList("favorites", R.string.auto_favorites, R.string.auto_favorites_desc, Icons.Rounded.Favorite),
+            AutoList("added", R.string.auto_recently_added, R.string.auto_recently_added_desc, Icons.Rounded.LibraryAdd),
+            AutoList("most", R.string.auto_most_played, R.string.auto_most_played_desc, Icons.AutoMirrored.Rounded.TrendingUp),
+            AutoList("recent", R.string.auto_recently_played, R.string.auto_recently_played_desc, Icons.Rounded.History),
+            AutoList("never", R.string.auto_never_played, R.string.auto_never_played_desc, Icons.Rounded.VisibilityOff),
         )
         items(auto, key = { "auto_${it.kind}" }) { a ->
-            SimpleRow(stringResource(a.title), stringResource(a.subtitle), onClick = { nav.openCollection(a.kind) }, icon = a.icon, accent = a.accent)
+            SimpleRow(stringResource(a.title), stringResource(a.subtitle), onClick = { nav.openCollection(a.kind) }, icon = a.icon)
         }
         item(key = "mine_title") { SectionTitle(stringResource(R.string.playlists_mine) + if (playlists.isNotEmpty()) " · ${playlists.size}" else "") }
         if (playlists.isEmpty()) {
@@ -185,7 +185,7 @@ internal fun PlaylistsPage(viewModel: LibraryViewModel, nav: LibraryNav, content
     }
 }
 
-private data class AutoList(val kind: String, val title: Int, val subtitle: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector, val accent: Color)
+private data class AutoList(val kind: String, val title: Int, val subtitle: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
 @Composable
 internal fun SectionTitle(text: String) {

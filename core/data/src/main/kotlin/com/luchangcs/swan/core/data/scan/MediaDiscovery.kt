@@ -12,7 +12,7 @@ internal class MediaDiscovery(private val context: Context) {
     fun discover(settings: LibrarySettings): List<DiscoveredFile> {
         val found = LinkedHashMap<String, DiscoveredFile>()
         queryMediaStore().forEach { found[it.path] = it }
-        if (hasAllFilesAccess()) walkExtraFormats(settings).forEach { found.putIfAbsent(it.path, it) }
+        if (StorageAccess.hasAllFiles()) walkExtraFormats(settings).forEach { found.putIfAbsent(it.path, it) }
         return found.values.filter { f -> accept(f, settings) }
     }
 
@@ -67,7 +67,5 @@ internal class MediaDiscovery(private val context: Context) {
     companion object {
         /** Formats MediaStore commonly does not index as audio. */
         val EXTRA_EXTENSIONS = setOf("ape", "wv", "dsf", "dff", "tta", "tak", "mpc", "wma", "aif", "aiff", "aifc", "mka")
-
-        fun hasAllFilesAccess(): Boolean = Environment.isExternalStorageManager()
     }
 }
