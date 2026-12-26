@@ -137,6 +137,10 @@
     <string name="smart_sort_last_played">Last played</string>
     <string name="smart_sort_duration">Length</string>
     <string name="smart_sort_random">Random (changes daily)</string>
+    <plurals name="library_shuffle_albums">
+        <item quantity="one">Shuffle albums · %d album</item>
+        <item quantity="other">Shuffle albums · %d albums</item>
+    </plurals>
     <plurals name="library_shuffle_count">
         <item quantity="one">Shuffle · %d song</item>
         <item quantity="other">Shuffle · %d songs</item>

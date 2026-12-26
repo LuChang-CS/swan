@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -142,6 +143,14 @@ class LibraryViewModel @Inject constructor(
     }
 
     suspend fun previewRules(rules: com.luchangcs.swan.core.data.playlist.SmartRules): Int = playlistRepository.preview(rules)
+
+    /** Albums in random order, each played through in track order. */
+    fun shuffleAlbums(albums: List<Album>) {
+        viewModelScope.launch {
+            val songs = albums.shuffled().flatMap { library.albumSongs(it.id).first() }
+            if (songs.isNotEmpty()) player.play(songs, 0)
+        }
+    }
 
     fun scan(force: Boolean = false) {
         viewModelScope.launch { scanner.scan(force) }

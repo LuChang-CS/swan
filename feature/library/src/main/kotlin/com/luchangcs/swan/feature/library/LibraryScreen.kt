@@ -278,7 +278,13 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
 }
 
 @Composable
-internal fun ListToolbar(count: Int, onShuffle: () -> Unit, sortLabel: String, menu: @Composable (dismiss: () -> Unit) -> Unit) {
+internal fun ListToolbar(
+    count: Int,
+    onShuffle: () -> Unit,
+    sortLabel: String,
+    shuffleLabel: String = pluralStringResource(R.plurals.library_shuffle_count, count, count),
+    menu: @Composable (dismiss: () -> Unit) -> Unit,
+) {
     val style = LocalSwanMetrics.current.style
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -291,7 +297,7 @@ internal fun ListToolbar(count: Int, onShuffle: () -> Unit, sortLabel: String, m
         ) {
             Icon(Icons.Rounded.Shuffle, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(8.dp))
-            Text(pluralStringResource(R.plurals.library_shuffle_count, count, count), style = MaterialTheme.typography.labelLarge)
+            Text(shuffleLabel, style = MaterialTheme.typography.labelLarge)
         }
         Spacer(Modifier.weight(1f))
         Box {
@@ -359,7 +365,12 @@ private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
                     AlbumSortField.YEAR to R.string.library_sort_year, AlbumSortField.SONG_COUNT to R.string.library_sort_song_count,
                     AlbumSortField.PLAY_COUNT to R.string.library_sort_play_count, AlbumSortField.DATE_ADDED to R.string.library_sort_date_added,
                 )
-                ListToolbar(list.sumOf { it.songCount }, onShuffle = {}, sortLabel = stringResource(labels.getValue(sort.field))) { dismiss ->
+                ListToolbar(
+                    list.sumOf { it.songCount },
+                    onShuffle = { viewModel.shuffleAlbums(list) },
+                    sortLabel = stringResource(labels.getValue(sort.field)),
+                    shuffleLabel = pluralStringResource(R.plurals.library_shuffle_albums, list.size, list.size),
+                ) { dismiss ->
                     labels.forEach { (f, l) ->
                         DropdownMenuItem(text = { Text((if (f == sort.field) "● " else "    ") + stringResource(l)) }, onClick = { viewModel.albumSort.value = sort.copy(field = f); dismiss() })
                     }

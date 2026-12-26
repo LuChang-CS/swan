@@ -137,6 +137,9 @@
     <string name="smart_sort_last_played">最近播放</string>
     <string name="smart_sort_duration">时长</string>
     <string name="smart_sort_random">随机（每天换一批）</string>
+    <plurals name="library_shuffle_albums">
+        <item quantity="other">随机专辑 · %d 张</item>
+    </plurals>
     <plurals name="library_shuffle_count">
         <item quantity="other">随机播放 · %d 首</item>
     </plurals>
