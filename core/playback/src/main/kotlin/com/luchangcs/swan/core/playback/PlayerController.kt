@@ -199,17 +199,46 @@ class PlayerController @Inject constructor(
         if (shared.shuffled) shared.originalOrder = shared.originalOrder - songId
     }
 
-    fun removeQueueItem(index: Int) = command { c ->
-        val id = MediaItems.songId(c.getMediaItemAt(index))
+    /** Removes one queue entry; [onDone] receives a way to put it back. */
+    fun removeQueueItem(index: Int, onDone: (QueueUndo) -> Unit = {}) = command { c ->
+        if (index !in 0 until c.mediaItemCount) return@command
+        val item = c.getMediaItemAt(index)
+        val id = MediaItems.songId(item)
+        val orderPos = if (shared.shuffled && id != null) shared.originalOrder.indexOf(id) else -1
         c.removeMediaItem(index)
-        if (shared.shuffled && id != null) shared.originalOrder = shared.originalOrder - id
+        if (orderPos >= 0) shared.originalOrder = shared.originalOrder.toMutableList().apply { removeAt(orderPos) }
+        onDone(
+            QueueUndo {
+                command { c2 ->
+                    c2.addMediaItem(index.coerceAtMost(c2.mediaItemCount), item)
+                    if (orderPos >= 0 && shared.shuffled) {
+                        shared.originalOrder = shared.originalOrder.toMutableList().apply { add(orderPos.coerceAtMost(size), id!!) }
+                    }
+                }
+            },
+        )
     }
 
-    fun clearQueueExceptCurrent() = command { c ->
+    /** Leaves only the playing song in the queue; [onDone] receives a way to bring the others back. */
+    fun clearQueueExceptCurrent(onDone: (QueueUndo) -> Unit = {}) = command { c ->
         val idx = c.currentMediaItemIndex
         if (idx < 0) return@command
-        if (idx + 1 < c.mediaItemCount) c.removeMediaItems(idx + 1, c.mediaItemCount)
-        if (idx > 0) c.removeMediaItems(0, idx)
+        val current = c.getMediaItemAt(idx).mediaId
+        val before = (0 until idx).map(c::getMediaItemAt)
+        val after = (idx + 1 until c.mediaItemCount).map(c::getMediaItemAt)
+        if (before.isEmpty() && after.isEmpty()) return@command
+        if (after.isNotEmpty()) c.removeMediaItems(idx + 1, c.mediaItemCount)
+        if (before.isNotEmpty()) c.removeMediaItems(0, idx)
+        onDone(
+            QueueUndo {
+                command { c2 ->
+                    // Only while that song is still queued (a new queue started meanwhile is left alone).
+                    val at = (0 until c2.mediaItemCount).firstOrNull { c2.getMediaItemAt(it).mediaId == current } ?: return@command
+                    if (after.isNotEmpty()) c2.addMediaItems(at + 1, after)
+                    if (before.isNotEmpty()) c2.addMediaItems(0, before)
+                }
+            },
+        )
     }
 
     fun skipTo(index: Int) = transport { c ->
@@ -335,4 +364,9 @@ class PlayerController @Inject constructor(
     private companion object {
         const val RESTORE_WAIT_MS = 3_000L
     }
+}
+
+/** Reverts a queue edit (offered as "Undo" right after it). */
+fun interface QueueUndo {
+    fun undo()
 }

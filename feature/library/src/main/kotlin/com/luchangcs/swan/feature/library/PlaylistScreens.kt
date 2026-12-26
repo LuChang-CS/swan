@@ -66,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.luchangcs.swan.core.designsystem.component.notify
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -229,8 +230,20 @@ class PlaylistViewModel @Inject constructor(
         playlistRepository.updateRules(id, rules)
     }
     fun delete(onDone: () -> Unit) = viewModelScope.launch { playlistRepository.delete(id); onDone() }
-    fun remove(entryId: Long) = viewModelScope.launch { playlistRepository.remove(id, listOf(entryId)) }
-    fun removeEntries(entryIds: List<Long>) = viewModelScope.launch { if (entryIds.isNotEmpty()) playlistRepository.remove(id, entryIds) }
+    /** Removes entries right away and offers to undo it. */
+    fun removeEntries(entryIds: List<Long>, snackbar: androidx.compose.material3.SnackbarHostState?, context: Context) {
+        if (entryIds.isEmpty()) return
+        viewModelScope.launch {
+            val removed = playlistRepository.remove(id, entryIds)
+            if (removed.size == 0) return@launch
+            val msg = context.resources.getQuantityString(R.plurals.playlist_removed, removed.size, removed.size)
+            if (snackbar == null) {
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            } else {
+                snackbar.notify(viewModelScope, msg, context.getString(R.string.undo)) { viewModelScope.launch { playlistRepository.restore(removed) } }
+            }
+        }
+    }
     fun move(from: Int, to: Int) = viewModelScope.launch { playlistRepository.move(id, from, to) }
     fun setCoverSong(songId: Long) = viewModelScope.launch { playlistRepository.setCoverSong(id, songId) }
     fun clearCover() = viewModelScope.launch { playlistRepository.clearCover(id) }
@@ -254,6 +267,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val current by viewModel.currentSongId.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val snackbar = com.luchangcs.swan.core.designsystem.component.LocalSnackbarHost.current
     val missing by viewModel.missing.collectAsStateWithLifecycle()
     LaunchedEffect(missing) {
         if (missing) {
@@ -358,14 +372,14 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
     SelectionBar(
         selection, allKeys = remember(items) { items.map { it.entryId } }, selected = { items.filter { it.entryId in selection }.map { it.song } }, viewModel = viewModel,
         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = contentPadding.calculateBottomPadding()),
-        onRemove = if (smart) null else ({ viewModel.removeEntries(items.filter { it.entryId in selection }.map { it.entryId }) }),
+        onRemove = if (smart) null else ({ viewModel.removeEntries(items.filter { it.entryId in selection }.map { it.entryId }, snackbar, context) }),
     )
     }
 
     actions?.let { entry ->
         SongActionsSheet(
             entry.song, viewModel, nav, onDismiss = { actions = null },
-            onRemoveFromPlaylist = if (smart) null else ({ viewModel.remove(entry.entryId) }),
+            onRemoveFromPlaylist = if (smart) null else ({ viewModel.removeEntries(listOf(entry.entryId), snackbar, context) }),
             onSelect = { selection.start(entry.entryId) },
         )
     }

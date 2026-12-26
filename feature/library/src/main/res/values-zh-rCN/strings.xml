@@ -206,8 +206,8 @@
     <string name="tags_unreadable">这个文件的标签没能完整读取（文件可能已损坏），为避免把标签清空，暂不允许编辑。</string>
     <string name="collection_gone">这里的歌曲已经不在曲库里了。</string>
     <string name="playlist_gone">这个歌单已经不存在了。</string>
-    <plurals name="select_remove_confirm">
-        <item quantity="other">从歌单移除这 %d 首歌？</item>
+    <plurals name="playlist_removed">
+        <item quantity="other">已从歌单移除 %d 首歌</item>
     </plurals>
     <string name="playlist_import_failed">读取不了这个歌单文件。</string>
     <string name="action_delete_file">删除文件</string>

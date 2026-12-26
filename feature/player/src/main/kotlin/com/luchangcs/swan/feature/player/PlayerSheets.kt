@@ -44,6 +44,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.luchangcs.swan.core.designsystem.component.notify
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
@@ -77,16 +78,12 @@ fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { if (state.currentIndex > 1) listState.scrollToItem(state.currentIndex) }
 
     var naming by remember { mutableStateOf(false) }
-    var confirmClear by remember { mutableStateOf(false) }
-    if (confirmClear) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text(stringResource(R.string.player_queue_clear_confirm)) },
-            confirmButton = { TextButton(onClick = { confirmClear = false; viewModel.clearUpcoming() }) { Text(stringResource(R.string.player_queue_clear)) } },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(android.R.string.cancel)) } },
-        )
-    }
     val context = androidx.compose.ui.platform.LocalContext.current
+    // The sheet covers the app's snackbar, so it has its own.
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun offerUndo(message: String, undo: com.luchangcs.swan.core.playback.QueueUndo) =
+        snackbar.notify(scope, message, context.getString(R.string.player_undo)) { undo.undo() }
     if (naming) {
         com.luchangcs.swan.core.designsystem.component.NameDialog(
             stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_new_playlist), "",
@@ -102,6 +99,7 @@ fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+      Box(Modifier.fillMaxWidth()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
             // Sticky so the title and actions stay reachable when the list opens scrolled to the current song.
             stickyHeader(key = "header") {
@@ -117,7 +115,10 @@ fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                         )
                     }
                     TextButton(onClick = { naming = true }, enabled = items.any { (it.song?.id ?: 0) > 0 }) { Text(stringResource(R.string.player_queue_save)) }
-                    TextButton(onClick = { confirmClear = true }, enabled = items.size > 1) { Text(stringResource(R.string.player_queue_clear)) }
+                    TextButton(
+                        onClick = { viewModel.clearUpcoming { undo -> offerUndo(context.getString(R.string.player_queue_cleared), undo) } },
+                        enabled = items.size > 1,
+                    ) { Text(stringResource(R.string.player_queue_clear)) }
                 }
             }
             items(items, key = { "${it.songId}-${it.index}" }) { entry ->
@@ -164,13 +165,21 @@ fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                         if (current) {
                             Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp))
                         } else {
-                            IconButton(onClick = { viewModel.removeQueueItem(entry.index) }) { Icon(Icons.Rounded.Close, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_remove)) }
+                            IconButton(
+                                onClick = {
+                                    viewModel.removeQueueItem(entry.index) { undo ->
+                                        offerUndo(context.getString(R.string.player_queue_removed, song?.title.orEmpty()), undo)
+                                    }
+                                },
+                            ) { Icon(Icons.Rounded.Close, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_remove)) }
                         }
                     }
                 }
             }
             item { Spacer(Modifier.height(24.dp)) }
         }
+        androidx.compose.material3.SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+      }
     }
 }
 

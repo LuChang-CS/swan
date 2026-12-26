@@ -116,19 +116,6 @@ fun SelectionBar(
     var addTo by remember { mutableStateOf<List<Song>?>(null) }
     addTo?.let { songs -> AddToPlaylistFlow(songs, viewModel, onDismiss = { addTo = null; selection.clear() }) }
     val count = selection.size
-    var confirmRemove by remember { mutableStateOf(false) }
-    if (confirmRemove && onRemove != null) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirmRemove = false },
-            title = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.select_remove_confirm, count, count)) },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { confirmRemove = false; onRemove(); selection.clear() }) {
-                    Text(stringResource(R.string.select_remove), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmRemove = false }) { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_cancel)) } },
-        )
-    }
     Surface(
         modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         shape = RoundedCornerShape(24.dp),
@@ -168,11 +155,8 @@ fun SelectionBar(
                     done(s.size, R.plurals.collection_queued)
                 }
                 SelectionAction(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.select_add_to_playlist), enabled) { addTo = selected() }
-                // Several songs at once can't be undone: ask first.
                 onRemove?.let { remove ->
-                    SelectionAction(Icons.Rounded.PlaylistRemove, stringResource(R.string.select_remove), enabled) {
-                        if (count > 1) confirmRemove = true else { remove(); selection.clear() }
-                    }
+                    SelectionAction(Icons.Rounded.PlaylistRemove, stringResource(R.string.select_remove), enabled) { remove(); selection.clear() }
                 }
             }
         }

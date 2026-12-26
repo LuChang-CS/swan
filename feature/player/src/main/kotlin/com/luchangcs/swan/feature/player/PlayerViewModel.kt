@@ -102,8 +102,8 @@ class PlayerViewModel @Inject constructor(
     fun cycleRepeat() = controller.cycleRepeat()
     fun skipTo(index: Int) = controller.skipTo(index)
     fun moveQueueItem(from: Int, to: Int) = controller.moveQueueItem(from, to)
-    fun removeQueueItem(index: Int) = controller.removeQueueItem(index)
-    fun clearUpcoming() = controller.clearQueueExceptCurrent()
+    fun removeQueueItem(index: Int, onDone: (com.luchangcs.swan.core.playback.QueueUndo) -> Unit) = controller.removeQueueItem(index, onDone)
+    fun clearUpcoming(onDone: (com.luchangcs.swan.core.playback.QueueUndo) -> Unit) = controller.clearQueueExceptCurrent(onDone)
     fun setSleepTimer(minutes: Int?, finishSong: Boolean) = controller.setSleepTimer(minutes, finishSong)
     fun setPlaybackParameters(speed: Float, pitch: Float) = controller.setPlaybackParameters(speed, pitch)
 

@@ -167,10 +167,23 @@ class PlaylistRepository @Inject constructor(
         toAdd.size
     }
 
-    suspend fun remove(id: Long, entryIds: List<Long>) = db.withTransaction {
+    /** Removes entries; the result can be passed to [restore] to undo. */
+    suspend fun remove(id: Long, entryIds: List<Long>): RemovedEntries = db.withTransaction {
         // Android 10 / 11 SQLite allows 999 variables per statement.
+        val removed = entryIds.chunked(900).flatMap { dao.entriesByIds(it) }.filter { it.playlistId == id }
         entryIds.chunked(900).forEach { dao.deleteEntries(it) }
         dao.touch(id, System.currentTimeMillis())
+        RemovedEntries(id, removed)
+    }
+
+    /** Puts removed entries back where they were (skipping songs that have left the library meanwhile). */
+    suspend fun restore(removed: RemovedEntries) = db.withTransaction {
+        if (dao.playlist(removed.playlistId) == null) return@withTransaction
+        val alive = removed.entries.map { it.songId }.distinct().chunked(900).flatMap { dao.existingSongIds(it) }.toHashSet()
+        val back = removed.entries.filter { it.songId in alive }
+        if (back.isEmpty()) return@withTransaction
+        dao.insertEntries(back)
+        dao.touch(removed.playlistId, System.currentTimeMillis())
     }
 
     suspend fun move(id: Long, from: Int, to: Int) = db.withTransaction {
@@ -222,4 +235,9 @@ class PlaylistRepository @Inject constructor(
             custom ?: picked ?: first?.let { LibraryRepository.cover(it.id, it.path, it.mediaStoreId) }, true, r.updatedAt,
         )
     }
+}
+
+/** Playlist entries taken out by [PlaylistRepository.remove], kept for undo. */
+class RemovedEntries internal constructor(internal val playlistId: Long, internal val entries: List<PlaylistEntryEntity>) {
+    val size: Int get() = entries.size
 }

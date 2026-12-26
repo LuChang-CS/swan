@@ -72,6 +72,12 @@ interface PlaylistDao {
     @Insert
     suspend fun insertEntries(entries: List<PlaylistEntryEntity>)
 
+    @Query("SELECT * FROM playlist_entries WHERE id IN (:ids)")
+    suspend fun entriesByIds(ids: List<Long>): List<PlaylistEntryEntity>
+
+    @Query("SELECT id FROM songs WHERE id IN (:ids)")
+    suspend fun existingSongIds(ids: List<Long>): List<Long>
+
     @Query("DELETE FROM playlist_entries WHERE id IN (:ids)")
     suspend fun deleteEntries(ids: List<Long>)
 

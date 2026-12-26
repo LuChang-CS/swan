@@ -213,9 +213,9 @@
     <string name="tags_unreadable">This file\'s tags couldn\'t be read completely (the file may be damaged), so editing is off to avoid erasing them.</string>
     <string name="collection_gone">Its songs are no longer in the library.</string>
     <string name="playlist_gone">This playlist no longer exists.</string>
-    <plurals name="select_remove_confirm">
-        <item quantity="one">Remove %d song from this playlist?</item>
-        <item quantity="other">Remove %d songs from this playlist?</item>
+    <plurals name="playlist_removed">
+        <item quantity="one">Removed %d song from the playlist</item>
+        <item quantity="other">Removed %d songs from the playlist</item>
     </plurals>
     <string name="playlist_import_failed">Couldn\'t read this playlist file.</string>
     <string name="action_delete_file">Delete file</string>
