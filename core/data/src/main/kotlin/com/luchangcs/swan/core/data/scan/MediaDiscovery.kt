@@ -31,21 +31,33 @@ internal class MediaDiscovery(private val context: Context) {
             MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DATA, MediaStore.Audio.Media.SIZE,
             MediaStore.Audio.Media.DATE_MODIFIED, MediaStore.Audio.Media.DATE_ADDED, MediaStore.Audio.Media.DURATION,
         )
+        // Until Android has read a new file its flags (and size / date) can still be empty: treat that as "not set".
+        fun notSet(col: String) = "($col = 0 OR $col IS NULL)"
         val selection = buildString {
-            append("${MediaStore.Audio.Media.IS_RINGTONE} = 0 AND ${MediaStore.Audio.Media.IS_NOTIFICATION} = 0 AND ${MediaStore.Audio.Media.IS_ALARM} = 0")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) append(" AND ${MediaStore.Audio.Media.IS_RECORDING} = 0")
+            append(notSet(MediaStore.Audio.Media.IS_RINGTONE))
+            append(" AND ").append(notSet(MediaStore.Audio.Media.IS_NOTIFICATION))
+            append(" AND ").append(notSet(MediaStore.Audio.Media.IS_ALARM))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) append(" AND ").append(notSet(MediaStore.Audio.Media.IS_RECORDING))
         }
         val out = mutableListOf<DiscoveredFile>()
         val cursor = context.contentResolver.query(uri, cols, selection, null, null) ?: return null
         cursor.use { c ->
             while (c.moveToNext()) {
                 val path = c.getString(1) ?: continue
+                var size = c.getLong(2)
+                var modifiedAt = c.getLong(3) * 1000
+                // Not read by Android yet: take size and date from the file itself.
+                if (size <= 0 || modifiedAt <= 0) {
+                    val f = File(path)
+                    if (size <= 0) size = f.length()
+                    if (modifiedAt <= 0) modifiedAt = f.lastModified()
+                }
                 out += DiscoveredFile(
                     path = path,
                     mediaStoreId = c.getLong(0),
-                    size = c.getLong(2),
-                    modifiedAt = c.getLong(3) * 1000,
-                    addedAt = c.getLong(4) * 1000,
+                    size = size,
+                    modifiedAt = modifiedAt,
+                    addedAt = c.getLong(4).takeIf { it > 0 }?.times(1000) ?: modifiedAt,
                     durationMs = c.getLong(5).takeIf { it > 0 },
                 )
             }
