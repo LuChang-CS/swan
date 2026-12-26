@@ -397,7 +397,11 @@ private fun MainScaffold(
                         )
                     }
                     composable(Routes.HELP) {
-                        com.luchangcs.swan.feature.settings.HelpScreen(onBack = { nav.popBackStack() }, contentPadding = padding)
+                        com.luchangcs.swan.feature.settings.HelpScreen(
+                            onBack = { nav.popBackStack() }, contentPadding = padding,
+                            onOpenSettings = { c, focus -> nav.openSettings(c, focus) },
+                            onRescan = { libraryVm.scan() },
+                        )
                     }
                     composable(Routes.AUDIO_SETTINGS) {
                         com.luchangcs.swan.feature.settings.AudioEffectsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
