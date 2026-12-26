@@ -15,18 +15,24 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - **First-class Chinese support**: pinyin sorting that interleaves with Latin titles (阿杜 sits next to Adele), a fast scroller with
   an A–Z bubble and index bar, and search by full pinyin or initials (`zjl` → 周杰伦). Sorting is pluggable for more languages.
 - **Multiple artists**: multi-value tags, configurable separators with exceptions (e.g. `AC/DC`), `feat.` detection from titles.
-- Songs, albums, artists / album artists / composers, genres, folders, years; multi-disc albums; incremental scanning.
-  Moved or renamed files are relinked on the next scan, keeping favorites, play counts and playlist entries.
+- Songs, albums, artists / album artists / composers, genres, years; multi-disc albums; a **folder tree** to browse
+  your storage the way it is organised.
+- **Follows the device**: new, changed and deleted files are picked up within seconds while Swan is open (or when you
+  come back to it), pull down to rescan, and deleted songs leave the play queue. Moved or renamed files are relinked,
+  keeping favorites, play counts and playlist entries.
+- Hide single songs (ringtones, voice notes) from the library and bring them back from Settings.
 - **CUE sheets**: one-file albums (FLAC / APE / WAV … + `.cue`, or a sheet embedded as a `CUESHEET` tag) show up as
   separate, gapless tracks; GBK / Big5 sheets and mismatched `FILE` names (`.wav` vs `.flac`) are handled.
   External `.cue` files need "All files access".
+- Removing songs from a playlist or the play queue can be undone from a snackbar.
 - Playlists with drag-to-reorder, custom covers (a song's artwork or any picture), **smart playlists** (15 rule types),
   automatic playlists, **M3U import / export** (understands Windows paths and GBK encoding); save the play queue as a playlist.
 - **Multi-select** in song lists, albums and playlists: play, play next, queue, add to a playlist or remove from a playlist in one go;
   long-press any album, artist or playlist for its own menu.
 - **Search lyrics**: find a song by a line you remember (works offline from your own lyrics files).
 - **Tag editor** for FLAC and MP3 that keeps unknown tags; audio data stays byte-identical, and an interrupted save
-  (storage full, card removed) is finished from a kept copy on the next start. Delete a song's file from its menu.
+  (storage full, card removed) is finished from a kept copy on the next start. Delete a song's file from its menu,
+  or set it as ringtone, notification or alarm sound.
 
 **Playback**
 - Gapless playback, optional **crossfade** (equal-power, keeps albums gapless), fade on pause / resume, skip silence.
@@ -47,7 +53,9 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - Three styles (Expressive / Minimal / Vivid), light / dark / AMOLED black, colors from the cover, the wallpaper or your pick,
   your own font file, adjustable corners.
 - **Skins**: six built-in looks plus shareable `.swanskin` files ([format](docs/skins.md)), and five launcher icons.
-- Five Now Playing layouts (long-press a button to choose which controls are shown), a flowing cover-color background, a **real waveform** seek bar and five other seek bar styles.
+- Five Now Playing layouts with an **in-place button layout editor** (long-press any button: pick what goes next to the
+  title, beside the play controls and in the bottom row, drag to reorder), a flowing cover-color background,
+  a **real waveform** seek bar and five other seek bar styles.
 - **Visualizers** computed from decoded PCM (no microphone permission): spectrum ring, reflected bars, oscilloscope, particles,
   an AGSL nebula shader (Android 13+), beat-pulsing cover.
 - Tablet, landscape and foldable layouts with a navigation rail and a two-pane player.
@@ -81,6 +89,7 @@ See [extension/decoder/README.md](extension/decoder/README.md).
 | All files access (optional) | Read `.lrc` files and folders MediaStore doesn't index, edit tags without per-file prompts |
 | Notifications | Playback controls and status bar lyrics |
 | Display over other apps (optional) | Desktop lyrics |
+| Modify system settings (optional, asked when used) | Set a song as ringtone, notification or alarm sound |
 
 Swan has no `INTERNET` permission.
 

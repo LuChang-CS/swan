@@ -1,0 +1,1 @@
+Swan follows your device: new and deleted songs are picked up automatically, pull to rescan, deleted songs leave the queue. Folder tree. Hide songs. Undo for playlist and queue removals. Set as ringtone. Edit the Now Playing button layout in place. Big embedded covers no longer use lots of memory.
