@@ -32,8 +32,13 @@ interface LibraryDao {
     @Query("$SONG_ROW WHERE s.id IN (SELECT songId FROM song_genres WHERE genreId = :genreId) ORDER BY s.titleKey")
     fun observeGenreSongs(genreId: Long): Flow<List<SongRow>>
 
-    @Query("$SONG_ROW WHERE s.folder = :folder ORDER BY s.titleKey")
-    fun observeFolderSongs(folder: String): Flow<List<SongRow>>
+    /** Songs in [folder] and all folders below it ([subfolders] = "folder/%", LIKE-escaped), in file order. */
+    @Query("$SONG_ROW WHERE s.folder = :folder OR s.folder LIKE :subfolders ESCAPE '\\' ORDER BY s.folder COLLATE NOCASE, s.path COLLATE NOCASE, s.startMs")
+    fun observeFolderSongs(folder: String, subfolders: String): Flow<List<SongRow>>
+
+    /** Songs directly in [folder], in file order. */
+    @Query("$SONG_ROW WHERE s.folder = :folder ORDER BY s.path COLLATE NOCASE, s.startMs")
+    fun observeFolderSongsDirect(folder: String): Flow<List<SongRow>>
 
     @Query("$SONG_ROW WHERE f.songId IS NOT NULL ORDER BY f.addedAt DESC")
     fun observeFavorites(): Flow<List<SongRow>>

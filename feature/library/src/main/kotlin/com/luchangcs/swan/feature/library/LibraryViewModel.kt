@@ -174,6 +174,23 @@ class LibraryViewModel @Inject constructor(
     val genres: StateFlow<List<Genre>?> = library.genres().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val folders: StateFlow<List<Folder>?> = library.folders().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Folder shown in the Folders tab's tree (null: its top); survives rotation and process death. */
+    val folderPath: StateFlow<String?> = savedState.getStateFlow<String?>("folderPath", null)
+
+    fun openFolderInTree(path: String?) {
+        savedState["folderPath"] = path
+    }
+
+    fun folderSongsDirect(path: String) = library.folderSongsDirect(path)
+
+    /** Plays a folder with everything below it, in file order. */
+    fun playFolder(path: String, shuffle: Boolean = false) = viewModelScope.launch {
+        val songs = library.folderSongs(path).first()
+        if (songs.isEmpty()) return@launch
+        if (shuffle) player.shuffleAll(songs) else player.play(songs, 0)
+        recents.note(PlayContext.folder(path))
+    }
+
     val scanState: StateFlow<ScanState> = scanner.state
 
     var selectedTab: Int

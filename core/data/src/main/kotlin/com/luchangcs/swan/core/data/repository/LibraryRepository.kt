@@ -70,7 +70,14 @@ class LibraryRepository @Inject constructor(private val db: SwanDatabase) {
             .flatMapLatest { rows -> if (rows.isNotEmpty()) kotlinx.coroutines.flow.flowOf(rows) else dao.observeArtistSongsAnyRole(artistId) }
             .map { it.map(::toSong) }
     fun genreSongs(genreId: Long): Flow<List<Song>> = dao.observeGenreSongs(genreId).map { it.map(::toSong) }
-    fun folderSongs(folder: String): Flow<List<Song>> = dao.observeFolderSongs(folder).map { it.map(::toSong) }
+    /** Songs of a folder including its subfolders. */
+    fun folderSongs(folder: String): Flow<List<Song>> {
+        val escaped = folder.trimEnd('/').replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        return dao.observeFolderSongs(folder, "$escaped/%").map { it.map(::toSong) }
+    }
+
+    /** Songs directly in a folder (not in its subfolders). */
+    fun folderSongsDirect(folder: String): Flow<List<Song>> = dao.observeFolderSongsDirect(folder).map { it.map(::toSong) }
     fun artistAlbums(artistId: Long): Flow<List<Album>> = dao.observeArtistAlbums(artistId).map { it.map(::toAlbum) }
     val songCount: Flow<Int> = dao.observeSongCount()
 

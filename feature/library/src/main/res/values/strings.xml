@@ -223,4 +223,12 @@
     <string name="delete_text">“%1$s” will be permanently deleted from this device (%2$s), and removed from your favorites, playlists and statistics.</string>
     <string name="delete_done">Deleted “%1$s”</string>
     <string name="delete_failed">Couldn\'t delete: %1$s</string>
+    <string name="folder_internal">Internal storage</string>
+    <string name="folder_top">All folders</string>
+    <string name="folder_view_tree">Show as folder tree</string>
+    <string name="folder_view_list">Show as list</string>
+    <plurals name="folder_subfolders">
+        <item quantity="one">%d folder</item>
+        <item quantity="other">%d folders</item>
+    </plurals>
 </resources>

@@ -22,6 +22,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.AccountTree
+import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Checklist
@@ -151,7 +153,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
                 2 -> ArtistsPage(viewModel, nav, contentPadding)
                 3 -> PlaylistsPage(viewModel, nav, contentPadding)
                 4 -> GenresPage(viewModel, nav, contentPadding)
-                else -> FoldersPage(viewModel, nav, contentPadding)
+                else -> FoldersPage(viewModel, nav, contentPadding, active = pager.currentPage == page)
             }
         }
         }
@@ -542,15 +544,80 @@ private fun GenresPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
 }
 
 @Composable
-private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues) {
+private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues, active: Boolean) {
     val folders by viewModel.folders.collectAsStateWithLifecycle()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
-        (folders ?: emptyList()).forEach { f ->
-            item(key = f.path) {
-                SimpleRow(f.name, "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, f.songCount, f.songCount)} · ${f.path}", onClick = { nav.openFolder(f.path) }, icon = Icons.Rounded.Folder, onLongClick = collectionLongPress { f.target() })
+    val list = folders ?: return
+    var flat by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val tree = remember(list) { FolderTree(list) }
+    val requested by viewModel.folderPath.collectAsStateWithLifecycle()
+    // A folder that disappeared (rescan) falls back to the top.
+    val current = requested?.takeIf { tree.contains(it) } ?: tree.root
+    androidx.activity.compose.BackHandler(enabled = active && !flat && current != tree.root) { viewModel.openFolderInTree(tree.parent(current)) }
+    val songs by remember(current) { viewModel.folderSongsDirect(current) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val playing by viewModel.currentSongId.collectAsStateWithLifecycle()
+    var actions by remember { mutableStateOf<com.luchangcs.swan.core.model.Song?>(null) }
+    val internal = stringResource(R.string.folder_internal)
+    fun name(n: String) = if (n == FolderTree.INTERNAL) internal else n
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+        item(key = "header") {
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!flat) {
+                    // Breadcrumb: tap a parent to go back up.
+                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                        tree.trail(current).forEachIndexed { i, p ->
+                            if (i > 0) Text(" › ", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val label = if (i == 0 && p == tree.root) stringResource(R.string.folder_top) else name(FolderTree.displayName(p))
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (p == current) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = p != current) { viewModel.openFolderInTree(p) }.padding(horizontal = 4.dp, vertical = 10.dp),
+                            )
+                        }
+                    }
+                    IconButton(onClick = { viewModel.playFolder(current, shuffle = true) }) { Icon(Icons.Rounded.Shuffle, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_shuffle)) }
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+                IconButton(onClick = { flat = !flat }) {
+                    Icon(
+                        if (flat) Icons.Rounded.AccountTree else Icons.AutoMirrored.Rounded.List,
+                        stringResource(if (flat) R.string.folder_view_tree else R.string.folder_view_list),
+                    )
+                }
+            }
+        }
+        if (flat) {
+            list.forEach { f ->
+                item(key = f.path) {
+                    SimpleRow(f.name, "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, f.songCount, f.songCount)} · ${f.path}", onClick = { nav.openFolder(f.path) }, icon = Icons.Rounded.Folder, onLongClick = collectionLongPress { f.target() })
+                }
+            }
+        } else {
+            tree.children(current).forEach { n ->
+                item(key = "dir:" + n.path) {
+                    val subtitle = buildString {
+                        append(pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, n.songCount, n.songCount))
+                        if (n.folderCount > 0) append(" · ").append(pluralStringResource(R.plurals.folder_subfolders, n.folderCount, n.folderCount))
+                    }
+                    val folder = com.luchangcs.swan.core.model.Folder(n.path, name(n.name), n.songCount, n.cover)
+                    SimpleRow(name(n.name), subtitle, onClick = { viewModel.openFolderInTree(n.path) }, cover = n.cover, icon = Icons.Rounded.Folder, onLongClick = collectionLongPress { folder.target() })
+                }
+            }
+            songs.forEachIndexed { i, song ->
+                item(key = "song:" + song.id) {
+                    SongRow(
+                        song = song,
+                        playing = song.id == playing,
+                        onClick = { viewModel.play(songs, i) },
+                        onMore = { actions = song },
+                    )
+                }
             }
         }
     }
+    actions?.let { s -> SongActionsSheet(s, viewModel, nav, onDismiss = { actions = null }) }
 }
 
 private const val PULL_TIMEOUT_MS = 60_000L
