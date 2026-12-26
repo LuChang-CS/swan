@@ -20,7 +20,12 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - **Follows the device**: new, changed and deleted files are picked up within seconds while Swan is open (or when you
   come back to it), pull down to rescan, and deleted songs leave the play queue. Moved or renamed files are relinked,
   keeping favorites, play counts and playlist entries.
-- Hide single songs (ringtones, voice notes) from the library and bring them back from Settings.
+- Hide single songs (ringtones, voice notes): they leave every list but keep their favorites, playlist places and
+  statistics, and come back as they were from Settings.
+- **List views**: standard, compact or text-only song rows with optional album, quality badge, file format and
+  duration; albums as a large grid, small grid or list; artists as a list or grid.
+- Choose what tapping a song does: play its list, play only that song, or insert it into the current queue
+  (replacing a queue you edited can be undone).
 - **CUE sheets**: one-file albums (FLAC / APE / WAV … + `.cue`, or a sheet embedded as a `CUESHEET` tag) show up as
   separate, gapless tracks; GBK / Big5 sheets and mismatched `FILE` names (`.wav` vs `.flac`) are handled.
   External `.cue` files need "All files access".
@@ -54,8 +59,9 @@ No ads, no tracking, no network, no Google Play Services.</p>
   your own font file, adjustable corners.
 - **Skins**: six built-in looks plus shareable `.swanskin` files ([format](docs/skins.md)), and five launcher icons.
 - Five Now Playing layouts with an **in-place button layout editor** (long-press any button: pick what goes next to the
-  title, beside the play controls and in the bottom row, drag to reorder), a flowing cover-color background,
-  a **real waveform** seek bar and five other seek bar styles.
+  title, beside the play controls and in the bottom row, empty spots, drag to reorder), the album and queue position
+  on top, a flowing cover-color background, a **real waveform** seek bar and five other seek bar styles.
+  Text stays readable over light covers.
 - **Visualizers** computed from decoded PCM (no microphone permission): spectrum ring, reflected bars, oscilloscope, particles,
   an AGSL nebula shader (Android 13+), beat-pulsing cover.
 - Tablet, landscape and foldable layouts with a navigation rail and a two-pane player.
@@ -63,6 +69,7 @@ No ads, no tracking, no network, no Google Play Services.</p>
 **Statistics**
 - Listening time, plays, streaks, top songs / artists / albums, heatmaps and insights ("72% of your listening happens late at night").
 - **Year and month in review** as story cards with a shareable summary; 15 achievements.
+- Per-song history: plays, listening time, rank, months, time of day, weekdays, how much is heard and the latest plays.
 
 **Sharing and data**
 - Share cover / lyrics / polaroid cards (rendered at 1080 px) or the audio file itself.

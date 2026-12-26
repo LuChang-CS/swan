@@ -1,0 +1,1 @@
+Hidden songs keep their favorites and statistics. Song history by weekday and latest plays. List views (compact rows, album and artist grids, shown details). Choose what tapping a song does. Now Playing: album and queue position, plain play button, settings and spacing buttons, readable text on light covers. Menu with rescan, audio effects and a FAQ.
