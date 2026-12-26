@@ -119,8 +119,16 @@ data class SongPlayStats(
     val hourlyPlays: List<Int>,
     /** 1 = the user's most played song; null when never played. */
     val rank: Int?,
+    /** Counted plays per weekday, Monday first. */
+    val weekdayPlays: List<Int> = List(7) { 0 },
+    /** How much of the song is heard on average, in percent; null without plays. */
+    val completion: Int? = null,
+    /** The latest plays and skips, newest first. */
+    val recent: List<SongPlayEvent> = emptyList(),
 ) {
     companion object {
         val EMPTY = SongPlayStats(0, 0, 0, null, null, List(12) { 0 }, 0, List(24) { 0 }, null)
     }
 }
+
+data class SongPlayEvent(val startedAt: Long, val skipped: Boolean)

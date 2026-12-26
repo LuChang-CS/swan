@@ -38,6 +38,10 @@
     <string name="ds_last_played">最近一次：%1$s</string>
     <string name="ds_by_month">最近 12 个月</string>
     <string name="ds_by_hour">一天中的时段</string>
+    <string name="ds_by_weekday">一周中的哪天</string>
+    <string name="ds_recent_plays">最近几次</string>
+    <string name="ds_skipped">跳过</string>
+    <string name="ds_completion">平均听完 %1$d%%</string>
     <string name="ds_audio_info">音频</string>
     <string name="ds_info_format">格式</string>
     <string name="ds_info_sample_rate">采样率</string>

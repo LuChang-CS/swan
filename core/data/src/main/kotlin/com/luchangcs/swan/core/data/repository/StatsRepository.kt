@@ -59,7 +59,7 @@ class StatsRepository @Inject constructor(private val db: SwanDatabase) {
         kotlinx.coroutines.flow.combine(dao.observeStats(songId), dao.observeSongEvents(songId)) { stats, events -> stats to events }
             .map { (stats, events) ->
                 SongStats.build(
-                    plays = events.map { SongPlay(it.startedAt, it.counted) },
+                    plays = events.map { SongPlay(it.startedAt, it.counted, it.skipped, it.playedMs, it.durationMs) },
                     playCount = stats?.playCount ?: 0,
                     skipCount = stats?.skipCount ?: 0,
                     totalPlayedMs = stats?.totalPlayedMs ?: 0,

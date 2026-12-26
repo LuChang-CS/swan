@@ -35,6 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,7 +91,9 @@ data class LibraryProfile(
 )
 
 @HiltViewModel
-class StatsViewModel @Inject constructor(stats: StatsRepository, library: LibraryRepository) : ViewModel() {
+class StatsViewModel @Inject constructor(private val stats: StatsRepository, library: LibraryRepository) : ViewModel() {
+    fun songStats(songId: Long) = stats.songStats(songId)
+
     val achievements: StateFlow<List<com.luchangcs.swan.core.data.repository.Achievement>> = stats.achievements()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -130,6 +134,12 @@ fun StatsScreen(
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val style = LocalSwanMetrics.current.style
     fun cover(item: RankedItem): ArtworkRef? = item.songId?.let { songs[it] }?.artwork
+    // Tapping a top song shows its own listening history.
+    var infoFor by remember { mutableStateOf<Song?>(null) }
+    infoFor?.let { song ->
+        val songStats by remember(song.id) { viewModel.songStats(song.id) }.collectAsStateWithLifecycle(null)
+        com.luchangcs.swan.core.designsystem.component.SongInfoSheet(song, songStats, onDismiss = { infoFor = null })
+    }
 
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
@@ -187,7 +197,9 @@ fun StatsScreen(
                 Card(style, stringResource(R.string.stats_top_songs), null) {
                     val max = s.topSongs.first().plays.coerceAtLeast(1)
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        s.topSongs.take(5).forEachIndexed { i, t -> RankRow(i + 1, t.title, t.subtitle, cover(t), t.plays, max, circle = false) {} }
+                        s.topSongs.take(5).forEachIndexed { i, t ->
+                            RankRow(i + 1, t.title, t.subtitle, cover(t), t.plays, max, circle = false) { t.songId?.let { songs[it] }?.let { infoFor = it } }
+                        }
                     }
                 }
             }

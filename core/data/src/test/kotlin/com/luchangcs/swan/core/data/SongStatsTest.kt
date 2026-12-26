@@ -37,6 +37,23 @@ class SongStatsTest {
     }
 
     @Test
+    fun `weekdays, completion and recent plays`() {
+        val now = at(2026, 2, 10, 12)
+        val plays = listOf(
+            SongPlay(at(2026, 2, 2, 9), counted = true, playedMs = 200_000, durationMs = 200_000), // Monday
+            SongPlay(at(2026, 2, 3, 9), counted = false, skipped = true, playedMs = 20_000, durationMs = 200_000), // Tuesday, skipped
+            SongPlay(at(2026, 2, 8, 9), counted = true, playedMs = 180_000, durationMs = 200_000), // Sunday
+            SongPlay(at(2026, 2, 9, 9), counted = false, playedMs = 1_000, durationMs = 200_000), // neither: not in the history
+        )
+        val s = SongStats.build(plays, 2, 1, 401_000, plays.first().startedAt, plays[2].startedAt, 1, now, zone)
+
+        assertThat(s.weekdayPlays).containsExactly(1, 0, 0, 0, 0, 0, 1).inOrder()
+        assertThat(s.completion).isEqualTo((100 + 10 + 90 + 0) / 4)
+        assertThat(s.recent.map { it.startedAt }).containsExactly(plays[2].startedAt, plays[1].startedAt, plays[0].startedAt).inOrder()
+        assertThat(s.recent.map { it.skipped }).containsExactly(false, true, false).inOrder()
+    }
+
+    @Test
     fun `never played songs have no rank`() {
         val s = SongStats.build(emptyList(), 0, 0, 0, null, null, 1, at(2026, 1, 1, 0), zone)
         assertThat(s.rank).isNull()

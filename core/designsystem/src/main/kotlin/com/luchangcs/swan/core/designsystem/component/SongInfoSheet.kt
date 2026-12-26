@@ -73,6 +73,7 @@ fun SongInfoSheet(song: Song, stats: SongPlayStats?, onDismiss: () -> Unit) {
                     s.firstPlayedAt?.let { stringResource(R.string.ds_first_played, DateUtils.formatDateTime(context, it, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR)) },
                     s.lastPlayedAt?.let { stringResource(R.string.ds_last_played, DateUtils.getRelativeTimeSpanString(it).toString()) },
                     s.skipCount.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ds_skips, it, it) },
+                    s.completion?.let { stringResource(R.string.ds_completion, it) },
                 )
                 Text(lines.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
@@ -81,6 +82,21 @@ fun SongInfoSheet(song: Song, stats: SongPlayStats?, onDismiss: () -> Unit) {
                 Bars(s.monthlyPlays, monthLabels)
                 SectionTitle(stringResource(R.string.ds_by_hour))
                 Bars(s.hourlyPlays, List(24) { h -> if (h % 6 == 0) h.toString() else "" })
+                SectionTitle(stringResource(R.string.ds_by_weekday))
+                val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                Bars(s.weekdayPlays, java.time.DayOfWeek.entries.map { it.getDisplayName(java.time.format.TextStyle.NARROW, locale) })
+                if (s.recent.isNotEmpty()) {
+                    SectionTitle(stringResource(R.string.ds_recent_plays))
+                    s.recent.forEach { p ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                DateUtils.formatDateTime(context, p.startedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_ALL),
+                                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
+                            )
+                            if (p.skipped) Text(stringResource(R.string.ds_skipped), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
             }
 
             SectionTitle(stringResource(R.string.ds_audio_info))
@@ -128,7 +144,7 @@ private fun Bars(values: List<Int>, labels: List<String>) {
             val h = if (v == 0) 3.dp.toPx() else (size.height * v / max).coerceAtLeast(6.dp.toPx())
             drawRoundRect(
                 if (v == 0) empty else bar,
-                topLeft = Offset(i * (w + gap), size.height - h), size = Size(w, h), cornerRadius = CornerRadius(w / 3),
+                topLeft = Offset(i * (w + gap), size.height - h), size = Size(w, h), cornerRadius = CornerRadius(minOf(w / 3, 6.dp.toPx())),
             )
         }
     }

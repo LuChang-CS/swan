@@ -38,6 +38,10 @@
     <string name="ds_last_played">Last played %1$s</string>
     <string name="ds_by_month">Last 12 months</string>
     <string name="ds_by_hour">Time of day</string>
+    <string name="ds_by_weekday">Day of the week</string>
+    <string name="ds_recent_plays">Latest plays</string>
+    <string name="ds_skipped">skipped</string>
+    <string name="ds_completion">%1$d%% heard on average</string>
     <string name="ds_audio_info">Audio</string>
     <string name="ds_info_format">Format</string>
     <string name="ds_info_sample_rate">Sample rate</string>
