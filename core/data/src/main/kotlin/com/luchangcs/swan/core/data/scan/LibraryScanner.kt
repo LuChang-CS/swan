@@ -8,6 +8,7 @@ import androidx.room.withTransaction
 import com.luchangcs.swan.core.data.settings.SettingsRepository
 import com.luchangcs.swan.core.data.text.SortKeys
 import com.luchangcs.swan.core.database.SwanDatabase
+import com.luchangcs.swan.core.database.dao.ScanIndexRow
 import com.luchangcs.swan.core.database.entity.AlbumArtistEntity
 import com.luchangcs.swan.core.database.entity.AlbumEntity
 import com.luchangcs.swan.core.database.entity.ArtistEntity
@@ -23,13 +24,18 @@ import com.luchangcs.swan.core.metadata.tags.TagReader
 import com.luchangcs.swan.core.model.ArtistRole
 import com.luchangcs.swan.core.model.ScanState
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -55,28 +61,73 @@ class LibraryScanner @Inject constructor(
     private val mutex = Mutex()
     private val _state = MutableStateFlow<ScanState>(ScanState.Idle)
     val state: StateFlow<ScanState> = _state.asStateFlow()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** @param force re-read every file (used after changing separators / sort options). */
-    suspend fun scan(force: Boolean = false): ScanState = mutex.withLock {
+    /** Missing songs the last scan kept back until the user confirms (see [ScanState.Finished.held]). */
+    @Volatile private var held: List<Long> = emptyList()
+
+    /** Starts a scan that keeps going when the screen that asked for it is closed. */
+    fun scanInBackground(force: Boolean = false, allowRemoval: Boolean = false): Job = scope.launch { scan(force, allowRemoval) }
+
+    /**
+     * @param force re-read every file (used after changing separators / sort options).
+     * @param allowRemoval the user changed which folders / lengths count, so many songs may leave the library at once.
+     */
+    suspend fun scan(force: Boolean = false, allowRemoval: Boolean = false): ScanState = mutex.withLock {
         withContext(Dispatchers.IO) {
             val started = System.currentTimeMillis()
-            runCatching { doScan(force, started) }
-                .onFailure { Log.e(TAG, "scan failed", it) }
-                .getOrElse { ScanState.Failed(it.message ?: it.javaClass.simpleName) }
-                .also { _state.value = it }
+            val result = try {
+                doScan(force, allowRemoval, started)
+            } catch (e: CancellationException) {
+                _state.value = ScanState.Idle
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "scan failed", e)
+                ScanState.Failed(e.message ?: e.javaClass.simpleName)
+            }
+            result.also { _state.value = it }
         }
     }
 
-    private suspend fun doScan(force: Boolean, started: Long): ScanState {
+    /** Removes the songs [held] back by the last scan, with their favorites, playlist entries and statistics. */
+    suspend fun removeHeld() = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            val ids = held
+            held = emptyList()
+            db.withTransaction {
+                ids.chunked(500).forEach { dao.deleteSongs(it) }
+                dao.deleteOrphanAlbums()
+                dao.deleteOrphanGenres()
+                dao.deleteOrphanArtists()
+            }
+            (_state.value as? ScanState.Finished)?.let { _state.value = it.copy(removed = it.removed + ids.size, held = 0) }
+        }
+    }
+
+    /** Keeps the [held] songs for now; they are offered again after the next scan if still missing. */
+    fun keepHeld() {
+        held = emptyList()
+        (_state.value as? ScanState.Finished)?.let { _state.value = it.copy(held = 0) }
+    }
+
+    private suspend fun doScan(force: Boolean, allowRemoval: Boolean, started: Long): ScanState {
+        // Without access MediaStore just looks empty; scanning would delete the whole library with its favorites.
+        if (!StorageAccess.hasAudioAccess(context)) {
+            Log.w(TAG, "no storage permission: library left untouched")
+            return ScanState.NoPermission
+        }
         val libSettings = settings.currentLibrary()
         _state.value = ScanState.Running(0, 0, null)
-        val discovered = MediaDiscovery(context).discover(libSettings)
+        val discovered = MediaDiscovery(context).discover(libSettings) ?: return ScanState.Failed("MediaStore unavailable")
+        val allFiles = StorageAccess.hasAllFiles()
         // External .cue sheets need file access to the folders (non-media files aren't visible otherwise).
-        val cues = if (StorageAccess.hasAllFiles()) findCueSheets(discovered) else emptyMap()
+        val cues = if (allFiles) findCueSheets(discovered) else emptyMap()
         val index = dao.scanIndex().groupBy { it.path }
         val changed = discovered.filter { f ->
             val rows = index[f.path] ?: return@filter true
             val old = rows.first()
+            // Sheets can't be read without file access: keep the tracks as they are instead of merging them back.
+            if (!allFiles && old.cue != null && old.cue != SongEntity.CUE_EMBEDDED) return@filter false
             val cue = cues[f.path]
             val expectedMtime = maxOf(f.modifiedAt, cue?.modifiedAt ?: 0L)
             val oldExternal = old.cue?.takeIf { it != SongEntity.CUE_EMBEDDED }
@@ -91,7 +142,20 @@ class LibraryScanner @Inject constructor(
             added = discovered.filter { it.path !in index },
         )
         val relinkedIds = relinked.values.flatten().mapTo(HashSet()) { it.id }
-        val removedIds = index.values.flatten().filter { it.path !in discoveredPaths && it.id !in relinkedIds }.map { it.id }
+        val mounted = mountedRoots()
+        val missing = index.values.flatten().filter { row ->
+            row.path !in discoveredPaths && row.id !in relinkedIds &&
+                // An SD card or USB drive that isn't plugged in: its songs come back with it.
+                volumeRoot(row.path).let { it == null || it in mounted } &&
+                // Formats only found by walking folders are invisible, not gone, without file access.
+                (allFiles || row.path.substringAfterLast('.').lowercase() !in MediaDiscovery.EXTRA_EXTENSIONS)
+        }
+        val total = index.values.sumOf { it.size }
+        val hold = !allowRemoval && missing.isNotEmpty() &&
+            (discovered.isEmpty() || missing.size >= MASS_REMOVAL_MIN && missing.size * 4 > total)
+        val removedIds = if (hold) emptyList() else missing.map { it.id }
+        held = if (hold) missing.map { it.id } else emptyList()
+        if (hold) Log.w(TAG, "${missing.size} of $total songs are missing: kept until confirmed")
 
         val indexer = SongIndexer(sortKeys.generator(libSettings), libSettings)
         val writer = Writer()
@@ -99,34 +163,26 @@ class LibraryScanner @Inject constructor(
         var added = 0
         var updated = 0
         var processed = 0
+        var junk = 0
         changed.chunked(BATCH).forEach { batch ->
             val parsed = coroutineScope {
                 batch.map { f -> async(Dispatchers.IO.limitedParallelism(4)) { f to readTags(f) } }.awaitAll()
             }
             db.withTransaction {
-                parsed.forEach { (file, meta) ->
+                for ((file, meta) in parsed) {
                     val rows = relinked[file.path] ?: index[file.path].orEmpty()
-                    val tags = meta ?: AudioMetadata()
-                    val external = cues[file.path]
-                    val slices = external?.slices
-                        ?: tags.cueSheet?.let { text -> runCatching { CueMatcher.embedded(CueParser.parse(text)) }.getOrNull() }
-                    if (slices.isNullOrEmpty()) {
-                        val keep = rows.minByOrNull { it.startMs }
-                        rows.filter { it.id != keep?.id }.map { it.id }.takeIf { it.isNotEmpty() }?.let { dao.deleteSongs(it) }
-                        if (writer.write(indexer.index(file, tags), keep?.id)) added++ else updated++
-                    } else {
-                        // Reuse rows by start time so favorites, play counts and playlist entries survive a rescan.
-                        val matches = slices.associateWith { sl -> rows.firstOrNull { abs(it.startMs - sl.startMs) < CUE_MATCH_MS } }
-                        val used = matches.values.mapNotNullTo(HashSet()) { it?.id }
-                        rows.filter { it.id !in used }.map { it.id }.takeIf { it.isNotEmpty() }?.let { dao.deleteSongs(it) }
-                        val fileDuration = tags.audio?.durationMs?.takeIf { it > 0 } ?: file.durationMs ?: 0L
-                        val modifiedAt = maxOf(file.modifiedAt, external?.modifiedAt ?: 0L)
-                        for ((sl, row) in matches) {
-                            val trackTags = CueMatcher.trackMetadata(tags, sl, fileDuration)
-                            val song = indexer.index(file, trackTags)
-                            val cue = Cue(sl.startMs, sl.endMs, external?.path ?: SongEntity.CUE_EMBEDDED, modifiedAt, trackTags.audio?.durationMs ?: 0L)
-                            if (writer.write(song, row?.id, cue)) added++ else updated++
-                        }
+                    if (isJunk(file, meta, libSettings.minDurationSec)) {
+                        rows.map { it.id }.takeIf { it.isNotEmpty() }?.let { dao.deleteSongs(it) }
+                        junk++
+                        continue
+                    }
+                    // One unreadable or inconsistent file must not stop the rest of the scan.
+                    try {
+                        writeFile(file, meta, rows, cues[file.path], indexer, writer).let { (a, u) -> added += a; updated += u }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, "write: ${file.path}: $e")
                     }
                 }
             }
@@ -141,9 +197,60 @@ class LibraryScanner @Inject constructor(
         }
         settings.setLastScanAt(System.currentTimeMillis())
         val elapsed = System.currentTimeMillis() - started
-        Log.i(TAG, "scan: ${discovered.size} files, +$added ~$updated -${removedIds.size} (moved ${relinked.size}) in ${elapsed}ms")
-        return ScanState.Finished(added, updated, removedIds.size, discovered.size, elapsed)
+        Log.i(TAG, "scan: ${discovered.size} files, +$added ~$updated -${removedIds.size} junk $junk held ${held.size} (moved ${relinked.size}) in ${elapsed}ms")
+        return ScanState.Finished(added, updated, removedIds.size, discovered.size, elapsed, held.size)
     }
+
+    /** Writes one file's song(s). @return (added, updated) counts. */
+    private suspend fun writeFile(
+        file: DiscoveredFile,
+        meta: AudioMetadata?,
+        rows: List<ScanIndexRow>,
+        external: ExternalCue?,
+        indexer: SongIndexer,
+        writer: Writer,
+    ): Pair<Int, Int> {
+        var added = 0
+        var updated = 0
+        val tags = meta ?: AudioMetadata()
+        val slices = external?.slices
+            ?: tags.cueSheet?.let { text -> runCatching { CueMatcher.embedded(CueParser.parse(text)) }.getOrNull() }
+        if (slices.isNullOrEmpty()) {
+            val keep = rows.minByOrNull { it.startMs }
+            rows.filter { it.id != keep?.id }.map { it.id }.takeIf { it.isNotEmpty() }?.let { dao.deleteSongs(it) }
+            if (writer.write(indexer.index(file, tags), keep?.id)) added++ else updated++
+        } else {
+            // Reuse rows by start time (each row once) so favorites, play counts and playlist entries survive a rescan.
+            val free = rows.toMutableList()
+            val matches = slices.associateWith { sl -> free.firstOrNull { abs(it.startMs - sl.startMs) < CUE_MATCH_MS }?.also(free::remove) }
+            free.map { it.id }.takeIf { it.isNotEmpty() }?.let { dao.deleteSongs(it) }
+            val fileDuration = tags.audio?.durationMs?.takeIf { it > 0 } ?: file.durationMs ?: 0L
+            val modifiedAt = maxOf(file.modifiedAt, external?.modifiedAt ?: 0L)
+            for ((sl, row) in matches) {
+                val trackTags = CueMatcher.trackMetadata(tags, sl, fileDuration)
+                val song = indexer.index(file, trackTags)
+                val cue = Cue(sl.startMs, sl.endMs, external?.path ?: SongEntity.CUE_EMBEDDED, modifiedAt, trackTags.audio?.durationMs ?: 0L)
+                if (writer.write(song, row?.id, cue)) added++ else updated++
+            }
+        }
+        return added to updated
+    }
+
+    /**
+     * Files that aren't songs: empty, or in a format Swan reads itself but with no audio found (a renamed text file,
+     * a broken download), and songs shorter than the minimum once their real length is known.
+     */
+    private fun isJunk(file: DiscoveredFile, meta: AudioMetadata?, minDurationSec: Int): Boolean {
+        if (file.size == 0L) return true
+        val parsed = meta?.audio?.durationMs ?: 0L
+        val known = file.durationMs ?: 0L
+        if (meta?.cueSheet == null && known <= 0 && parsed in 1 until minDurationSec * 1000L) return true
+        return parsed <= 0 && known <= 0 && file.path.substringAfterLast('.').lowercase() in NATIVE_EXTENSIONS
+    }
+
+    /** Roots of the storage volumes that are mounted now ("/storage/emulated/0", "/storage/1A2B-3C4D"). */
+    private fun mountedRoots(): Set<String> =
+        context.getExternalFilesDirs(null).filterNotNull().mapNotNullTo(HashSet()) { it.absolutePath.substringBefore("/Android/", "").ifEmpty { null } }
 
     /** An external sheet that splits one audio file. */
     private class ExternalCue(val path: String, val modifiedAt: Long, val slices: List<CueSlice>)
@@ -301,10 +408,24 @@ class LibraryScanner @Inject constructor(
         }
     }
 
-    private companion object {
+    internal companion object {
         const val TAG = "LibraryScanner"
         const val BATCH = 50
         const val CUE_MATCH_MS = 50L
         const val MAX_CUE_BYTES = 1_000_000L
+        /** Missing songs that need confirmation: at least this many, and more than a quarter of the library. */
+        const val MASS_REMOVAL_MIN = 20
+        /** Formats whose length Swan's own readers always find in a valid file. */
+        val NATIVE_EXTENSIONS = setOf("flac", "mp3", "m4a", "m4b", "mp4", "ogg", "oga", "opus", "wav")
+
+        /** The storage volume a path lives on, or null if it isn't under /storage. */
+        fun volumeRoot(path: String): String? {
+            val parts = path.split('/')
+            return when {
+                parts.size > 4 && parts[1] == "storage" && parts[2] == "emulated" -> parts.take(4).joinToString("/")
+                parts.size > 3 && parts[1] == "storage" -> parts.take(3).joinToString("/")
+                else -> null
+            }
+        }
     }
 }

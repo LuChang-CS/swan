@@ -351,12 +351,24 @@ private fun sortLabel(f: SongSortField) = when (f) {
 @Composable
 private fun ScanEmptyState(viewModel: LibraryViewModel) {
     val scan by viewModel.scanState.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val permission = com.luchangcs.swan.core.data.scan.StorageAccess.audioPermission
+    val request = rememberPermissionRequest(context, permission) { viewModel.scan() }
+    val noAccess = scan is ScanState.NoPermission
     EmptyState(
         Icons.Rounded.LibraryMusic,
-        stringResource(R.string.library_empty_title),
-        (scan as? ScanState.Running)?.let { stringResource(R.string.library_scanning, it.processed, it.total) } ?: stringResource(R.string.library_empty_message),
+        stringResource(if (noAccess) R.string.library_no_access_title else R.string.library_empty_title),
+        when {
+            noAccess -> stringResource(R.string.library_no_access_message)
+            scan is ScanState.Running -> (scan as ScanState.Running).let { stringResource(R.string.library_scanning, it.processed, it.total) }
+            else -> stringResource(R.string.library_empty_message)
+        },
     ) {
-        Button(onClick = { viewModel.scan() }) { Text(stringResource(R.string.library_scan)) }
+        if (noAccess) {
+            Button(onClick = request) { Text(stringResource(R.string.library_grant_access)) }
+        } else {
+            Button(onClick = { viewModel.scan() }) { Text(stringResource(R.string.library_scan)) }
+        }
     }
 }
 

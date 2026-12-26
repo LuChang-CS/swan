@@ -67,7 +67,18 @@ fun OnboardingScreen(onDone: () -> Unit) {
     val notifOk = remember(refresh) { Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || granted(Manifest.permission.POST_NOTIFICATIONS) }
     // Android 10 has no "All files access" screen; legacy storage comes with the audio (storage) permission there.
     val filesOk = remember(refresh) { StorageAccess.canRequestAllFiles && StorageAccess.hasAllFiles() }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
+    val launchedAt = remember { longArrayOf(0L) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        refresh++
+        // Denied instantly = "don't ask again" earlier: only Swan's system settings page can grant it now.
+        if (result.values.any { !it } && android.os.SystemClock.elapsedRealtime() - launchedAt[0] < 400) {
+            com.luchangcs.swan.feature.library.openAppSettings(context)
+        }
+    }
+    fun request(vararg p: String) {
+        launchedAt[0] = android.os.SystemClock.elapsedRealtime()
+        launcher.launch(arrayOf(*p))
+    }
 
     // Re-check after returning from the system "all files access" screen.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -88,11 +99,11 @@ fun OnboardingScreen(onDone: () -> Unit) {
         Text(stringResource(R.string.onboarding_subtitle), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         PermissionCard(Icons.Rounded.LibraryMusic, stringResource(R.string.onboarding_audio), stringResource(R.string.onboarding_audio_desc), audioOk) {
-            launcher.launch(arrayOf(AUDIO_PERMISSION))
+            request(AUDIO_PERMISSION)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             PermissionCard(Icons.Rounded.Notifications, stringResource(R.string.onboarding_notifications), stringResource(R.string.onboarding_notifications_desc), notifOk) {
-                launcher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+                request(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
         if (StorageAccess.canRequestAllFiles) {

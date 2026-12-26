@@ -24,7 +24,10 @@
     <string name="library_sort_album_count">专辑数量</string>
     <string name="library_sort_descending">降序</string>
     <string name="library_empty_title">还没有音乐</string>
-    <string name="library_empty_message">Swan 会扫描这台设备上的音乐。授予权限后点击扫描。</string>
+    <string name="library_empty_message">Swan 会在这台设备的存储里查找音乐。刚拷进了新歌？点「扫描曲库」。</string>
+    <string name="library_no_access_title">没有读取音乐的权限</string>
+    <string name="library_no_access_message">Swan 需要权限才能读取这台设备上的音乐。你的收藏和歌单都还在。</string>
+    <string name="library_grant_access">授权</string>
     <string name="library_scan">扫描曲库</string>
     <string name="library_scanning">正在扫描 %1$d / %2$d…</string>
     <string name="action_play_next">下一首播放</string>

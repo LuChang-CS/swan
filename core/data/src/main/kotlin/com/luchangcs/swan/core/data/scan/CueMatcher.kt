@@ -38,7 +38,8 @@ object CueMatcher {
     }
 
     private fun slices(sheet: CueSheet, tracks: List<CueTrack>): List<CueSlice> {
-        val sorted = tracks.sortedBy { it.startMs }
+        // Two tracks at the same time (a broken sheet) would collide in the database; keep the first.
+        val sorted = tracks.sortedBy { it.startMs }.distinctBy { it.startMs }
         return sorted.mapIndexed { i, t -> CueSlice(sheet, t, sorted.size, t.startMs, sorted.getOrNull(i + 1)?.startMs) }
     }
 

@@ -93,24 +93,26 @@ class SettingsViewModel @Inject constructor(
 
     fun refreshPack() = viewModelScope.launch { packStatus.value = decoderPack.status() }
 
-    fun backup(context: android.content.Context, uri: android.net.Uri, version: String) = viewModelScope.launch {
-        val msg = runCatching {
-            context.contentResolver.openOutputStream(uri, "wt")!!.use { backup.export(it, version) }
-        }.fold(
-            { context.getString(R.string.settings_backup_done, it.favorites, it.playlists, it.events) },
-            { context.getString(R.string.settings_backup_failed, it.message ?: it.javaClass.simpleName) },
-        )
-        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+    fun backup(context: android.content.Context, uri: android.net.Uri, version: String) {
+        val app = context.applicationContext
+        backup.runDetached({ app.contentResolver.openOutputStream(uri, "wt")!!.use { backup.export(it, version) } }) { r ->
+            val msg = r.fold(
+                { app.getString(R.string.settings_backup_done, it.favorites, it.playlists, it.events) },
+                { app.getString(R.string.settings_backup_failed, it.message ?: it.javaClass.simpleName) },
+            )
+            android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
-    fun restore(context: android.content.Context, uri: android.net.Uri) = viewModelScope.launch {
-        val msg = runCatching {
-            context.contentResolver.openInputStream(uri)!!.use { backup.restore(it) }
-        }.fold(
-            { context.getString(R.string.settings_restore_done, it.favorites, it.playlists, it.events, it.unmatched) },
-            { context.getString(R.string.settings_backup_failed, it.message ?: it.javaClass.simpleName) },
-        )
-        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+    fun restore(context: android.content.Context, uri: android.net.Uri) {
+        val app = context.applicationContext
+        backup.runDetached({ app.contentResolver.openInputStream(uri)!!.use { backup.restore(it) } }) { r ->
+            val msg = r.fold(
+                { app.getString(R.string.settings_restore_done, it.favorites, it.playlists, it.events, it.unmatched) },
+                { app.getString(R.string.settings_backup_failed, it.message ?: it.javaClass.simpleName) },
+            )
+            android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     val ui: StateFlow<UiSettings> = settings.ui.stateIn(viewModelScope, SharingStarted.Eagerly, UiSettings())
@@ -129,13 +131,19 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** Library changes that affect parsing trigger a full rebuild. */
-    fun updateLibrary(rebuild: Boolean = true, transform: (LibrarySettings) -> LibrarySettings) = viewModelScope.launch {
+    /**
+     * Library changes that affect parsing trigger a full rebuild; changes to which files count ([filters]: folders,
+     * minimum length) rescan and may remove many songs at once without asking.
+     */
+    fun updateLibrary(rebuild: Boolean = true, filters: Boolean = false, transform: (LibrarySettings) -> LibrarySettings) = viewModelScope.launch {
         settings.updateLibrary(transform)
-        if (rebuild) scanner.scan(force = true)
+        when {
+            rebuild -> scanner.scanInBackground(force = true)
+            filters -> scanner.scanInBackground(allowRemoval = true)
+        }
     }
 
-    fun scan(force: Boolean) = viewModelScope.launch { scanner.scan(force) }
+    fun scan(force: Boolean) = scanner.scanInBackground(force)
 }
 
 private enum class Picker { NONE, BUBBLE, LANGUAGE, MIN_DURATION, SEPARATORS, EXCEPTIONS, EXCLUDED, START_PAGE }
@@ -257,14 +265,12 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, contentPadd
             AppCompatDelegate.setApplicationLocales(if (tag.isEmpty()) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(tag))
         }
         Picker.MIN_DURATION -> Choice(stringResource(R.string.settings_min_duration), listOf(0, 10, 30, 60, 90), lib.minDurationSec, { stringResource(R.string.settings_seconds, it) }, { picker = Picker.NONE }) { v ->
-            viewModel.updateLibrary(rebuild = false) { it.copy(minDurationSec = v) }
-            viewModel.scan(false)
+            viewModel.updateLibrary(rebuild = false, filters = true) { it.copy(minDurationSec = v) }
         }
         Picker.SEPARATORS -> ListEditor(stringResource(R.string.settings_separators), lib.artistSeparators, { picker = Picker.NONE }) { v -> viewModel.updateLibrary { it.copy(artistSeparators = v) } }
         Picker.EXCEPTIONS -> ListEditor(stringResource(R.string.settings_exceptions), lib.artistExceptions, { picker = Picker.NONE }) { v -> viewModel.updateLibrary { it.copy(artistExceptions = v) } }
         Picker.EXCLUDED -> ListEditor(stringResource(R.string.settings_excluded), lib.excludedFolders.toList(), { picker = Picker.NONE }) { v ->
-            viewModel.updateLibrary(rebuild = false) { it.copy(excludedFolders = v.toSet()) }
-            viewModel.scan(false)
+            viewModel.updateLibrary(rebuild = false, filters = true) { it.copy(excludedFolders = v.toSet()) }
         }
         Picker.START_PAGE -> Choice(stringResource(R.string.settings_start_page), com.luchangcs.swan.core.data.settings.StartPage.entries, ui.startPage, { startPageLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(startPage = v) } }
         Picker.NONE -> Unit

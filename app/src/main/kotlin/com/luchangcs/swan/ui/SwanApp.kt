@@ -141,7 +141,10 @@ fun SwanApp(openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) 
             when (onboarded) {
                 null -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
                 false -> OnboardingScreen(onDone = appVm::finishOnboarding)
-                true -> MainScaffold(style, playerVm, openPlayerRequests, onPlayerOpened, ui.startPage)
+                true -> {
+                    MainScaffold(style, playerVm, openPlayerRequests, onPlayerOpened, ui.startPage)
+                    LibraryGuards(appVm)
+                }
             }
         }
     }

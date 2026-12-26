@@ -185,14 +185,32 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
 
     suspend fun importPreferences(entries: List<PrefEntry>) {
         store.edit { p ->
+            val existing = p.asMap().mapKeys { it.key.name }
             entries.forEach { e ->
+                // A value of another type than this version stores under the key would crash every later read.
+                val current = existing[e.key]
+                val fits = current == null || when (e.type) {
+                    "s" -> current is String
+                    "b" -> current is Boolean
+                    "i" -> current is Int
+                    "l" -> current is Long
+                    "f" -> current is Float
+                    else -> current is Set<*>
+                }
+                val first = e.values.firstOrNull()
+                if (!fits) return@forEach
                 when (e.type) {
-                    "s" -> p[stringPreferencesKey(e.key)] = e.values.first()
-                    "b" -> p[booleanPreferencesKey(e.key)] = e.values.first().toBoolean()
-                    "i" -> e.values.first().toIntOrNull()?.let { p[intPreferencesKey(e.key)] = it }
-                    "l" -> e.values.first().toLongOrNull()?.let { p[longPreferencesKey(e.key)] = it }
-                    "f" -> e.values.first().toFloatOrNull()?.let { p[androidx.datastore.preferences.core.floatPreferencesKey(e.key)] = it }
-                    "set" -> p[stringSetPreferencesKey(e.key)] = e.values.toSet()
+                    "s" -> if (first != null) p[stringPreferencesKey(e.key)] = first
+                    "b" -> if (first != null) p[booleanPreferencesKey(e.key)] = first.toBoolean()
+                    "i" -> first?.toIntOrNull()?.let { p[intPreferencesKey(e.key)] = it }
+                    "l" -> first?.toLongOrNull()?.let { p[longPreferencesKey(e.key)] = it }
+                    "f" -> first?.toFloatOrNull()?.let { p[androidx.datastore.preferences.core.floatPreferencesKey(e.key)] = it }
+                    "set" -> {
+                        // Folder lists from another phone would hide the whole library here.
+                        val folders = e.key == Keys.excluded.name || e.key == Keys.included.name
+                        val values = if (folders) e.values.filter { java.io.File(it).isDirectory } else e.values
+                        if (!folders || values.isNotEmpty() || e.values.isEmpty()) p[stringSetPreferencesKey(e.key)] = values.toSet()
+                    }
                 }
             }
         }

@@ -9,9 +9,10 @@ import java.io.File
 
 /** Lists candidate audio files from MediaStore, plus formats MediaStore ignores when all-files access is granted. */
 internal class MediaDiscovery(private val context: Context) {
-    fun discover(settings: LibrarySettings): List<DiscoveredFile> {
+    /** @return null when MediaStore couldn't be queried (it must not look like an empty library). */
+    fun discover(settings: LibrarySettings): List<DiscoveredFile>? {
         val found = LinkedHashMap<String, DiscoveredFile>()
-        queryMediaStore().forEach { found[it.path] = it }
+        (queryMediaStore() ?: return null).forEach { found[it.path] = it }
         if (StorageAccess.hasAllFiles()) walkExtraFormats(settings).forEach { found.putIfAbsent(it.path, it) }
         return found.values.filter { f -> accept(f, settings) }
     }
@@ -23,7 +24,7 @@ internal class MediaDiscovery(private val context: Context) {
         return d == null || d <= 0 || d >= s.minDurationSec * 1000L
     }
 
-    private fun queryMediaStore(): List<DiscoveredFile> {
+    private fun queryMediaStore(): List<DiscoveredFile>? {
         val uri = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
         val cols = arrayOf(
             MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DATA, MediaStore.Audio.Media.SIZE,
@@ -34,7 +35,8 @@ internal class MediaDiscovery(private val context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) append(" AND ${MediaStore.Audio.Media.IS_RECORDING} = 0")
         }
         val out = mutableListOf<DiscoveredFile>()
-        context.contentResolver.query(uri, cols, selection, null, null)?.use { c ->
+        val cursor = context.contentResolver.query(uri, cols, selection, null, null) ?: return null
+        cursor.use { c ->
             while (c.moveToNext()) {
                 val path = c.getString(1) ?: continue
                 out += DiscoveredFile(

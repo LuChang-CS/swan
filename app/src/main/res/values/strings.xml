@@ -23,6 +23,17 @@
     <string name="onboarding_title">Welcome to Swan</string>
     <string name="onboarding_subtitle">A beautiful, private player for the music on your phone. No ads, no tracking, works offline.</string>
     <string name="onboarding_audio">Access your music</string>
+    <string name="guard_permission_title">Swan can\'t read your music</string>
+    <string name="guard_permission_text">Access to your music was turned off (Android may do this for apps you haven\'t opened in a while). Your library, favorites and playlists are kept; grant access again to keep listening.</string>
+    <string name="guard_permission_grant">Grant access</string>
+    <string name="guard_later">Later</string>
+    <plurals name="guard_missing_title">
+        <item quantity="one">%d song can\'t be found</item>
+        <item quantity="other">%d songs can\'t be found</item>
+    </plurals>
+    <string name="guard_missing_text">Their files are gone: maybe a memory card or USB drive isn\'t connected, or a folder was renamed or deleted. Remove them from the library? Their favorites, playlist entries and play counts go with them.</string>
+    <string name="guard_missing_remove">Remove</string>
+    <string name="guard_missing_keep">Keep for now</string>
     <string name="onboarding_audio_desc">Required to find songs on this device.</string>
     <string name="onboarding_notifications">Playback notification</string>
     <string name="onboarding_notifications_desc">Control music from the notification shade and lock screen.</string>

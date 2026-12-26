@@ -28,6 +28,8 @@ class AppViewModel @Inject constructor(
     val onboarded: StateFlow<Boolean?> = settings.onboarded.map<Boolean, Boolean?> { it }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    val scanState = scanner.state
+
     /** True once everything the first frame depends on has loaded (the launch splash stays up until then). */
     val ready: Boolean get() = ui.value != null && onboarded.value != null
 
@@ -37,7 +39,7 @@ class AppViewModel @Inject constructor(
         viewModelScope.launch {
             if (settings.onboarded.first()) {
                 kotlinx.coroutines.delay(STARTUP_SCAN_DELAY_MS)
-                scanner.scan()
+                scanner.scanInBackground()
             }
         }
     }
@@ -45,9 +47,19 @@ class AppViewModel @Inject constructor(
     fun finishOnboarding() {
         viewModelScope.launch {
             settings.setOnboarded()
-            scanner.scan()
+            scanner.scanInBackground()
         }
     }
+
+    fun rescan() {
+        scanner.scanInBackground()
+    }
+
+    fun removeMissing() {
+        viewModelScope.launch { scanner.removeHeld() }
+    }
+
+    fun keepMissing() = scanner.keepHeld()
 
     private companion object {
         const val STARTUP_SCAN_DELAY_MS = 1_500L

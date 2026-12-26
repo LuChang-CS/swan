@@ -24,7 +24,10 @@
     <string name="library_sort_album_count">Number of albums</string>
     <string name="library_sort_descending">Descending</string>
     <string name="library_empty_title">No music yet</string>
-    <string name="library_empty_message">Swan scans the music on this device. Grant access and pull to refresh.</string>
+    <string name="library_empty_message">Swan looks for music in this device\'s storage. Copied new songs? Tap Scan.</string>
+    <string name="library_no_access_title">No access to your music</string>
+    <string name="library_no_access_message">Swan needs permission to read the music on this device. Your favorites and playlists are kept.</string>
+    <string name="library_grant_access">Grant access</string>
     <string name="library_scan">Scan library</string>
     <string name="library_scanning">Scanning %1$d / %2$d…</string>
     <string name="action_play_next">Play next</string>

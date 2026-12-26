@@ -13,6 +13,7 @@ import com.luchangcs.swan.core.database.entity.PlaylistEntryEntity
 import com.luchangcs.swan.core.database.entity.SongStatsEntity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -110,6 +111,19 @@ class BackupManager @Inject constructor(
         BackupSummary(backup.favorites.size, backup.playlists.size, backup.events.size, 0)
     }
 
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * Runs [block] (a backup or restore) to completion even if the screen that started it is closed, then reports the
+     * result on the main thread.
+     */
+    fun runDetached(block: suspend () -> BackupSummary, onDone: (Result<BackupSummary>) -> Unit) {
+        scope.launch {
+            val result = runCatching { block() }
+            withContext(Dispatchers.Main) { onDone(result) }
+        }
+    }
+
     /** Replaces favorites, playlists, history, statistics, lyric offsets and settings with the backup's content. */
     suspend fun restore(input: InputStream): BackupSummary = withContext(Dispatchers.IO) {
         var parsed: Backup? = null
@@ -123,37 +137,46 @@ class BackupManager @Inject constructor(
             }
         }
         val backup = parsed ?: error("Not a Swan backup")
-        val songs = library.allSongEntities()
-        val byPath = songs.associate { (it.path to it.startMs) to it.id }
-        val byName = songs.groupBy { key(it.title, it.artistText) }.mapValues { it.value.first().id }
+        require(backup.format <= FORMAT) { "This backup was made by a newer version of Swan" }
         var unmatched = 0
-        fun resolve(r: SongRef?): Long? = r?.let { byPath[it.path to it.startMs] ?: byName[key(it.title, it.artist)] }.also { if (r != null && it == null) unmatched++ }
-
-        db.withTransaction {
-            user.clearFavorites(); user.clearEvents(); user.clearStats(); user.clearLyricsSettings(); playlists.clearAll()
-            coversDir().listFiles()?.forEach { it.delete() }
-            user.insertFavorites(backup.favorites.mapNotNull { f -> resolve(f.song)?.let { FavoriteEntity(it, f.addedAt) } }.distinctBy { it.songId })
-            backup.playlists.forEach { p ->
-                val coverFile = p.coverEntry?.let { images[it] }?.let { bytes ->
-                    "restored-${System.nanoTime()}.jpg".also { File(coversDir(), it).writeBytes(bytes) }
+        val oldCovers = coversDir().listFiles()?.toList().orEmpty()
+        val newCovers = mutableListOf<File>()
+        try {
+            db.withTransaction {
+                // Read inside the transaction so a concurrent scan can't remove songs we're about to reference.
+                val songs = library.allSongEntities()
+                val byPath = songs.associate { (it.path to it.startMs) to it.id }
+                val byName = songs.groupBy { key(it.title, it.artistText) }.mapValues { it.value.first().id }
+                fun resolve(r: SongRef?): Long? = r?.let { byPath[it.path to it.startMs] ?: byName[key(it.title, it.artist)] }.also { if (r != null && it == null) unmatched++ }
+                user.clearFavorites(); user.clearEvents(); user.clearStats(); user.clearLyricsSettings(); playlists.clearAll()
+                user.insertFavorites(backup.favorites.mapNotNull { f -> resolve(f.song)?.let { FavoriteEntity(it, f.addedAt) } }.distinctBy { it.songId })
+                backup.playlists.forEach { p ->
+                    val coverFile = p.coverEntry?.let { images[it] }?.let { bytes ->
+                        "restored-${System.nanoTime()}.jpg".also { File(coversDir(), it).apply { writeBytes(bytes); newCovers += this } }
+                    }
+                    val id = playlists.insert(
+                        PlaylistEntity(
+                            name = p.name, sortKey = p.sortKey, bucket = p.bucket, createdAt = p.createdAt, updatedAt = p.updatedAt, smartRules = p.smartRules,
+                            coverSongId = p.coverSong?.let { byPath[it.path to it.startMs] ?: byName[key(it.title, it.artist)] }, coverFile = coverFile,
+                        ),
+                    )
+                    playlists.insertEntries(p.songs.mapNotNull(::resolve).mapIndexed { i, songId -> PlaylistEntryEntity(playlistId = id, songId = songId, position = i) })
                 }
-                val id = playlists.insert(
-                    PlaylistEntity(
-                        name = p.name, sortKey = p.sortKey, bucket = p.bucket, createdAt = p.createdAt, updatedAt = p.updatedAt, smartRules = p.smartRules,
-                        coverSongId = p.coverSong?.let { byPath[it.path to it.startMs] ?: byName[key(it.title, it.artist)] }, coverFile = coverFile,
-                    ),
-                )
-                playlists.insertEntries(p.songs.mapNotNull(::resolve).mapIndexed { i, songId -> PlaylistEntryEntity(playlistId = id, songId = songId, position = i) })
+                // History is kept even for songs that are no longer in the library: statistics are based on snapshots.
+                backup.events.chunked(500).forEach { chunk ->
+                    user.insertEvents(chunk.map { e -> PlayEventEntity(songId = e.song?.let { byPath[it.path to it.startMs] ?: byName[key(it.title, it.artist)] }, title = e.title, artistText = e.artistText, album = e.album, startedAt = e.startedAt, playedMs = e.playedMs, durationMs = e.durationMs, counted = e.counted, skipped = e.skipped, source = e.source) })
+                }
+                user.upsertStatsList(backup.stats.mapNotNull { s -> resolve(s.song)?.let { SongStatsEntity(it, s.playCount, s.skipCount, s.totalPlayedMs, s.firstPlayedAt, s.lastPlayedAt) } })
+                user.upsertLyricsSettingsList(backup.lyricsOffsets.mapNotNull { o -> resolve(o.song)?.let { LyricsSettingsEntity(it, o.offsetMs) } })
+                val dir = userLyricsDir()
+                backup.userLyrics.forEach { l -> resolve(l.song)?.let { File(dir, "$it.lrc").writeText(l.text) } }
             }
-            // History is kept even for songs that are no longer in the library: statistics are based on snapshots.
-            backup.events.chunked(500).forEach { chunk ->
-                user.insertEvents(chunk.map { e -> PlayEventEntity(songId = e.song?.let { byPath[it.path to it.startMs] ?: byName[key(it.title, it.artist)] }, title = e.title, artistText = e.artistText, album = e.album, startedAt = e.startedAt, playedMs = e.playedMs, durationMs = e.durationMs, counted = e.counted, skipped = e.skipped, source = e.source) })
-            }
-            user.upsertStatsList(backup.stats.mapNotNull { s -> resolve(s.song)?.let { SongStatsEntity(it, s.playCount, s.skipCount, s.totalPlayedMs, s.firstPlayedAt, s.lastPlayedAt) } })
-            user.upsertLyricsSettingsList(backup.lyricsOffsets.mapNotNull { o -> resolve(o.song)?.let { LyricsSettingsEntity(it, o.offsetMs) } })
+        } catch (e: Exception) {
+            // Nothing was replaced: keep the old covers, drop the ones written for the failed restore.
+            newCovers.forEach { it.delete() }
+            throw e
         }
-        val dir = userLyricsDir()
-        backup.userLyrics.forEach { l -> resolve(l.song)?.let { File(dir, "$it.lrc").writeText(l.text) } }
+        oldCovers.forEach { it.delete() }
         settings.importPreferences(backup.preferences)
         BackupSummary(backup.favorites.size, backup.playlists.size, backup.events.size, unmatched)
     }
@@ -166,6 +189,7 @@ class BackupManager @Inject constructor(
 
     private companion object {
         const val ENTRY = "swan-backup.json"
+        const val FORMAT = 1
         const val COVERS_PREFIX = "playlist_covers/"
     }
 }

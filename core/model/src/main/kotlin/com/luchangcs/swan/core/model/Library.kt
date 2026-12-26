@@ -73,8 +73,14 @@ data class ArtistSort(val field: ArtistSortField = ArtistSortField.NAME, val dir
 sealed interface ScanState {
     data object Idle : ScanState
     data class Running(val processed: Int, val total: Int, val current: String?) : ScanState
-    data class Finished(val added: Int, val updated: Int, val removed: Int, val total: Int, val durationMs: Long) : ScanState
+    /**
+     * @param held songs whose files disappeared in such numbers that they were kept until the user confirms
+     *   (a folder unplugged, renamed outside Swan, or deleted on purpose).
+     */
+    data class Finished(val added: Int, val updated: Int, val removed: Int, val total: Int, val durationMs: Long, val held: Int = 0) : ScanState
     data class Failed(val message: String) : ScanState
+    /** The library wasn't touched: Swan can't read shared storage (the permission was revoked). */
+    data object NoPermission : ScanState
 }
 
 /**

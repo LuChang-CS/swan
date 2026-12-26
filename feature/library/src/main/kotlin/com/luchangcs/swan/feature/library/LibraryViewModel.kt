@@ -179,7 +179,7 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun scan(force: Boolean = false) {
-        viewModelScope.launch { scanner.scan(force) }
+        scanner.scanInBackground(force)
     }
 
     // ---------- search ----------
