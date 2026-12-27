@@ -333,13 +333,14 @@ class PlayerController @Inject constructor(
             refresh()
             return@command
         }
-        val ids = (0 until c.mediaItemCount).mapNotNull { MediaItems.songId(c.getMediaItemAt(it)) }
+        val items = (0 until c.mediaItemCount).map(c::getMediaItemAt)
+        val ids = items.mapNotNull { MediaItems.songId(it) }
         val current = c.currentMediaItemIndex
         if (enabled) {
             shared.originalOrder = ids
-            // Keep the current song in place at the top and shuffle the rest after it.
-            val rest = (ids.indices - current).shuffled()
-            reorder(c, listOf(current) + rest)
+            // Keep the current song playing at the top and shuffle the rest after it.
+            val rest = (items.indices - current).shuffled()
+            arrange(c, listOf(current) + rest)
         } else {
             val original = shared.originalOrder.filter { it in ids }
             val extra = ids.filter { it !in original }
@@ -349,27 +350,26 @@ class PlayerController @Inject constructor(
             // An id listed more often than it is queued (queue edited meanwhile) is skipped, not a crash.
             val mapped = target.mapNotNull { id -> ids.indices.firstOrNull { !used[it] && ids[it] == id }?.also { used[it] = true } }
             val order = mapped + ids.indices.filter { !used[it] }
-            reorder(c, order)
+            arrange(c, order)
         }
         shared.shuffled = enabled
         refresh()
     }
 
-    /** Applies a permutation (list of current indices in their new order) using moves only, so playback continues. */
-    private fun reorder(c: MediaController, order: List<Int>) {
-        val positions = order.toMutableList()
-        // positions[i] = current index of the item that must end up at i.
-        for (target in positions.indices) {
-            val from = positions[target]
-            if (from != target) {
-                c.moveMediaItem(from, target)
-                for (k in target + 1 until positions.size) {
-                    val p = positions[k]
-                    if (p in target until from) positions[k] = p + 1
-                }
-                positions[target] = target
-            }
-        }
+    /**
+     * Puts the queue in [order] (current indices in their new order) while the current song keeps playing: the songs
+     * before and after it are replaced in one go each. Moving them one by one took seconds on long queues, since every
+     * move is a round trip to the service and a queue update.
+     */
+    private fun arrange(c: MediaController, order: List<Int>) {
+        val current = c.currentMediaItemIndex
+        val items = (0 until c.mediaItemCount).map(c::getMediaItemAt)
+        val at = order.indexOf(current)
+        if (current < 0 || at < 0 || order.size != items.size) return
+        val before = order.subList(0, at).map(items::get)
+        val after = order.subList(at + 1, order.size).map(items::get)
+        if (current + 1 < items.size) c.replaceMediaItems(current + 1, items.size, after) else if (after.isNotEmpty()) c.addMediaItems(after)
+        if (current > 0) c.replaceMediaItems(0, current, before) else if (before.isNotEmpty()) c.addMediaItems(0, before)
     }
 
     fun setPlaybackParameters(speed: Float, pitch: Float) = command { it.playbackParameters = PlaybackParameters(speed, pitch) }
