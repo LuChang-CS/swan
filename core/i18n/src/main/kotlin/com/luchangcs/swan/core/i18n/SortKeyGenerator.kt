@@ -66,11 +66,16 @@ class SortKeyGenerator(
         val romanized = tokens.joinToString(" ") { it.text }
         val initials = tokens.joinToString("") { it.text.take(1) }
         val first = romanized.firstOrNull()
-        val isLetter = first != null && first in 'a'..'z'
+        // Kana and Hangul at the start go to '#': their sound has to be known to look them up under a letter, which
+        // is a lot to ask of most Chinese readers. (Kanji are read as Chinese characters, like other Han text.)
+        val firstScript = stripArticle(normalized).codePoints().filter { Character.isLetterOrDigit(it) }.findFirst()
+            .let { if (it.isPresent) Character.UnicodeScript.of(it.asInt) else null }
+        val isLetter = first != null && first in 'a'..'z' && firstScript !in FOREIGN_SOUND_SCRIPTS
         val bucket = if (isLetter) first.uppercaseChar().toString() else SortInfo.OTHER_BUCKET
         val body = tokens.joinToString(" ") { t ->
             val text = if (options.naturalNumbers) padNumbers(t.text) else t.text
-            if (t.han != null) "$text$HAN_TIE${t.han}" else text
+            // Syllable, tone, character: 风 fēng before 凤 fèng, like a dictionary; one character's titles stay together.
+            if (t.han != null) "$text${t.tone}$HAN_TIE${t.han}" else text
         }
         // '~' sorts after every lowercase letter, so the '#' group ends up last.
         val key = buildString {
@@ -91,8 +96,8 @@ class SortKeyGenerator(
         return if (word in options.ignoredArticles && rest.isNotEmpty()) rest else text
     }
 
-    /** One romanized word; [han] is the character a pinyin syllable was read from. */
-    private data class Token(val text: String, val han: String? = null)
+    /** One romanized word; [han] is the character a pinyin syllable was read from, [tone] its tone (0 = unknown). */
+    private data class Token(val text: String, val han: String? = null, val tone: Int = 0)
 
     private fun tokenize(text: String, kind: TextKind): List<Token> {
         val tokens = mutableListOf<Token>()
@@ -124,7 +129,12 @@ class SortKeyGenerator(
                     flushOther()
                     val (syllables, consumed) = hanRun(cps, i, surname = firstHan)
                     tokens += if (syllables.size == consumed) {
-                        syllables.mapIndexed { k, syllable -> Token(syllable, String(Character.toChars(cps[i + k]))) }
+                        syllables.mapIndexed { k, syllable ->
+                            val c = cps[i + k]
+                            // The platform's tone only fits when its reading is the one used (not a phrase correction).
+                            val tone = if (transliteration.pinyinOf(c) == syllable) transliteration.toneOf(c) else 0
+                            Token(syllable, String(Character.toChars(c)), tone)
+                        }
                     } else {
                         syllables.map(::Token)
                     }
@@ -180,6 +190,7 @@ class SortKeyGenerator(
         /** Below space and letters, so a syllable's character is compared before the next syllable. */
         const val HAN_TIE = '\u0002'
         val NUMBER = Regex("\\d+")
+        val FOREIGN_SOUND_SCRIPTS = setOf(Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA, Character.UnicodeScript.HANGUL)
         val NON_WORD = Regex("[^a-z0-9]+")
         val DIACRITICS = Regex("\\p{Mn}+")
 

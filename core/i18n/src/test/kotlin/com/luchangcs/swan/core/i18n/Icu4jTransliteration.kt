@@ -17,4 +17,7 @@ object Icu4jTransliteration : Transliteration {
     }
 
     override fun toLatin(text: String): String = synchronized(anyLatin) { anyLatin.transliterate(text) }
+
+    override fun toneOf(codePoint: Int): Int =
+        Transliteration.toneOfMarked(synchronized(hanLatin) { hanLatin.transliterate(String(Character.toChars(codePoint))) }.trim())
 }

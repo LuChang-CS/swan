@@ -87,6 +87,7 @@ private val Questions = listOf(
     Question(R.string.help_q_tap, R.string.help_a_tap, listOf(HelpAction.TAP)),
     Question(R.string.help_q_buttons, R.string.help_a_buttons),
     Question(R.string.help_q_list, R.string.help_a_list),
+    Question(R.string.help_q_sorting, R.string.help_a_sorting),
     Question(R.string.help_q_hidden, R.string.help_a_hidden, listOf(HelpAction.HIDDEN)),
     Question(R.string.help_q_background, R.string.help_a_background, listOf(HelpAction.APP_INFO, HelpAction.NOTIFICATIONS)),
     Question(R.string.help_q_backup, R.string.help_a_backup, listOf(HelpAction.BACKUP)),

@@ -26,6 +26,19 @@ class SortKeyGeneratorTest {
     }
 
     @Test
+    fun `same syllable sorts by tone like a dictionary`() {
+        assertThat(sorted("凤凰于飞", "风继续吹", "讽刺", "逢")).containsExactly("风继续吹", "逢", "讽刺", "凤凰于飞").inOrder()
+    }
+
+    @Test
+    fun `kana and hangul at the start go to the hash bucket, kanji are read as chinese`() {
+        assertThat(generator.generate("さくら").bucket).isEqualTo(SortInfo.OTHER_BUCKET)
+        assertThat(generator.generate("사랑").bucket).isEqualTo(SortInfo.OTHER_BUCKET)
+        assertThat(generator.generate("風の住む街").bucket).isEqualTo("F")
+        assertThat(sorted("さくら", "Zebra", "1979").first()).isEqualTo("Zebra")
+    }
+
+    @Test
     fun `digits and symbols go to the hash bucket after Z`() {
         val info = generator.generate("1979")
         assertThat(info.bucket).isEqualTo(SortInfo.OTHER_BUCKET)
@@ -89,7 +102,7 @@ class SortKeyGeneratorTest {
 
     @Test
     fun `other scripts are transliterated`() {
-        assertThat(generator.generate("いつも何度でも").bucket).isEqualTo("I")
+        assertThat(generator.generate("いつも何度でも").romanized).startsWith("itsu")
         assertThat(generator.generate("風の住む街").bucket).isEqualTo("F")
         assertThat(generator.generate("Катюша").bucket).isEqualTo("K")
     }

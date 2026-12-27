@@ -330,4 +330,6 @@
     <string name="appearance_group_ui">界面</string>
     <string name="audio_eq_enable">开启均衡器</string>
     <string name="settings_thanks_desc">Kotlin、Jetpack Compose、Media3、Coil、FFmpeg…</string>
+    <string name="help_q_sorting">歌曲是怎么排序的？</string>
+    <string name="help_a_sorting">中文按拼音排序，并和英文混在一起（阿杜挨着 Adele）。拼音相同时按声调排，和字典一样（风 fēng 在 凤 fèng 前面），同一个字开头的歌排在一起。以日文假名、韩文、数字或符号开头的歌放在最后的 # 里；以汉字开头的日文歌按中文读音排。文件里写了排序标签（TITLESORT、ARTISTSORT 等）时以标签为准。</string>
 </resources>
