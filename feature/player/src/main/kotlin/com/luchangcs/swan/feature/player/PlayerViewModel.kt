@@ -64,6 +64,10 @@ class PlayerViewModel @Inject constructor(
 
     val ui: StateFlow<UiSettings> = settings.ui.stateIn(viewModelScope, SharingStarted.Eagerly, UiSettings())
 
+    /** Artist pictures by name (picked, else the artist list's song cover), for the "which artist" menus. */
+    val artistCover: StateFlow<(String) -> com.luchangcs.swan.core.model.ArtworkRef?> = library.artistCoverLookup
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000)) { _ -> null }
+
     /** Floating lyrics are switched on (they show outside Now Playing). */
     val desktopLyrics: StateFlow<Boolean> = settings.lyricsDisplay.map { it.desktopEnabled }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)

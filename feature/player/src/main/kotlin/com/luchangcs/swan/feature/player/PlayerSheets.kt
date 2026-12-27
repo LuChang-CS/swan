@@ -101,6 +101,7 @@ fun QueueSheet(
     onOpenArtist: ((String) -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val artistCover by viewModel.artistCover.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // Local copy so drags feel instant; the controller is updated when the item is dropped.
     var items by remember { mutableStateOf(state.queue) }
@@ -291,7 +292,7 @@ fun QueueSheet(
                         if (onOpenArtist != null) artists.forEach { name ->
                             androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(if (artists.size > 1) name else stringResource(R.string.player_go_artist), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                leadingIcon = { Icon(Icons.Rounded.Person, null) },
+                                leadingIcon = { if (artists.size > 1) ArtistAvatar(artistCover(name), name) else Icon(Icons.Rounded.Person, null) },
                                 onClick = { menu = false; onOpenArtist(name) },
                             )
                         }

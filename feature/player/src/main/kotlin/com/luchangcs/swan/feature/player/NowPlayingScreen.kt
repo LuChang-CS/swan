@@ -661,10 +661,11 @@ private fun NpInfo(c: NpCommon) {
                     ),
                 )
                 com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
+                    val artistCover by c.viewModel.artistCover.collectAsStateWithLifecycle()
                     artists.forEach { name ->
                         androidx.compose.material3.DropdownMenuItem(
                             text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            leadingIcon = { Icon(Icons.Rounded.Person, null) },
+                            leadingIcon = { ArtistAvatar(artistCover(name), name) },
                             onClick = { pick = false; c.onOpenArtist(name) },
                         )
                     }
@@ -1128,4 +1129,12 @@ private fun SleepRemaining(timer: com.luchangcs.swan.core.playback.SleepTimer) {
         }
     }
     Text(formatDuration((timer.endsAt - now).coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+}
+
+/** Small artist picture for menus that list several artists, so they can be told apart at a glance. */
+@Composable
+internal fun ArtistAvatar(cover: com.luchangcs.swan.core.model.ArtworkRef?, name: String) {
+    com.luchangcs.swan.core.designsystem.component.CoverImage(
+        cover, name, com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.artistShape, Modifier.size(28.dp), sizePx = 96,
+    )
 }
