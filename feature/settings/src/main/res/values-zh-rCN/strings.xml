@@ -179,6 +179,9 @@
     <string name="corner_small">小</string>
     <string name="corner_medium">中</string>
     <string name="corner_large">大</string>
+    <string name="corner_mini_player">迷你播放器</string>
+    <string name="corner_round_artists">歌手图片用圆形</string>
+    <string name="corner_round_artists_summary">圆形代表“人”，关闭后与封面一样用圆角方形</string>
     <string name="appearance_np">播放页</string>
     <string name="appearance_np_buttons">底部按钮（最多 %1$d 个）</string>
     <string name="np_buttons_available">点击添加</string>

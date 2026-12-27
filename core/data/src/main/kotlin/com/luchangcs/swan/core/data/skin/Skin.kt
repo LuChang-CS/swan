@@ -66,7 +66,7 @@ data class Skin(
             else -> accentArgb?.let { out = out.copy(coverColors = false, wallpaperColors = false, customAccent = it) }
         }
         enumOf<AppFont>(font)?.takeIf { it != AppFont.CUSTOM }?.let { out = out.copy(appFont = it) }
-        enumOf<CornerStyle>(corners)?.let { out = out.copy(cornerStyle = it) }
+        (enumOf<CornerStyle>(corners)?.scale ?: corners?.toFloatOrNull())?.let { out = out.copy(cornerScale = CornerStyle.snap(it)) }
         enumOf<NowPlayingStyle>(nowPlaying)?.let { out = out.copy(nowPlayingStyle = it) }
         enumOf<NpBackground>(background)?.let { out = out.copy(npBackground = it) }
         enumOf<SeekBarStyle>(seekBar)?.let { out = out.copy(seekBarStyle = it) }
@@ -96,7 +96,7 @@ data class Skin(
                 else -> "none"
             },
             font = ui.appFont.takeIf { it != AppFont.CUSTOM }?.name,
-            corners = ui.cornerStyle.name,
+            corners = CornerStyle.entries.firstOrNull { it.scale == ui.cornerScale }?.name ?: "%.2f".format(java.util.Locale.ROOT, ui.cornerScale),
             nowPlaying = ui.nowPlayingStyle.name,
             background = ui.npBackground.name,
             seekBar = ui.seekBarStyle.name,

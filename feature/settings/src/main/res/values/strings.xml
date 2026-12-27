@@ -179,6 +179,9 @@
     <string name="corner_small">Small</string>
     <string name="corner_medium">Medium</string>
     <string name="corner_large">Large</string>
+    <string name="corner_mini_player">Mini player</string>
+    <string name="corner_round_artists">Round artist pictures</string>
+    <string name="corner_round_artists_summary">Circles mark people; turn off to use the same rounded squares as covers</string>
     <string name="appearance_np">Now Playing</string>
     <string name="appearance_np_buttons">Bottom buttons (up to %1$d)</string>
     <string name="np_buttons_available">Tap to add</string>

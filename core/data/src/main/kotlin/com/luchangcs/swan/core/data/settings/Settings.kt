@@ -30,8 +30,16 @@ enum class LyricsPreference { AUTO, FILE, EMBEDDED }
 enum class VisualizerStyle { RING, BARS, SCOPE, PARTICLES, NEBULA, DOTS, RIPPLE, AURORA, BLOOM }
 /** Now Playing backdrop: flowing cover colors, blurred cover, or a flat cover tone. */
 enum class NpBackground { FLOW, BLUR, SOLID }
-/** Corner radius family; [scale] multiplies the style's base radii. */
-enum class CornerStyle(val scale: Float) { SMALL(0.5f), MEDIUM(1f), LARGE(1.3f) }
+/** Named corner presets (kept for skins and older settings); [scale] multiplies the style's base radii. */
+enum class CornerStyle(val scale: Float) {
+    SMALL(0.35f), MEDIUM(0.6f), LARGE(1f);
+
+    companion object {
+        const val MIN = 0f
+        const val MAX = 1.4f
+        fun snap(scale: Float): Float = (Math.round(scale.coerceIn(MIN, MAX) * 20) / 20f)
+    }
+}
 /** App font: system sans, system serif (Noto Serif CJK on most phones), or a user-imported font file. */
 enum class AppFont { SYSTEM, SERIF, CUSTOM }
 /** Screen shown when Swan opens. */
@@ -150,7 +158,10 @@ data class UiSettings(
     val lyricsSize: LyricsSize = LyricsSize.MEDIUM,
     val visualizerStyle: VisualizerStyle = VisualizerStyle.RING,
     val npBackground: NpBackground = NpBackground.FLOW,
-    val cornerStyle: CornerStyle = CornerStyle.MEDIUM,
+    /** Multiplies every rounded corner (covers, cards, mini player); 0 is square. */
+    val cornerScale: Float = CornerStyle.MEDIUM.scale,
+    /** Artist pictures drawn as circles (the usual "this is a person" cue) instead of rounded squares. */
+    val roundArtists: Boolean = true,
     val appFont: AppFont = AppFont.SYSTEM,
     val startPage: StartPage = StartPage.HOME,
     /** Now Playing buttons (long-press one there to edit the layout). */

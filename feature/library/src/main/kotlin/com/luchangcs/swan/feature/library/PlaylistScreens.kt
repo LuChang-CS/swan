@@ -509,7 +509,7 @@ private fun PlaylistCoverSheet(
                     items(choices.size) { i ->
                         val song = choices[i]
                         CoverImage(
-                            song.artwork, song.album ?: song.title, RoundedCornerShape(12.dp),
+                            song.artwork, song.album ?: song.title, RoundedCornerShape(com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.listCoverRadius),
                             Modifier.aspectRatio(1f).clickable { onSong(song) }, sizePx = 300,
                         )
                     }

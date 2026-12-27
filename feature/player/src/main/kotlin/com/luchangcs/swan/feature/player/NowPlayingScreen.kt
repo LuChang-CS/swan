@@ -79,6 +79,7 @@ import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.Dp
 import androidx.compose.material.icons.rounded.Add
+import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.data.settings.NpLayout
 import com.luchangcs.swan.core.data.settings.QualityField
 import com.luchangcs.swan.core.data.settings.MAX_NP_BUTTONS
@@ -777,9 +778,9 @@ private fun CardLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.86f, tween(400), label = "cover")
     ArtSlot {
         CoverImage(
-            c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(28.dp),
+            c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius),
             Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)
-                .graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }.shadow(24.dp, RoundedCornerShape(28.dp)),
+                .graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }.shadow(24.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius)),
             sizePx = 1080, keepPrevious = true,
         )
     }
@@ -948,8 +949,8 @@ private fun VisualizerStage(c: NpCommon, modifier: Modifier) {
             )
         } else {
             CoverImage(
-                c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(20.dp),
-                Modifier.align(Alignment.TopCenter).padding(top = d * 0.04f).size(d * 0.34f).scale(1f + bass * 0.05f).shadow(16.dp, RoundedCornerShape(20.dp)), sizePx = 600, keepPrevious = true,
+                c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius * 0.72f),
+                Modifier.align(Alignment.TopCenter).padding(top = d * 0.04f).size(d * 0.34f).scale(1f + bass * 0.05f).shadow(16.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius * 0.72f)), sizePx = 600, keepPrevious = true,
             )
         }
         androidx.compose.animation.AnimatedVisibility(labelShown, Modifier.align(Alignment.BottomCenter), enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
@@ -981,9 +982,9 @@ private fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlayi
                 else -> {
                     val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.9f, tween(400), label = "cover")
                     CoverImage(
-                        c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(28.dp),
+                        c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius),
                         Modifier.size(side).graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }
-                            .shadow(24.dp, RoundedCornerShape(28.dp)).clickable(onClick = c.onLyrics),
+                            .shadow(24.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius)).clickable(onClick = c.onLyrics),
                         sizePx = 1080, keepPrevious = true,
                     )
                 }
@@ -1010,7 +1011,7 @@ private fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlayi
 @Composable
 private fun LyricsLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
-        CoverImage(c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(12.dp), Modifier.size(56.dp).clickable(onClick = c.onLyrics), keepPrevious = true)
+        CoverImage(c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(LocalSwanMetrics.current.listCoverRadius), Modifier.size(56.dp).clickable(onClick = c.onLyrics), keepPrevious = true)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(c.song.title, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))

@@ -12,13 +12,13 @@ import org.junit.Test
 class SkinTest {
     @Test
     fun `a skin only changes what it mentions`() {
-        val ui = UiSettings(nowPlayingStyle = NowPlayingStyle.LYRICS, cornerStyle = CornerStyle.SMALL)
+        val ui = UiSettings(nowPlayingStyle = NowPlayingStyle.LYRICS, cornerScale = CornerStyle.SMALL.scale)
         val out = Skin("x", "X", theme = "dark", accent = "#c8893a").applyTo(ui)
         assertThat(out.themeMode).isEqualTo(ThemeMode.DARK)
         assertThat(out.customAccent).isEqualTo(0xFFC8893AL)
         assertThat(out.coverColors).isFalse()
         assertThat(out.nowPlayingStyle).isEqualTo(NowPlayingStyle.LYRICS)
-        assertThat(out.cornerStyle).isEqualTo(CornerStyle.SMALL)
+        assertThat(out.cornerScale).isEqualTo(CornerStyle.SMALL.scale)
     }
 
     @Test
@@ -29,6 +29,14 @@ class SkinTest {
         assertThat(back.matches(ui)).isTrue()
         assertThat(back.icon).isEqualTo("sunset")
         assertThat(Skin.BUILT_IN.first { it.id == "neon" }.matches(ui)).isFalse()
+    }
+
+    @Test
+    fun `a custom corner size survives export`() {
+        val ui = UiSettings(cornerScale = CornerStyle.snap(0.45f))
+        val skin = Skin.from(ui, "c", "C", null)
+        assertThat(skin.corners).isEqualTo("0.45")
+        assertThat(skin.applyTo(UiSettings()).cornerScale).isEqualTo(ui.cornerScale)
     }
 
     @Test

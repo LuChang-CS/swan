@@ -316,7 +316,7 @@ internal fun CollectionHeader(
                 Spacer(Modifier.weight(1f))
                 actions()
             }
-            val shape = if (circle) CircleShape else RoundedCornerShape(LocalSwanMetrics.current.cardRadius)
+            val shape = if (circle) LocalSwanMetrics.current.artistShape else RoundedCornerShape(LocalSwanMetrics.current.cardRadius)
             CoverImage(cover, title, shape, Modifier.size(220.dp), sizePx = 720)
             Spacer(Modifier.height(16.dp))
             Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp))
@@ -384,7 +384,7 @@ fun SongActionsSheet(
     ModalBottomSheet(onDismissRequest = onDismiss) {
       Column(Modifier.sheetMaxHeight().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(12.dp), Modifier.size(56.dp))
+            CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(LocalSwanMetrics.current.listCoverRadius), Modifier.size(56.dp))
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

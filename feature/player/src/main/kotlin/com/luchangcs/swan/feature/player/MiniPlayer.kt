@@ -35,6 +35,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -82,52 +87,46 @@ fun MiniPlayer(viewModel: PlayerViewModel, onExpand: () -> Unit, modifier: Modif
         )
     }
 
-    val content: @Composable (Color, Shape) -> Unit = { fg, coverShape ->
-        MiniRow(song, state.isPlaying, fg, coverShape, viewModel::togglePlay, viewModel::next)
+    val metrics = LocalSwanMetrics.current
+    val outer = RoundedCornerShape(metrics.miniPlayerRadius)
+    // The cover keeps the same curve as the card around it (outer radius minus the 6dp gap).
+    val inner = RoundedCornerShape((metrics.miniPlayerRadius - 6.dp).coerceAtLeast(0.dp))
+    val content: @Composable (Color, Shape, Boolean) -> Unit = { fg, coverShape, ring ->
+        MiniRow(song, state.isPlaying, if (ring) { { progress } } else null, fg, coverShape, viewModel::togglePlay, viewModel::next)
     }
 
     when (style) {
         SwanStyle.MINIMAL -> Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.then(gestures).clickable(onClick = onExpand)) {
             Column {
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(2.dp), drawStopIndicator = {}, gapSize = 0.dp)
-                Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { content(MaterialTheme.colorScheme.onSurface, RoundedCornerShape(6.dp)) }
+                Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { content(MaterialTheme.colorScheme.onSurface, RoundedCornerShape(metrics.listCoverRadius), false) }
             }
         }
+        // Floating styles show progress as a ring around play / pause, so it is never cut by the card's corners.
         SwanStyle.EXPRESSIVE -> Surface(
             color = MaterialTheme.colorScheme.primaryContainer,
-            shape = RoundedCornerShape(26.dp),
-            modifier = modifier.padding(horizontal = 10.dp, vertical = 4.dp).then(gestures).clip(RoundedCornerShape(26.dp)).clickable(onClick = onExpand),
+            shape = outer,
+            modifier = modifier.padding(horizontal = 10.dp, vertical = 4.dp).then(gestures).clip(outer).clickable(onClick = onExpand),
         ) {
-            Box {
-                Box(Modifier.padding(6.dp)) { content(MaterialTheme.colorScheme.onPrimaryContainer, RoundedCornerShape(14.dp)) }
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp).fillMaxWidth().height(3.dp),
-                    drawStopIndicator = {},
-                )
-            }
+            Box(Modifier.padding(6.dp)) { content(MaterialTheme.colorScheme.onPrimaryContainer, inner, true) }
         }
         SwanStyle.VIVID -> {
             val a = colors?.darkDeep ?: Color(0xFF2A2440)
             val b = colors?.vibrantDeep ?: Color(0xFF6750F5)
             Box(
                 modifier.padding(horizontal = 10.dp, vertical = 4.dp).then(gestures)
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(outer)
                     .background(Brush.horizontalGradient(listOf(a, lerp(a, b, 0.55f))))
                     .clickable(onClick = onExpand),
             ) {
-                Box(Modifier.padding(6.dp)) { content(Color.White, RoundedCornerShape(16.dp)) }
-                Box(
-                    Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 3.dp)
-                        .fillMaxWidth(progress).height(2.dp).background(Color.White.copy(alpha = 0.9f), CircleShape),
-                )
+                Box(Modifier.padding(6.dp)) { content(Color.White, inner, true) }
             }
         }
     }
 }
 
 @Composable
-private fun MiniRow(song: Song, playing: Boolean, fg: Color, coverShape: Shape, onToggle: () -> Unit, onNext: () -> Unit) {
+private fun MiniRow(song: Song, playing: Boolean, progress: (() -> Float)?, fg: Color, coverShape: Shape, onToggle: () -> Unit, onNext: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         CoverImage(song.artwork, song.album ?: song.title, coverShape, Modifier.size(44.dp), keepPrevious = true)
         Spacer(Modifier.width(12.dp))
@@ -146,11 +145,21 @@ private fun MiniRow(song: Song, playing: Boolean, fg: Color, coverShape: Shape, 
                 )
             }
         }
-        IconButton(onClick = onToggle) {
+        IconButton(
+            onClick = onToggle,
+            modifier = if (progress == null) Modifier else Modifier.drawBehind {
+                val stroke = 2.5.dp.toPx()
+                val d = 40.dp.toPx()
+                val topLeft = Offset((size.width - d) / 2 + stroke / 2, (size.height - d) / 2 + stroke / 2)
+                val arc = Size(d - stroke, d - stroke)
+                drawArc(fg.copy(alpha = 0.22f), 0f, 360f, false, topLeft, arc, style = Stroke(stroke))
+                drawArc(fg, -90f, 360f * progress(), false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
+            },
+        ) {
             Icon(
                 if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 stringResource(if (playing) R.string.player_pause else R.string.player_play),
-                tint = fg, modifier = Modifier.size(30.dp),
+                tint = fg, modifier = Modifier.size(if (progress == null) 30.dp else 24.dp),
             )
         }
         IconButton(onClick = onNext) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), tint = fg, modifier = Modifier.size(28.dp)) }

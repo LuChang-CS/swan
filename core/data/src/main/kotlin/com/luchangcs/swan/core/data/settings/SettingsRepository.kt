@@ -58,6 +58,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val visualizer = stringPreferencesKey("visualizer_style")
         val npBackground = stringPreferencesKey("np_background")
         val corner = stringPreferencesKey("corner_style")
+        val cornerScale = androidx.datastore.preferences.core.floatPreferencesKey("corner_scale")
+        val roundArtists = booleanPreferencesKey("round_artists")
         val font = stringPreferencesKey("app_font")
         val npButtons = stringPreferencesKey("np_buttons")
         val npShowFavorite = booleanPreferencesKey("np_show_favorite")
@@ -123,7 +125,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             lyricsSize = p[Keys.lyricsSize]?.let { runCatching { LyricsSize.valueOf(it) }.getOrNull() } ?: d.lyricsSize,
             visualizerStyle = p[Keys.visualizer]?.let { runCatching { VisualizerStyle.valueOf(it) }.getOrNull() } ?: d.visualizerStyle,
             npBackground = p[Keys.npBackground]?.let { runCatching { NpBackground.valueOf(it) }.getOrNull() } ?: d.npBackground,
-            cornerStyle = p[Keys.corner]?.let { runCatching { CornerStyle.valueOf(it) }.getOrNull() } ?: d.cornerStyle,
+            cornerScale = p[Keys.cornerScale]
+                ?: p[Keys.corner]?.let { runCatching { CornerStyle.valueOf(it).scale }.getOrNull() }
+                ?: d.cornerScale,
+            roundArtists = p[Keys.roundArtists] ?: d.roundArtists,
             appFont = p[Keys.font]?.let { runCatching { AppFont.valueOf(it) }.getOrNull() } ?: d.appFont,
             startPage = p[Keys.startPage]?.let { runCatching { StartPage.valueOf(it) }.getOrNull() } ?: d.startPage,
             npLayout = run {
@@ -197,7 +202,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             p[Keys.lyricsSize] = next.lyricsSize.name
             p[Keys.visualizer] = next.visualizerStyle.name
             p[Keys.npBackground] = next.npBackground.name
-            p[Keys.corner] = next.cornerStyle.name
+            p[Keys.cornerScale] = next.cornerScale
+            p[Keys.roundArtists] = next.roundArtists
             p[Keys.font] = next.appFont.name
             p[Keys.npButtons] = next.npLayout.bottom.joinToString(",") { it.name }
             p[Keys.startPage] = next.startPage.name

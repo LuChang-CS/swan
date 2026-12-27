@@ -2,6 +2,7 @@ package com.luchangcs.swan.core.designsystem.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -18,6 +19,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -39,14 +41,30 @@ data class SwanMetrics(
     val listRowHeight: Dp,
     val cardRadius: Dp,
     val useDividers: Boolean,
+    /** The user's corner multiplier, for one-off shapes that still follow the setting. */
+    val cornerScale: Float = 1f,
+    /** Floating mini player (Expressive / Vivid); the cover inside stays concentric with it. */
+    val miniPlayerRadius: Dp = 24.dp,
+    /** Big covers (Now Playing, collection headers). */
+    val coverRadius: Dp = 28.dp,
+    val artistShape: Shape = CircleShape,
 )
 
 val LocalSwanMetrics = staticCompositionLocalOf { metricsFor(SwanStyle.EXPRESSIVE) }
 
-fun metricsFor(style: SwanStyle, cornerScale: Float = 1f) = when (style) {
-    SwanStyle.EXPRESSIVE -> SwanMetrics(style, 52.dp, 14.dp * cornerScale, 68.dp, 28.dp * cornerScale, useDividers = false)
-    SwanStyle.MINIMAL -> SwanMetrics(style, 44.dp, 6.dp * cornerScale, 60.dp, 12.dp * cornerScale, useDividers = true)
-    SwanStyle.VIVID -> SwanMetrics(style, 52.dp, 18.dp * cornerScale, 68.dp, 24.dp * cornerScale, useDividers = false)
+fun metricsFor(style: SwanStyle, cornerScale: Float = 1f, roundArtists: Boolean = true): SwanMetrics {
+    val k = cornerScale
+    val base = when (style) {
+        SwanStyle.EXPRESSIVE -> SwanMetrics(style, 52.dp, 14.dp * k, 68.dp, 28.dp * k, useDividers = false, miniPlayerRadius = 28.dp * k)
+        SwanStyle.MINIMAL -> SwanMetrics(style, 44.dp, 6.dp * k, 60.dp, 12.dp * k, useDividers = true, miniPlayerRadius = 0.dp)
+        SwanStyle.VIVID -> SwanMetrics(style, 52.dp, 18.dp * k, 68.dp, 24.dp * k, useDividers = false, miniPlayerRadius = 26.dp * k)
+    }
+    return base.copy(
+        cornerScale = k,
+        miniPlayerRadius = base.miniPlayerRadius.coerceAtMost(28.dp),
+        coverRadius = (if (style == SwanStyle.MINIMAL) 12.dp else 28.dp) * k,
+        artistShape = if (roundArtists) CircleShape else RoundedCornerShape(base.cardRadius),
+    )
 }
 
 val SwanPurple = Color(0xFF6750F5)
@@ -127,6 +145,7 @@ fun SwanTheme(
     dynamicColor: Boolean = false,
     seedColor: Color? = null,
     cornerScale: Float = 1f,
+    roundArtists: Boolean = true,
     fontFamily: FontFamily? = null,
     content: @Composable () -> Unit,
 ) {
@@ -163,7 +182,7 @@ fun SwanTheme(
     }
     if (darkMode == DarkMode.BLACK) scheme = scheme.toBlack()
 
-    val metrics = metricsFor(style, cornerScale)
+    val metrics = metricsFor(style, cornerScale, roundArtists)
     val k = cornerScale
     val shapes = when (style) {
         SwanStyle.MINIMAL -> Shapes(

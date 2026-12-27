@@ -189,7 +189,7 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
                 com.luchangcs.swan.core.designsystem.component.ScanProgressCard(running, Modifier.padding(horizontal = 16.dp))
             } else {
                 androidx.compose.material3.Surface(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(LocalSwanMetrics.current.cardRadius),
                     color = MaterialTheme.colorScheme.secondaryContainer,
                 ) {
                     Column(Modifier.padding(16.dp)) {
@@ -248,7 +248,7 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
                         ),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        CoverImage(a.cover, a.name, CircleShape, Modifier.size(80.dp))
+                        CoverImage(a.cover, a.name, LocalSwanMetrics.current.artistShape, Modifier.size(80.dp))
                         Spacer(Modifier.height(6.dp))
                         Text(a.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -286,7 +286,7 @@ private fun SectionTitle(text: String) {
 @Composable
 private fun RecentCard(item: RecentPlay, onOpen: () -> Unit, onPlay: () -> Unit, onLongClick: () -> Unit) {
     val metrics = LocalSwanMetrics.current
-    val shape = if (item.context.kind == PlayContextKind.ARTIST) CircleShape else RoundedCornerShape(metrics.cardRadius * 0.6f)
+    val shape = if (item.context.kind == PlayContextKind.ARTIST) metrics.artistShape else RoundedCornerShape(metrics.cardRadius * 0.6f)
     Column(
         Modifier.width(150.dp).clip(RoundedCornerShape(metrics.cardRadius * 0.6f)).combinedClickable(onClick = onOpen, onLongClick = onLongClick).padding(6.dp),
     ) {

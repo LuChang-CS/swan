@@ -255,7 +255,7 @@ fun ArtistCard(artist: Artist, subtitle: String, onClick: () -> Unit, modifier: 
         modifier.clip(RoundedCornerShape(16.dp)).combinedClickableCompat(onClick, onLongClick).padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CoverImage(artist.cover, artist.name, CircleShape, Modifier.fillMaxWidth().aspectRatio(1f), sizePx = 320)
+        CoverImage(artist.cover, artist.name, LocalSwanMetrics.current.artistShape, Modifier.fillMaxWidth().aspectRatio(1f), sizePx = 320)
         Spacer(Modifier.height(8.dp))
         Text(artistDisplayName(artist.name), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -273,7 +273,7 @@ fun ArtistRow(artist: Artist, subtitle: String, onClick: () -> Unit, modifier: M
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CoverImage(artist.cover, artist.name, CircleShape, Modifier.size(metrics.listCoverSize + 4.dp))
+            CoverImage(artist.cover, artist.name, metrics.artistShape, Modifier.size(metrics.listCoverSize + 4.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(artistDisplayName(artist.name), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

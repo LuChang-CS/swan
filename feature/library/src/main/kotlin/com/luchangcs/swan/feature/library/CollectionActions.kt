@@ -94,7 +94,7 @@ fun CollectionActionsSheet(target: CollectionTarget, viewModel: SongActionsViewM
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.sheetMaxHeight().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                val shape = if (target.context.kind == PlayContextKind.ARTIST) CircleShape else RoundedCornerShape(12.dp)
+                val shape = if (target.context.kind == PlayContextKind.ARTIST) com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.artistShape else RoundedCornerShape(com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.listCoverRadius)
                 CoverImage(target.cover, target.title, shape, Modifier.size(56.dp))
                 Spacer(Modifier.width(12.dp))
                 Column {

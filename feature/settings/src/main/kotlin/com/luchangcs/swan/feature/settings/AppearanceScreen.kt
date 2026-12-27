@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -89,6 +90,7 @@ import com.luchangcs.swan.core.data.settings.UiStyle
 import com.luchangcs.swan.core.data.settings.VisualizerStyle
 import com.luchangcs.swan.core.designsystem.component.shadersSupported
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
+import kotlin.math.roundToInt
 
 private enum class AccentMode { COVER, WALLPAPER, CUSTOM }
 
@@ -155,20 +157,54 @@ fun AppearanceScreen(
         }
         item {
             Section(stringResource(R.string.appearance_corner)) {
-                Chips(CornerStyle.entries, ui.cornerStyle, {
-                    stringResource(
-                        when (it) {
-                            CornerStyle.SMALL -> R.string.corner_small
-                            CornerStyle.MEDIUM -> R.string.corner_medium
-                            CornerStyle.LARGE -> R.string.corner_large
-                        },
+                var scale by remember(ui.cornerScale) { mutableFloatStateOf(ui.cornerScale) }
+                val m = com.luchangcs.swan.core.designsystem.theme.metricsFor(LocalSwanMetrics.current.style, scale, ui.roundArtists)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Slider(
+                        value = scale,
+                        onValueChange = { scale = CornerStyle.snap(it) },
+                        onValueChangeFinished = { update { it.copy(cornerScale = scale) } },
+                        valueRange = CornerStyle.MIN..CornerStyle.MAX,
+                        modifier = Modifier.weight(1f),
                     )
-                }) { v -> update { it.copy(cornerStyle = v) } }
-                val m = LocalSwanMetrics.current
+                    Text(
+                        "${m.cardRadius.value.roundToInt()} dp", style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp).width(48.dp),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(CornerStyle.SMALL to R.string.corner_small, CornerStyle.MEDIUM to R.string.corner_medium, CornerStyle.LARGE to R.string.corner_large).forEach { (c, label) ->
+                        FilterChip(
+                            selected = scale == c.scale,
+                            onClick = { scale = c.scale; update { it.copy(cornerScale = c.scale) } },
+                            label = { Text(stringResource(label)) },
+                        )
+                    }
+                }
+                // Live preview: list cover, artist, card and the floating mini player.
+                val brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(m.listCoverSize).clip(RoundedCornerShape(m.listCoverRadius)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))))
+                    Box(Modifier.size(m.listCoverSize).clip(RoundedCornerShape(m.listCoverRadius)).background(brush))
+                    Box(Modifier.size(m.listCoverSize).clip(m.artistShape).background(brush))
                     Box(Modifier.weight(1f).height(m.listCoverSize).clip(RoundedCornerShape(m.cardRadius)).background(MaterialTheme.colorScheme.primaryContainer))
-                    Box(Modifier.height(40.dp).width(88.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.primary))
+                }
+                if (m.style != com.luchangcs.swan.core.designsystem.theme.SwanStyle.MINIMAL) {
+                    Row(
+                        Modifier.padding(top = 10.dp).fillMaxWidth().height(56.dp).clip(RoundedCornerShape(m.miniPlayerRadius))
+                            .background(MaterialTheme.colorScheme.primaryContainer).padding(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(44.dp).clip(RoundedCornerShape((m.miniPlayerRadius - 6.dp).coerceAtLeast(0.dp))).background(brush))
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(R.string.corner_mini_player), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                }
+                Row(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { update { it.copy(roundArtists = !it.roundArtists) } }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.corner_round_artists), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.corner_round_artists_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = ui.roundArtists, onCheckedChange = { v -> update { it.copy(roundArtists = v) } })
                 }
             }
         }
