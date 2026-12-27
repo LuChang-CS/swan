@@ -226,8 +226,11 @@ interface LibraryDao {
     @Query("DELETE FROM albums WHERE id NOT IN (SELECT DISTINCT albumId FROM songs WHERE albumId IS NOT NULL)")
     suspend fun deleteOrphanAlbums()
 
-    @Query("SELECT albumId, path, artistText FROM songs WHERE albumId IN (:albumIds)")
+    @Query("SELECT id, albumId, path, artistText, trackNumber, discNumber, year FROM songs WHERE albumId IN (:albumIds)")
     suspend fun albumSongPaths(albumIds: List<Long>): List<AlbumSongPathRow>
+
+    @Query("UPDATE songs SET albumId = :to WHERE id IN (:songIds)")
+    suspend fun moveSongsToAlbum(songIds: List<Long>, to: Long)
 
     @Query("UPDATE songs SET albumId = :to WHERE albumId = :from")
     suspend fun moveAlbumSongs(from: Long, to: Long)

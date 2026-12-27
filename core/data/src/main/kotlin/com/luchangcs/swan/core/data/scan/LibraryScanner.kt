@@ -234,29 +234,52 @@ class LibraryScanner @Inject constructor(
     }
 
     /**
-     * Tidies albums whose tracks have no album artist tag (grouped by folder): when the same folder also holds the
-     * tagged tracks of an album with that title, they join it; otherwise the album artist becomes the artist most
-     * of its tracks share, or Various Artists.
+     * Tidies albums whose tracks have no album artist tag (grouped by title and folder):
+     * - if they look like two albums that happen to share a title (artists repeating each other's track numbers),
+     *   they are split by artist, as before folder grouping;
+     * - else, when the same folder holds the tagged tracks of an album with that title that fits (no track number
+     *   twice), they join it;
+     * - else the album artist becomes the artist most tracks share, or Various Artists.
      */
     private suspend fun consolidateAlbums(keys: com.luchangcs.swan.core.i18n.SortKeyGenerator) {
         val albums = dao.allAlbums()
-        val marker = SongIndexer.GROUP_SEPARATOR + SongIndexer.FOLDER_GROUP
+        val sep = SongIndexer.GROUP_SEPARATOR
+        val marker = sep + SongIndexer.FOLDER_GROUP
         val byFolder = albums.filter { it.groupKey.contains(marker) }
         if (byFolder.isEmpty()) return
-        val tagged = albums.filterNot { it.groupKey.contains(marker) }.groupBy { it.groupKey.substringBefore(SongIndexer.GROUP_SEPARATOR) }
-        val songs = dao.albumSongPaths((byFolder + byFolder.flatMap { tagged[it.groupKey.substringBefore(SongIndexer.GROUP_SEPARATOR)].orEmpty() }).map { it.id }.distinct())
-            .groupBy { it.albumId }
+        val tagged = albums.filterNot { it.groupKey.contains(marker) }.groupBy { it.groupKey.substringBefore(sep) }
+        val ids = (byFolder + byFolder.flatMap { tagged[it.groupKey.substringBefore(sep)].orEmpty() }).map { it.id }.distinct()
+        // Platform SQLite on older Android allows 999 parameters per query.
+        val songs = ids.chunked(900).flatMap { dao.albumSongPaths(it) }.groupBy { it.albumId }
+        fun firstArtist(r: com.luchangcs.swan.core.database.dao.AlbumSongPathRow) = r.artistText.substringBefore(" / ")
+        fun fits(a: List<com.luchangcs.swan.core.database.dao.AlbumSongPathRow>, b: List<com.luchangcs.swan.core.database.dao.AlbumSongPathRow>): Boolean {
+            val tracks = a.mapNotNull { r -> r.trackNumber?.let { (r.discNumber ?: 1) to it } }.toSet()
+            // Years aren't compared: one soundtrack can gather songs from different years.
+            return b.none { r -> r.trackNumber?.let { (r.discNumber ?: 1) to it } in tracks }
+        }
         for (album in byFolder) {
-            val title = album.groupKey.substringBefore(SongIndexer.GROUP_SEPARATOR)
+            val title = album.groupKey.substringBefore(sep)
             val folder = album.groupKey.substringAfter(marker)
+            val own = songs[album.id].orEmpty()
+            if (own.isEmpty()) continue
+            val byArtist = own.groupBy(::firstArtist)
+            if (byArtist.size > 1 && byArtist.values.withIndex().any { (i, g) -> byArtist.values.drop(i + 1).any { !fits(g, it) } }) {
+                for ((artist, group) in byArtist) {
+                    val key = title + sep + SongIndexer.nameKey(artist)
+                    val target = dao.albumByKey(key)?.id ?: insertSplitAlbum(album, artist, key, group.mapNotNull { it.year }.firstOrNull(), keys)
+                    dao.moveSongsToAlbum(group.map { it.id }, target)
+                }
+                continue
+            }
             val sameFolder = tagged[title].orEmpty().filter { t ->
-                songs[t.id].orEmpty().any { SongIndexer.nameKey(SongIndexer.albumFolder(it.path)) == folder }
+                val theirs = songs[t.id].orEmpty()
+                theirs.any { SongIndexer.nameKey(SongIndexer.albumFolder(it.path)) == folder } && fits(own, theirs)
             }
             if (sameFolder.size == 1) {
                 dao.moveAlbumSongs(album.id, sameFolder.single().id)
                 continue
             }
-            val firstArtists = songs[album.id].orEmpty().map { it.artistText.substringBefore(" / ") }
+            val firstArtists = own.map(::firstArtist)
             val (top, count) = firstArtists.groupingBy { it }.eachCount().maxByOrNull { it.value } ?: continue
             val artist = if (count * 2 > firstArtists.size) top else SongIndexer.VARIOUS_ARTISTS
             if (artist == album.artistText) continue
@@ -265,6 +288,19 @@ class LibraryScanner @Inject constructor(
             dao.clearAlbumArtists(album.id)
             if (entity != null) dao.insertAlbumArtists(listOf(com.luchangcs.swan.core.database.entity.AlbumArtistEntity(album.id, entity.id, 0)))
         }
+    }
+
+    /** An album for one artist's share of a folder group that turned out to be several albums. */
+    private suspend fun insertSplitAlbum(from: com.luchangcs.swan.core.database.entity.AlbumEntity, artist: String, key: String, year: Int?, keys: com.luchangcs.swan.core.i18n.SortKeyGenerator): Long {
+        val entity = dao.artistByKey(SongIndexer.nameKey(artist))
+        val id = dao.insertAlbum(
+            from.copy(
+                id = 0, artistText = artist, groupKey = key, year = year ?: from.year,
+                artistKey = entity?.sortKey ?: keys.generate(artist, com.luchangcs.swan.core.i18n.TextKind.NAME).key,
+            ),
+        ).takeIf { it > 0 } ?: dao.albumByKey(key)!!.id
+        if (entity != null) dao.insertAlbumArtists(listOf(com.luchangcs.swan.core.database.entity.AlbumArtistEntity(id, entity.id, 0)))
+        return id
     }
 
     /** Writes one file's song(s). @return (added, updated) counts. */
@@ -478,7 +514,7 @@ class LibraryScanner @Inject constructor(
     internal companion object {
         const val TAG = "LibraryScanner"
         /** Bump to rebuild existing libraries once after a change to how songs are indexed. */
-        const val INDEX_VERSION = 2
+        const val INDEX_VERSION = 3
         const val BATCH = 50
         const val CUE_MATCH_MS = 50L
         const val MAX_CUE_BYTES = 1_000_000L

@@ -241,7 +241,7 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
     var actions by remember { mutableStateOf<com.luchangcs.swan.core.model.Song?>(null) }
     val selection = rememberSongSelection()
     val grouped = sort.field in setOf(SongSortField.TITLE, SongSortField.ARTIST, SongSortField.ALBUM, SongSortField.YEAR, SongSortField.DATE_ADDED)
-    // Lazy items: [toolbar] + (header + songs)…
+    // Lazy items: (header + songs)…
     val rows = remember(list, grouped) {
         buildList<Any> {
             var last: String? = null
@@ -255,7 +255,7 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
         }
     }
     val sections = remember(rows) {
-        IndexSections(listOf(list.firstOrNull()?.song?.sortBucket) + rows.map { if (it is String) it else list[it as Int].song.sortBucket })
+        IndexSections(rows.map { if (it is String) it else list[it as Int].song.sortBucket })
     }
     val alphabet = remember(sections, sort) {
         if (sort.field == SongSortField.TITLE || sort.field == SongSortField.ARTIST || sort.field == SongSortField.ALBUM) {
@@ -423,8 +423,9 @@ private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
     val rows = remember(list, columns) { list.chunked(columns) }
     val grouped = sort.field in setOf(AlbumSortField.TITLE, AlbumSortField.ARTIST, AlbumSortField.YEAR)
     val sections = remember(rows, ui.albumView) {
-        if (ui.albumView == AlbumView.LIST) IndexSections(listOf(list.firstOrNull()?.sortBucket) + list.map { it.sortBucket })
-        else IndexSections(listOf(rows.firstOrNull()?.first()?.sortBucket) + rows.map { it.first().sortBucket })
+        // One entry per lazy list item (the sort bar sits above the list, not in it).
+        if (ui.albumView == AlbumView.LIST) IndexSections(list.map { it.sortBucket })
+        else IndexSections(rows.map { it.first().sortBucket })
     }
     val listState = rememberLazyListState()
     val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
@@ -494,8 +495,8 @@ private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
     val sections = remember(list, ui.artistView) {
         if (ui.artistView == ArtistView.GRID) {
             val rows = list.chunked(artistColumns)
-            IndexSections(listOf(rows.firstOrNull()?.first()?.sortBucket) + rows.map { it.first().sortBucket })
-        } else IndexSections(listOf(list.firstOrNull()?.sortBucket) + list.map { it.sortBucket })
+            IndexSections(rows.map { it.first().sortBucket })
+        } else IndexSections(list.map { it.sortBucket })
     }
     val listState = rememberLazyListState()
     val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)

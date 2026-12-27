@@ -125,4 +125,12 @@ data class LyricsHitRow(val songId: Long, val text: String)
 data class HiddenSongRow(val path: String, val title: String, val artistText: String)
 
 /** A song's file and artists, for regrouping albums after a scan. */
-data class AlbumSongPathRow(val albumId: Long, val path: String, val artistText: String)
+data class AlbumSongPathRow(
+    val id: Long,
+    val albumId: Long,
+    val path: String,
+    val artistText: String,
+    val trackNumber: Int?,
+    val discNumber: Int?,
+    val year: Int?,
+)
