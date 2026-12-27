@@ -22,4 +22,10 @@
     <string name="widget_cover_description">封面铺满整个小组件，带歌曲、播放控制、队列位置和下一首。</string>
     <string name="widget_desktop_lyrics">桌面歌词</string>
     <string name="widget_unfavorite">取消收藏</string>
+    <string name="widget_lyrics_show">打开桌面歌词</string>
+    <string name="widget_lyrics_unlock">解锁桌面歌词</string>
+    <string name="widget_lyrics_hide">关闭桌面歌词</string>
+    <string name="widget_lyrics_toast_shown">桌面歌词已打开（锁定：触摸会穿透到下面）。再点一次解锁</string>
+    <string name="widget_lyrics_toast_unlocked">桌面歌词已解锁：可以拖动位置、使用按钮。再点一次关闭</string>
+    <string name="widget_lyrics_toast_hidden">桌面歌词已关闭</string>
 </resources>

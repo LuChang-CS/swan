@@ -77,6 +77,8 @@ internal data class WidgetData(
     /** Floating lyrics switched on, and whether Swan may draw them (the overlay permission). */
     val desktopLyrics: Boolean = false,
     val canOverlay: Boolean = false,
+    /** Floating lyrics locked (touches pass through) rather than movable. */
+    val desktopLocked: Boolean = true,
 ) {
     companion object {
         private const val UP_NEXT_MAX = 1
@@ -112,9 +114,12 @@ internal data class WidgetData(
                 .withMaxLuminance(com.luchangcs.swan.core.designsystem.component.WHITE_TEXT_MAX_LUMINANCE)
             val accent = (palette?.let { p -> (p.lightVibrantSwatch ?: p.vibrantSwatch ?: p.lightMutedSwatch)?.rgb?.let { Color(it) } } ?: DEFAULT_ACCENT)
                 .withMinLuminance(0.4f)
-            val desktop = ep.settings().lyricsDisplay.first().desktopEnabled
+            val lyrics = ep.settings().lyricsDisplay.first()
             val overlay = android.provider.Settings.canDrawOverlays(context)
-            return WidgetData(song, state.isPlaying && state.current?.id == song?.id, favorite, cover, darken(bg), accent, upNext, position, queueSize, desktop, overlay)
+            return WidgetData(
+                song, state.isPlaying && state.current?.id == song?.id, favorite, cover, darken(bg), accent, upNext, position, queueSize,
+                lyrics.desktopEnabled, overlay, lyrics.desktopLocked,
+            )
         }
 
         private suspend fun loadCover(context: Context, song: Song): Bitmap? = runCatching {
@@ -242,10 +247,29 @@ internal object WidgetViews {
             )
             // Always (re)set: RemoteViews updates keep the last tap action otherwise, so "queue ends here" would still skip.
             setOnClickPendingIntent(R.id.next_up, if (next != null) skipTo(context, next.index) else openPlayer(context))
-            setInt(R.id.btn_lyrics, "setColorFilter", if (d.desktopLyrics && d.canOverlay) d.accent.toArgb() else white)
+            // Same three states as the notification button: off → shown and locked → unlocked → off.
+            val lyricsOn = d.desktopLyrics && d.canOverlay
+            setImageViewResource(
+                R.id.btn_lyrics,
+                when {
+                    !lyricsOn -> com.luchangcs.swan.core.playback.R.drawable.ic_notification_lyrics_off
+                    d.desktopLocked -> com.luchangcs.swan.core.playback.R.drawable.ic_notification_lyrics_locked
+                    else -> com.luchangcs.swan.core.playback.R.drawable.ic_notification_lyrics_unlocked
+                },
+            )
+            setInt(R.id.btn_lyrics, "setColorFilter", if (lyricsOn) d.accent.toArgb() else white)
             // Without the "display over other apps" permission the button opens that setting instead.
             setOnClickPendingIntent(R.id.btn_lyrics, if (d.canOverlay) action(context, WidgetActionReceiver.DESKTOP_LYRICS) else overlaySettings(context))
-            setContentDescription(R.id.btn_lyrics, text.getString(R.string.widget_desktop_lyrics))
+            setContentDescription(
+                R.id.btn_lyrics,
+                text.getString(
+                    when {
+                        !lyricsOn -> R.string.widget_lyrics_show
+                        d.desktopLocked -> R.string.widget_lyrics_unlock
+                        else -> R.string.widget_lyrics_hide
+                    },
+                ),
+            )
         }
     }
 
@@ -348,8 +372,17 @@ class WidgetActionReceiver : BroadcastReceiver() {
                     FAVORITE -> WidgetData.load(app).song?.id?.takeIf { it > 0 }?.let { id ->
                         ep.library().setFavorite(id, !ep.library().isFavorite(id).first())
                     }
-                    DESKTOP_LYRICS -> ep.settings().updateLyricsDisplay { s ->
-                        s.copy(desktopEnabled = !s.desktopEnabled, desktopLocked = if (!s.desktopEnabled) true else s.desktopLocked)
+                    // Off → shown and locked (touches pass through) → unlocked (move it, use its buttons) → off.
+                    DESKTOP_LYRICS -> {
+                        val s = ep.settings().lyricsDisplay.first()
+                        val message = when {
+                            !s.desktopEnabled -> R.string.widget_lyrics_toast_shown.also { ep.settings().updateLyricsDisplay { it.copy(desktopEnabled = true, desktopLocked = true) } }
+                            s.desktopLocked -> R.string.widget_lyrics_toast_unlocked.also { ep.settings().updateLyricsDisplay { it.copy(desktopLocked = false) } }
+                            else -> R.string.widget_lyrics_toast_hidden.also { ep.settings().updateLyricsDisplay { it.copy(desktopEnabled = false) } }
+                        }
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            android.widget.Toast.makeText(app, app.inAppLanguage().getString(message), android.widget.Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
                 // Playback changes also redraw through WidgetUpdater; this covers the rest (and a stopped service).

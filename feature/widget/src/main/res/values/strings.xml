@@ -22,4 +22,10 @@
     <string name="widget_cover_description">The cover fills the widget, with the song, controls, queue position and what plays next.</string>
     <string name="widget_desktop_lyrics">Floating lyrics</string>
     <string name="widget_unfavorite">Remove from favorites</string>
+    <string name="widget_lyrics_show">Show floating lyrics</string>
+    <string name="widget_lyrics_unlock">Unlock floating lyrics</string>
+    <string name="widget_lyrics_hide">Hide floating lyrics</string>
+    <string name="widget_lyrics_toast_shown">Floating lyrics on (locked: touches pass through). Tap again to unlock</string>
+    <string name="widget_lyrics_toast_unlocked">Floating lyrics unlocked: drag them, use their buttons. Tap again to hide</string>
+    <string name="widget_lyrics_toast_hidden">Floating lyrics off</string>
 </resources>
