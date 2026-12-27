@@ -81,7 +81,8 @@ class PlayerViewModel @Inject constructor(
 
     val isFavorite: StateFlow<Boolean> = currentId
         .flatMapLatest { id -> id?.let(library::isFavorite) ?: flowOf(false) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+        // Kept current in the background, so the heart is right as soon as Now Playing opens (e.g. from a widget).
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     val lyrics: StateFlow<LyricsState> = state.map { it.current }.distinctUntilChanged { a, b -> a?.id == b?.id && a?.path == b?.path }
         .flatMapLatest { song ->
@@ -132,8 +133,8 @@ class PlayerViewModel @Inject constructor(
     fun toggleShuffle() {
         val on = !state.value.shuffled
         controller.setShuffle(on)
-        // A single song can't be shuffled (the button stays off).
-        if (on && state.value.queue.size < 2) return
+        // A single song can't be shuffled (the button stays off): say so instead of seeming to ignore the tap.
+        if (on && state.value.queue.size < 2) return notice(R.string.player_mode_shuffle_single)
         notice(if (on) R.string.player_mode_shuffle_on else R.string.player_mode_shuffle_off)
     }
 

@@ -147,4 +147,10 @@
     <string name="player_mode_repeat_off">Repeat off · playback stops after the queue</string>
     <string name="player_locate">Show in list</string>
     <string name="player_blur">Blur</string>
+    <string name="player_mode_shuffle_single">Only one song in the queue: nothing to shuffle</string>
+    <string name="player_a11y_shuffle_on">Shuffle (on)</string>
+    <string name="player_a11y_shuffle_off">Shuffle (off)</string>
+    <string name="player_a11y_repeat_off">Repeat (off)</string>
+    <string name="player_a11y_repeat_all">Repeat (all)</string>
+    <string name="player_a11y_repeat_one">Repeat (one song)</string>
 </resources>

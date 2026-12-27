@@ -627,19 +627,25 @@ class PlaybackService : MediaLibraryService() {
 
     private fun button(kind: com.luchangcs.swan.core.data.settings.NotificationButton, s: ButtonState): androidx.media3.session.CommandButton? {
         val text = inAppLanguage()
+        // Overflow slot: a ±10 s icon would otherwise take the place of previous / next (also on the lock screen and in cars).
         fun make(icon: Int, label: Int, action: String) = androidx.media3.session.CommandButton.Builder(icon)
             .setDisplayName(text.getString(label))
             .setSessionCommand(androidx.media3.session.SessionCommand(action, Bundle.EMPTY))
+            .setSlots(androidx.media3.session.CommandButton.SLOT_OVERFLOW)
             .build()
         return when (kind) {
             com.luchangcs.swan.core.data.settings.NotificationButton.NONE -> null
             com.luchangcs.swan.core.data.settings.NotificationButton.FAVORITE ->
-                make(if (s.favorite) androidx.media3.session.CommandButton.ICON_HEART_FILLED else androidx.media3.session.CommandButton.ICON_HEART_UNFILLED, R.string.playback_favorite, ACTION_FAVORITE)
+                make(
+                    if (s.favorite) androidx.media3.session.CommandButton.ICON_HEART_FILLED else androidx.media3.session.CommandButton.ICON_HEART_UNFILLED,
+                    if (s.favorite) R.string.playback_unfavorite else R.string.playback_favorite, ACTION_FAVORITE,
+                )
             com.luchangcs.swan.core.data.settings.NotificationButton.DESKTOP_LYRICS -> s.plugins.firstOrNull { it.action == PluginCommand.DESKTOP_LYRICS }?.let { c ->
                 androidx.media3.session.CommandButton.Builder(androidx.media3.session.CommandButton.ICON_UNDEFINED)
                     .setCustomIconResId(c.icon)
                     .setDisplayName(text.getString(c.label))
                     .setSessionCommand(androidx.media3.session.SessionCommand(c.action, Bundle.EMPTY))
+                    .setSlots(androidx.media3.session.CommandButton.SLOT_OVERFLOW)
                     .build()
             }
             com.luchangcs.swan.core.data.settings.NotificationButton.SHUFFLE -> make(

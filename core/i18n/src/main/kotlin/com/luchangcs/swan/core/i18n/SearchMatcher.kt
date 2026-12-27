@@ -21,14 +21,29 @@ object SearchMatcher {
         val parts = searchText.split('\u0001')
         val original = parts.getOrElse(0) { "" }
         if (original.contains(query.raw) || original.replace(WHITESPACE, "").contains(query.compact)) return true
-        return parts.drop(1).any { it.contains(query.compact) }
+        return spelled(parts.getOrElse(1) { "" }, query.compact) || parts.getOrElse(2) { "" }.contains(query.compact)
+    }
+
+    /**
+     * Pinyin (or other romanization) typed from the start of a syllable on, across syllables: `qingchun` and `chun`
+     * find 致青春, but `hun` doesn't (it is only the end of chun).
+     */
+    private fun spelled(romanized: String, q: String): Boolean {
+        val compact = StringBuilder(romanized.length)
+        val starts = ArrayList<Int>()
+        for (word in romanized.split(' ')) {
+            if (word.isEmpty()) continue
+            starts += compact.length
+            compact.append(word)
+        }
+        return starts.any { compact.startsWith(q, it) }
     }
 
     /** Ranking used by search results: exact prefix matches first, then initials, then anywhere. */
     fun score(searchText: String, query: Query): Int {
         val parts = searchText.split('\u0001')
         val original = parts.getOrElse(0) { "" }
-        val compact = parts.getOrElse(1) { "" }
+        val compact = parts.getOrElse(1) { "" }.replace(" ", "")
         val initials = parts.getOrElse(2) { "" }
         return when {
             original == query.raw -> 0

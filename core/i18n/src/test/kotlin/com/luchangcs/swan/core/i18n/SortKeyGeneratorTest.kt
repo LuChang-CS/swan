@@ -133,6 +133,17 @@ class SortKeyGeneratorTest {
         assertThat(SearchMatcher.matches(english, SearchMatcher.prepare("dwas"))).isTrue()
     }
 
+    @Test
+    fun `pinyin matches from the start of a syllable, not from inside one`() {
+        val text = generator.generate("致青春").searchText("致青春")
+        listOf("qingchun", "chun", "zhiqing", "qc").forEach {
+            assertThat(SearchMatcher.matches(text, SearchMatcher.prepare(it))).isTrue()
+        }
+        listOf("hun", "ingchun").forEach {
+            assertThat(SearchMatcher.matches(text, SearchMatcher.prepare(it))).isFalse()
+        }
+    }
+
     /** Local helper: `SWAN_TITLES_FILE=/path ./gradlew :core:i18n:test` prints the romanization of each line. */
     @Test
     fun printReportForLocalLibrary() {

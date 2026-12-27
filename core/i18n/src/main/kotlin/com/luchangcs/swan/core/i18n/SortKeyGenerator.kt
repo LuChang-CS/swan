@@ -16,9 +16,9 @@ data class SortInfo(
     val romanized: String,
     val initials: String,
 ) {
-    /** Text that [SearchMatcher] matches queries against: original, compact romanization and initials. */
+    /** Text that [SearchMatcher] matches queries against: original, romanization (words kept apart) and initials. */
     fun searchText(original: String): String =
-        "${original.lowercase()}\u0001${romanized.replace(" ", "")}\u0001$initials"
+        "${original.lowercase()}\u0001$romanized\u0001$initials"
 
     companion object {
         const val OTHER_BUCKET = "#"

@@ -335,7 +335,9 @@ private fun MainScaffold(
             }
         }
         Row(Modifier.fillMaxSize().drawBehind(appBackground)) {
-            if (wide && route != Routes.WRAPPED) SideRail(nav, style, startRoute)
+            // A tab switch passes through the tab's own top page: that must not count as "back from a page opened in Now Playing".
+            val selectTab: (String) -> Unit = { r -> returnToPlayerAt = null; nav.selectTab(r, startRoute) }
+            if (wide && route != Routes.WRAPPED) SideRail(nav, style, startRoute, selectTab)
             Scaffold(
                 modifier = Modifier.weight(1f),
                 containerColor = Color.Transparent,
@@ -357,13 +359,16 @@ private fun MainScaffold(
                                 visible = navShown || !hideNavOnScroll,
                                 enter = androidx.compose.animation.expandVertically(tween(200)),
                                 exit = androidx.compose.animation.shrinkVertically(tween(200)),
-                            ) { BottomBar(nav, style, startRoute) }
+                            ) { BottomBar(nav, style, startRoute, selectTab) }
                         }
                     }
                 },
             ) { padding ->
                 // Every page draws the app's backdrop itself, so pages can slide over each other without showing through.
-                CompositionLocalProvider(LocalPageBackground provides appBackground) {
+                CompositionLocalProvider(
+                    LocalPageBackground provides appBackground,
+                    com.luchangcs.swan.core.designsystem.component.LocalRevealNavBar provides { navShown = true },
+                ) {
                 NavHost(
                     nav, startDestination = startRoute,
                     modifier = if (hideNavOnScroll && !wide) Modifier.nestedScroll(navScroll) else Modifier,
@@ -717,21 +722,23 @@ private val TopLevel = listOf(
 )
 
 @Composable
-private fun SideRail(nav: NavHostController, style: SwanStyle, startRoute: String) {
+private fun SideRail(nav: NavHostController, style: SwanStyle, startRoute: String, onSelect: (String) -> Unit) {
     val entry by nav.currentBackStackEntryAsState()
     val section = androidx.compose.runtime.remember(entry) { runCatching { nav.section(startRoute) }.getOrDefault(startRoute) }
+    // A landscape phone is too short for the logo and five labelled items: the logo goes, so items aren't squeezed.
+    val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 480
     androidx.compose.material3.NavigationRail(
         containerColor = Color.Transparent,
         modifier = Modifier.statusBarsPadding(),
-        header = {
-            Icon(painterResource(R.drawable.media3_notification_small_icon), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 12.dp).size(28.dp))
-        },
+        header = if (tall) {
+            { Icon(painterResource(R.drawable.media3_notification_small_icon), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 12.dp).size(28.dp)) }
+        } else null,
     ) {
         Spacer(Modifier.weight(1f))
         TopLevel.forEach { (r, icon, label) ->
             androidx.compose.material3.NavigationRailItem(
                 selected = r == section,
-                onClick = { nav.selectTab(r, startRoute) },
+                onClick = { onSelect(r) },
                 icon = { Icon(icon, null) },
                 label = { Text(stringResource(label)) },
                 colors = if (style == SwanStyle.MINIMAL) {
@@ -748,7 +755,7 @@ private fun SideRail(nav: NavHostController, style: SwanStyle, startRoute: Strin
 }
 
 @Composable
-private fun BottomBar(nav: NavHostController, style: SwanStyle, startRoute: String) {
+private fun BottomBar(nav: NavHostController, style: SwanStyle, startRoute: String, onSelect: (String) -> Unit) {
     val entry by nav.currentBackStackEntryAsState()
     // The tab stays lit on pages opened from it (settings included).
     val section = androidx.compose.runtime.remember(entry) { runCatching { nav.section(startRoute) }.getOrDefault(startRoute) }
@@ -758,7 +765,7 @@ private fun BottomBar(nav: NavHostController, style: SwanStyle, startRoute: Stri
         items.forEach { (r, icon, label) ->
             androidx.compose.material3.ShortNavigationBarItem(
                 selected = r == section,
-                onClick = { nav.selectTab(r, startRoute) },
+                onClick = { onSelect(r) },
                 icon = { Icon(icon, null) },
                 label = { Text(stringResource(label)) },
                 colors = if (style == SwanStyle.MINIMAL) {

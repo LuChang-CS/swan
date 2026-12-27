@@ -12,4 +12,5 @@
     <string name="playback_repeat_one">Repeat one</string>
     <string name="playback_rewind_10">Back 10 seconds</string>
     <string name="playback_forward_10">Forward 10 seconds</string>
+    <string name="playback_unfavorite">Remove from favorites</string>
 </resources>

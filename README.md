@@ -13,7 +13,9 @@ No ads, no tracking, no network, no Google Play Services.</p>
 
 **Library**
 - **First-class Chinese support**: pinyin sorting that interleaves with Latin titles (阿杜 sits next to Adele), a fast scroller with
-  an A–Z bubble and index bar, and search by full pinyin or initials (`zjl` → 周杰伦). Sorting is pluggable for more languages.
+  an A–Z bubble and index bar, and search by full pinyin or initials (`zjl` → 周杰伦) that highlights what matched.
+  Characters with the same sound follow their tones (风 before 凤); Japanese kana and Korean titles go under `#`.
+  Sorting is pluggable for more languages.
 - **Multiple artists**: multi-value tags, configurable separators with exceptions (e.g. `AC/DC`), `feat.` detection from titles.
 - Songs, albums, artists / album artists / composers, genres, years; multi-disc albums; a **folder tree** to browse
   your storage the way it is organised. Tracks without an album artist tag stay one album (a soundtrack sung by
@@ -33,10 +35,12 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - **CUE sheets**: one-file albums (FLAC / APE / WAV … + `.cue`, or a sheet embedded as a `CUESHEET` tag) show up as
   separate, gapless tracks; GBK / Big5 sheets and mismatched `FILE` names (`.wav` vs `.flac`) are handled.
   External `.cue` files need "All files access".
+- The mini player in the library has a locate button that scrolls to the playing song.
 - Removing songs from a playlist or the play queue can be undone from a snackbar. In the queue, swipe a song left to
   remove it, long-press for play next / move to end / go to album or artist, drag the handle to reorder.
 - Playlists have their own tab in the bottom bar (Library · Playlists · Home · Search · Stats), with drag-to-reorder, custom covers (a song's artwork or any picture), **smart playlists** (15 rule types),
-  automatic playlists, **M3U import / export** (understands Windows paths and GBK encoding); save the play queue as a playlist.
+  automatic playlists, **M3U import / export** (understands Windows paths and GBK encoding); save the play queue as a playlist;
+  add songs from a playlist's own page. A song's info shows which playlists it is in.
 - **Multi-select** in song lists, albums and playlists: play, play next, queue, add to a playlist or remove from a playlist in one go;
   long-press any album, artist or playlist for its own menu.
 - **Search lyrics**: find a song by a line you remember (works offline from your own lyrics files).
@@ -51,9 +55,10 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - Speed and pitch, A-B repeat, sleep timer (with fade and "finish current song"), resume position for long audio.
 - **Headphones and interruptions**: optionally start playing when headphones, a Bluetooth headset or a car connect;
   choose whether playback carries on after a call, and whether navigation prompts pause it or only lower the volume.
-- Android Auto, Bluetooth, notification and lock-screen controls; optional **car lyrics** (the current line is sent as the
+- Android Auto, Bluetooth, notification and lock-screen controls (pick the notification's two extra buttons: favorite,
+  desktop lyrics, shuffle, repeat or ±10 s); optional **car lyrics** (the current line is sent as the
   title over Bluetooth, so car head units show it); home-screen widgets offered as Bar 4×1, Square 2×2, Card 4×2 and
-  Big cover 4×4 (queue position, the next song, desktop lyrics and favorite buttons), all freely resizable and kept in
+  Big cover 4×4 (queue position, the next song, desktop lyrics (off / locked / unlocked) and favorite buttons), all freely resizable and kept in
   sync with the app, and a quick-settings tile.
 
 **Lyrics**
@@ -73,7 +78,7 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - **Skins**: six built-in looks plus shareable `.swanskin` files ([format](docs/skins.md)), and five launcher icons.
 - Five Now Playing layouts with an **in-place button layout editor** (long-press any button: pick what goes next to the
   title, beside the play controls and in the bottom row, empty spots, drag to reorder), the album and queue position
-  on top, a flowing cover-color background, a **real waveform** seek bar and five other seek bar styles.
+  on top, a flowing cover-color background (or the blurred cover, blur amount adjustable), a **real waveform** seek bar and five other seek bar styles.
   Long-press the audio info line to choose what it shows (format, bit depth, sample rate, bitrate, output device).
   Text stays readable over light covers.
 - **Settings grouped into categories with search**, every page laid out the same way in titled cards (a result opens its page and highlights the setting), and a
@@ -81,8 +86,8 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - **Twelve visualizers** computed from decoded PCM (no microphone permission): spectrum ring, reflected bars, oscilloscope,
   particles, an AGSL nebula shader (Android 13+), LED matrix, ripples, aurora, bloom, flames, sea mist and
   kaleidoscope, with a beat-pulsing cover.
-- Room for your lists: the same big title on every tab that folds away while scrolling, all five library sections in
-  one row, a slim bottom bar that tucks away while scrolling (optional), one slide motion for every page and
+- Room for your lists: the same big title on every tab that folds away while scrolling (its buttons move into the tab
+  row), all five library sections in one row (in landscape, a column beside the list), a slim bottom bar that tucks away while scrolling (optional), one slide motion for every page and
   predictive back gestures that follow your finger; the mini player shows progress as a ring around play / pause.
 - Tablet, landscape and foldable layouts with a navigation rail and a two-pane player.
 

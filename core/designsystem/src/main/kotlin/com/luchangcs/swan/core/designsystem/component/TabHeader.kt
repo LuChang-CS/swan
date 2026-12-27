@@ -89,10 +89,16 @@ class CollapsingHeaderState {
 }
 
 @Composable
-fun rememberCollapsingHeaderState(): CollapsingHeaderState = remember { CollapsingHeaderState() }
+// Saved, so coming back to a list that is still scrolled down (from search, an album…) keeps the title folded.
+fun rememberCollapsingHeaderState(): CollapsingHeaderState = androidx.compose.runtime.saveable.rememberSaveable(
+    saver = androidx.compose.runtime.saveable.Saver(save = { it.offsetPx }, restore = { CollapsingHeaderState().apply { offsetPx = it } }),
+) { CollapsingHeaderState() }
 
 /** The collapsing header above the current page, if any. */
 val LocalCollapsingHeader = androidx.compose.runtime.staticCompositionLocalOf<CollapsingHeaderState?> { null }
+
+/** Brings back the bottom bar hidden while scrolling, after a list jumps to its top without a scroll gesture. */
+val LocalRevealNavBar = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }
 
 /** Lays [content] out at its full height, then shows only what [state] leaves of it (sliding up as it folds). */
 fun Modifier.collapsing(state: CollapsingHeaderState): Modifier = this.clipToBounds().layout { measurable, constraints ->

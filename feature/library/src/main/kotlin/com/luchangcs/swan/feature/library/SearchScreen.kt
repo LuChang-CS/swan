@@ -68,7 +68,12 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var actions by remember { mutableStateOf<Song?>(null) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { if (autoFocus) runCatching { focus.requestFocus() } }
+    // The keyboard comes up for a new search, not when coming back to results (from an album, or Now Playing on top).
+    var focusedOnce by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (autoFocus && (!focusedOnce || query.isBlank())) runCatching { focus.requestFocus() }
+        focusedOnce = true
+    }
     ProvideCollectionMenu(viewModel, nav) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         OutlinedTextField(
@@ -116,7 +121,10 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
                     item { SectionLabel(stringResource(R.string.search_songs)) }
                     items(results.songs.size, key = { "s${results.songs[it].id}" }) { i ->
                         val s = results.songs[i]
-                        SongRow(s, playing = s.id == current, onClick = { viewModel.rememberQuery(); viewModel.playTapped(results.songs, i) { u -> queueReplaced { u.undo() } } }, onMore = { actions = s }, trailingEndPadding = false)
+                        val highlighter = com.luchangcs.swan.core.designsystem.component.LocalTextHighlighter.current
+                        val showAlbum = com.luchangcs.swan.core.designsystem.component.LocalSongRowOptions.current.album
+                        val subtitle = remember(s, highlighter, showAlbum) { highlighter?.let { songSubtitle(s, showAlbum, it) } }
+                        SongRow(s, playing = s.id == current, subtitle = subtitle, onClick = { viewModel.rememberQuery(); viewModel.playTapped(results.songs, i) { u -> queueReplaced { u.undo() } } }, onMore = { actions = s }, trailingEndPadding = false)
                     }
                 }
                 if (lyricHits.isNotEmpty()) {
@@ -138,22 +146,48 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
     actions?.let { SongActionsSheet(it, viewModel, nav, onDismiss = { actions = null }) }
 }
 
-/** A long lyric line starts shortly before the match, so the highlighted words aren't cut off at the end. */
+/**
+ * A long lyric line starts shortly before the match, so the highlighted words aren't cut off at the end. Lines whose
+ * match already fits (about 28 Latin letters or 14 CJK characters in) are shown whole.
+ */
 private fun lyricExcerpt(line: String, query: String): String {
     val trimmed = line.trim()
-    val at = trimmed.indexOf(query.trim(), ignoreCase = true)
-    if (at <= 10) return trimmed
-    // Keep a few words of context, starting at a word boundary when there is one.
-    var start = at - 8
-    val before = trimmed.lastIndexOf(' ', start)
-    val after = trimmed.indexOf(' ', start)
-    when {
-        before >= 0 && start - before <= 6 -> start = before + 1
-        after in start until at -> start = after + 1
-    }
-    if (Character.isLowSurrogate(trimmed[start])) start--
-    return "…" + trimmed.substring(start)
+    val needle = query.trim()
+    val at = trimmed.indexOf(needle, ignoreCase = true)
+    return if (at < 0) trimmed else excerptAt(trimmed, at, at + needle.length)
 }
+
+/**
+ * The second line of a song found by its artist or album: when the match is past where the line gets cut off, it starts
+ * shortly before the match (the album is included when it matched, even if rows normally hide it). Null keeps the
+ * usual line.
+ */
+private fun songSubtitle(song: Song, showAlbum: Boolean, ranges: (String) -> List<IntRange>): String? {
+    if (ranges(song.title).isNotEmpty()) return null
+    val album = song.album.orEmpty()
+    val albumMatched = album.isNotBlank() && ranges(album).isNotEmpty()
+    val line = listOf(song.artist, album.takeIf { showAlbum || albumMatched }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+    val first = ranges(line).firstOrNull() ?: return null
+    return excerptAt(line, first.first, first.last + 1)
+}
+
+private fun excerptAt(trimmed: String, at: Int, matchEnd: Int): String {
+    fun width(c: Char) = if (c.code >= 0x2E80) 2 else 1
+    if (trimmed.substring(0, matchEnd.coerceAtMost(trimmed.length)).sumOf(::width) <= FITS_WIDTH) return trimmed
+    // Walk back from the match until there is room for some context, then start at a word boundary when there is one.
+    var start = at
+    var room = CONTEXT_WIDTH
+    while (start > 0 && room - width(trimmed[start - 1]) >= 0) {
+        room -= width(trimmed[start - 1])
+        start--
+    }
+    trimmed.indexOf(' ', start).takeIf { it in start until at }?.let { start = it + 1 }
+    if (start > 0 && Character.isLowSurrogate(trimmed[start])) start--
+    return if (start <= 0) trimmed else "…" + trimmed.substring(start)
+}
+
+private const val FITS_WIDTH = 28
+private const val CONTEXT_WIDTH = 10
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable

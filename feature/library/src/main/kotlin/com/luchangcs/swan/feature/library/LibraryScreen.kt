@@ -291,11 +291,13 @@ private fun LocateCurrent(viewModel: LibraryViewModel, active: Boolean, listStat
 private fun ScrollToTopOnSort(sort: Any?, items: Any?, listState: LazyListState) {
     var shownSort by remember { mutableStateOf(sort) }
     val header = com.luchangcs.swan.core.designsystem.component.LocalCollapsingHeader.current
+    val revealNavBar = com.luchangcs.swan.core.designsystem.component.LocalRevealNavBar.current
     LaunchedEffect(items) {
         if (shownSort != sort) {
             shownSort = sort
             listState.scrollToItem(0)
             header?.expand()
+            revealNavBar()
         }
     }
 }
@@ -435,8 +437,9 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
                 if (row is String) {
                     stickyHeader(key = "h_$row") {
                         // Vivid's letter floats without a backdrop, so while pinned it would cover the first row's
-                        // cover: pinned, it shows only during scrolling.
-                        val pinned by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > r || (listState.firstVisibleItemIndex == r && listState.firstVisibleItemScrollOffset > 0) } }
+                        // cover: pinned, it shows only during scrolling. Only once its own slot has scrolled away — hiding
+                        // it while it still (mostly) sits in its place would leave an empty band.
+                        val pinned by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > r } }
                         val hide = LocalSwanMetrics.current.style == SwanStyle.VIVID && pinned && !listState.isScrollInProgress
                         val alpha by androidx.compose.animation.core.animateFloatAsState(
                             if (hide) 0f else 1f, androidx.compose.animation.core.tween(if (hide) 400 else 120, delayMillis = if (hide) 700 else 0), label = "stickyLetter",

@@ -506,10 +506,16 @@ private fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modif
             }
             button(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(R.string.player_favorite), tint, c.viewModel::toggleFavorite)
         }
-        NpButton.SHUFFLE -> button(Icons.Rounded.Shuffle, stringResource(R.string.player_shuffle), if (state.shuffled) Color.White else Color.White.copy(alpha = 0.45f), c.viewModel::toggleShuffle)
+        NpButton.SHUFFLE -> button(Icons.Rounded.Shuffle, stringResource(if (state.shuffled) R.string.player_a11y_shuffle_on else R.string.player_a11y_shuffle_off), if (state.shuffled) Color.White else Color.White.copy(alpha = 0.45f), c.viewModel::toggleShuffle)
         NpButton.REPEAT -> button(
             if (state.repeat == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-            stringResource(R.string.player_repeat),
+            stringResource(
+                when (state.repeat) {
+                    RepeatMode.OFF -> R.string.player_a11y_repeat_off
+                    RepeatMode.ALL -> R.string.player_a11y_repeat_all
+                    RepeatMode.ONE -> R.string.player_a11y_repeat_one
+                },
+            ),
             if (state.repeat == RepeatMode.OFF) Color.White.copy(alpha = 0.45f) else Color.White,
             c.viewModel::cycleRepeat,
         )

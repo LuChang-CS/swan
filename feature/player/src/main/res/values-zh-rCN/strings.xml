@@ -146,4 +146,10 @@
     <string name="player_mode_repeat_off">不循环 · 播完队列后停止</string>
     <string name="player_locate">定位到当前歌曲</string>
     <string name="player_blur">模糊程度</string>
+    <string name="player_mode_shuffle_single">队列里只有一首歌，不需要随机</string>
+    <string name="player_a11y_shuffle_on">随机播放（已开启）</string>
+    <string name="player_a11y_shuffle_off">随机播放（已关闭）</string>
+    <string name="player_a11y_repeat_off">循环（关闭）</string>
+    <string name="player_a11y_repeat_all">循环（列表循环）</string>
+    <string name="player_a11y_repeat_one">循环（单曲循环）</string>
 </resources>

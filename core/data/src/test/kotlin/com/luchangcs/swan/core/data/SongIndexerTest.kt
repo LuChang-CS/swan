@@ -88,6 +88,6 @@ class SongIndexerTest {
         assertThat(SongIndexer.nameKey(" BEYOND ")).isEqualTo(SongIndexer.nameKey("Beyond"))
         val s = indexer.index(file, AudioMetadata(title = "海阔天空", artists = listOf("Beyond"), album = "乐与怒"))
         assertThat(s.searchText).contains("hkt")
-        assertThat(s.searchText).contains("yueyunu")
+        assertThat(s.searchText.split('\u0002').any { com.luchangcs.swan.core.i18n.SearchMatcher.matches(it, com.luchangcs.swan.core.i18n.SearchMatcher.prepare("yueyunu")) }).isTrue()
     }
 }

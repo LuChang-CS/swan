@@ -112,10 +112,20 @@ fun FastScroller(
 ) {
     val scope = rememberCoroutineScope()
     val header = LocalCollapsingHeader.current
-    // Jumps don't scroll, so the collapsing title above the list is folded / unfolded to match by hand.
+    val revealNavBar = LocalRevealNavBar.current
     fun jump(target: Int) {
         scope.launch { listState.scrollToItem(target) }
-        if (target == 0) header?.expand() else header?.collapse()
+    }
+    // Jumps don't scroll, so the collapsing title above the list is folded / unfolded to match by hand — once the finger
+    // lifts: resizing the list mid-gesture would shift the letters under the finger.
+    fun settle(target: Int?) {
+        if (target == null) return
+        if (target == 0) {
+            header?.expand()
+            revealNavBar()
+        } else {
+            header?.collapse()
+        }
     }
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -173,21 +183,27 @@ fun FastScroller(
                         awaitEachGesture {
                             val down = awaitFirstDown()
                             thumbDragging = true
-                            var y = (heightPx - thumbHeightPx) * scrollFraction + down.position.y
-                            down.consume()
-                            do {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull() ?: break
-                                y += change.positionChange().y
-                                change.consume()
-                                val fraction = ((y - thumbHeightPx / 2) / (heightPx - thumbHeightPx)).coerceIn(0f, 1f)
-                                val target = (fraction * (totalItems - 1)).roundToInt()
-                                bubbleY = (heightPx - thumbHeightPx) * fraction + thumbHeightPx / 2
-                                announce(sections.labelAt(target))
-                                jump(target)
-                            } while (change.pressed)
-                            thumbDragging = false
-                            bubbleLabel = null
+                            var last: Int? = null
+                            try {
+                                var y = (heightPx - thumbHeightPx) * scrollFraction + down.position.y
+                                down.consume()
+                                do {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull() ?: break
+                                    y += change.positionChange().y
+                                    change.consume()
+                                    val fraction = ((y - thumbHeightPx / 2) / (heightPx - thumbHeightPx)).coerceIn(0f, 1f)
+                                    val target = (fraction * (totalItems - 1)).roundToInt()
+                                    bubbleY = (heightPx - thumbHeightPx) * fraction + thumbHeightPx / 2
+                                    announce(sections.labelAt(target))
+                                    jump(target)
+                                    last = target
+                                } while (change.pressed)
+                            } finally {
+                                thumbDragging = false
+                                bubbleLabel = null
+                                settle(last)
+                            }
                         }
                     },
                 contentAlignment = Alignment.CenterEnd,
@@ -221,28 +237,33 @@ fun FastScroller(
                         awaitEachGesture {
                             val down = awaitFirstDown()
                             indexTouching = true
-                            // Same geometry as IndexBar: letters of at most INDEX_SLOT each, centered in the bar.
-                            val slot = minOf(INDEX_SLOT.toPx(), size.height.toFloat() / alphabet.size)
-                            val top = (size.height - slot * alphabet.size) / 2
+                            var last: Int? = null
                             fun handle(y: Float) {
+                                // Same geometry as IndexBar: letters of at most INDEX_SLOT each, centered in the bar.
+                                val slot = minOf(INDEX_SLOT.toPx(), size.height.toFloat() / alphabet.size)
+                                val top = (size.height - slot * alphabet.size) / 2
                                 val i = ((y - top) / slot).toInt().coerceIn(0, alphabet.lastIndex)
                                 val label = alphabet[i]
                                 bubbleY = top + (i + 0.5f) * slot
                                 if (label != bubbleLabel) {
                                     announce(label)
-                                    sections.targetFor(label, alphabet)?.let { jump(it) }
+                                    sections.targetFor(label, alphabet)?.let { jump(it); last = it }
                                 }
                             }
-                            handle(down.position.y)
-                            down.consume()
-                            do {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull() ?: break
-                                handle(change.position.y)
-                                change.consume()
-                            } while (change.pressed)
-                            indexTouching = false
-                            bubbleLabel = null
+                            try {
+                                handle(down.position.y)
+                                down.consume()
+                                do {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull() ?: break
+                                    handle(change.position.y)
+                                    change.consume()
+                                } while (change.pressed)
+                            } finally {
+                                indexTouching = false
+                                bubbleLabel = null
+                                settle(last)
+                            }
                         }
                     },
             )
