@@ -58,7 +58,8 @@ class SongIndexer(
             .ifEmpty { listOf(UNKNOWN_ARTIST) }
         val artists = names(artistNames, if (artistNames.size == 1) meta.artistSort else null)
 
-        val albumArtistNames = splitter.split(meta.albumArtists).ifEmpty {
+        val taggedAlbumArtists = splitter.split(meta.albumArtists)
+        val albumArtistNames = taggedAlbumArtists.ifEmpty {
             if (meta.compilation) listOf(VARIOUS_ARTISTS) else artistNames.take(1)
         }
         val albumArtists = names(albumArtistNames, if (albumArtistNames.size == 1) meta.albumArtistSort else null)
@@ -66,7 +67,12 @@ class SongIndexer(
         val album = meta.album?.trim()?.takeIf { it.isNotEmpty() }
         val albumArtistText = albumArtists.joinToString(" / ") { it.name }
         val albumSort = album?.let { keys.generate(it, TextKind.TITLE, meta.albumSort) }
-        val groupKey = album?.let { nameKey(it) + "\u0001" + nameKey(albumArtistText) }
+        // Album identity: title + album artist. Without an album artist tag the folder stands in for it, so a
+        // soundtrack or compilation whose tracks have different artists stays one album (see [albumFolder]).
+        val groupKey = album?.let {
+            if (taggedAlbumArtists.isNotEmpty() || meta.compilation) nameKey(it) + GROUP_SEPARATOR + nameKey(albumArtistText)
+            else nameKey(it) + GROUP_SEPARATOR + FOLDER_GROUP + nameKey(albumFolder(file.path))
+        }
 
         val genres = meta.genres.flatMap { it.split(';', '；') }.map { it.trim() }.filter { it.isNotEmpty() }
             .distinctBy { nameKey(it) }
@@ -102,6 +108,17 @@ class SongIndexer(
     companion object {
         const val UNKNOWN_ARTIST = "<unknown>"
         const val VARIOUS_ARTISTS = "Various Artists"
+        const val GROUP_SEPARATOR = "\u0001"
+        /** Marks an album group keyed by folder (no album artist tag) rather than by album artist. */
+        const val FOLDER_GROUP = "dir:"
+
+        private val DISC_FOLDER = Regex("^(cd|disc|disk|碟|光盘)\\s*\\d+$", RegexOption.IGNORE_CASE)
+
+        /** The album's folder: a disc subfolder ("CD1", "Disc 2") counts as its parent, so discs stay one album. */
+        fun albumFolder(path: String): String {
+            val dir = path.substringBeforeLast('/', "")
+            return if (DISC_FOLDER.matches(dir.substringAfterLast('/').trim())) dir.substringBeforeLast('/', "") else dir
+        }
 
         /** Identity used to merge spellings: NFKC, collapsed spaces, case-insensitive. */
         fun nameKey(name: String): String =

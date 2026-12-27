@@ -123,3 +123,6 @@ data class LyricsHitRow(val songId: Long, val text: String)
 
 /** A hidden song, for the list in Settings. */
 data class HiddenSongRow(val path: String, val title: String, val artistText: String)
+
+/** A song's file and artists, for regrouping albums after a scan. */
+data class AlbumSongPathRow(val albumId: Long, val path: String, val artistText: String)

@@ -84,6 +84,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val recentSearches = stringPreferencesKey("recent_searches")
         val recentContexts = stringPreferencesKey("recent_contexts")
         val librarySorts = stringPreferencesKey("library_sorts")
+        val libraryIndexVersion = androidx.datastore.preferences.core.intPreferencesKey("library_index_version")
     }
 
     // Lists are stored as text with one entry per line (entries may contain any symbol but newlines).
@@ -276,6 +277,13 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     /** Most recent first, capped at [MAX_RECENT_SEARCHES]. */
     /** The library tabs' sort orders as an opaque string owned by the library screen (empty: defaults). */
     suspend fun librarySorts(): String = store.data.first()[Keys.librarySorts].orEmpty()
+
+    /** How the library was indexed last (see LibraryScanner.INDEX_VERSION); older indexes are rebuilt once. */
+    suspend fun libraryIndexVersion(): Int = store.data.first()[Keys.libraryIndexVersion] ?: 0
+
+    suspend fun setLibraryIndexVersion(version: Int) {
+        store.edit { it[Keys.libraryIndexVersion] = version }
+    }
 
     suspend fun setLibrarySorts(value: String) {
         store.edit { it[Keys.librarySorts] = value }

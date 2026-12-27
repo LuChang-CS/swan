@@ -91,8 +91,13 @@ class LibraryScanner @Inject constructor(
     suspend fun scan(force: Boolean = false, allowRemoval: Boolean = false): ScanState = mutex.withLock {
         withContext(Dispatchers.IO) {
             val started = System.currentTimeMillis()
+            // An index made by an older version (e.g. before albums without an album artist were grouped by folder)
+            // is rebuilt once.
+            val outdated = settings.libraryIndexVersion() < INDEX_VERSION
             val result = try {
-                doScan(force, allowRemoval, started)
+                doScan(force || outdated, allowRemoval, started).also {
+                    if (outdated && it is ScanState.Finished) settings.setLibraryIndexVersion(INDEX_VERSION)
+                }
             } catch (e: CancellationException) {
                 _state.value = ScanState.Idle
                 throw e
@@ -216,6 +221,8 @@ class LibraryScanner @Inject constructor(
             dao.clearHidden()
             hiddenPaths.toList().chunked(900).forEach { dao.setHidden(it, true) }
             dao.deleteOrphanAlbums()
+            consolidateAlbums(sortKeys.generator(libSettings))
+            dao.deleteOrphanAlbums()
             dao.deleteOrphanGenres()
             dao.deleteOrphanArtists()
         }
@@ -224,6 +231,40 @@ class LibraryScanner @Inject constructor(
         val elapsed = System.currentTimeMillis() - started
         Log.i(TAG, "scan: ${discovered.size} files, +$added ~$updated -${removedIds.size} junk $junk held ${held.size} (moved ${relinked.size}) in ${elapsed}ms")
         return ScanState.Finished(added, updated, removedIds.size, discovered.size, elapsed, held.size)
+    }
+
+    /**
+     * Tidies albums whose tracks have no album artist tag (grouped by folder): when the same folder also holds the
+     * tagged tracks of an album with that title, they join it; otherwise the album artist becomes the artist most
+     * of its tracks share, or Various Artists.
+     */
+    private suspend fun consolidateAlbums(keys: com.luchangcs.swan.core.i18n.SortKeyGenerator) {
+        val albums = dao.allAlbums()
+        val marker = SongIndexer.GROUP_SEPARATOR + SongIndexer.FOLDER_GROUP
+        val byFolder = albums.filter { it.groupKey.contains(marker) }
+        if (byFolder.isEmpty()) return
+        val tagged = albums.filterNot { it.groupKey.contains(marker) }.groupBy { it.groupKey.substringBefore(SongIndexer.GROUP_SEPARATOR) }
+        val songs = dao.albumSongPaths((byFolder + byFolder.flatMap { tagged[it.groupKey.substringBefore(SongIndexer.GROUP_SEPARATOR)].orEmpty() }).map { it.id }.distinct())
+            .groupBy { it.albumId }
+        for (album in byFolder) {
+            val title = album.groupKey.substringBefore(SongIndexer.GROUP_SEPARATOR)
+            val folder = album.groupKey.substringAfter(marker)
+            val sameFolder = tagged[title].orEmpty().filter { t ->
+                songs[t.id].orEmpty().any { SongIndexer.nameKey(SongIndexer.albumFolder(it.path)) == folder }
+            }
+            if (sameFolder.size == 1) {
+                dao.moveAlbumSongs(album.id, sameFolder.single().id)
+                continue
+            }
+            val firstArtists = songs[album.id].orEmpty().map { it.artistText.substringBefore(" / ") }
+            val (top, count) = firstArtists.groupingBy { it }.eachCount().maxByOrNull { it.value } ?: continue
+            val artist = if (count * 2 > firstArtists.size) top else SongIndexer.VARIOUS_ARTISTS
+            if (artist == album.artistText) continue
+            val entity = dao.artistByKey(SongIndexer.nameKey(artist))
+            dao.updateAlbum(album.copy(artistText = artist, artistKey = entity?.sortKey ?: keys.generate(artist, com.luchangcs.swan.core.i18n.TextKind.NAME).key))
+            dao.clearAlbumArtists(album.id)
+            if (entity != null) dao.insertAlbumArtists(listOf(com.luchangcs.swan.core.database.entity.AlbumArtistEntity(album.id, entity.id, 0)))
+        }
     }
 
     /** Writes one file's song(s). @return (added, updated) counts. */
@@ -436,6 +477,8 @@ class LibraryScanner @Inject constructor(
 
     internal companion object {
         const val TAG = "LibraryScanner"
+        /** Bump to rebuild existing libraries once after a change to how songs are indexed. */
+        const val INDEX_VERSION = 2
         const val BATCH = 50
         const val CUE_MATCH_MS = 50L
         const val MAX_CUE_BYTES = 1_000_000L

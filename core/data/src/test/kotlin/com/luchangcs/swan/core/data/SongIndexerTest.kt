@@ -65,6 +65,20 @@ class SongIndexerTest {
     }
 
     @Test
+    fun `without an album artist tag, an album is grouped by folder, disc folders included`() {
+        fun song(path: String, artist: String, albumArtist: String? = null) = indexer.index(
+            file.copy(path = path),
+            AudioMetadata(title = path, artists = listOf(artist), albumArtists = listOfNotNull(albumArtist), album = "西游记"),
+        )
+        val a = song("/m/西游记/CD1/01.flac", "吴静")
+        val b = song("/m/西游记/CD2/02.flac", "李玲玉")
+        assertThat(a.albumGroupKey).isEqualTo(b.albumGroupKey)
+        assertThat(song("/m/其他/03.flac", "吴静").albumGroupKey).isNotEqualTo(a.albumGroupKey)
+        // Tagged album artists still tell same-titled albums apart, even in one folder.
+        assertThat(song("/m/x/1.flac", "徐怀钰", "徐怀钰").albumGroupKey).isNotEqualTo(song("/m/x/2.flac", "林忆莲", "林忆莲").albumGroupKey)
+    }
+
+    @Test
     fun `artist names merge case-insensitively and search covers pinyin`() {
         assertThat(SongIndexer.nameKey(" BEYOND ")).isEqualTo(SongIndexer.nameKey("Beyond"))
         val s = indexer.index(file, AudioMetadata(title = "海阔天空", artists = listOf("Beyond"), album = "乐与怒"))
