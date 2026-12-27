@@ -11,6 +11,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -63,6 +66,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -121,18 +126,20 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
 
     ProvideCollectionMenu(viewModel, nav) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.library_title),
-                style = if (LocalSwanMetrics.current.style == SwanStyle.MINIMAL) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
-                modifier = Modifier.weight(1f),
-            )
+        // One header row: the bottom bar already says this is the library, so the tabs take the title's place.
+        val title = stringResource(R.string.library_title)
+        Row(
+            Modifier.fillMaxWidth().padding(top = 4.dp, end = 4.dp).semantics { paneTitle = title },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f)) {
+                TabsRow(tabs.map { stringResource(it) }, pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
+            }
             IconButton(onClick = nav.openSearch) { Icon(Icons.Rounded.Search, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_search)) }
             com.luchangcs.swan.core.designsystem.component.AppOverflowMenu(
                 onRescan = { viewModel.scan() }, onAudioEffects = nav.openAudioEffects, onSettings = nav.openSettings, onHelp = nav.openHelp,
             )
         }
-        TabsRow(tabs.map { stringResource(it) }, pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
         (scan as? ScanState.Running)?.let { s ->
             LinearProgressIndicator(
                 progress = { if (s.total > 0) s.processed.toFloat() / s.total else 0f },
@@ -178,8 +185,8 @@ private fun TabsRow(titles: List<String>, selected: Int, onSelect: (Int) -> Unit
     val style = LocalSwanMetrics.current.style
     if (style == SwanStyle.MINIMAL) {
         SecondaryScrollableTabRow(
-            selectedTabIndex = selected, edgePadding = 12.dp, containerColor = Color.Transparent,
-            divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) },
+            selectedTabIndex = selected, edgePadding = 8.dp, containerColor = Color.Transparent,
+            divider = {},
         ) {
             titles.forEachIndexed { i, t ->
                 Tab(selected = i == selected, onClick = { onSelect(i) }, text = { Text(t, fontWeight = if (i == selected) FontWeight.Bold else FontWeight.Normal) })
@@ -187,23 +194,52 @@ private fun TabsRow(titles: List<String>, selected: Int, onSelect: (Int) -> Unit
         }
         return
     }
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+    // The chips share the row with search and the menu: the selected one is scrolled into view (also when swiping
+    // between pages), and the end fades out to show there are more.
+    val row = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(selected) {
+        val info = row.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.index == selected }
+        val hidden = item == null || item.offset < info.viewportStartOffset || item.offset + item.size > info.viewportEndOffset - info.afterContentPadding
+        if (hidden) row.animateScrollToItem((selected - 1).coerceAtLeast(0))
+    }
+    androidx.compose.foundation.lazy.LazyRow(
+        state = row,
+        modifier = Modifier.fillMaxWidth().fadingEdges(row.canScrollBackward, row.canScrollForward),
+        contentPadding = PaddingValues(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        titles.forEachIndexed { i, t ->
+        items(titles.size) { i ->
             val sel = i == selected
             val bg = when {
                 sel -> MaterialTheme.colorScheme.primary
                 style == SwanStyle.VIVID -> MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
                 else -> MaterialTheme.colorScheme.surfaceContainerHigh
             }
-            Box(Modifier.clip(RoundedCornerShape(50)).background(bg).clickable { onSelect(i) }.padding(horizontal = 18.dp, vertical = 9.dp)) {
-                Text(t, style = MaterialTheme.typography.labelLarge, color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+            Box(Modifier.clip(RoundedCornerShape(50)).background(bg).clickable { onSelect(i) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(titles[i], style = MaterialTheme.typography.labelLarge, color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
             }
         }
     }
 }
+
+/** Fades 24 dp at the [start] and / or [end] (where there is more to scroll to). */
+private fun Modifier.fadingEdges(start: Boolean, end: Boolean): Modifier = if (!start && !end) this else this
+    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val w = 24.dp.toPx()
+        if (start) drawRect(
+            Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = w),
+            size = androidx.compose.ui.geometry.Size(w, size.height),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+        if (end) drawRect(
+            Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - w, endX = size.width),
+            topLeft = androidx.compose.ui.geometry.Offset(size.width - w, 0f),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+    }
 
 @Composable
 internal fun bubbleFor(setting: ScrollerBubble): Pair<BubbleShape, Brush?> {
@@ -339,7 +375,7 @@ internal fun ListToolbar(
     val style = LocalSwanMetrics.current.style
     var open by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().height(44.dp).padding(start = 16.dp, end = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -354,17 +390,17 @@ internal fun ListToolbar(
             Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50))
                 .background(if (style == SwanStyle.MINIMAL) Color.Transparent else MaterialTheme.colorScheme.secondaryContainer)
                 .clickable(onClick = onShuffle)
-                .padding(horizontal = if (style == SwanStyle.MINIMAL) 4.dp else 14.dp, vertical = 8.dp),
+                .padding(horizontal = if (style == SwanStyle.MINIMAL) 4.dp else 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Rounded.Shuffle, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Rounded.Shuffle, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(8.dp))
             Text(shuffleLabel, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         onSelect?.let { IconButton(onClick = it) { Icon(Icons.Rounded.Checklist, stringResource(R.string.select_start), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
         Box {
-            Row(Modifier.clip(RoundedCornerShape(50)).clickable { open = true }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.clip(RoundedCornerShape(50)).clickable { open = true }.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.AutoMirrored.Rounded.Sort, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(6.dp))
                 Text(sortLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)

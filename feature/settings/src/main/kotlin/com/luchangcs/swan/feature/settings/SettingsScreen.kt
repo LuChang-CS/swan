@@ -228,6 +228,7 @@ fun SettingsScreen(
                     Entry(stringResource(R.string.settings_start_page), startPageLabel(ui.startPage), key = "start_page") { picker = Picker.START_PAGE }
                     Entry(stringResource(R.string.settings_tap), tapLabel(ui.tapToPlay), key = "tap") { picker = Picker.TAP }
                     Toggle(stringResource(R.string.settings_index_bar), stringResource(R.string.settings_index_bar_desc), ui.showIndexBar, key = "index_bar") { v -> viewModel.updateUi { it.copy(showIndexBar = v) } }
+                    Toggle(stringResource(R.string.settings_hide_nav), stringResource(R.string.settings_hide_nav_desc), ui.hideNavOnScroll, key = "hide_nav") { v -> viewModel.updateUi { it.copy(hideNavOnScroll = v) } }
                     Entry(stringResource(R.string.settings_bubble), bubbleLabel(ui.scrollerBubble), key = "bubble") { picker = Picker.BUBBLE }
                 }
                 SettingsCategory.LIBRARY -> {

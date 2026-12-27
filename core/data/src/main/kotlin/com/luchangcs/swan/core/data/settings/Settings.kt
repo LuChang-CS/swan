@@ -137,6 +137,8 @@ data class UiSettings(
     val customAccent: Long? = null,
     val nowPlayingStyle: NowPlayingStyle = NowPlayingStyle.CARD,
     val showIndexBar: Boolean = true,
+    /** The bottom bar slides away while scrolling down a list and comes back on scrolling up. */
+    val hideNavOnScroll: Boolean = true,
     val scrollerBubble: ScrollerBubble = ScrollerBubble.FOLLOW_STYLE,
     val seekBarStyle: SeekBarStyle = SeekBarStyle.SQUIGGLE,
     val lyricsSize: LyricsSize = LyricsSize.MEDIUM,

@@ -90,16 +90,16 @@ fun MiniPlayer(viewModel: PlayerViewModel, onExpand: () -> Unit, modifier: Modif
         SwanStyle.MINIMAL -> Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.then(gestures).clickable(onClick = onExpand)) {
             Column {
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(2.dp), drawStopIndicator = {}, gapSize = 0.dp)
-                Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) { content(MaterialTheme.colorScheme.onSurface, RoundedCornerShape(6.dp)) }
+                Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { content(MaterialTheme.colorScheme.onSurface, RoundedCornerShape(6.dp)) }
             }
         }
         SwanStyle.EXPRESSIVE -> Surface(
             color = MaterialTheme.colorScheme.primaryContainer,
             shape = RoundedCornerShape(26.dp),
-            modifier = modifier.padding(horizontal = 10.dp, vertical = 6.dp).then(gestures).clip(RoundedCornerShape(26.dp)).clickable(onClick = onExpand),
+            modifier = modifier.padding(horizontal = 10.dp, vertical = 4.dp).then(gestures).clip(RoundedCornerShape(26.dp)).clickable(onClick = onExpand),
         ) {
             Box {
-                Box(Modifier.padding(8.dp)) { content(MaterialTheme.colorScheme.onPrimaryContainer, RoundedCornerShape(14.dp)) }
+                Box(Modifier.padding(6.dp)) { content(MaterialTheme.colorScheme.onPrimaryContainer, RoundedCornerShape(14.dp)) }
                 LinearProgressIndicator(
                     progress = { progress },
                     modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp).fillMaxWidth().height(3.dp),
@@ -111,12 +111,12 @@ fun MiniPlayer(viewModel: PlayerViewModel, onExpand: () -> Unit, modifier: Modif
             val a = colors?.darkDeep ?: Color(0xFF2A2440)
             val b = colors?.vibrantDeep ?: Color(0xFF6750F5)
             Box(
-                modifier.padding(horizontal = 10.dp, vertical = 6.dp).then(gestures)
+                modifier.padding(horizontal = 10.dp, vertical = 4.dp).then(gestures)
                     .clip(RoundedCornerShape(24.dp))
                     .background(Brush.horizontalGradient(listOf(a, lerp(a, b, 0.55f))))
                     .clickable(onClick = onExpand),
             ) {
-                Box(Modifier.padding(8.dp)) { content(Color.White, RoundedCornerShape(16.dp)) }
+                Box(Modifier.padding(6.dp)) { content(Color.White, RoundedCornerShape(16.dp)) }
                 Box(
                     Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 3.dp)
                         .fillMaxWidth(progress).height(2.dp).background(Color.White.copy(alpha = 0.9f), CircleShape),
@@ -129,7 +129,7 @@ fun MiniPlayer(viewModel: PlayerViewModel, onExpand: () -> Unit, modifier: Modif
 @Composable
 private fun MiniRow(song: Song, playing: Boolean, fg: Color, coverShape: Shape, onToggle: () -> Unit, onNext: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        CoverImage(song.artwork, song.album ?: song.title, coverShape, Modifier.size(46.dp))
+        CoverImage(song.artwork, song.album ?: song.title, coverShape, Modifier.size(44.dp))
         Spacer(Modifier.width(12.dp))
         AnimatedContent(
             targetState = song,

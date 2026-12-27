@@ -51,6 +51,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val accent = longPreferencesKey("custom_accent")
         val npStyle = stringPreferencesKey("now_playing_style")
         val indexBar = booleanPreferencesKey("show_index_bar")
+        val hideNavOnScroll = booleanPreferencesKey("hide_nav_on_scroll")
         val bubble = stringPreferencesKey("scroller_bubble")
         val seekBar = stringPreferencesKey("seek_bar_style")
         val lyricsSize = stringPreferencesKey("np_lyrics_size")
@@ -115,6 +116,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             customAccent = p[Keys.accent],
             nowPlayingStyle = p[Keys.npStyle]?.let { runCatching { NowPlayingStyle.valueOf(it) }.getOrNull() } ?: d.nowPlayingStyle,
             showIndexBar = p[Keys.indexBar] ?: d.showIndexBar,
+            hideNavOnScroll = p[Keys.hideNavOnScroll] ?: d.hideNavOnScroll,
             scrollerBubble = p[Keys.bubble]?.let { runCatching { ScrollerBubble.valueOf(it) }.getOrNull() } ?: d.scrollerBubble,
             seekBarStyle = p[Keys.seekBar]?.let { runCatching { SeekBarStyle.valueOf(it) }.getOrNull() } ?: d.seekBarStyle,
             lyricsSize = p[Keys.lyricsSize]?.let { runCatching { LyricsSize.valueOf(it) }.getOrNull() } ?: d.lyricsSize,
@@ -188,6 +190,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             next.customAccent?.let { p[Keys.accent] = it } ?: p.remove(Keys.accent)
             p[Keys.npStyle] = next.nowPlayingStyle.name
             p[Keys.indexBar] = next.showIndexBar
+            p[Keys.hideNavOnScroll] = next.hideNavOnScroll
             p[Keys.bubble] = next.scrollerBubble.name
             p[Keys.seekBar] = next.seekBarStyle.name
             p[Keys.lyricsSize] = next.lyricsSize.name

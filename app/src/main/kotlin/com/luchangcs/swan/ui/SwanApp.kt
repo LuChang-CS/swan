@@ -22,6 +22,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.keyframes
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.animation.scaleOut
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -162,7 +163,7 @@ fun SwanApp(openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) 
                 null -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
                 false -> OnboardingScreen(onDone = appVm::finishOnboarding)
                 true -> {
-                    MainScaffold(style, playerVm, openPlayerRequests, onPlayerOpened, ui.startPage)
+                    MainScaffold(style, playerVm, openPlayerRequests, onPlayerOpened, ui.startPage, ui.hideNavOnScroll)
                     LibraryGuards(appVm)
                 }
             }
@@ -177,6 +178,7 @@ private fun MainScaffold(
     openPlayerRequests: StateFlow<Boolean>,
     onPlayerOpened: () -> Unit,
     startPage: com.luchangcs.swan.core.data.settings.StartPage,
+    hideNavOnScroll: Boolean,
 ) {
     val nav = rememberNavController()
     // Read once: changing the setting applies from the next launch instead of rebuilding the graph under the user.
@@ -282,6 +284,21 @@ private fun MainScaffold(
             isAppearanceLightNavigationBars = lightBars
         }
     }
+    // The bottom bar tucks away while a list scrolls down and comes back on scrolling up (or on another page).
+    var navShown by androidx.compose.runtime.remember { mutableStateOf(true) }
+    LaunchedEffect(route, hideNavOnScroll) { navShown = true }
+    val navScroll = androidx.compose.runtime.remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: androidx.compose.ui.geometry.Offset,
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ): androidx.compose.ui.geometry.Offset {
+                if (consumed.y < -NAV_HIDE_SLOP) navShown = false else if (consumed.y > NAV_HIDE_SLOP) navShown = true
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
     val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
     NewSongsNotice(snackbar, onShow = { nav.navigate(Routes.collection("added")) })
     CompositionLocalProvider(com.luchangcs.swan.core.designsystem.component.LocalSnackbarHost provides snackbar) {
@@ -306,16 +323,22 @@ private fun MainScaffold(
                                 SwanStyle.MINIMAL -> MaterialTheme.colorScheme.surface
                                 SwanStyle.VIVID -> MaterialTheme.colorScheme.surfaceContainerLow
                             },
-                        ),
+                        ).navigationBarsPadding(),
                     ) {
                         if (playerState.current != null) MiniPlayer(playerVm, onExpand = { playerOpen = true })
-                        if (!wide) BottomBar(nav, style, startRoute)
-                        else Spacer(Modifier.navigationBarsPadding())
+                        if (!wide) {
+                            AnimatedVisibility(
+                                visible = navShown || !hideNavOnScroll,
+                                enter = androidx.compose.animation.expandVertically(tween(200)),
+                                exit = androidx.compose.animation.shrinkVertically(tween(200)),
+                            ) { BottomBar(nav, style, startRoute) }
+                        }
                     }
                 },
             ) { padding ->
                 NavHost(
                     nav, startDestination = startRoute,
+                    modifier = if (hideNavOnScroll && !wide) Modifier.nestedScroll(navScroll) else Modifier,
                     // Quick, light transitions instead of the default 700 ms cross-fade, which felt sluggish.
                     enterTransition = {
                         if (isTabSwitch()) fadeIn(tween(TAB_FADE_MS))
@@ -543,6 +566,8 @@ private fun NavHostController.openSettings(category: com.luchangcs.swan.feature.
 private const val TAB_FADE_MS = 120
 private const val PUSH_MS = 260
 private const val PREDICTIVE_MS = 300
+/** Scroll distance (px per event) that hides or shows the bottom bar; ignores tiny jitters. */
+private const val NAV_HIDE_SLOP = 4f
 
 private val TabRoutes = setOf(Routes.LIBRARY, Routes.PLAYLISTS, Routes.HOME, Routes.SEARCH, Routes.STATS)
 
@@ -618,20 +643,21 @@ private fun BottomBar(nav: NavHostController, style: SwanStyle, startRoute: Stri
     // The tab stays lit on pages opened from it (settings included).
     val section = androidx.compose.runtime.remember(entry) { runCatching { nav.section(startRoute) }.getOrDefault(startRoute) }
     val items = TopLevel
-    NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
+    // The short (64 dp) bar leaves more room for lists than the classic 80 dp one. Insets are handled by the caller.
+    androidx.compose.material3.ShortNavigationBar(containerColor = Color.Transparent, windowInsets = androidx.compose.foundation.layout.WindowInsets(0)) {
         items.forEach { (r, icon, label) ->
-            NavigationBarItem(
+            androidx.compose.material3.ShortNavigationBarItem(
                 selected = r == section,
                 onClick = { nav.selectTab(r, startRoute) },
                 icon = { Icon(icon, null) },
                 label = { Text(stringResource(label)) },
                 colors = if (style == SwanStyle.MINIMAL) {
-                    NavigationBarItemDefaults.colors(
-                        indicatorColor = Color.Transparent,
+                    androidx.compose.material3.ShortNavigationBarItemDefaults.colors(
+                        selectedIndicatorColor = Color.Transparent,
                         selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColorTopIconPosition = MaterialTheme.colorScheme.primary,
                     )
-                } else NavigationBarItemDefaults.colors(),
+                } else androidx.compose.material3.ShortNavigationBarItemDefaults.colors(),
             )
         }
     }

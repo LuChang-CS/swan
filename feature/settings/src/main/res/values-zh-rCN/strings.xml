@@ -304,4 +304,6 @@
     <string name="help_q_desktop">桌面歌词怎么锁定、解锁、关闭？</string>
     <string name="help_a_desktop">点通知栏（或锁屏播放控制）上的歌词按钮，依次是：打开（锁定，触摸会穿透到下面）→ 解锁（可以拖动位置、显示播放按钮）→ 关闭，按钮图标显示当前状态。也可以在「设置 → 歌词」里开关。默认暂停 3 秒后自动隐藏（解锁时除外）；在 Swan 的播放页上不显示，在其他页面会显示但不挡点击。状态栏歌词可以在它自己的通知上直接关闭。</string>
     <string name="np_btn_desktop_lyrics">桌面歌词</string>
+    <string name="settings_hide_nav">滚动时隐藏底部导航</string>
+    <string name="settings_hide_nav_desc">向下滚动列表时收起底部的标签栏，多显示几行；向上滚动立即回来</string>
 </resources>

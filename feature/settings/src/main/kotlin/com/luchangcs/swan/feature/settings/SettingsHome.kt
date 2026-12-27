@@ -129,6 +129,7 @@ private val SearchIndex = listOf(
     SearchEntry(SettingsCategory.GENERAL, "start_page", R.string.settings_start_page),
     SearchEntry(SettingsCategory.GENERAL, "tap", R.string.settings_tap),
     SearchEntry(SettingsCategory.GENERAL, "index_bar", R.string.settings_index_bar, R.string.settings_index_bar_desc),
+    SearchEntry(SettingsCategory.GENERAL, "hide_nav", R.string.settings_hide_nav, R.string.settings_hide_nav_desc),
     SearchEntry(SettingsCategory.GENERAL, "bubble", R.string.settings_bubble),
     SearchEntry(SettingsCategory.DATA, "backup", R.string.settings_backup, R.string.settings_backup_desc),
     SearchEntry(SettingsCategory.DATA, "restore", R.string.settings_restore, R.string.settings_restore_desc),
