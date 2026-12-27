@@ -20,7 +20,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.Icons
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.VerticalAlignBottom
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -78,10 +87,15 @@ import kotlinx.coroutines.delay
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-/** BlackPlayer-style editable queue: drag to reorder, tap to jump, ✕ to remove. */
+/** Editable queue: drag the handle to reorder, tap to jump, swipe left to remove (with undo), long-press for more. */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
+fun QueueSheet(
+    viewModel: PlayerViewModel,
+    onDismiss: () -> Unit,
+    onOpenAlbum: ((Long) -> Unit)? = null,
+    onOpenArtist: ((String) -> Unit)? = null,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // Local copy so drags feel instant; the controller is updated when the item is dropped.
@@ -93,7 +107,8 @@ fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
         items = items.toMutableList().apply { add(to.index - 1, removeAt(from.index - 1)) }
     }
-    LaunchedEffect(Unit) { if (state.currentIndex > 1) listState.scrollToItem(state.currentIndex) }
+    // Opens with the playing song in view below the sticky header, the one before it peeking out above.
+    LaunchedEffect(Unit) { if (state.currentIndex > 1) listState.scrollToItem(state.currentIndex - 1) }
 
     var naming by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -131,6 +146,10 @@ fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                             pluralStringResource(R.plurals.player_queue_count, items.size, items.size, formatDuration(items.sumOf { it.song?.durationMs ?: 0 })),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        Text(
+                            stringResource(R.string.player_queue_hint),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        )
                     }
                     TextButton(onClick = { naming = true }, enabled = items.any { (it.song?.id ?: 0) > 0 }) { Text(stringResource(R.string.player_queue_save)) }
                     TextButton(
@@ -143,22 +162,51 @@ fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                 val index = items.indexOf(entry)
                 ReorderableItem(reorderState, key = "${entry.songId}-${entry.index}") { isDragging ->
                     val current = entry.index == state.currentIndex
+                    val song = entry.song
+                    fun remove() {
+                        items = items - entry
+                        viewModel.removeQueueItem(entry.index) { undo ->
+                            offerUndo(context.getString(R.string.player_queue_removed, song?.title.orEmpty()), undo)
+                        }
+                    }
+                    // Swipe left to remove (not the song playing); long-press for more; the handle on the left reorders.
+                    val swipe = androidx.compose.material3.rememberSwipeToDismissBoxState(
+                        positionalThreshold = { it * 0.4f },
+                    )
+                    LaunchedEffect(swipe.currentValue) {
+                        if (swipe.currentValue == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart) remove()
+                    }
+                    var menu by remember { mutableStateOf(false) }
+                    androidx.compose.material3.SwipeToDismissBox(
+                        state = swipe,
+                        enableDismissFromStartToEnd = false,
+                        enableDismissFromEndToStart = !current && !isDragging,
+                        backgroundContent = {
+                            Box(
+                                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 24.dp),
+                                contentAlignment = Alignment.CenterEnd,
+                            ) {
+                                Icon(Icons.Rounded.Delete, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_remove), tint = MaterialTheme.colorScheme.onErrorContainer)
+                            }
+                        },
+                    ) {
+                    Box {
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .background(
                                 when {
                                     isDragging -> MaterialTheme.colorScheme.surfaceContainerHighest
-                                    current -> MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                                    current -> lerp(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.primary, 0.1f)
                                     else -> MaterialTheme.colorScheme.surfaceContainerLow
                                 },
                             )
-                            .clickable { viewModel.skipTo(entry.index) }
+                            .combinedClickable(onClick = { viewModel.skipTo(entry.index) }, onLongClick = { menu = true })
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            Icons.Rounded.DragHandle, null,
+                            Icons.Rounded.DragHandle, stringResource(R.string.player_queue_drag),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.draggableHandle(
                                 onDragStarted = { dragging = true; dragFrom = index },
@@ -170,7 +218,6 @@ fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                                 },
                             ).padding(8.dp),
                         )
-                        val song = entry.song
                         CoverImage(song?.artwork, song?.album ?: song?.title.orEmpty(), RoundedCornerShape(10.dp), Modifier.size(44.dp))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -182,15 +229,60 @@ fun QueueSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                         }
                         if (current) {
                             Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp))
-                        } else {
-                            IconButton(
-                                onClick = {
-                                    viewModel.removeQueueItem(entry.index) { undo ->
-                                        offerUndo(context.getString(R.string.player_queue_removed, song?.title.orEmpty()), undo)
-                                    }
-                                },
-                            ) { Icon(Icons.Rounded.Close, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_remove)) }
+                        } else if (song != null) {
+                            Text(
+                                formatDuration(song.durationMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
                         }
+                    }
+                    androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, offset = androidx.compose.ui.unit.DpOffset(56.dp, 0.dp)) {
+                        val currentIndex = state.currentIndex
+                        if (!current && entry.index != currentIndex + 1) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.player_queue_play_next)) },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null) },
+                                onClick = {
+                                    menu = false
+                                    viewModel.moveQueueItem(entry.index, if (entry.index > currentIndex) currentIndex + 1 else currentIndex)
+                                },
+                            )
+                        }
+                        if (!current && entry.index != items.lastIndex) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.player_queue_to_end)) },
+                                leadingIcon = { Icon(Icons.Rounded.VerticalAlignBottom, null) },
+                                onClick = {
+                                    menu = false
+                                    viewModel.moveQueueItem(entry.index, items.lastIndex)
+                                },
+                            )
+                        }
+                        val albumId = song?.albumId
+                        if (albumId != null && onOpenAlbum != null) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.player_go_album)) },
+                                leadingIcon = { Icon(Icons.Rounded.Album, null) },
+                                onClick = { menu = false; onOpenAlbum(albumId) },
+                            )
+                        }
+                        val artists = song?.artist.orEmpty().split(" / ").map { it.trim() }.filter { it.isNotEmpty() }
+                        if (onOpenArtist != null) artists.forEach { name ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (artists.size > 1) name else stringResource(R.string.player_go_artist), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                leadingIcon = { Icon(Icons.Rounded.Person, null) },
+                                onClick = { menu = false; onOpenArtist(name) },
+                            )
+                        }
+                        if (!current) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.player_queue_remove)) },
+                                leadingIcon = { Icon(Icons.Rounded.RemoveCircleOutline, null) },
+                                onClick = { menu = false; remove() },
+                            )
+                        }
+                    }
+                    }
                     }
                 }
             }

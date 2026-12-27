@@ -42,6 +42,11 @@
     <string name="player_unknown_artist">Unknown artist</string>
     <string name="player_lyrics_offset_menu">Lyrics offset</string>
     <string name="player_go_album">Go to album</string>
+    <string name="player_queue_play_next">Play next</string>
+    <string name="player_queue_to_end">Move to end</string>
+    <string name="player_queue_remove">Remove from queue</string>
+    <string name="player_queue_drag">Drag to reorder</string>
+    <string name="player_queue_hint">Drag ≡ to reorder · swipe left to remove · long-press for more</string>
     <string name="player_go_artist">Go to artist</string>
     <plurals name="player_queue_count">
         <item quantity="one">%1$d song · %2$s</item>

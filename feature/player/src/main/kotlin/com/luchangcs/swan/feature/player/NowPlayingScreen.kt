@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Equalizer
@@ -225,6 +226,7 @@ fun NowPlayingScreen(
             onEditSlot = { pickSlot = it },
             onEditLayout = { sheet = Sheet.NONE; editing = true },
             onOpenSettings = onOpenSettings,
+            onOpenArtist = onOpenArtist,
         )
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             // Landscape phones, tablets and unfolded foldables get a two-pane player.
@@ -247,7 +249,11 @@ fun NowPlayingScreen(
     }
 
     when (sheet) {
-        Sheet.QUEUE -> QueueSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
+        Sheet.QUEUE -> QueueSheet(
+            viewModel, onDismiss = { sheet = Sheet.NONE },
+            onOpenAlbum = { id -> sheet = Sheet.NONE; onOpenAlbum(id) },
+            onOpenArtist = { name -> sheet = Sheet.NONE; onOpenArtist(name) },
+        )
         Sheet.SLEEP -> SleepTimerSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.SPEED -> SpeedSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.INFO -> {
@@ -316,6 +322,7 @@ private class NpCommon(
     /** Long-press on a button: edit the button layout. */
     val onEditLayout: () -> Unit,
     val onOpenSettings: () -> Unit,
+    val onOpenArtist: (String) -> Unit = {},
 )
 
 /** Top bar while the button layout is edited. */
@@ -544,10 +551,29 @@ private fun NpInfo(c: NpCommon) {
             // Long titles scroll instead of being cut off.
             Text(c.song.title, style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))
             Spacer(Modifier.height(2.dp))
-            Text(
-                c.song.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
-                style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            // Tap the artist to open their page; with several artists, pick one.
+            val artists = remember(c.song.artist) { c.song.artist.split(" / ").map { it.trim() }.filter { it.isNotEmpty() && it != "<unknown>" } }
+            var pick by remember { mutableStateOf(false) }
+            Box {
+                Text(
+                    c.song.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
+                    style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).combinedClickable(
+                        enabled = artists.isNotEmpty() && !c.editing,
+                        onClick = { if (artists.size == 1) c.onOpenArtist(artists[0]) else pick = true },
+                        onLongClick = c.onCustomize,
+                    ),
+                )
+                androidx.compose.material3.DropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
+                    artists.forEach { name ->
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            leadingIcon = { Icon(Icons.Rounded.Person, null) },
+                            onClick = { pick = false; c.onOpenArtist(name) },
+                        )
+                    }
+                }
+            }
         }
         NpSlotView(c, NpLayout.Slot.Title, iconSize = 28.dp)
     }

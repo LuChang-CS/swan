@@ -42,6 +42,11 @@
     <string name="player_unknown_artist">未知歌手</string>
     <string name="player_lyrics_offset_menu">歌词偏移</string>
     <string name="player_go_album">查看专辑</string>
+    <string name="player_queue_play_next">下一首播放</string>
+    <string name="player_queue_to_end">移到队列末尾</string>
+    <string name="player_queue_remove">从队列移除</string>
+    <string name="player_queue_drag">拖动排序</string>
+    <string name="player_queue_hint">按住 ≡ 拖动排序 · 左滑移除 · 长按更多</string>
     <string name="player_go_artist">查看歌手</string>
     <plurals name="player_queue_count">
         <item quantity="other">%1$d 首 · %2$s</item>
