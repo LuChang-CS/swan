@@ -320,13 +320,14 @@ private fun MainScaffold(
         val bgAnim = androidx.compose.animation.animateColorAsState(bg, tween(600), label = "appBg")
         val tintAnim = androidx.compose.animation.animateColorAsState(tint, tween(600), label = "appTint")
         val vivid = style == SwanStyle.VIVID
-        Row(
-            Modifier.fillMaxSize().drawBehind {
+        val appBackground: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = androidx.compose.runtime.remember(vivid) {
+            {
                 val b = bgAnim.value
-                if (vivid) drawRect(Brush.verticalGradient(0f to lerp(b, tintAnim.value, 0.30f), 0.45f to lerp(b, tintAnim.value, 0.08f), 1f to b))
+                if (vivid) drawRect(Brush.verticalGradient(0f to lerp(b, tintAnim.value, 0.30f), 0.45f to lerp(b, tintAnim.value, 0.08f), 1f to b, endY = size.height))
                 else drawRect(b)
-            },
-        ) {
+            }
+        }
+        Row(Modifier.fillMaxSize().drawBehind(appBackground)) {
             if (wide && route != Routes.WRAPPED) SideRail(nav, style, startRoute)
             Scaffold(
                 modifier = Modifier.weight(1f),
@@ -354,35 +355,46 @@ private fun MainScaffold(
                     }
                 },
             ) { padding ->
+                // Every page draws the app's backdrop itself, so pages can slide over each other without showing through.
+                CompositionLocalProvider(LocalPageBackground provides appBackground) {
                 NavHost(
                     nav, startDestination = startRoute,
                     modifier = if (hideNavOnScroll && !wide) Modifier.nestedScroll(navScroll) else Modifier,
-                    // Quick, light transitions instead of the default 700 ms cross-fade, which felt sluggish.
+                    // One motion everywhere: a page slides in from the right over the one below (which moves a little
+                    // to the left) and slides back out to the right; tabs cross-fade; Now Playing slides up and down.
                     enterTransition = {
                         if (isTabSwitch()) fadeIn(tween(TAB_FADE_MS))
-                        else slideInHorizontally(tween(PUSH_MS, easing = FastOutSlowInEasing)) { it / 12 } + fadeIn(tween(PUSH_MS - 60, delayMillis = 60))
+                        else slideInHorizontally(tween(PUSH_MS, easing = FastOutSlowInEasing)) { it }
                     },
-                    exitTransition = { fadeOut(tween(if (isTabSwitch()) TAB_FADE_MS else 90)) },
-                    popEnterTransition = { fadeIn(tween(if (isTabSwitch()) TAB_FADE_MS else PUSH_MS - 60)) },
+                    exitTransition = {
+                        if (isTabSwitch()) fadeOut(tween(TAB_FADE_MS))
+                        else slideOutHorizontally(tween(PUSH_MS, easing = FastOutSlowInEasing)) { -it / 4 }
+                    },
+                    popEnterTransition = {
+                        if (isTabSwitch()) fadeIn(tween(TAB_FADE_MS))
+                        else slideInHorizontally(tween(PUSH_MS, easing = FastOutSlowInEasing)) { -it / 4 }
+                    },
                     popExitTransition = {
                         if (isTabSwitch()) fadeOut(tween(TAB_FADE_MS))
-                        else slideOutHorizontally(tween(PUSH_MS - 40, easing = FastOutSlowInEasing)) { it / 12 } + fadeOut(tween(PUSH_MS - 80))
+                        else slideOutHorizontally(tween(PUSH_MS, easing = FastOutSlowInEasing)) { it }
                     },
-                    // Back gesture: while the finger moves, the page shifts away from the edge and shrinks a little;
-                    // the cross-fade to the page below happens in the second half (pages have transparent backgrounds,
-                    // so fading early would overlap both). The library default shrinks it to 70 % without fading,
-                    // then drops it abruptly when the gesture ends.
+                    // Back gesture: the page follows the finger to the right, revealing the one below. Holding the back
+                    // button (no edge) only previews it, a third of the way, like Now Playing's half-closed preview,
+                    // instead of looking closed before you let go. (The library default shrank the page to 70 %.)
                     predictivePopEnterTransition = {
-                        fadeIn(keyframes { durationMillis = PREDICTIVE_MS; 0f at PREDICTIVE_MS * 45 / 100 })
+                        if (isTabSwitch()) fadeIn(tween(PREDICTIVE_MS, easing = LinearEasing))
+                        else slideInHorizontally(tween(PREDICTIVE_MS, easing = LinearEasing)) { -it / 4 }
                     },
                     predictivePopExitTransition = { edge ->
-                        val towards = if (edge == androidx.activity.BackEventCompat.EDGE_RIGHT) -1 else 1
-                        slideOutHorizontally(tween(PREDICTIVE_MS, easing = LinearEasing)) { towards * it / 10 } +
-                            scaleOut(tween(PREDICTIVE_MS, easing = LinearEasing), targetScale = 0.9f) +
-                            fadeOut(keyframes { durationMillis = PREDICTIVE_MS; 1f at PREDICTIVE_MS * 40 / 100 })
+                        val button = edge != androidx.activity.BackEventCompat.EDGE_LEFT && edge != androidx.activity.BackEventCompat.EDGE_RIGHT
+                        when {
+                            isTabSwitch() -> fadeOut(tween(PREDICTIVE_MS, easing = LinearEasing))
+                            button -> slideOutHorizontally(tween(PREDICTIVE_MS, easing = LinearEasing)) { it / 3 }
+                            else -> slideOutHorizontally(tween(PREDICTIVE_MS, easing = LinearEasing)) { it }
+                        }
                     },
                 ) {
-                    composable(Routes.HOME) {
+                    page(Routes.HOME) {
                         var homeActions by androidx.compose.runtime.remember { mutableStateOf<com.luchangcs.swan.core.model.Song?>(null) }
                         var homeCollection by androidx.compose.runtime.remember { mutableStateOf<com.luchangcs.swan.feature.library.CollectionTarget?>(null) }
                         HomeScreen(
@@ -409,11 +421,11 @@ private fun MainScaffold(
                         homeActions?.let { song -> com.luchangcs.swan.feature.library.SongActionsSheet(song, libraryVm, libraryNav, onDismiss = { homeActions = null }) }
                         homeCollection?.let { t -> com.luchangcs.swan.feature.library.CollectionActionsSheet(t, libraryVm, libraryNav, onDismiss = { homeCollection = null }) }
                     }
-                    composable(Routes.LIBRARY) { LibraryScreen(libraryVm, libraryNav, padding) }
-                    composable(Routes.PLAYLISTS) { com.luchangcs.swan.feature.library.PlaylistsScreen(libraryVm, libraryNav, padding) }
+                    page(Routes.LIBRARY) { LibraryScreen(libraryVm, libraryNav, padding) }
+                    page(Routes.PLAYLISTS) { com.luchangcs.swan.feature.library.PlaylistsScreen(libraryVm, libraryNav, padding) }
                     // No keyboard popping up when Search is the page Swan opens on.
-                    composable(Routes.SEARCH) { SearchScreen(libraryVm, libraryNav, padding, autoFocus = nav.previousBackStackEntry != null) }
-                    composable(Routes.STATS) {
+                    page(Routes.SEARCH) { SearchScreen(libraryVm, libraryNav, padding, autoFocus = nav.previousBackStackEntry != null) }
+                    page(Routes.STATS) {
                         StatsScreen(
                             hiltViewModel(), padding, onOpenArtist = openArtistByName,
                             onOpenWrapped = { nav.navigate("stats/wrapped/${it.name}") },
@@ -422,7 +434,7 @@ private fun MainScaffold(
                             onOpenAlbum = libraryNav.openAlbum,
                         )
                     }
-                    composable(
+                    page(
                         Routes.TOP,
                         arguments = listOf(
                             navArgument("kind") { type = NavType.StringType },
@@ -437,23 +449,23 @@ private fun MainScaffold(
                             onOpenArtist = openArtistByName, onOpenAlbum = libraryNav.openAlbum,
                         )
                     }
-                    composable(Routes.WRAPPED, arguments = listOf(navArgument("period") { type = NavType.StringType })) {
+                    page(Routes.WRAPPED, arguments = listOf(navArgument("period") { type = NavType.StringType })) {
                         com.luchangcs.swan.feature.stats.WrappedScreen(hiltViewModel(), onClose = { nav.popBackStack() })
                     }
-                    composable(Routes.TAGS, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
+                    page(Routes.TAGS, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
                         com.luchangcs.swan.feature.library.TagEditorScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
                     }
-                    composable(Routes.ACHIEVEMENTS) {
+                    page(Routes.ACHIEVEMENTS) {
                         com.luchangcs.swan.feature.stats.AchievementsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
                     }
-                    composable(Routes.SETTINGS) {
+                    page(Routes.SETTINGS) {
                         SettingsScreen(
                             hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, versionName = versionName(),
                             onOpenCategory = { c, focus -> nav.openSettings(c, focus) },
                             onOpenHelp = { nav.navigate(Routes.HELP) },
                         )
                     }
-                    composable(
+                    page(
                         Routes.SETTINGS_PAGE,
                         arguments = listOf(
                             navArgument("category") { type = NavType.StringType },
@@ -470,7 +482,7 @@ private fun MainScaffold(
                             onOpenHelp = { nav.navigate(Routes.HELP) },
                         )
                     }
-                    composable(Routes.APPEARANCE) {
+                    page(Routes.APPEARANCE) {
                         val context = LocalContext.current
                         var icon by androidx.compose.runtime.remember { mutableStateOf(AppIcons.current(context)) }
                         com.luchangcs.swan.feature.settings.AppearanceScreen(
@@ -480,20 +492,20 @@ private fun MainScaffold(
                             onIcon = { AppIcons.set(context, it); icon = AppIcons.current(context) },
                         )
                     }
-                    composable(Routes.HELP) {
+                    page(Routes.HELP) {
                         com.luchangcs.swan.feature.settings.HelpScreen(
                             onBack = { nav.popBackStack() }, contentPadding = padding,
                             onOpenSettings = { c, focus -> nav.openSettings(c, focus) },
                             onRescan = { libraryVm.scan() },
                         )
                     }
-                    composable(Routes.AUDIO_SETTINGS) {
+                    page(Routes.AUDIO_SETTINGS) {
                         com.luchangcs.swan.feature.settings.AudioEffectsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
                     }
-                    composable(Routes.LYRICS_SETTINGS) {
+                    page(Routes.LYRICS_SETTINGS) {
                         com.luchangcs.swan.feature.lyrics.LyricsSettingsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
                     }
-                    composable(
+                    page(
                         Routes.COLLECTION,
                         arguments = listOf(
                             navArgument("kind") { type = NavType.StringType },
@@ -515,9 +527,10 @@ private fun MainScaffold(
                         }
                         CollectionScreen(hiltViewModel(), libraryNav, title, onBack = { nav.popBackStack() }, contentPadding = padding)
                     }
-                    composable(Routes.PLAYLIST, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
+                    page(Routes.PLAYLIST, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
                         com.luchangcs.swan.feature.library.PlaylistScreen(hiltViewModel(), libraryNav, onBack = { nav.popBackStack() }, contentPadding = padding)
                     }
+                }
                 }
             }
         }
@@ -605,7 +618,7 @@ private fun NavHostController.openSettings(category: com.luchangcs.swan.feature.
 )
 
 private const val TAB_FADE_MS = 120
-private const val PUSH_MS = 260
+private const val PUSH_MS = 320
 private const val PREDICTIVE_MS = 300
 /** Scroll distance (px per event) that hides or shows the bottom bar; ignores tiny jitters. */
 private const val NAV_HIDE_SLOP = 4f
@@ -724,4 +737,17 @@ private fun rememberAppFont(font: com.luchangcs.swan.core.data.settings.AppFont,
                 ?.let { androidx.compose.ui.text.font.FontFamily(it) }
         }
     }
+}
+
+/** Draws the app's backdrop behind a page (set by the scaffold). */
+private val LocalPageBackground = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit> { {} }
+
+/** A NavHost destination whose page is opaque (the app's backdrop), so sliding pages don't show through each other. */
+private fun androidx.navigation.NavGraphBuilder.page(
+    route: String,
+    arguments: List<androidx.navigation.NamedNavArgument> = emptyList(),
+    content: @Composable androidx.compose.animation.AnimatedContentScope.(androidx.navigation.NavBackStackEntry) -> Unit,
+) = composable(route, arguments) { entry ->
+    val background = LocalPageBackground.current
+    Box(Modifier.fillMaxSize().drawBehind(background)) { content(entry) }
 }
