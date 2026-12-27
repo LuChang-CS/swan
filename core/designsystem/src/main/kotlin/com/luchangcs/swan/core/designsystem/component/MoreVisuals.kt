@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import kotlin.math.PI
 import kotlin.math.cos
@@ -253,3 +254,170 @@ fun BloomPetals(values: FloatArray, color: Color, accent: Color, modifier: Modif
         }
     }
 }
+
+private class Spark(var x: Float, var y: Float, val vx: Float, val vy: Float, var life: Float)
+
+private val FlameColors = listOf(Color(0xFFFFF6C8), Color(0xFFFFC93C), Color(0xFFFF7A00), Color(0xFFD62508), Color(0xFF6E0A02))
+
+/**
+ * Flames: bars in fire colors (yellow tips, deep red roots) that flicker and die down slowly, throwing sparks
+ * upward on loud bands. Drawn below [topRatio] of the height (the cover sits above).
+ */
+@Composable
+fun FlameBars(values: FloatArray, modifier: Modifier = Modifier, topRatio: Float = 0.43f, playing: Boolean = true) {
+    val columns = 22
+    val heat = remember { FloatArray(columns) }
+    val sparks = remember { ArrayList<Spark>() }
+    val lastT = remember { floatArrayOf(0f) }
+    val random = remember { kotlin.random.Random(7) }
+    // Always ticking, so flames burn down and sparks finish when the music stops.
+    val clock = rememberRunningClock(true)
+    val playingNow by rememberUpdatedState(playing)
+    Canvas(modifier) {
+        val t = clock.value
+        val dt = (t - lastT[0]).coerceIn(0f, 0.1f)
+        lastT[0] = t
+        val v = resample(values, columns)
+        val top = size.height * topRatio
+        val bottom = size.height * 0.96f
+        val gap = 3f * density
+        val w = (size.width - gap * (columns + 1)) / columns
+        for (c in 0 until columns) {
+            // Rises at once, burns down over about a second.
+            heat[c] = maxOf(v[c].coerceIn(0f, 1f), heat[c] - dt * 0.9f)
+            val flicker = 0.9f + 0.1f * sin(t * 23f + c * 1.7f) * sin(t * 9f + c)
+            val h = ((bottom - top) * heat[c] * flicker).coerceAtLeast(2f * density)
+            val x = gap + c * (w + gap)
+            val y = bottom - h
+            drawRoundRect(
+                Brush.verticalGradient(listOf(Color(0xFFFF5A00).copy(alpha = 0f), Color(0xFFFF5A00).copy(alpha = 0.28f)), startY = y - w, endY = bottom),
+                topLeft = Offset(x - w * 0.35f, y - w), size = androidx.compose.ui.geometry.Size(w * 1.7f, h + w),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w),
+            )
+            drawRoundRect(
+                Brush.verticalGradient(FlameColors, startY = y, endY = bottom),
+                topLeft = Offset(x, y), size = androidx.compose.ui.geometry.Size(w, h),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2),
+            )
+            if (playingNow && v[c] > 0.45f && random.nextFloat() < v[c] * dt * 9f && sparks.size < 90) {
+                sparks += Spark(x + w / 2, y, (random.nextFloat() - 0.5f) * 40f * density, -(60f + random.nextFloat() * 140f) * density * (0.5f + v[c]), 1f)
+            }
+        }
+        val it = sparks.iterator()
+        while (it.hasNext()) {
+            val s = it.next()
+            s.life -= dt * 0.9f
+            s.x += s.vx * dt
+            s.y += s.vy * dt
+            if (s.life <= 0f || s.y < top - (bottom - top) * 0.2f) { it.remove(); continue }
+            drawCircle(lerp(Color(0xFFFF6A00), Color(0xFFFFF1A8), s.life).copy(alpha = s.life), radius = (1.2f + 1.8f * s.life) * density, center = Offset(s.x, s.y))
+        }
+    }
+}
+
+/**
+ * Sea mist: the spectrum as a glowing wave line; earlier waves drift upward, widen and fade like layers of mist,
+ * in sea blues. Drawn below [topRatio] of the height (the cover sits above).
+ */
+@Composable
+fun MistWaves(values: FloatArray, modifier: Modifier = Modifier, topRatio: Float = 0.43f, playing: Boolean = true) {
+    val points = 28
+    val depth = 18
+    val history = remember { ArrayList<FloatArray>() }
+    val lastPush = remember { floatArrayOf(0f) }
+    val path = remember { Path() }
+    val clock = rememberRunningClock(true)
+    val playingNow by rememberUpdatedState(playing)
+    Canvas(modifier) {
+        val t = clock.value
+        if (t - lastPush[0] > 0.055f) {
+            lastPush[0] = t
+            val v = resample(values, points)
+            // Mirrored: lows swell in the middle, highs ripple at both edges.
+            history.add(0, FloatArray(points) { i -> v[((points / 2 - 1) - minOf(i, points - 1 - i)) * 2] * if (playingNow) 1f else 0f })
+            while (history.size > depth) history.removeAt(history.lastIndex)
+        }
+        val top = size.height * topRatio
+        val base = size.height * 0.86f
+        val amp = (base - top) * 0.55f
+        for (age in history.indices.reversed()) {
+            val wave = history[age]
+            val k = age / (depth - 1f)
+            val lift = (base - top) * 0.5f * k
+            val spread = 1f + k * 0.25f
+            path.reset()
+            var px = 0f
+            var py = 0f
+            for (i in 0 until points) {
+                val x = size.width / 2 + (size.width * (i / (points - 1f)) - size.width / 2) * spread
+                val sway = sin(t * 1.3f + i * 0.5f + age * 0.35f) * 4f * density
+                val y = base - lift - amp * wave[i].coerceIn(0f, 1f) + sway
+                if (i == 0) path.moveTo(x, y) else path.quadraticTo(px, py, (px + x) / 2, (py + y) / 2)
+                px = x
+                py = y
+            }
+            path.lineTo(px, py)
+            val color = lerp(Color(0xFFBFF7FF), lerp(Color(0xFF2EC4E6), Color(0xFF123C8C), k), minOf(1f, k * 3f))
+            val alpha = (1f - k) * 0.9f
+            if (age == 0) drawPath(path, color.copy(alpha = 0.35f), style = Stroke(width = 9f * density))
+            drawPath(path, color.copy(alpha = alpha), style = Stroke(width = (if (age == 0) 3f else 1.6f) * density))
+        }
+    }
+}
+
+/**
+ * Kaleidoscope: glowing strands mirrored into eight slices around the cover, bent by the spectrum, slowly turning
+ * and cycling through colors, each leaving a short trail.
+ */
+@Composable
+fun KaleidoStrands(values: FloatArray, bass: Float, modifier: Modifier = Modifier, innerRatio: Float = 0.2f, playing: Boolean = true) {
+    val clock = rememberRunningClock(playing)
+    val path = remember { Path() }
+    val pulse = rememberSmoothed(bass, attack = 0.5f, release = 0.08f)
+    Canvas(modifier) {
+        val t = clock.value
+        val slices = 8
+        val half = PI.toFloat() / slices
+        val v = resample(values, 12)
+        val r0 = size.minDimension * innerRatio
+        val r1 = size.minDimension * 0.5f
+        drawCircle(
+            Brush.radialGradient(listOf(Color.hsv(hue(t * 25f), 0.6f, 1f).copy(alpha = 0.25f + 0.35f * pulse), Color.Transparent), center, r1),
+            radius = r1,
+        )
+        val steps = 12
+        for (trail in 2 downTo 0) {
+            val tt = t - trail * 0.07f
+            for (s in 0 until 3) {
+                path.reset()
+                var px = 0f
+                var py = 0f
+                for (k in 0..steps) {
+                    val f = k / steps.toFloat()
+                    val r = r0 + (r1 - r0) * f
+                    val band = v[(k + s * 4) % v.size].coerceIn(0f, 1f)
+                    val angle = half * (sin(tt * (0.8f + s * 0.35f) + k * 0.45f + s * 2.1f) * (0.25f + 0.7f * band))
+                    val x = center.x + cos(angle) * r
+                    val y = center.y + sin(angle) * r
+                    // Smooth curve through the midpoints.
+                    if (k == 0) path.moveTo(x, y) else path.quadraticTo(px, py, (px + x) / 2, (py + y) / 2)
+                    px = x
+                    py = y
+                }
+                path.lineTo(px, py)
+                val color = Color.hsv(hue(tt * 40f + s * 120f), 0.65f, 1f).copy(alpha = if (trail == 0) 0.95f else 0.35f / trail)
+                val stroke = Stroke(width = (if (trail == 0) 2.6f else 1.6f) * density, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                for (i in 0 until slices) {
+                    val deg = i * 360f / slices + tt * 12f
+                    withTransform({ rotate(deg, center) }) {
+                        drawPath(path, color, style = stroke)
+                        withTransform({ scale(1f, -1f, center) }) { drawPath(path, color, style = stroke) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Wraps any angle into 0..360 (trails look back in time, so it can start negative). */
+private fun hue(degrees: Float): Float = ((degrees % 360f) + 360f) % 360f

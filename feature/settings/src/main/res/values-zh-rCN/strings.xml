@@ -313,6 +313,9 @@
     <string name="settings_vis_ripple">涟漪</string>
     <string name="settings_vis_aurora">极光</string>
     <string name="settings_vis_bloom">花瓣</string>
+    <string name="settings_vis_flames">火焰</string>
+    <string name="settings_vis_mist">海雾</string>
+    <string name="settings_vis_kaleido">万花筒</string>
     <string name="help_q_lyrics_search">搜索歌词为什么有时没有结果？</string>
     <string name="help_a_lyrics_search">歌词搜索查的是 Swan 从 .lrc 文件和内嵌标签里读到的歌词（扫描后在后台建立索引，新加的歌要等一会儿）。单个英文字母会被忽略，因为几乎每首都能匹配；单个中文、日文或韩文字（比如「你」）可以搜。最多列出 30 首，想缩小范围就多输入几个字。没有歌词的歌用这种方式搜不到。</string>
     <string name="help_q_tags">用别的 App 改了标签，Swan 怎么更新？</string>

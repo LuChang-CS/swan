@@ -135,4 +135,7 @@
     <string name="vis_ripple">涟漪</string>
     <string name="vis_aurora">极光</string>
     <string name="vis_bloom">花瓣</string>
+    <string name="vis_flames">火焰</string>
+    <string name="vis_mist">海雾</string>
+    <string name="vis_kaleido">万花筒</string>
 </resources>

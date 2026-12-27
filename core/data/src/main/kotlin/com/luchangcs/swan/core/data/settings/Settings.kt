@@ -27,7 +27,7 @@ enum class SeekBarStyle { WAVEFORM, CLASSIC, SQUIGGLE, PILL, DOTS, GLOW }
  */
 enum class LyricsPreference { AUTO, FILE, EMBEDDED }
 
-enum class VisualizerStyle { RING, BARS, SCOPE, PARTICLES, NEBULA, DOTS, RIPPLE, AURORA, BLOOM }
+enum class VisualizerStyle { RING, BARS, SCOPE, PARTICLES, NEBULA, DOTS, RIPPLE, AURORA, BLOOM, FLAMES, MIST, KALEIDO }
 /** Now Playing backdrop: flowing cover colors, blurred cover, or a flat cover tone. */
 enum class NpBackground { FLOW, BLUR, SOLID }
 /** Named corner presets (kept for skins and older settings); [scale] multiplies the style's base radii. */

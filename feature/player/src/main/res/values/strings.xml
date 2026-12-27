@@ -136,4 +136,7 @@
     <string name="vis_ripple">Ripples</string>
     <string name="vis_aurora">Aurora</string>
     <string name="vis_bloom">Bloom</string>
+    <string name="vis_flames">Flames</string>
+    <string name="vis_mist">Sea mist</string>
+    <string name="vis_kaleido">Kaleidoscope</string>
 </resources>

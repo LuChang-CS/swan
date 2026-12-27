@@ -314,6 +314,9 @@ Install it from the same place you got Swan (F-Droid or the project’s releases
     <string name="settings_vis_ripple">Ripples</string>
     <string name="settings_vis_aurora">Aurora</string>
     <string name="settings_vis_bloom">Bloom</string>
+    <string name="settings_vis_flames">Flames</string>
+    <string name="settings_vis_mist">Sea mist</string>
+    <string name="settings_vis_kaleido">Kaleidoscope</string>
     <string name="help_q_lyrics_search">Why does searching lyrics sometimes find nothing?</string>
     <string name="help_a_lyrics_search">Lyrics search looks through the lyrics Swan has read from your .lrc files and embedded tags (it indexes them in the background after a scan, so new songs take a moment). A single letter is ignored because it would match almost everything, but a single Chinese, Japanese or Korean character works. At most 30 songs are listed; type a longer phrase to narrow it down. Songs without lyrics can\'t be found this way.</string>
     <string name="help_q_tags">I changed tags in another app. How does Swan pick that up?</string>

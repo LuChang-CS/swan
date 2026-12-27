@@ -120,6 +120,9 @@ import com.luchangcs.swan.core.designsystem.component.StyledSeekBar
 import com.luchangcs.swan.core.designsystem.component.formatDuration
 import com.luchangcs.swan.core.designsystem.component.withMaxLuminance
 import com.luchangcs.swan.core.designsystem.component.BloomPetals
+import com.luchangcs.swan.core.designsystem.component.FlameBars
+import com.luchangcs.swan.core.designsystem.component.KaleidoStrands
+import com.luchangcs.swan.core.designsystem.component.MistWaves
 import com.luchangcs.swan.core.designsystem.component.AuroraWaves
 import com.luchangcs.swan.core.designsystem.component.RippleRings
 import com.luchangcs.swan.core.designsystem.component.LedMatrix
@@ -880,7 +883,7 @@ private fun VisualizerLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(t
     ArtSlot { VisualizerStage(c, Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) }
     NpInfo(c)
     // Styles that are a spectrum already don't get a second one under the title.
-    if (ui.visualizerStyle !in setOf(VisualizerStyle.BARS, VisualizerStyle.DOTS, VisualizerStyle.AURORA)) {
+    if (ui.visualizerStyle !in setOf(VisualizerStyle.BARS, VisualizerStyle.DOTS, VisualizerStyle.AURORA, VisualizerStyle.FLAMES, VisualizerStyle.MIST)) {
         SpectrumBars(bands, accent, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
     }
     NpSeek(c)
@@ -918,13 +921,14 @@ private fun VisualizerStage(c: NpCommon, modifier: Modifier) {
         // Bright tones only: dark particles read as dust on the dark backdrop.
         val palette = listOf(lerp(accent, Color.White, 0.15f), cover?.lightMuted ?: Color.White, lerp(cover?.dominant ?: Color(0xFFF0507C), Color.White, 0.35f))
         val coverSize = when (vis) {
-            VisualizerStyle.BARS, VisualizerStyle.DOTS -> 0.5f
+            VisualizerStyle.BARS, VisualizerStyle.DOTS, VisualizerStyle.FLAMES, VisualizerStyle.MIST -> 0.5f
             VisualizerStyle.SCOPE, VisualizerStyle.NEBULA, VisualizerStyle.BLOOM -> 0.46f
+            VisualizerStyle.KALEIDO -> 0.4f
             VisualizerStyle.RIPPLE -> 0.5f
             else -> 0.56f
         }
         // Spectrum styles drawn under a small cover at the top; it ends at 38 % of the stage.
-        val coverOnTop = vis == VisualizerStyle.BARS || vis == VisualizerStyle.DOTS
+        val coverOnTop = vis in setOf(VisualizerStyle.BARS, VisualizerStyle.DOTS, VisualizerStyle.FLAMES, VisualizerStyle.MIST)
         when (vis) {
             VisualizerStyle.RING -> RingSpectrum(bands.copyOfRange(0, bands.size.coerceAtMost(40)), accent, Modifier.fillMaxSize())
             VisualizerStyle.BARS -> ReflectedBars(bands.copyOfRange(0, bands.size.coerceAtMost(32)), accent, Modifier.fillMaxSize(), topRatio = 0.43f)
@@ -932,6 +936,9 @@ private fun VisualizerStage(c: NpCommon, modifier: Modifier) {
             VisualizerStyle.RIPPLE -> RippleRings(bass, accent, Modifier.fillMaxSize(), innerRatio = coverSize / 2, playing = playing)
             VisualizerStyle.AURORA -> AuroraWaves(bands, palette, Modifier.fillMaxSize(), playing = playing)
             VisualizerStyle.BLOOM -> BloomPetals(bands, accent, cover?.lightMuted ?: Color.White, Modifier.fillMaxSize(), innerRatio = coverSize / 2 * 0.98f, playing = playing)
+            VisualizerStyle.FLAMES -> FlameBars(bands, Modifier.fillMaxSize(), topRatio = 0.43f, playing = playing)
+            VisualizerStyle.MIST -> MistWaves(bands, Modifier.fillMaxSize(), topRatio = 0.43f, playing = playing)
+            VisualizerStyle.KALEIDO -> KaleidoStrands(bands, bass, Modifier.fillMaxSize(), innerRatio = coverSize / 2 * 0.9f, playing = playing)
             VisualizerStyle.SCOPE -> {
                 val wave by c.viewModel.wave.collectAsStateWithLifecycle()
                 Oscilloscope(wave, accent, Modifier.fillMaxWidth().height(d * 0.7f))
