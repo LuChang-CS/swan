@@ -23,6 +23,7 @@
     <string name="library_sort_song_count">歌曲数量</string>
     <string name="library_sort_album_count">专辑数量</string>
     <string name="library_sort_descending">降序</string>
+    <string name="library_sort_ascending">升序</string>
     <string name="library_empty_title">还没有音乐</string>
     <string name="library_empty_message">Swan 会在这台设备的存储里查找音乐。刚拷进了新歌？点「扫描曲库」。</string>
     <string name="library_no_access_title">没有读取音乐的权限</string>
@@ -249,4 +250,10 @@
     <string name="ringtone_grant">去授权</string>
     <string name="ringtone_done">已设为%1$s</string>
     <string name="ringtone_failed">没能设置：这个文件不在系统媒体库里（例如所在文件夹有 .nomedia）。</string>
+    <plurals name="library_artist_count">
+        <item quantity="other">共 %d 位</item>
+    </plurals>
+    <plurals name="library_genre_count">
+        <item quantity="other">%d 个流派</item>
+    </plurals>
 </resources>

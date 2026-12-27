@@ -82,7 +82,10 @@ import com.luchangcs.swan.core.designsystem.component.SimpleRow
 import com.luchangcs.swan.core.designsystem.component.SongRow
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
+import com.luchangcs.swan.core.model.AlbumSort
 import com.luchangcs.swan.core.model.AlbumSortField
+import com.luchangcs.swan.core.model.ArtistSort
+import com.luchangcs.swan.core.model.SongSort
 import com.luchangcs.swan.core.model.ArtistSortField
 import com.luchangcs.swan.core.model.ScanState
 import com.luchangcs.swan.core.model.SongSortField
@@ -261,27 +264,22 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
     }
     val listState = rememberLazyListState()
     val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
-    Box(Modifier.fillMaxSize()) {
+    // The toolbar stays put above the list, so sorting is reachable from anywhere in it.
+    Column(Modifier.fillMaxSize()) {
+    ListToolbar(
+        count = list.size,
+        onShuffle = { viewModel.shuffle(songs) },
+        onSelect = selection::begin,
+        sortLabel = stringResource(sortLabel(sort.field)),
+        direction = sort.direction,
+    ) { dismiss ->
+        SortItems(SongSortField.entries.filter { it != SongSortField.TRACK }.map { it to sortLabel(it) }, sort.field, sort.direction, dismiss) { f, d ->
+            viewModel.songSort.value = SongSort(f, d)
+        }
+        SongViewItems(ui, viewModel::updateUi)
+    }
+    Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + if (selection.active) SelectionBarSpace else 16.dp)) {
-            item(key = "toolbar") {
-                ListToolbar(
-                    count = list.size,
-                    onShuffle = { viewModel.shuffle(songs) },
-                    onSelect = selection::begin,
-                    sortLabel = stringResource(sortLabel(sort.field)) + if (sort.direction == SortDirection.DESCENDING) " ↓" else "",
-                ) { dismiss ->
-                    SongSortField.entries.filter { it != SongSortField.TRACK }.forEach { f ->
-                        DropdownMenuItem(
-                            text = { Text((if (f == sort.field) "● " else "    ") + stringResource(sortLabel(f))) },
-                            onClick = { viewModel.songSort.value = sort.copy(field = f); dismiss() },
-                        )
-                    }
-                    DescendingItem(sort.direction == SortDirection.DESCENDING) {
-                        viewModel.songSort.value = sort.copy(direction = if (it) SortDirection.DESCENDING else SortDirection.ASCENDING)
-                    }
-                    SongViewItems(ui, viewModel::updateUi)
-                }
-            }
             rows.forEach { row ->
                 if (row is String) {
                     stickyHeader(key = "h_$row") { IndexHeader(row) }
@@ -310,13 +308,14 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
                 showIndexBar = ui.showIndexBar && alphabet.size <= 30,
                 bubbleShape = bubbleShape,
                 bubbleBrush = bubbleBrush,
-                modifier = Modifier.padding(top = 56.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
+                modifier = Modifier.padding(top = 4.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
             )
         }
         SelectionBar(
             selection, allKeys = remember(songs) { songs.map { it.id } }, selected = { songs.filter { it.id in selection } }, viewModel = viewModel,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = contentPadding.calculateBottomPadding()),
         )
+    }
     }
     actions?.let { song ->
         SongActionsSheet(song, viewModel, nav, onDismiss = { actions = null }, onSelect = { selection.start(song.id) })
@@ -329,8 +328,10 @@ internal val SelectionBarSpace = 150.dp
 @Composable
 internal fun ListToolbar(
     count: Int,
-    onShuffle: () -> Unit,
+    /** Null: the left side just shows [shuffleLabel] as a count. */
+    onShuffle: (() -> Unit)?,
     sortLabel: String,
+    direction: SortDirection,
     shuffleLabel: String = pluralStringResource(R.plurals.library_shuffle_count, count, count),
     onSelect: (() -> Unit)? = null,
     menu: @Composable (dismiss: () -> Unit) -> Unit,
@@ -343,7 +344,13 @@ internal fun ListToolbar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The shuffle chip gives way (ellipsis) before the sort button does, e.g. with large fonts.
-        Row(
+        if (onShuffle == null) {
+            Text(
+                shuffleLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).padding(horizontal = 4.dp, vertical = 8.dp),
+            )
+        } else Row(
             Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50))
                 .background(if (style == SwanStyle.MINIMAL) Color.Transparent else MaterialTheme.colorScheme.secondaryContainer)
                 .clickable(onClick = onShuffle)
@@ -361,21 +368,12 @@ internal fun ListToolbar(
                 Icon(Icons.AutoMirrored.Rounded.Sort, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(6.dp))
                 Text(sortLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                Icon(direction.icon, stringResource(if (direction == SortDirection.DESCENDING) R.string.library_sort_descending else R.string.library_sort_ascending), Modifier.padding(start = 2.dp).size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) { menu { open = false } }
         }
         }
     }
-}
-
-@Composable
-internal fun DescendingItem(checked: Boolean, onChange: (Boolean) -> Unit) {
-    HorizontalDivider()
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.library_sort_descending)) },
-        trailingIcon = { Checkbox(checked = checked, onCheckedChange = null) },
-        onClick = { onChange(!checked) },
-    )
 }
 
 private fun sortLabel(f: SongSortField) = when (f) {
@@ -430,33 +428,28 @@ private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
     }
     val listState = rememberLazyListState()
     val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
-    Box(Modifier.fillMaxSize()) {
+    val labels = listOf(
+        AlbumSortField.TITLE to R.string.library_sort_title, AlbumSortField.ARTIST to R.string.library_sort_artist,
+        AlbumSortField.YEAR to R.string.library_sort_year, AlbumSortField.SONG_COUNT to R.string.library_sort_song_count,
+        AlbumSortField.PLAY_COUNT to R.string.library_sort_play_count, AlbumSortField.DATE_ADDED to R.string.library_sort_date_added,
+    )
+    Column(Modifier.fillMaxSize()) {
+    ListToolbar(
+        list.sumOf { it.songCount },
+        onShuffle = { viewModel.shuffleAlbums(list) },
+        sortLabel = stringResource(labels.first { it.first == sort.field }.second),
+        direction = sort.direction,
+        shuffleLabel = pluralStringResource(R.plurals.library_shuffle_albums, list.size, list.size),
+    ) { dismiss ->
+        SortItems(labels, sort.field, sort.direction, dismiss) { f, d -> viewModel.albumSort.value = AlbumSort(f, d) }
+        HorizontalDivider()
+        MenuLabel(R.string.view_layout)
+        listOf(AlbumView.GRID to R.string.view_grid, AlbumView.COMPACT_GRID to R.string.view_grid_compact, AlbumView.LIST to R.string.view_list).forEach { (v, l) ->
+            DropdownMenuItem(text = { Text((if (ui.albumView == v) "● " else "    ") + stringResource(l)) }, onClick = { viewModel.updateUi { it.copy(albumView = v) }; dismiss() })
+        }
+    }
+    Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
-            item(key = "toolbar") {
-                val labels = mapOf(
-                    AlbumSortField.TITLE to R.string.library_sort_title, AlbumSortField.ARTIST to R.string.library_sort_artist,
-                    AlbumSortField.YEAR to R.string.library_sort_year, AlbumSortField.SONG_COUNT to R.string.library_sort_song_count,
-                    AlbumSortField.PLAY_COUNT to R.string.library_sort_play_count, AlbumSortField.DATE_ADDED to R.string.library_sort_date_added,
-                )
-                ListToolbar(
-                    list.sumOf { it.songCount },
-                    onShuffle = { viewModel.shuffleAlbums(list) },
-                    sortLabel = stringResource(labels.getValue(sort.field)),
-                    shuffleLabel = pluralStringResource(R.plurals.library_shuffle_albums, list.size, list.size),
-                ) { dismiss ->
-                    labels.forEach { (f, l) ->
-                        DropdownMenuItem(text = { Text((if (f == sort.field) "● " else "    ") + stringResource(l)) }, onClick = { viewModel.albumSort.value = sort.copy(field = f); dismiss() })
-                    }
-                    DescendingItem(sort.direction == SortDirection.DESCENDING) {
-                        viewModel.albumSort.value = sort.copy(direction = if (it) SortDirection.DESCENDING else SortDirection.ASCENDING)
-                    }
-                    HorizontalDivider()
-                    MenuLabel(R.string.view_layout)
-                    listOf(AlbumView.GRID to R.string.view_grid, AlbumView.COMPACT_GRID to R.string.view_grid_compact, AlbumView.LIST to R.string.view_list).forEach { (v, l) ->
-                        DropdownMenuItem(text = { Text((if (ui.albumView == v) "● " else "    ") + stringResource(l)) }, onClick = { viewModel.updateUi { it.copy(albumView = v) }; dismiss() })
-                    }
-                }
-            }
             if (ui.albumView == AlbumView.LIST) {
                 list.forEach { album ->
                     item(key = album.id) {
@@ -482,9 +475,10 @@ private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
                 alphabet = if (sort.field == AlbumSortField.YEAR) sections.starts.keys.toList() else com.luchangcs.swan.core.designsystem.component.DefaultIndexAlphabet,
                 showIndexBar = ui.showIndexBar && sort.field != AlbumSortField.YEAR,
                 bubbleShape = bubbleShape, bubbleBrush = bubbleBrush,
-                modifier = Modifier.padding(top = 56.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
+                modifier = Modifier.padding(top = 4.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
             )
         }
+    }
     }
 }
 
@@ -505,37 +499,33 @@ private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
     }
     val listState = rememberLazyListState()
     val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
-    Box(Modifier.fillMaxSize()) {
+    val sortLabels = listOf(
+        ArtistSortField.NAME to R.string.library_sort_name, ArtistSortField.SONG_COUNT to R.string.library_sort_song_count,
+        ArtistSortField.ALBUM_COUNT to R.string.library_sort_album_count, ArtistSortField.PLAY_COUNT to R.string.library_sort_play_count,
+    )
+    Column(Modifier.fillMaxSize()) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        listOf(
+            ArtistListMode.ARTISTS to R.string.library_tab_artists,
+            ArtistListMode.ALBUM_ARTISTS to R.string.library_tab_album_artists,
+            ArtistListMode.COMPOSERS to R.string.library_tab_composers,
+        ).forEach { (m, l) -> FilterChip(selected = m == mode, onClick = { viewModel.artistMode.value = m }, label = { Text(stringResource(l)) }) }
+    }
+    ListToolbar(
+        list.size, onShuffle = null,
+        sortLabel = stringResource(sortLabels.first { it.first == sort.field }.second),
+        direction = sort.direction,
+        shuffleLabel = pluralStringResource(R.plurals.library_artist_count, list.size, list.size),
+    ) { dismiss ->
+        SortItems(sortLabels, sort.field, sort.direction, dismiss) { f, d -> viewModel.artistSort.value = ArtistSort(f, d) }
+        HorizontalDivider()
+        MenuLabel(R.string.view_layout)
+        listOf(ArtistView.LIST to R.string.view_list, ArtistView.GRID to R.string.view_grid_plain).forEach { (v, l) ->
+            DropdownMenuItem(text = { Text((if (ui.artistView == v) "● " else "    ") + stringResource(l)) }, onClick = { viewModel.updateUi { it.copy(artistView = v) }; dismiss() })
+        }
+    }
+    Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
-            item(key = "toolbar") {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    listOf(
-                        ArtistListMode.ARTISTS to R.string.library_tab_artists,
-                        ArtistListMode.ALBUM_ARTISTS to R.string.library_tab_album_artists,
-                        ArtistListMode.COMPOSERS to R.string.library_tab_composers,
-                    ).forEach { (m, l) -> FilterChip(selected = m == mode, onClick = { viewModel.artistMode.value = m }, label = { Text(stringResource(l)) }) }
-                    var open by remember { mutableStateOf(false) }
-                    Box {
-                        IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_sort)) }
-                        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                            listOf(
-                                ArtistSortField.NAME to R.string.library_sort_name, ArtistSortField.SONG_COUNT to R.string.library_sort_song_count,
-                                ArtistSortField.ALBUM_COUNT to R.string.library_sort_album_count, ArtistSortField.PLAY_COUNT to R.string.library_sort_play_count,
-                            ).forEach { (f, l) ->
-                                DropdownMenuItem(text = { Text((if (f == sort.field) "● " else "    ") + stringResource(l)) }, onClick = { viewModel.artistSort.value = sort.copy(field = f); open = false })
-                            }
-                            DescendingItem(sort.direction == SortDirection.DESCENDING) {
-                                viewModel.artistSort.value = sort.copy(direction = if (it) SortDirection.DESCENDING else SortDirection.ASCENDING)
-                            }
-                            HorizontalDivider()
-                            MenuLabel(R.string.view_layout)
-                            listOf(ArtistView.LIST to R.string.view_list, ArtistView.GRID to R.string.view_grid_plain).forEach { (v, l) ->
-                                DropdownMenuItem(text = { Text((if (ui.artistView == v) "● " else "    ") + stringResource(l)) }, onClick = { viewModel.updateUi { it.copy(artistView = v) }; open = false })
-                            }
-                        }
-                    }
-                }
-            }
             artistItems(
                 list, grouped, nav,
                 when (mode) {
@@ -550,9 +540,10 @@ private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
         if (grouped) {
             FastScroller(
                 listState, sections, showIndexBar = ui.showIndexBar, bubbleShape = bubbleShape, bubbleBrush = bubbleBrush,
-                modifier = Modifier.padding(top = 56.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
+                modifier = Modifier.padding(top = 4.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
             )
         }
+    }
     }
 }
 
@@ -598,12 +589,23 @@ private fun LazyListScope.artistItems(
 @Composable
 private fun GenresPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues) {
     val genres by viewModel.genres.collectAsStateWithLifecycle()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
-        (genres ?: emptyList()).forEach { g ->
+    val sort by viewModel.genreSort.collectAsStateWithLifecycle()
+    val list = remember(genres, sort) { genres.orEmpty().sortedFor(sort, { it.name }, { it.songCount }) }
+    val labels = listOf(CollectionSortField.NAME to R.string.library_sort_name, CollectionSortField.SONG_COUNT to R.string.library_sort_song_count)
+    Column(Modifier.fillMaxSize()) {
+    ListToolbar(
+        list.size, onShuffle = null,
+        sortLabel = stringResource(labels.first { it.first == sort.field }.second),
+        direction = sort.direction,
+        shuffleLabel = pluralStringResource(R.plurals.library_genre_count, list.size, list.size),
+    ) { dismiss -> SortItems(labels, sort.field, sort.direction, dismiss) { f, d -> viewModel.genreSort.value = CollectionSort(f, d) } }
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+        list.forEach { g ->
             item(key = g.id) {
                 SimpleRow(g.name, pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, g.songCount, g.songCount), onClick = { nav.openGenre(g.id, g.name) }, cover = g.cover, icon = Icons.Rounded.Category, onLongClick = collectionLongPress { g.target() })
             }
         }
+    }
     }
 }
 
@@ -614,6 +616,8 @@ private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
     val list = folders ?: return
     var flat by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val tree = remember(list) { FolderTree(list) }
+    val sort by viewModel.folderSort.collectAsStateWithLifecycle()
+    val flatSorted = remember(list, sort) { list.sortedFor(sort, { it.name }, { it.songCount }) }
     val requested by viewModel.folderPath.collectAsStateWithLifecycle()
     // A folder that disappeared (rescan) falls back to the top.
     val current = requested?.takeIf { tree.contains(it) } ?: tree.root
@@ -645,6 +649,16 @@ private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
+                var sortOpen by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { sortOpen = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_sort)) }
+                    DropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
+                        SortItems(
+                            listOf(CollectionSortField.NAME to R.string.library_sort_name, CollectionSortField.SONG_COUNT to R.string.library_sort_song_count),
+                            sort.field, sort.direction, { sortOpen = false },
+                        ) { f, d -> viewModel.folderSort.value = CollectionSort(f, d) }
+                    }
+                }
                 IconButton(onClick = { flat = !flat }) {
                     Icon(
                         if (flat) Icons.Rounded.AccountTree else Icons.AutoMirrored.Rounded.List,
@@ -654,13 +668,13 @@ private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
             }
         }
         if (flat) {
-            list.forEach { f ->
+            flatSorted.forEach { f ->
                 item(key = f.path) {
                     SimpleRow(f.name, "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, f.songCount, f.songCount)} · ${f.path}", onClick = { nav.openFolder(f.path) }, icon = Icons.Rounded.Folder, onLongClick = collectionLongPress { f.target() })
                 }
             }
         } else {
-            tree.children(current).forEach { n ->
+            tree.children(current).sortedFor(sort, { name(it.name) }, { it.songCount }).forEach { n ->
                 item(key = "dir:" + n.path) {
                     val subtitle = buildString {
                         append(pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, n.songCount, n.songCount))

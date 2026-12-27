@@ -125,12 +125,13 @@ fun SongRow(
                         Icon(Icons.Rounded.Favorite, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
                     }
+                    // Badges sit on the same baseline as the artist text (centering them looked a little high).
                     if (options.quality && song.lossless && style != SwanStyle.MINIMAL) {
-                        QualityBadge(if ((song.sampleRate ?: 0) > 48_000 || (song.bitDepth ?: 0) > 16) "Hi-Res" else "SQ")
+                        QualityBadge(if ((song.sampleRate ?: 0) > 48_000 || (song.bitDepth ?: 0) > 16) "Hi-Res" else "SQ", modifier = Modifier.alignByBaseline())
                         Spacer(Modifier.width(6.dp))
                     }
                     if (options.format && song.format.isNotBlank()) {
-                        QualityBadge(song.format, MaterialTheme.colorScheme.secondary)
+                        QualityBadge(song.format, MaterialTheme.colorScheme.secondary, Modifier.alignByBaseline())
                         Spacer(Modifier.width(6.dp))
                     }
                     Text(
@@ -139,6 +140,7 @@ fun SongRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.alignByBaseline(),
                     )
                 }
             }
@@ -167,13 +169,13 @@ fun SongRow(
 }
 
 @Composable
-fun QualityBadge(text: String, color: Color = MaterialTheme.colorScheme.tertiary) {
+fun QualityBadge(text: String, color: Color = MaterialTheme.colorScheme.tertiary, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.labelSmall,
         color = color,
         maxLines = 1,
-        modifier = Modifier
+        modifier = modifier
             .background(color.copy(alpha = 0.12f), RoundedCornerShape(4.dp))
             .padding(horizontal = 4.dp),
     )

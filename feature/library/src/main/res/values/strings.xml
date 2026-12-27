@@ -23,6 +23,7 @@
     <string name="library_sort_song_count">Number of songs</string>
     <string name="library_sort_album_count">Number of albums</string>
     <string name="library_sort_descending">Descending</string>
+    <string name="library_sort_ascending">Ascending</string>
     <string name="library_empty_title">No music yet</string>
     <string name="library_empty_message">Swan looks for music in this device\'s storage. Copied new songs? Tap Scan.</string>
     <string name="library_no_access_title">No access to your music</string>
@@ -258,4 +259,12 @@
     <string name="ringtone_grant">Allow</string>
     <string name="ringtone_done">%1$s set</string>
     <string name="ringtone_failed">Couldn\'t set it: this file isn\'t in Android\'s media library (its folder may have a .nomedia file).</string>
+    <plurals name="library_artist_count">
+        <item quantity="one">%d artist</item>
+        <item quantity="other">%d artists</item>
+    </plurals>
+    <plurals name="library_genre_count">
+        <item quantity="one">%d genre</item>
+        <item quantity="other">%d genres</item>
+    </plurals>
 </resources>

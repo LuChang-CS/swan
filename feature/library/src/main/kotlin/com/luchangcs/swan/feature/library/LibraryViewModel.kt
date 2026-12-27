@@ -143,6 +143,8 @@ class LibraryViewModel @Inject constructor(
     val albumSort = MutableStateFlow(AlbumSort())
     val artistSort = MutableStateFlow(ArtistSort())
     val artistMode = MutableStateFlow(ArtistListMode.ARTISTS)
+    val genreSort = MutableStateFlow(CollectionSort())
+    val folderSort = MutableStateFlow(CollectionSort())
     /** The lists wait for the remembered sort orders so they don't flash in the default order first. */
     private val sortsLoaded = MutableStateFlow(false)
 
@@ -153,9 +155,14 @@ class LibraryViewModel @Inject constructor(
                 albumSort.value = s.albums
                 artistSort.value = s.artists
                 artistMode.value = s.mode
+                genreSort.value = s.genres
+                folderSort.value = s.folders
             }
             sortsLoaded.value = true
-            kotlinx.coroutines.flow.combine(songSort, albumSort, artistSort, artistMode) { a, b, c, d -> LibrarySorts(a, b, c, d) }
+            kotlinx.coroutines.flow.combine(
+                kotlinx.coroutines.flow.combine(songSort, albumSort, artistSort, artistMode) { a, b, c, d -> LibrarySorts(a, b, c, d) },
+                genreSort, folderSort,
+            ) { s, g, f -> s.copy(genres = g, folders = f) }
                 .drop(1)
                 .collect { settings.setLibrarySorts(it.encode()) }
         }
@@ -255,12 +262,25 @@ class LibraryViewModel @Inject constructor(
 }
 
 /** Sort orders of the library tabs, remembered across launches. */
-internal data class LibrarySorts(val songs: SongSort, val albums: AlbumSort, val artists: ArtistSort, val mode: ArtistListMode) {
-    fun encode() = listOf(songs.field.name, songs.direction.name, albums.field.name, albums.direction.name, artists.field.name, artists.direction.name, mode.name)
-        .joinToString(",")
+internal data class LibrarySorts(
+    val songs: SongSort,
+    val albums: AlbumSort,
+    val artists: ArtistSort,
+    val mode: ArtistListMode,
+    val genres: CollectionSort = CollectionSort(),
+    val folders: CollectionSort = CollectionSort(),
+) {
+    fun encode() = listOf(
+        songs.field.name, songs.direction.name, albums.field.name, albums.direction.name, artists.field.name, artists.direction.name, mode.name,
+        genres.field.name, genres.direction.name, folders.field.name, folders.direction.name,
+    ).joinToString(",")
 
     companion object {
         /** Null for an empty or unreadable value (e.g. a field removed in a newer version): use the defaults. */
+        private fun collectionSort(p: List<String>, at: Int) = runCatching {
+            CollectionSort(CollectionSortField.valueOf(p[at]), SortDirection.valueOf(p[at + 1]))
+        }.getOrDefault(CollectionSort())
+
         fun decode(text: String): LibrarySorts? = runCatching {
             val p = text.split(',')
             LibrarySorts(
@@ -268,6 +288,9 @@ internal data class LibrarySorts(val songs: SongSort, val albums: AlbumSort, val
                 AlbumSort(com.luchangcs.swan.core.model.AlbumSortField.valueOf(p[2]), SortDirection.valueOf(p[3])),
                 ArtistSort(com.luchangcs.swan.core.model.ArtistSortField.valueOf(p[4]), SortDirection.valueOf(p[5])),
                 ArtistListMode.valueOf(p[6]),
+                // Added later: older saved values don't have these.
+                collectionSort(p, 7),
+                collectionSort(p, 9),
             )
         }.getOrNull()
     }
