@@ -86,13 +86,13 @@ fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit,
     val folderPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let { treePath(it) }?.let(viewModel::addFolder)
     }
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_back)) }
-                Text(stringResource(R.string.lyrics_settings_title), style = MaterialTheme.typography.headlineSmall)
-            }
-        }
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    // The title bar stays put, like on the other settings pages.
+    Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_back)) }
+        Text(stringResource(R.string.lyrics_settings_title), style = MaterialTheme.typography.headlineSmall)
+    }
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
         item { Preview(s) }
         item {
             SettingsGroup(stringResource(R.string.lyrics_desktop)) {
@@ -157,6 +157,7 @@ fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit,
                 }
             }
         }
+    }
     }
 }
 

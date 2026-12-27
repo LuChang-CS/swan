@@ -70,10 +70,18 @@ class CollapsingHeaderState {
             return Offset(0f, used)
         }
     }
+
+    /** Shows the header fully again (for a list that was moved back to its top without scrolling). */
+    fun expand() {
+        offsetPx = 0f
+    }
 }
 
 @Composable
 fun rememberCollapsingHeaderState(): CollapsingHeaderState = remember { CollapsingHeaderState() }
+
+/** The collapsing header above the current page, if any. */
+val LocalCollapsingHeader = androidx.compose.runtime.staticCompositionLocalOf<CollapsingHeaderState?> { null }
 
 /** Lays [content] out at its full height, then shows only what [state] leaves of it (sliding up as it folds). */
 fun Modifier.collapsing(state: CollapsingHeaderState): Modifier = this.clipToBounds().layout { measurable, constraints ->

@@ -342,6 +342,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
                 onBack = onBack,
                 onPlay = { if (plain.isNotEmpty()) viewModel.play(plain, 0) },
                 onShuffle = { if (plain.isNotEmpty()) viewModel.shuffle(plain) },
+                playable = plain.isNotEmpty(),
                 actions = {
                     if (items.isNotEmpty()) IconButton(onClick = selection::begin) { Icon(Icons.Rounded.Checklist, stringResource(R.string.select_start)) }
                     if (smart) IconButton(onClick = { editing = true }) { Icon(Icons.Rounded.Tune, stringResource(R.string.playlist_edit_rules)) }
@@ -477,7 +478,7 @@ private fun PlaylistCoverSheet(
     // The system photo picker needs no storage permission.
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(onImage) }
     val choices = remember(songs) { songs.filter { it.hasArt }.distinctBy { it.albumId ?: it.album ?: it.id }.take(60) }
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(stringResource(R.string.playlist_cover), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             androidx.compose.material3.ListItem(

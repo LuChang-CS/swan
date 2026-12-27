@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -159,6 +160,18 @@ fun NowPlayingScreen(
     var editing by rememberSaveable { mutableStateOf(false) }
     var pickSlot by remember { mutableStateOf<NpLayout.Slot?>(null) }
     val style = ui.nowPlayingStyle
+    // The neighbours' covers are decoded in advance, so skipping shows the new cover with the new title.
+    val neighbours = remember(state.currentIndex, state.queue) {
+        listOf(state.currentIndex + 1, state.currentIndex - 1).mapNotNull { state.queue.getOrNull(it)?.song?.takeIf { s -> s.hasArt }?.artwork }
+    }
+    com.luchangcs.swan.core.designsystem.component.PrefetchCovers(
+        neighbours,
+        when (style) {
+            NowPlayingStyle.VISUALIZER -> listOf(800, 600)
+            NowPlayingStyle.VINYL -> listOf(800)
+            else -> listOf(1080)
+        } + if (ui.npBackground == NpBackground.BLUR) listOf(200) else emptyList(),
+    )
     // Back leaves the inline lyrics view before collapsing the player.
     BackHandler(enabled = showLyrics && style != NowPlayingStyle.LYRICS) { showLyrics = false }
     BackHandler(enabled = editing) { editing = false }
@@ -172,14 +185,37 @@ fun NowPlayingScreen(
         onDispose { if (analyze) viewModel.stopVisualizer() }
     }
 
+    // Swiping down drags the whole page with the finger; let go past a fifth of the screen (or flick) to close it,
+    // otherwise it springs back.
+    val dragY = remember { androidx.compose.animation.core.Animatable(0f) }
+    val dragScope = androidx.compose.runtime.rememberCoroutineScope()
     Box(
-        Modifier.fillMaxSize().background(base).pointerInput(Unit) {
-            var total = 0f
-            detectVerticalDragGestures(onDragStart = { total = 0f }, onDragEnd = { if (total > 180) onCollapse() }) { change, dy ->
-                total += dy
-                change.consume()
+        Modifier.fillMaxSize()
+            // Gesture before the offset, so the finger is measured on the screen, not on the moving page.
+            .pointerInput(Unit) {
+                val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                detectVerticalDragGestures(
+                    onDragStart = { tracker.resetTracking() },
+                    onDragEnd = {
+                        val velocity = tracker.calculateVelocity().y
+                        if (dragY.value > size.height * 0.2f || (velocity > 1600f && dragY.value > 0f)) onCollapse()
+                        else dragScope.launch { dragY.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 500f)) }
+                    },
+                    onDragCancel = { dragScope.launch { dragY.animateTo(0f) } },
+                ) { change, dy ->
+                    tracker.addPosition(change.uptimeMillis, change.position)
+                    change.consume()
+                    dragScope.launch { dragY.snapTo((dragY.value + dy).coerceAtLeast(0f)) }
+                }
             }
-        },
+            .graphicsLayer {
+                translationY = dragY.value
+                if (dragY.value > 0f) {
+                    shape = RoundedCornerShape(28.dp)
+                    clip = true
+                }
+            }
+            .background(base),
     ) {
         if (style != NowPlayingStyle.FULLBLEED) {
             when (ui.npBackground) {
@@ -883,8 +919,11 @@ private fun VisualizerLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(t
     ArtSlot { VisualizerStage(c, Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) }
     NpInfo(c)
     // Styles that are a spectrum already don't get a second one under the title.
+    // (Its space is kept, so title and controls don't jump while cycling through the effects.)
     if (ui.visualizerStyle !in setOf(VisualizerStyle.BARS, VisualizerStyle.DOTS, VisualizerStyle.AURORA, VisualizerStyle.FLAMES, VisualizerStyle.MIST)) {
         SpectrumBars(bands, accent, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
+    } else {
+        Spacer(Modifier.height(56.dp))
     }
     NpSeek(c)
     NpControls(c)
@@ -960,7 +999,8 @@ private fun VisualizerStage(c: NpCommon, modifier: Modifier) {
                 Modifier.align(Alignment.TopCenter).padding(top = d * 0.04f).size(d * 0.34f).scale(1f + bass * 0.05f).shadow(16.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius * 0.72f)), sizePx = 600, keepPrevious = true,
             )
         }
-        androidx.compose.animation.AnimatedVisibility(labelShown, Modifier.align(Alignment.BottomCenter), enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+        // Top left corner: the one spot no effect draws into (spectrum styles fill the bottom, round ones the middle).
+        androidx.compose.animation.AnimatedVisibility(labelShown, Modifier.align(Alignment.TopStart).padding(8.dp), enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
             Text(
                 visualizerLabel(vis), style = MaterialTheme.typography.labelLarge, color = Color.White,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 14.dp, vertical = 6.dp),

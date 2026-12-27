@@ -64,7 +64,7 @@ fun AddToPlaylistSheet(
         NameDialog(stringResource(R.string.ds_new_playlist), "", stringResource(R.string.ds_create), onConfirm = { onCreate(it); onDismiss() }, onDismiss = onDismiss)
         return
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Text(stringResource(R.string.ds_add_to_playlist), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp))
         LazyColumn(Modifier.sheetMaxHeight().fillMaxWidth().navigationBarsPadding()) {
             item {

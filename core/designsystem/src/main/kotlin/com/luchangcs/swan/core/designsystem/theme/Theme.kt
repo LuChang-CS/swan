@@ -60,6 +60,8 @@ fun metricsFor(style: SwanStyle, cornerScale: Float = 1f, roundArtists: Boolean 
         SwanStyle.VIVID -> SwanMetrics(style, 52.dp, 18.dp * k, 68.dp, 24.dp * k, useDividers = false, miniPlayerRadius = 26.dp * k)
     }
     return base.copy(
+        // Small covers stay squares with round corners even at the largest setting, never circles like artists.
+        listCoverRadius = base.listCoverRadius.coerceAtMost(base.listCoverSize * 0.3f),
         cornerScale = k,
         miniPlayerRadius = base.miniPlayerRadius.coerceAtMost(28.dp),
         coverRadius = (if (style == SwanStyle.MINIMAL) 12.dp else 28.dp) * k,

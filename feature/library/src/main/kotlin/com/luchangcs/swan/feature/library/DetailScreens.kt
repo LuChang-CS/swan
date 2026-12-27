@@ -286,7 +286,9 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
     if (choosingImage) {
         ArtistImageSheet(
             hasCustom = artistImage != null,
-            covers = albums.mapNotNull { a -> a.cover?.let { a.title to it } }.distinctBy { it.second }.take(30),
+            // Only songs that really have artwork; one per album title.
+            covers = list.filter { it.hasArt }.distinctBy { it.albumId ?: -it.id }.map { (it.album ?: it.title) to it.artwork }
+                .distinctBy { it.first }.take(30),
             onCover = { choosingImage = false; viewModel.setArtistImageFrom(context, it) },
             onImage = { choosingImage = false; viewModel.setArtistImage(context, it) },
             onReset = { choosingImage = false; viewModel.clearArtistImage() },
@@ -307,6 +309,8 @@ internal fun CollectionHeader(
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
     actions: @Composable () -> Unit = {},
+    /** False for an empty collection: the play buttons are shown disabled instead of doing nothing. */
+    playable: Boolean = true,
 ) {
     Box(Modifier.fillMaxWidth()) {
         // The blurred backdrop fades out to transparent so it blends into whatever page background the style draws.
@@ -339,12 +343,12 @@ internal fun CollectionHeader(
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = onPlay) {
+                Button(onClick = onPlay, enabled = playable) {
                     Icon(Icons.Rounded.PlayArrow, null)
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.library_play_all))
                 }
-                FilledTonalButton(onClick = onShuffle) {
+                FilledTonalButton(onClick = onShuffle, enabled = playable) {
                     Icon(Icons.Rounded.Shuffle, null)
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.library_shuffle))
@@ -397,7 +401,7 @@ fun SongActionsSheet(
         com.luchangcs.swan.core.designsystem.component.SongShareSheet(song, lines, onDismiss = onDismiss)
         return
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
       Column(Modifier.sheetMaxHeight().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(LocalSwanMetrics.current.listCoverRadius), Modifier.size(56.dp))
@@ -604,7 +608,7 @@ private fun ArtistImageSheet(
 ) {
     // The system photo picker needs no storage permission.
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(onImage) }
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(stringResource(R.string.artist_image_change), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             if (covers.isNotEmpty()) {

@@ -58,7 +58,7 @@
     <string name="settings_audio">Sound &amp; equalizer</string>
     <string name="settings_audio_desc">10-band EQ per device, ReplayGain, fades, balance</string>
     <string name="settings_back">Back</string>
-    <string name="audio_title">Sound</string>
+    <string name="audio_title">Playback &amp; sound</string>
     <string name="audio_eq">Equalizer</string>
     <string name="audio_preamp">Preamp</string>
     <string name="audio_reset">Reset</string>

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
@@ -68,6 +70,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -175,6 +178,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
             modifier = Modifier.weight(1f),
         ) {
         HorizontalPager(pager, modifier = Modifier.fillMaxSize().nestedScroll(header.connection), beyondViewportPageCount = 1) { page ->
+            androidx.compose.runtime.CompositionLocalProvider(com.luchangcs.swan.core.designsystem.component.LocalCollapsingHeader provides header) {
             when (page) {
                 0 -> SongsPage(viewModel, nav, contentPadding)
                 1 -> AlbumsPage(viewModel, nav, contentPadding)
@@ -182,9 +186,27 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
                 3 -> GenresPage(viewModel, nav, contentPadding)
                 else -> FoldersPage(viewModel, nav, contentPadding, active = pager.currentPage == page)
             }
+            }
         }
         }
     }
+    }
+}
+
+/**
+ * After the user picks another sort (or artist mode), shows the list from its top once the re-sorted items arrive.
+ * Left alone, a keyed list keeps its old first item on screen, wherever that item has moved to.
+ */
+@Composable
+private fun ScrollToTopOnSort(sort: Any?, items: Any?, listState: LazyListState) {
+    var shownSort by remember { mutableStateOf(sort) }
+    val header = com.luchangcs.swan.core.designsystem.component.LocalCollapsingHeader.current
+    LaunchedEffect(items) {
+        if (shownSort != sort) {
+            shownSort = sort
+            listState.scrollToItem(0)
+            header?.expand()
+        }
     }
 }
 
@@ -292,6 +314,7 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
         } else sections.starts.keys.toList()
     }
     val listState = rememberLazyListState()
+    ScrollToTopOnSort(sort, list, listState)
     val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
     // The toolbar stays put above the list, so sorting is reachable from anywhere in it.
     Column(Modifier.fillMaxSize()) {
@@ -309,9 +332,18 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
     }
     Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + if (selection.active) SelectionBarSpace else 16.dp)) {
-            rows.forEach { row ->
+            rows.forEachIndexed { r, row ->
                 if (row is String) {
-                    stickyHeader(key = "h_$row") { IndexHeader(row) }
+                    stickyHeader(key = "h_$row") {
+                        // Vivid's letter floats without a backdrop, so while pinned it would cover the first row's
+                        // cover: pinned, it shows only during scrolling.
+                        val pinned by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > r || (listState.firstVisibleItemIndex == r && listState.firstVisibleItemScrollOffset > 0) } }
+                        val hide = LocalSwanMetrics.current.style == SwanStyle.VIVID && pinned && !listState.isScrollInProgress
+                        val alpha by androidx.compose.animation.core.animateFloatAsState(
+                            if (hide) 0f else 1f, androidx.compose.animation.core.tween(if (hide) 400 else 120, delayMillis = if (hide) 700 else 0), label = "stickyLetter",
+                        )
+                        IndexHeader(row, Modifier.graphicsLayer { this.alpha = alpha })
+                    }
                 } else {
                     val i = row as Int
                     val item = list[i]
@@ -463,6 +495,7 @@ private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
         else IndexSections(rows.map { it.first().sortBucket })
     }
     val listState = rememberLazyListState()
+    ScrollToTopOnSort(sort, list, listState)
     val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
     val labels = listOf(
         AlbumSortField.TITLE to R.string.library_sort_title, AlbumSortField.ARTIST to R.string.library_sort_artist,
@@ -534,6 +567,7 @@ private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
         } else IndexSections(list.map { it.sortBucket })
     }
     val listState = rememberLazyListState()
+    ScrollToTopOnSort(sort to mode, list, listState)
     val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
     val sortLabels = listOf(
         ArtistSortField.NAME to R.string.library_sort_name, ArtistSortField.SONG_COUNT to R.string.library_sort_song_count,
@@ -550,8 +584,7 @@ private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
         list.size, onShuffle = null,
         sortLabel = stringResource(sortLabels.first { it.first == sort.field }.second),
         direction = sort.direction,
-        shuffleLabel = if (mode == ArtistListMode.ARTISTS) pluralStringResource(R.plurals.library_artist_count, list.size, list.size)
-        else "${stringResource(modes.first { it.first == mode }.second)} · ${list.size}",
+        shuffleLabel = "${stringResource(modes.first { it.first == mode }.second)} · ${list.size}",
     ) { dismiss ->
         MenuLabel(R.string.library_artist_show)
         modes.forEach { (m, l) ->
@@ -569,6 +602,16 @@ private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
         listOf(ArtistView.LIST to R.string.view_list, ArtistView.GRID to R.string.view_grid_plain).forEach { (v, l) ->
             DropdownMenuItem(text = { Text(stringResource(l)) }, leadingIcon = { androidx.compose.material3.RadioButton(selected = ui.artistView == v, onClick = null) }, onClick = { viewModel.updateUi { it.copy(artistView = v) }; dismiss() })
         }
+    }
+    if (list.isEmpty()) {
+        // Composers (or album artists) only exist when the tags name them.
+        com.luchangcs.swan.core.designsystem.component.EmptyState(
+            Icons.Rounded.Person,
+            stringResource(R.string.library_artists_empty, stringResource(modes.first { it.first == mode }.second)),
+            stringResource(R.string.library_artists_empty_hint),
+            Modifier.weight(1f).padding(bottom = contentPadding.calculateBottomPadding()),
+        )
+        return@Column
     }
     Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
@@ -638,14 +681,16 @@ private fun GenresPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
     val sort by viewModel.genreSort.collectAsStateWithLifecycle()
     val list = remember(genres, sort) { genres.orEmpty().sortedFor(sort, { it.name }, { it.songCount }) }
     val labels = listOf(CollectionSortField.NAME to R.string.library_sort_name, CollectionSortField.SONG_COUNT to R.string.library_sort_song_count)
+    val genreState = rememberLazyListState()
+    ScrollToTopOnSort(sort, list, genreState)
     Column(Modifier.fillMaxSize()) {
     ListToolbar(
         list.size, onShuffle = null,
         sortLabel = stringResource(labels.first { it.first == sort.field }.second),
         direction = sort.direction,
-        shuffleLabel = pluralStringResource(R.plurals.library_genre_count, list.size, list.size),
+        shuffleLabel = "${stringResource(R.string.library_tab_genres)} · ${list.size}",
     ) { dismiss -> SortItems(labels, sort.field, sort.direction, dismiss) { f, d -> viewModel.genreSort.value = CollectionSort(f, d) } }
-    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = genreState, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
         list.forEach { g ->
             item(key = g.id) {
                 SimpleRow(g.name, pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, g.songCount, g.songCount), onClick = { nav.openGenre(g.id, g.name) }, cover = g.cover, icon = Icons.Rounded.Category, onLongClick = collectionLongPress { g.target() })

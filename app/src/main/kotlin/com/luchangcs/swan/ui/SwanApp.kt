@@ -538,12 +538,24 @@ private fun MainScaffold(
         // Back gesture over the player: it shrinks a little and lowers with the finger, then slides away (or springs
         // back if the gesture is cancelled). The player's own handlers (lyrics, layout editing) come first.
         val backProgress = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+        // The last registered back handler wins. When the activity is recreated (rotation) with the player open, the
+        // player composes before the NavHost, which registers later inside the Scaffold's subcomposition and would
+        // take Back away from the player; so the player's handlers register again one frame later.
+        val playerOpenAtStart = androidx.compose.runtime.remember { playerOpen }
+        var playerBackOrder by androidx.compose.runtime.remember { mutableStateOf(0) }
+        if (playerOpenAtStart) {
+            LaunchedEffect(Unit) {
+                androidx.compose.runtime.withFrameNanos { }
+                playerBackOrder++
+            }
+        }
         LaunchedEffect(playerOpen) { if (playerOpen) backProgress.snapTo(0f) }
         AnimatedVisibility(
             visible = playerOpen && playerState.current != null,
             enter = slideInVertically(tween(380)) { it } + fadeIn(),
             exit = slideOutVertically(tween(320)) { it } + fadeOut(),
         ) {
+            androidx.compose.runtime.key(playerBackOrder) {
             androidx.activity.compose.PredictiveBackHandler(enabled = playerOpen) { events ->
                 try {
                     events.collect { backProgress.snapTo(it.progress) }
@@ -562,7 +574,8 @@ private fun MainScaffold(
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp * p)
                     clip = p > 0f
                 },
-                color = Color.Black,
+                // Transparent: dragging the player down or the back gesture shows the app underneath.
+                color = Color.Transparent,
             ) {
                 NowPlayingScreen(
                     playerVm,
@@ -573,6 +586,7 @@ private fun MainScaffold(
                     onEditTags = { id -> openFromPlayer("tags/$id") },
                     onOpenSettings = { openFromPlayer(Routes.SETTINGS) },
                 )
+            }
             }
         }
     }

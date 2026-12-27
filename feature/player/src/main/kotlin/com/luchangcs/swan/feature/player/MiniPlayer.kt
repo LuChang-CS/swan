@@ -87,10 +87,14 @@ fun MiniPlayer(viewModel: PlayerViewModel, onExpand: () -> Unit, modifier: Modif
         )
     }
 
+    val neighbours = androidx.compose.runtime.remember(state.currentIndex, state.queue) {
+        listOf(state.currentIndex + 1, state.currentIndex - 1).mapNotNull { state.queue.getOrNull(it)?.song?.takeIf { s -> s.hasArt }?.artwork }
+    }
+    com.luchangcs.swan.core.designsystem.component.PrefetchCovers(neighbours, listOf(256))
     val metrics = LocalSwanMetrics.current
     val outer = RoundedCornerShape(metrics.miniPlayerRadius)
-    // The cover keeps the same curve as the card around it (outer radius minus the 6dp gap).
-    val inner = RoundedCornerShape((metrics.miniPlayerRadius - 6.dp).coerceAtLeast(0.dp))
+    // The cover keeps the same curve as the card around it (outer radius minus the 6dp gap), short of a circle.
+    val inner = RoundedCornerShape((metrics.miniPlayerRadius - 6.dp).coerceIn(0.dp, 13.dp))
     val content: @Composable (Color, Shape, Boolean) -> Unit = { fg, coverShape, ring ->
         MiniRow(song, state.isPlaying, if (ring) { { progress } } else null, fg, coverShape, viewModel::togglePlay, viewModel::next)
     }

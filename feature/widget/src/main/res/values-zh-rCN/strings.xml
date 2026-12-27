@@ -21,4 +21,5 @@
     <string name="widget_cover_name">Swan · 大封面</string>
     <string name="widget_cover_description">封面铺满整个小组件，带歌曲、播放控制、队列位置和下一首。</string>
     <string name="widget_desktop_lyrics">桌面歌词</string>
+    <string name="widget_unfavorite">取消收藏</string>
 </resources>

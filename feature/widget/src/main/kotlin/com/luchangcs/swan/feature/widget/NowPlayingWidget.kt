@@ -117,9 +117,9 @@ internal data class WidgetData(
         }
 
         private suspend fun loadCover(context: Context, song: Song): Bitmap? = runCatching {
-            // 480 px in RGB_565 (~450 KB) stays sharp across a 4×4 widget and well under the binder limit; every size of
-            // the widget shares this one bitmap.
-            val request = ImageRequest.Builder(context).data(song.artwork).size(480).allowHardware(false)
+            // 560 px in RGB_565 (~610 KB) is sharp enough across a 4×4 widget and stays under the 1 MB binder limit;
+            // every size of the widget shares this one bitmap.
+            val request = ImageRequest.Builder(context).data(song.artwork).size(560).allowHardware(false)
                 .bitmapConfig(Bitmap.Config.RGB_565).build()
             SingletonImageLoader.get(context).execute(request).image?.toBitmap()
         }.getOrNull()
@@ -214,11 +214,16 @@ internal object WidgetViews {
         )
         setOnClickPendingIntent(R.id.btn_prev, action(context, WidgetActionReceiver.PREVIOUS))
         setOnClickPendingIntent(R.id.btn_next, action(context, WidgetActionReceiver.NEXT))
+        // Labels are set here rather than in the layouts: the launcher would resolve those in the system language,
+        // not in the language picked for Swan.
+        setContentDescription(R.id.btn_prev, context.getString(R.string.widget_previous))
+        setContentDescription(R.id.btn_next, context.getString(R.string.widget_next))
         if (layout == Layout.CARD || layout == Layout.COVER) {
             setImageViewResource(R.id.btn_fav, if (d.favorite) R.drawable.ic_w_heart else R.drawable.ic_w_heart_border)
             setInt(R.id.btn_fav, "setColorFilter", if (d.favorite) d.accent.toArgb() else white)
             setViewVisibility(R.id.btn_fav, if (d.song != null) View.VISIBLE else View.INVISIBLE)
             setOnClickPendingIntent(R.id.btn_fav, action(context, WidgetActionReceiver.FAVORITE))
+            setContentDescription(R.id.btn_fav, context.getString(if (d.favorite) R.string.widget_unfavorite else R.string.widget_favorite))
         }
         if (layout == Layout.COVER) {
             setTextViewText(R.id.position, if (d.position > 0 && d.queueSize > 1) "${d.position} / ${d.queueSize}" else "")
@@ -237,6 +242,7 @@ internal object WidgetViews {
             setInt(R.id.btn_lyrics, "setColorFilter", if (d.desktopLyrics && d.canOverlay) d.accent.toArgb() else white)
             // Without the "display over other apps" permission the button opens that setting instead.
             setOnClickPendingIntent(R.id.btn_lyrics, if (d.canOverlay) action(context, WidgetActionReceiver.DESKTOP_LYRICS) else overlaySettings(context))
+            setContentDescription(R.id.btn_lyrics, context.getString(R.string.widget_desktop_lyrics))
         }
     }
 

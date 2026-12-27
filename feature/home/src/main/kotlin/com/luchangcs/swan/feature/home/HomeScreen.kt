@@ -106,7 +106,10 @@ class HomeViewModel @Inject constructor(
     val todayMs: StateFlow<Long> = stats.summary(StatsRange.WEEK).map { s -> s.daily[LocalDate.now()] ?: 0L }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
     val currentId = player.state.map { it.current?.id }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    val recentPlays: StateFlow<List<RecentPlay>> = recents.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** Recently played; artists show the same picture as everywhere else (a picked one, else the list's cover). */
+    val recentPlays: StateFlow<List<RecentPlay>> = kotlinx.coroutines.flow.combine(recents.observe(), library.artistCoverLookup) { list, artistCover ->
+        list.map { r -> if (r.context.kind == PlayContextKind.ARTIST) artistCover(r.title)?.let { r.copy(cover = it) } ?: r else r }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun playContext(context: PlayContext) {
         viewModelScope.launch {

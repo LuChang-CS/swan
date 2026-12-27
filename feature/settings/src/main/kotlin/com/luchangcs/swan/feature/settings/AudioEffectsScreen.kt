@@ -137,13 +137,13 @@ fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, con
         Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).takeIf { it.resolveActivity(context.packageManager) != null }
     }
 
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back)) }
-                Text(stringResource(R.string.audio_title), style = MaterialTheme.typography.headlineSmall)
-            }
-        }
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    // The title bar stays put, like on the other settings pages.
+    Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back)) }
+        Text(stringResource(R.string.audio_title), style = MaterialTheme.typography.headlineSmall)
+    }
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
         item { OutputCard(output, audio.perDevice) { v -> viewModel.update { it.copy(perDevice = v) } } }
 
         // ---- equalizer
@@ -267,6 +267,7 @@ fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, con
             ToggleRow(stringResource(R.string.audio_duck), stringResource(R.string.audio_duck_desc), audio.pauseForShortSounds) { v -> viewModel.update { it.copy(pauseForShortSounds = v) } }
             }
         }
+    }
     }
 }
 

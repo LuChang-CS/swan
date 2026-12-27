@@ -250,12 +250,6 @@
     <string name="ringtone_grant">去授权</string>
     <string name="ringtone_done">已设为%1$s</string>
     <string name="ringtone_failed">没能设置：这个文件不在系统媒体库里（例如所在文件夹有 .nomedia）。</string>
-    <plurals name="library_artist_count">
-        <item quantity="other">共 %d 位</item>
-    </plurals>
-    <plurals name="library_genre_count">
-        <item quantity="other">%d 个流派</item>
-    </plurals>
     <string name="artist_image_change">更换歌手图片</string>
     <string name="artist_image_reset">恢复为歌曲封面</string>
     <string name="artist_image_from_albums">从专辑封面选择</string>
@@ -264,4 +258,6 @@
     <string name="library_scan_summary">新增 %1$d 首 · 更新 %2$d 首 · 移除 %3$d 首</string>
     <string name="library_artist_show">显示</string>
     <string name="library_sort_by">排序</string>
+    <string name="library_artists_empty">暂无%1$s信息</string>
+    <string name="library_artists_empty_hint">歌曲标签里填写了这项信息，就会出现在这里。</string>
 </resources>

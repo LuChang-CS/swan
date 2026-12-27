@@ -42,6 +42,7 @@ class PlayerViewModel @Inject constructor(
     private val playlistRepository: com.luchangcs.swan.core.data.playlist.PlaylistRepository,
     private val waveforms: com.luchangcs.swan.core.data.repository.WaveformRepository,
     private val stats: com.luchangcs.swan.core.data.repository.StatsRepository,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
 ) : ViewModel() {
     fun songStats(songId: Long) = stats.songStats(songId)
 
@@ -51,8 +52,11 @@ class PlayerViewModel @Inject constructor(
 
     val state: StateFlow<PlayerState> = controller.state
 
-    val position: StateFlow<Long> = controller.positionUpdates(200)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), 0L)
+    /** Polled 5× a second, and read again the moment the song changes so the old song's time isn't shown with the new one. */
+    val position: StateFlow<Long> = kotlinx.coroutines.flow.merge(
+        controller.positionUpdates(200),
+        controller.state.map { it.current?.id }.distinctUntilChanged().map { controller.currentPosition },
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), 0L)
 
     val sleepTimer: StateFlow<SleepTimer?> = controller.sleepTimer
     val issues = controller.issues
@@ -108,7 +112,15 @@ class PlayerViewModel @Inject constructor(
     fun setPlayerScreenVisible(visible: Boolean) {
         controller.playerScreenVisible.value = visible
     }
-    fun next() = controller.next()
+    fun next() {
+        val s = state.value
+        // At the end of the queue (unless repeating all), Next would silently do nothing.
+        if (s.repeat != com.luchangcs.swan.core.playback.RepeatMode.ALL && s.queue.isNotEmpty() && s.currentIndex >= s.queue.lastIndex) {
+            android.widget.Toast.makeText(appContext, R.string.player_queue_end, android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        controller.next()
+    }
     fun previous() = controller.previous()
     fun seekTo(ms: Long) = controller.seekTo(ms)
     fun toggleShuffle() = controller.setShuffle(!state.value.shuffled)

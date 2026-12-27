@@ -5,7 +5,7 @@
     <string name="lyrics_status_bar">Status bar lyrics</string>
     <string name="lyrics_status_bar_desc">Android 16+ live update chip, Flyme ticker, and Lyricon / SuperLyric modules</string>
     <string name="lyrics_overlay_permission">Allow “Display over other apps” to show desktop lyrics</string>
-    <string name="lyrics_settings_title">Lyrics display</string>
+    <string name="lyrics_settings_title">Lyrics</string>
     <string name="lyrics_lock">Lock (click through)</string>
     <string name="lyrics_unlock_hint">Unlock from the lyrics notification button</string>
     <string name="lyrics_font_size">Font size: %1$d</string>

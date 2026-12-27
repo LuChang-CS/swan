@@ -93,6 +93,9 @@ import com.luchangcs.swan.core.data.settings.VisualizerStyle
 import com.luchangcs.swan.core.designsystem.component.shadersSupported
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import kotlin.math.roundToInt
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 private enum class AccentMode { COVER, WALLPAPER, CUSTOM }
 
@@ -120,13 +123,13 @@ fun AppearanceScreen(
     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { viewModel.importFont(context, it) } }
     val update: ((UiSettings) -> UiSettings) -> Unit = { t -> viewModel.updateUi(t) }
 
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 32.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back)) }
-                Text(stringResource(R.string.appearance_title), style = MaterialTheme.typography.headlineSmall)
-            }
-        }
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    // The title bar stays put, like on the other settings pages.
+    Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back)) }
+        Text(stringResource(R.string.appearance_title), style = MaterialTheme.typography.headlineSmall)
+    }
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 32.dp)) {
         item {
             SettingsGroup(stringResource(R.string.appearance_group_skin)) {
                 SkinsSection(viewModel, ui, currentIcon, onIcon)
@@ -159,6 +162,7 @@ fun AppearanceScreen(
             }
             Section(stringResource(R.string.appearance_corner)) {
                 var scale by remember(ui.cornerScale) { mutableFloatStateOf(ui.cornerScale) }
+                val cornerLabel = stringResource(R.string.appearance_corner)
                 val m = com.luchangcs.swan.core.designsystem.theme.metricsFor(LocalSwanMetrics.current.style, scale, ui.roundArtists)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Slider(
@@ -166,7 +170,7 @@ fun AppearanceScreen(
                         onValueChange = { scale = CornerStyle.snap(it) },
                         onValueChangeFinished = { update { it.copy(cornerScale = scale) } },
                         valueRange = CornerStyle.MIN..CornerStyle.MAX,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).semantics { contentDescription = cornerLabel },
                     )
                     Text(
                         "${m.cardRadius.value.roundToInt()} dp", style = MaterialTheme.typography.labelLarge,
@@ -195,17 +199,22 @@ fun AppearanceScreen(
                             .background(MaterialTheme.colorScheme.primaryContainer).padding(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(44.dp).clip(RoundedCornerShape((m.miniPlayerRadius - 6.dp).coerceAtLeast(0.dp))).background(brush))
+                        Box(Modifier.size(44.dp).clip(RoundedCornerShape((m.miniPlayerRadius - 6.dp).coerceIn(0.dp, 13.dp))).background(brush))
                         Spacer(Modifier.width(12.dp))
                         Text(stringResource(R.string.corner_mini_player), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                 }
-                Row(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { update { it.copy(roundArtists = !it.roundArtists) } }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .toggleable(ui.roundArtists, role = androidx.compose.ui.semantics.Role.Switch) { v -> update { it.copy(roundArtists = v) } }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.corner_round_artists), style = MaterialTheme.typography.bodyLarge)
                         Text(stringResource(R.string.corner_round_artists_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(checked = ui.roundArtists, onCheckedChange = { v -> update { it.copy(roundArtists = v) } })
+                    Switch(checked = ui.roundArtists, onCheckedChange = null)
                 }
             }
             }
@@ -230,6 +239,7 @@ fun AppearanceScreen(
             NpButtonsSection(ui.npLayout) { layout -> update { it.copy(npLayout = layout) } }
             }
         }
+    }
     }
 }
 

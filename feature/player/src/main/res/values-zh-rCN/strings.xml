@@ -138,4 +138,5 @@
     <string name="vis_flames">火焰</string>
     <string name="vis_mist">海雾</string>
     <string name="vis_kaleido">万花筒</string>
+    <string name="player_queue_end">已经是队列里的最后一首</string>
 </resources>

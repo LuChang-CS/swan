@@ -5,7 +5,7 @@
     <string name="lyrics_status_bar">状态栏歌词</string>
     <string name="lyrics_status_bar_desc">Android 16+ 实时动态胶囊、魅族 Flyme，以及 Lyricon / SuperLyric 等模块</string>
     <string name="lyrics_overlay_permission">请允许「显示在其他应用的上层」以显示桌面歌词</string>
-    <string name="lyrics_settings_title">歌词显示</string>
+    <string name="lyrics_settings_title">歌词</string>
     <string name="lyrics_lock">锁定（点击穿透）</string>
     <string name="lyrics_unlock_hint">可在通知栏的歌词按钮解锁</string>
     <string name="lyrics_font_size">字号：%1$d</string>

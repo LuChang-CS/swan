@@ -88,6 +88,19 @@ fun CoverImage(
     }
 }
 
+/**
+ * Decodes [artworks] (e.g. the next and previous songs) at [sizes] ahead of time, so a [CoverImage] with the same
+ * size switches to them at once instead of keeping the old picture while it decodes.
+ */
+@Composable
+fun PrefetchCovers(artworks: List<ArtworkRef>, sizes: List<Int>) {
+    val context = LocalContext.current
+    LaunchedEffect(artworks, sizes) {
+        val loader = coil3.SingletonImageLoader.get(context)
+        artworks.forEach { art -> sizes.forEach { px -> loader.enqueue(ImageRequest.Builder(context).data(art).size(px).build()) } }
+    }
+}
+
 @Composable
 private fun Placeholder(seed: String) {
     val (a, b) = placeholderColors(seed)

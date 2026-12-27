@@ -91,7 +91,7 @@ fun CollectionActionsSheet(target: CollectionTarget, viewModel: SongActionsViewM
         AddToPlaylistFlow(it, viewModel, onDismiss)
         return
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.sheetMaxHeight().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val shape = if (target.context.kind == PlayContextKind.ARTIST) com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.artistShape else RoundedCornerShape(com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.listCoverRadius)

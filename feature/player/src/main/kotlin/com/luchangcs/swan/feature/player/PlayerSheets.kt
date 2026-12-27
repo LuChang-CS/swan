@@ -310,7 +310,7 @@ fun SleepTimerSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
             delay(1000)
         }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
             Text(stringResource(R.string.player_sleep_timer), style = MaterialTheme.typography.titleLarge)
             if (timer != null) {
@@ -341,7 +341,7 @@ fun SpeedSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var speed by remember { mutableFloatStateOf(state.speed) }
     var pitch by remember { mutableFloatStateOf(state.pitch) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
             Text(stringResource(R.string.player_speed), style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(16.dp))
@@ -359,7 +359,7 @@ fun SpeedSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
 fun LyricsOffsetSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
     val offset = (lyrics as? LyricsState.Ready)?.offsetMs ?: 0L
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.player_lyrics_offset, "%+.1f".format(offset / 1000f)), style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(16.dp))
@@ -379,7 +379,7 @@ fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onCustomize: ()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val waveform = remember { com.luchangcs.swan.core.designsystem.component.pseudoWaveform(7) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.sheetMaxHeight().fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
             androidx.compose.material3.OutlinedButton(onClick = onCustomize, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                 Text(stringResource(R.string.np_customize_open))
@@ -401,11 +401,11 @@ fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onCustomize: ()
                 val selected = ui.seekBarStyle == st
                 Column(
                     Modifier.padding(vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                        .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
                         .clickable { viewModel.updateUi { it.copy(seekBarStyle = st) } }
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                 ) {
-                    Text(seekStyleLabel(st), style = MaterialTheme.typography.labelLarge, color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+                    Text(seekStyleLabel(st), style = MaterialTheme.typography.labelLarge, color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)
                     com.luchangcs.swan.core.designsystem.component.StyledSeekBar(
                         style = com.luchangcs.swan.core.designsystem.component.SeekStyle.valueOf(st.name),
                         progress = 0.42f, onSeek = {}, playing = state.isPlaying, amplitudes = waveform, height = 32.dp, interactive = false,
@@ -508,7 +508,7 @@ fun visualizerLabel(v: com.luchangcs.swan.core.data.settings.VisualizerStyle) = 
 @Composable
 fun NpCustomizeSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onEditLayout: () -> Unit) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.sheetMaxHeight().fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
             Text(stringResource(R.string.np_customize_title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.np_customize_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
@@ -553,7 +553,7 @@ internal fun NpSlotPicker(viewModel: PlayerViewModel, slot: com.luchangcs.swan.c
         viewModel.updateUi { it.copy(npLayout = it.npLayout.assign(slot, b)) }
         onDismiss()
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.sheetMaxHeight().fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding()) {
             Text(
                 stringResource(R.string.np_slot_pick, npSlotName(slot, layout)), style = MaterialTheme.typography.titleLarge,
@@ -667,7 +667,7 @@ internal fun QualitySheet(viewModel: PlayerViewModel, song: com.luchangcs.swan.c
         com.luchangcs.swan.core.data.settings.QualityField.BITRATE to R.string.np_quality_bitrate,
         com.luchangcs.swan.core.data.settings.QualityField.OUTPUT to R.string.np_quality_output,
     )
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.sheetMaxHeight().fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
             Text(stringResource(R.string.np_quality_title), style = MaterialTheme.typography.titleLarge)
             Text(

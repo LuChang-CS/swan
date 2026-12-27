@@ -139,4 +139,5 @@
     <string name="vis_flames">Flames</string>
     <string name="vis_mist">Sea mist</string>
     <string name="vis_kaleido">Kaleidoscope</string>
+    <string name="player_queue_end">This is the last song in the queue</string>
 </resources>
