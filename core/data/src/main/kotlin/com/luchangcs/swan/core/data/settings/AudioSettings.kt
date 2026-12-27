@@ -5,6 +5,9 @@ import kotlinx.serialization.json.Json
 
 enum class ReplayGainMode { OFF, TRACK, ALBUM, SMART }
 
+/** Extra buttons the media notification (and the lock screen) can show next to previous / play / next. */
+enum class NotificationButton { NONE, FAVORITE, DESKTOP_LYRICS, SHUFFLE, REPEAT, REWIND_10, FORWARD_10 }
+
 /** Ten-band graphic EQ (31 Hz … 16 kHz) plus preamp. */
 @Serializable
 data class EqProfile(
@@ -39,7 +42,15 @@ data class AudioSettings(
     val resumeAfterInterruption: Boolean = true,
     /** Pause for navigation prompts and other short sounds instead of playing on more quietly. */
     val pauseForShortSounds: Boolean = false,
+    /** The two extra media notification buttons, by [NotificationButton] name (names, so an older app reading them can't fail). */
+    val notificationButtonNames: List<String> = listOf(NotificationButton.FAVORITE.name, NotificationButton.DESKTOP_LYRICS.name),
 ) {
+    val notificationButtons: List<NotificationButton>
+        get() = List(2) { i -> notificationButtonNames.getOrNull(i)?.let { n -> NotificationButton.entries.firstOrNull { it.name == n } } ?: NotificationButton.NONE }
+
+    fun withNotificationButton(slot: Int, button: NotificationButton): AudioSettings =
+        copy(notificationButtonNames = notificationButtons.toMutableList().also { it[slot] = button }.map { it.name })
+
     fun profileFor(outputKey: String): EqProfile =
         (if (perDevice) profiles[outputKey] else null) ?: profiles[DEFAULT_PROFILE] ?: EqProfile()
 

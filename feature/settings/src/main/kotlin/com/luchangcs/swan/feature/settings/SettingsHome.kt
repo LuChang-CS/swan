@@ -109,6 +109,7 @@ private val SearchIndex = listOf(
     SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_resume_connect, R.string.audio_resume_connect_desc),
     SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_resume_interrupt, R.string.audio_resume_interrupt_desc),
     SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_duck, R.string.audio_duck_desc),
+    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.notif_buttons_title, R.string.notif_buttons_desc),
     SearchEntry(SettingsCategory.LYRICS, null, R.string.search_lyrics_desktop),
     SearchEntry(SettingsCategory.LYRICS, null, R.string.search_lyrics_status),
     SearchEntry(SettingsCategory.LYRICS, null, R.string.search_lyrics_car),

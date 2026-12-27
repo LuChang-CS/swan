@@ -284,7 +284,7 @@ class DesktopLyricsController @Inject constructor(
     internal fun update(transform: (LyricsDisplaySettings) -> LyricsDisplaySettings) = scope.launch { settings.updateLyricsDisplay(transform) }
 
     companion object {
-        const val ACTION_TOGGLE = "swan.DESKTOP_LYRICS"
+        const val ACTION_TOGGLE = com.luchangcs.swan.core.playback.PluginCommand.DESKTOP_LYRICS
         private const val HIDE_AFTER_PAUSE_MS = 3_000L
         private const val HINT_CHANNEL = "swan_hints"
         private const val HINT_NOTIFICATION_ID = 7342

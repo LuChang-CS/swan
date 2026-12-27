@@ -9,7 +9,12 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.Multibinds
 
 /** A notification button contributed by a plugin. */
-data class PluginCommand(val action: String, @StringRes val label: Int, @DrawableRes val icon: Int)
+data class PluginCommand(val action: String, @StringRes val label: Int, @DrawableRes val icon: Int) {
+    companion object {
+        /** The floating lyrics toggle, which the notification button settings refer to. */
+        const val DESKTOP_LYRICS = "swan.DESKTOP_LYRICS"
+    }
+}
 
 /**
  * Extension point for features that live next to playback (desktop lyrics, status bar lyrics, widgets…) without

@@ -12,7 +12,12 @@ import javax.inject.Singleton
  */
 @Singleton
 class SharedPlaybackState @Inject constructor() {
-    @Volatile var shuffled: Boolean = false
+    private val _shuffledState = MutableStateFlow(false)
+    /** Observable form of [shuffled] (the notification's shuffle button follows it). */
+    val shuffledState: StateFlow<Boolean> = _shuffledState.asStateFlow()
+    var shuffled: Boolean
+        get() = _shuffledState.value
+        set(value) { _shuffledState.value = value }
     @Volatile var originalOrder: List<Long> = emptyList()
     /** The user changed the queue by hand (play next, add, move, remove) since it was last replaced. */
     @Volatile var queueEdited: Boolean = false

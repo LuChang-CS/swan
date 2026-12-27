@@ -334,4 +334,15 @@ Install it from the same place you got Swan (F-Droid or the project’s releases
     <string name="help_q_sorting">How are titles sorted?</string>
     <string name="help_a_sorting">Chinese titles are sorted by pinyin and mixed with Latin ones (阿杜 next to Adele). Within the same syllable the tone decides, like in a dictionary (风 fēng before 凤 fèng), and titles starting with the same character stay together. Titles starting with kana or Hangul, digits or symbols are listed under # at the end; Japanese titles starting with kanji are read as Chinese characters. A sort tag in the file (TITLESORT, ARTISTSORT…) always wins.</string>
     <string name="appearance_blur">Blur</string>
+    <string name="notif_buttons_title">Notification buttons</string>
+    <string name="notif_buttons_desc">Besides previous, play and next, the media notification and lock screen show two buttons of your choice</string>
+    <string name="notif_slot_1">First button</string>
+    <string name="notif_slot_2">Second button</string>
+    <string name="notif_btn_none">None</string>
+    <string name="notif_btn_favorite">Favorite</string>
+    <string name="notif_btn_lyrics">Floating lyrics</string>
+    <string name="notif_btn_shuffle">Shuffle</string>
+    <string name="notif_btn_repeat">Repeat mode</string>
+    <string name="notif_btn_rewind">Back 10 seconds</string>
+    <string name="notif_btn_forward">Forward 10 seconds</string>
 </resources>

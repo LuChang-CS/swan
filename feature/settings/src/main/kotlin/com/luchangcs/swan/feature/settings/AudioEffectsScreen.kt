@@ -27,7 +27,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.Shuffle
+import com.luchangcs.swan.core.data.settings.NotificationButton
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Speaker
@@ -267,6 +275,21 @@ fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, con
             ToggleRow(stringResource(R.string.audio_duck), stringResource(R.string.audio_duck_desc), audio.pauseForShortSounds) { v -> viewModel.update { it.copy(pauseForShortSounds = v) } }
             }
         }
+        item {
+            SettingsGroup(stringResource(R.string.notif_buttons_title), footer = stringResource(R.string.notif_buttons_desc)) {
+                val chosen = audio.notificationButtons
+                chosen.forEachIndexed { slot, button ->
+                    NotificationButtonRow(stringResource(if (slot == 0) R.string.notif_slot_1 else R.string.notif_slot_2), button) { picked ->
+                        viewModel.update { a ->
+                            // Picking what the other slot shows swaps them, so the same button never shows twice.
+                            val other = 1 - slot
+                            val swapped = if (picked != NotificationButton.NONE && a.notificationButtons[other] == picked) a.withNotificationButton(other, a.notificationButtons[slot]) else a
+                            swapped.withNotificationButton(slot, picked)
+                        }
+                    }
+                }
+            }
+        }
     }
     }
 }
@@ -429,3 +452,47 @@ private fun presetLabel(id: String) = stringResource(
         else -> R.string.eq_flat
     },
 )
+
+@Composable
+private fun NotificationButtonRow(title: String, button: NotificationButton, onPick: (NotificationButton) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        com.luchangcs.swan.core.designsystem.component.SettingsItem(
+            title, notificationButtonLabel(button), onClick = { open = true },
+            leading = { Icon(notificationButtonIcon(button), null, tint = MaterialTheme.colorScheme.primary) },
+        )
+        com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = open, onDismissRequest = { open = false }, offset = androidx.compose.ui.unit.DpOffset(56.dp, 0.dp)) {
+            NotificationButton.entries.forEach { b ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(notificationButtonLabel(b)) },
+                    leadingIcon = { Icon(notificationButtonIcon(b), null) },
+                    trailingIcon = { if (b == button) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary) },
+                    onClick = { open = false; onPick(b) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun notificationButtonLabel(b: NotificationButton) = stringResource(
+    when (b) {
+        NotificationButton.NONE -> R.string.notif_btn_none
+        NotificationButton.FAVORITE -> R.string.notif_btn_favorite
+        NotificationButton.DESKTOP_LYRICS -> R.string.notif_btn_lyrics
+        NotificationButton.SHUFFLE -> R.string.notif_btn_shuffle
+        NotificationButton.REPEAT -> R.string.notif_btn_repeat
+        NotificationButton.REWIND_10 -> R.string.notif_btn_rewind
+        NotificationButton.FORWARD_10 -> R.string.notif_btn_forward
+    },
+)
+
+private fun notificationButtonIcon(b: NotificationButton): androidx.compose.ui.graphics.vector.ImageVector = when (b) {
+    NotificationButton.NONE -> Icons.Rounded.Block
+    NotificationButton.FAVORITE -> Icons.Rounded.FavoriteBorder
+    NotificationButton.DESKTOP_LYRICS -> com.luchangcs.swan.core.designsystem.component.SwanIcons.Lyrics
+    NotificationButton.SHUFFLE -> Icons.Rounded.Shuffle
+    NotificationButton.REPEAT -> Icons.Rounded.Repeat
+    NotificationButton.REWIND_10 -> Icons.Rounded.Replay10
+    NotificationButton.FORWARD_10 -> Icons.Rounded.Forward10
+}

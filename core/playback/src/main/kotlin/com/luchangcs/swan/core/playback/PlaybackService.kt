@@ -29,6 +29,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
@@ -56,6 +58,8 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var longPositions: LongAudioPositions
     @Inject lateinit var decoderPack: com.luchangcs.swan.core.playback.pack.DecoderPack
     @Inject lateinit var scanner: com.luchangcs.swan.core.data.scan.LibraryScanner
+    // Lazy: shuffle from the notification reorders the queue the same way the app does.
+    @Inject lateinit var controller: dagger.Lazy<PlayerController>
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     /** Saves (statistics, audiobook positions) that must finish even while the service is being destroyed. */
@@ -312,6 +316,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
+            if (events.contains(Player.EVENT_REPEAT_MODE_CHANGED)) repeatMode.value = player.repeatMode
             if (events.containsAny(
                     Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_TIMELINE_CHANGED, Player.EVENT_IS_PLAYING_CHANGED,
                     Player.EVENT_REPEAT_MODE_CHANGED, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
@@ -596,8 +601,17 @@ class PlaybackService : MediaLibraryService() {
     // ---------- notification buttons ----------
 
     private var favoriteJob: Job? = null
+    private val repeatMode = kotlinx.coroutines.flow.MutableStateFlow(Player.REPEAT_MODE_OFF)
 
-    /** Favorite + plugin buttons in the media notification; the heart reflects the current song. */
+    private class ButtonState(
+        val chosen: List<com.luchangcs.swan.core.data.settings.NotificationButton>,
+        val favorite: Boolean,
+        val plugins: List<PluginCommand>,
+        val shuffled: Boolean,
+        val repeat: Int,
+    )
+
+    /** The two buttons chosen in settings (favorite, floating lyrics, shuffle…), each showing its current state. */
     private fun updateButtons() {
         favoriteJob?.cancel()
         val id = MediaItems.songId(player.currentMediaItem)
@@ -605,28 +619,40 @@ class PlaybackService : MediaLibraryService() {
             val favorite = if (id != null) library.isFavorite(id) else kotlinx.coroutines.flow.flowOf(false)
             val pluginButtons = if (plugins.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList())
             else kotlinx.coroutines.flow.combine(plugins.map { it.commandsFlow() }) { lists -> lists.flatMap { it } }
-            kotlinx.coroutines.flow.combine(favorite, pluginButtons) { f, p -> f to p }.collect { (fav, commands) ->
-                val buttons = buildList {
-                    add(
-                        androidx.media3.session.CommandButton.Builder(
-                            if (fav) androidx.media3.session.CommandButton.ICON_HEART_FILLED else androidx.media3.session.CommandButton.ICON_HEART_UNFILLED,
-                        )
-                            .setDisplayName(inAppLanguage().getString(R.string.playback_favorite))
-                            .setSessionCommand(androidx.media3.session.SessionCommand(ACTION_FAVORITE, Bundle.EMPTY))
-                            .build(),
-                    )
-                    commands.forEach { c ->
-                        add(
-                            androidx.media3.session.CommandButton.Builder(androidx.media3.session.CommandButton.ICON_UNDEFINED)
-                                .setCustomIconResId(c.icon)
-                                .setDisplayName(inAppLanguage().getString(c.label))
-                                .setSessionCommand(androidx.media3.session.SessionCommand(c.action, Bundle.EMPTY))
-                                .build(),
-                        )
-                    }
-                }
-                session.setMediaButtonPreferences(buttons)
+            val chosen = settings.audio.map { it.notificationButtons }.distinctUntilChanged()
+            kotlinx.coroutines.flow.combine(chosen, favorite, pluginButtons, shared.shuffledState, repeatMode) { c, f, p, s, r -> ButtonState(c, f, p, s, r) }
+                .collect { s -> session.setMediaButtonPreferences(s.chosen.mapNotNull { button(it, s) }) }
+        }
+    }
+
+    private fun button(kind: com.luchangcs.swan.core.data.settings.NotificationButton, s: ButtonState): androidx.media3.session.CommandButton? {
+        val text = inAppLanguage()
+        fun make(icon: Int, label: Int, action: String) = androidx.media3.session.CommandButton.Builder(icon)
+            .setDisplayName(text.getString(label))
+            .setSessionCommand(androidx.media3.session.SessionCommand(action, Bundle.EMPTY))
+            .build()
+        return when (kind) {
+            com.luchangcs.swan.core.data.settings.NotificationButton.NONE -> null
+            com.luchangcs.swan.core.data.settings.NotificationButton.FAVORITE ->
+                make(if (s.favorite) androidx.media3.session.CommandButton.ICON_HEART_FILLED else androidx.media3.session.CommandButton.ICON_HEART_UNFILLED, R.string.playback_favorite, ACTION_FAVORITE)
+            com.luchangcs.swan.core.data.settings.NotificationButton.DESKTOP_LYRICS -> s.plugins.firstOrNull { it.action == PluginCommand.DESKTOP_LYRICS }?.let { c ->
+                androidx.media3.session.CommandButton.Builder(androidx.media3.session.CommandButton.ICON_UNDEFINED)
+                    .setCustomIconResId(c.icon)
+                    .setDisplayName(text.getString(c.label))
+                    .setSessionCommand(androidx.media3.session.SessionCommand(c.action, Bundle.EMPTY))
+                    .build()
             }
+            com.luchangcs.swan.core.data.settings.NotificationButton.SHUFFLE -> make(
+                if (s.shuffled) androidx.media3.session.CommandButton.ICON_SHUFFLE_ON else androidx.media3.session.CommandButton.ICON_SHUFFLE_OFF,
+                if (s.shuffled) R.string.playback_shuffle_on else R.string.playback_shuffle_off, ACTION_SHUFFLE,
+            )
+            com.luchangcs.swan.core.data.settings.NotificationButton.REPEAT -> when (s.repeat) {
+                Player.REPEAT_MODE_ALL -> make(androidx.media3.session.CommandButton.ICON_REPEAT_ALL, R.string.playback_repeat_all, ACTION_REPEAT)
+                Player.REPEAT_MODE_ONE -> make(androidx.media3.session.CommandButton.ICON_REPEAT_ONE, R.string.playback_repeat_one, ACTION_REPEAT)
+                else -> make(androidx.media3.session.CommandButton.ICON_REPEAT_OFF, R.string.playback_repeat_off, ACTION_REPEAT)
+            }
+            com.luchangcs.swan.core.data.settings.NotificationButton.REWIND_10 -> make(androidx.media3.session.CommandButton.ICON_SKIP_BACK_10, R.string.playback_rewind_10, ACTION_REWIND)
+            com.luchangcs.swan.core.data.settings.NotificationButton.FORWARD_10 -> make(androidx.media3.session.CommandButton.ICON_SKIP_FORWARD_10, R.string.playback_forward_10, ACTION_FORWARD)
         }
     }
 
@@ -635,6 +661,19 @@ class PlaybackService : MediaLibraryService() {
             ACTION_FAVORITE -> {
                 val id = MediaItems.songId(player.currentMediaItem) ?: return
                 scope.launch { library.setFavorite(id, !library.isFavorite(id).first()) }
+            }
+            ACTION_SHUFFLE -> controller.get().setShuffle(!shared.shuffled)
+            ACTION_REPEAT -> player.repeatMode = when (player.repeatMode) {
+                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+            ACTION_REWIND -> player.seekTo((player.currentPosition - SEEK_STEP_MS).coerceAtLeast(0))
+            ACTION_FORWARD -> {
+                val duration = player.duration
+                // Past the end the song is over anyway: go to the next one, as the player would.
+                if (duration > 0 && player.currentPosition + SEEK_STEP_MS >= duration) player.seekToNextMediaItem()
+                else player.seekTo(player.currentPosition + SEEK_STEP_MS)
             }
             // Not only notification buttons: other notifications (status bar lyrics) send commands here too.
             else -> plugins.any { it.onCommand(this, action) }
@@ -684,6 +723,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
             val commands = androidx.media3.session.MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                 .add(androidx.media3.session.SessionCommand(ACTION_FAVORITE, Bundle.EMPTY))
+                .apply { listOf(ACTION_SHUFFLE, ACTION_REPEAT, ACTION_REWIND, ACTION_FORWARD).forEach { add(androidx.media3.session.SessionCommand(it, Bundle.EMPTY)) } }
                 .apply { plugins.flatMap { it.commands() }.forEach { add(androidx.media3.session.SessionCommand(it.action, Bundle.EMPTY)) } }
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(commands).build()
@@ -802,6 +842,11 @@ class PlaybackService : MediaLibraryService() {
     companion object {
         const val EXTRA_OPEN_PLAYER = "com.luchangcs.swan.OPEN_PLAYER"
         const val ACTION_FAVORITE = "swan.FAVORITE"
+        private const val ACTION_SHUFFLE = "swan.SHUFFLE"
+        private const val ACTION_REPEAT = "swan.REPEAT"
+        private const val ACTION_REWIND = "swan.REWIND"
+        private const val ACTION_FORWARD = "swan.FORWARD"
+        private const val SEEK_STEP_MS = 10_000L
         /** Start intent from a plugin's own notification action: runs [EXTRA_COMMAND] like a notification button. */
         const val ACTION_PLUGIN_COMMAND = "swan.PLUGIN_COMMAND"
         const val EXTRA_COMMAND = "command"
