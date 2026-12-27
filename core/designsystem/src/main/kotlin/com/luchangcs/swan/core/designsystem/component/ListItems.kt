@@ -197,7 +197,7 @@ val LocalSongRowOptions = androidx.compose.runtime.staticCompositionLocalOf { So
 fun IndexHeader(label: String, modifier: Modifier = Modifier) {
     val style = LocalSwanMetrics.current.style
     val bg = if (style == SwanStyle.VIVID) Color.Transparent else MaterialTheme.colorScheme.surface
-    Box(modifier.fillMaxWidth().background(bg).padding(start = 20.dp, top = 10.dp, bottom = 4.dp)) {
+    Box(modifier.fillMaxWidth().background(bg).padding(start = if (style == SwanStyle.VIVID) 10.dp else 20.dp, top = 10.dp, bottom = 4.dp)) {
         when (style) {
             SwanStyle.EXPRESSIVE -> Box(
                 Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primaryContainer),
@@ -205,10 +205,20 @@ fun IndexHeader(label: String, modifier: Modifier = Modifier) {
             ) {
                 Text(label.take(4), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
+            // Vivid has no solid row behind the sticky letter (the backdrop is a gradient): a small pill keeps it
+            // readable over the rows scrolling under it.
+            SwanStyle.VIVID -> Text(
+                label,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+                    .padding(horizontal = 10.dp, vertical = 1.dp),
+            )
             else -> Text(
                 label,
                 style = MaterialTheme.typography.titleMedium,
-                color = if (style == SwanStyle.MINIMAL) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Bold,
             )
         }
