@@ -95,6 +95,10 @@ class PlayerViewModel @Inject constructor(
     fun stopVisualizer() = spectrum.stop()
 
     fun togglePlay() = controller.togglePlay()
+
+    fun setPlayerScreenVisible(visible: Boolean) {
+        controller.playerScreenVisible.value = visible
+    }
     fun next() = controller.next()
     fun previous() = controller.previous()
     fun seekTo(ms: Long) = controller.seekTo(ms)

@@ -166,6 +166,8 @@ data class UiSettings(
 data class LyricsDisplaySettings(
     val desktopEnabled: Boolean = false,
     val desktopLocked: Boolean = false,
+    /** Floating lyrics step aside a few seconds after playback pauses (they stay while unlocked, for their buttons). */
+    val desktopHideWhenPaused: Boolean = true,
     val fontSizeSp: Int = 20,
     val playedColor: Long = 0xFFFFC857,
     val unplayedColor: Long = 0xFFFFFFFF,

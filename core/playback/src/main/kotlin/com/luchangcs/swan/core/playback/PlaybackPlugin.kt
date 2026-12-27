@@ -19,6 +19,9 @@ interface PlaybackPlugin {
     /** Buttons shown in the media notification / system media controls. */
     fun commands(): List<PluginCommand> = emptyList()
 
+    /** The same buttons as they change (e.g. an icon that shows a state); defaults to [commands] once. */
+    fun commandsFlow(): kotlinx.coroutines.flow.Flow<List<PluginCommand>> = kotlinx.coroutines.flow.flowOf(commands())
+
     /** Called when the playback service starts. */
     fun onServiceStarted(context: Context) {}
 

@@ -2,6 +2,7 @@ package com.luchangcs.swan.feature.lyrics
 
 import android.Manifest
 import android.app.NotificationChannel
+import android.widget.Toast
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -104,6 +105,7 @@ class StatusBarLyricsController @Inject constructor(
             .setShowWhen(false)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setContentIntent(open)
+            .addAction(0, context.getString(R.string.lyrics_status_bar_off), turnOffIntent(context))
             .setRequestPromotedOngoing(true)
             .setShortCriticalText(chip)
         val n = builder.build()
@@ -114,6 +116,23 @@ class StatusBarLyricsController @Inject constructor(
             lastBroadcast = line
             broadcast(context, line)
         }
+    }
+
+    private fun turnOffIntent(context: Context): PendingIntent = PendingIntent.getService(
+        context, 2,
+        Intent(context, com.luchangcs.swan.core.playback.PlaybackService::class.java)
+            .setAction(com.luchangcs.swan.core.playback.PlaybackService.ACTION_PLUGIN_COMMAND)
+            .putExtra(com.luchangcs.swan.core.playback.PlaybackService.EXTRA_COMMAND, ACTION_OFF),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    override fun onCommand(context: Context, action: String): Boolean {
+        if (action != ACTION_OFF) return false
+        scope.launch {
+            settings.updateLyricsDisplay { it.copy(statusBarEnabled = false) }
+            Toast.makeText(context.applicationContext, R.string.lyrics_status_bar_off_toast, Toast.LENGTH_LONG).show()
+        }
+        return true
     }
 
     private fun cancel(context: Context) {
@@ -134,6 +153,7 @@ class StatusBarLyricsController @Inject constructor(
     }
 
     companion object {
+        const val ACTION_OFF = "swan.STATUS_BAR_LYRICS_OFF"
         private const val CHANNEL = "status_bar_lyrics"
         private const val NOTIFICATION_ID = 4242
     }

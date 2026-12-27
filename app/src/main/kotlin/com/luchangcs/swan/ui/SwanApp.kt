@@ -224,6 +224,8 @@ private fun MainScaffold(
         }
     }
     LaunchedEffect(playerOpen) { if (playerOpen) returnToPlayerAt = null }
+    // Floating lyrics step aside over Now Playing, which shows the lyrics itself.
+    LaunchedEffect(playerOpen, playerState.current != null) { playerVm.setPlayerScreenVisible(playerOpen && playerState.current != null) }
     val libraryVm: LibraryViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
     val libraryNav = LibraryNav(

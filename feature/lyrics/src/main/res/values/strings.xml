@@ -29,4 +29,14 @@
     <string name="lyrics_folders_permission">Needs “All files access” (Settings) to read these folders.</string>
     <string name="lyrics_car">Bluetooth / car lyrics</string>
     <string name="lyrics_car_desc">Show the current lyric line as the song title on car displays and Bluetooth devices. The notification and lock screen show it too.</string>
+    <string name="lyrics_action_show">Show floating lyrics</string>
+    <string name="lyrics_action_unlock">Unlock floating lyrics</string>
+    <string name="lyrics_action_hide">Hide floating lyrics</string>
+    <string name="lyrics_toast_shown">Floating lyrics on (locked: touches pass through). Tap again to unlock</string>
+    <string name="lyrics_toast_unlocked">Floating lyrics unlocked: drag them or use their buttons. Tap again to hide</string>
+    <string name="lyrics_toast_hidden">Floating lyrics off</string>
+    <string name="lyrics_status_bar_off">Turn off status bar lyrics</string>
+    <string name="lyrics_status_bar_off_toast">Status bar lyrics are off; turn them back on in Settings → Lyrics</string>
+    <string name="lyrics_hide_paused">Hide while paused</string>
+    <string name="lyrics_hide_paused_desc">Hidden 3 s after pausing, back when playback continues. Stays while unlocked, so its play button is at hand</string>
 </resources>

@@ -89,6 +89,7 @@ fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit,
             }
         }
         item { Toggle(stringResource(R.string.lyrics_lock), stringResource(R.string.lyrics_unlock_hint), s.desktopLocked) { v -> viewModel.update { it.copy(desktopLocked = v) } } }
+        item { Toggle(stringResource(R.string.lyrics_hide_paused), stringResource(R.string.lyrics_hide_paused_desc), s.desktopHideWhenPaused) { v -> viewModel.update { it.copy(desktopHideWhenPaused = v) } } }
         item { Toggle(stringResource(R.string.lyrics_two_lines), "", s.twoLines) { v -> viewModel.update { it.copy(twoLines = v) } } }
         item { Toggle(stringResource(R.string.lyrics_translation), "", s.showTranslation) { v -> viewModel.update { it.copy(showTranslation = v) } } }
         item { Toggle(stringResource(R.string.lyrics_karaoke), "", s.karaoke) { v -> viewModel.update { it.copy(karaoke = v) } } }

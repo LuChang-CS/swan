@@ -212,6 +212,7 @@ class PlaybackService : MediaLibraryService() {
                 player.play()
             }
         }
+        if (intent?.action == ACTION_PLUGIN_COMMAND) intent.getStringExtra(EXTRA_COMMAND)?.let(::handleCustomCommand)
         if (intent?.action == ACTION_SKIP_TO || intent?.action == Intent.ACTION_MEDIA_BUTTON) ensureForegroundStarted()
         return super.onStartCommand(intent, flags, startId)
     }
@@ -600,8 +601,10 @@ class PlaybackService : MediaLibraryService() {
         favoriteJob?.cancel()
         val id = MediaItems.songId(player.currentMediaItem)
         favoriteJob = scope.launch {
-            val flow = if (id != null) library.isFavorite(id) else kotlinx.coroutines.flow.flowOf(false)
-            flow.collect { fav ->
+            val favorite = if (id != null) library.isFavorite(id) else kotlinx.coroutines.flow.flowOf(false)
+            val pluginButtons = if (plugins.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList())
+            else kotlinx.coroutines.flow.combine(plugins.map { it.commandsFlow() }) { lists -> lists.flatMap { it } }
+            kotlinx.coroutines.flow.combine(favorite, pluginButtons) { f, p -> f to p }.collect { (fav, commands) ->
                 val buttons = buildList {
                     add(
                         androidx.media3.session.CommandButton.Builder(
@@ -611,7 +614,7 @@ class PlaybackService : MediaLibraryService() {
                             .setSessionCommand(androidx.media3.session.SessionCommand(ACTION_FAVORITE, Bundle.EMPTY))
                             .build(),
                     )
-                    plugins.flatMap { it.commands() }.forEach { c ->
+                    commands.forEach { c ->
                         add(
                             androidx.media3.session.CommandButton.Builder(androidx.media3.session.CommandButton.ICON_UNDEFINED)
                                 .setCustomIconResId(c.icon)
@@ -632,7 +635,8 @@ class PlaybackService : MediaLibraryService() {
                 val id = MediaItems.songId(player.currentMediaItem) ?: return
                 scope.launch { library.setFavorite(id, !library.isFavorite(id).first()) }
             }
-            else -> plugins.firstOrNull { p -> p.commands().any { it.action == action } }?.onCommand(this, action)
+            // Not only notification buttons: other notifications (status bar lyrics) send commands here too.
+            else -> plugins.any { it.onCommand(this, action) }
         }
     }
 
@@ -797,6 +801,10 @@ class PlaybackService : MediaLibraryService() {
     companion object {
         const val EXTRA_OPEN_PLAYER = "com.luchangcs.swan.OPEN_PLAYER"
         const val ACTION_FAVORITE = "swan.FAVORITE"
+        /** Start intent from a plugin's own notification action: runs [EXTRA_COMMAND] like a notification button. */
+        const val ACTION_PLUGIN_COMMAND = "swan.PLUGIN_COMMAND"
+        const val EXTRA_COMMAND = "command"
+
         /** Start intent (widget "up next"): play the queue item at [EXTRA_INDEX]. */
         const val ACTION_SKIP_TO = "com.luchangcs.swan.SKIP_TO"
         const val EXTRA_INDEX = "index"

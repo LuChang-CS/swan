@@ -65,6 +65,9 @@ class PlayerController @Inject constructor(
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
     val sleepTimer: StateFlow<SleepTimer?> = shared.sleepTimer
+
+    /** Now Playing is on screen (set by the app), so floating lyrics needn't repeat what it shows. */
+    val playerScreenVisible = MutableStateFlow(false)
     val issues: kotlinx.coroutines.flow.SharedFlow<PlaybackIssue> = shared.issues
 
     /** Current position, emitted every [intervalMs] while connected. */

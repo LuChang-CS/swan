@@ -82,12 +82,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.delay
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Floating lyrics window (TYPE_APPLICATION_OVERLAY). Shown while enabled, permitted, a song is loaded and Swan
- * itself is not in the foreground. Locked = touches pass through to the app below.
+ * Floating lyrics window (TYPE_APPLICATION_OVERLAY). Shown while enabled, permitted and a song is loaded, except over
+ * Swan's own Now Playing (which shows the lyrics already) and, if chosen, a few seconds after playback pauses.
+ * Locked = touches pass through to the app below.
  */
 @Singleton
 class DesktopLyricsController @Inject constructor(
@@ -102,10 +107,22 @@ class DesktopLyricsController @Inject constructor(
     private var params: WindowManager.LayoutParams? = null
     private lateinit var appContext: Context
     private val appInForeground = MutableStateFlow(false)
+    private var inApp = false
     val display: StateFlow<LyricsDisplaySettings> get() = displayState
     private val displayState = MutableStateFlow(LyricsDisplaySettings())
 
     override fun commands() = listOf(PluginCommand(ACTION_TOGGLE, R.string.lyrics_desktop, com.luchangcs.swan.core.playback.R.drawable.ic_notification_lyrics))
+
+    /** The notification button shows the state, and is labelled with what a tap does next (off → on → unlock → off). */
+    override fun commandsFlow() = settings.lyricsDisplay.map { s ->
+        listOf(
+            when {
+                !s.desktopEnabled -> PluginCommand(ACTION_TOGGLE, R.string.lyrics_action_show, com.luchangcs.swan.core.playback.R.drawable.ic_notification_lyrics_off)
+                s.desktopLocked -> PluginCommand(ACTION_TOGGLE, R.string.lyrics_action_unlock, com.luchangcs.swan.core.playback.R.drawable.ic_notification_lyrics_locked)
+                else -> PluginCommand(ACTION_TOGGLE, R.string.lyrics_action_hide, com.luchangcs.swan.core.playback.R.drawable.ic_notification_lyrics_unlocked)
+            },
+        )
+    }.distinctUntilChanged()
 
     override fun onServiceStarted(context: Context) {
         appContext = context.applicationContext
@@ -116,12 +133,26 @@ class DesktopLyricsController @Inject constructor(
             },
         )
         observeJob = scope.launch {
-            combine(settings.lyricsDisplay, appInForeground, player.state) { s, fg, state -> Triple(s, fg, state.current != null) }
-                .collect { (s, fg, hasSong) ->
-                    displayState.value = s
-                    val visible = s.desktopEnabled && !fg && hasSong && Settings.canDrawOverlays(appContext)
+            // Pauses count after a few seconds, so skipping or a quick pause doesn't make the window blink.
+            val playingLately = player.state.map { it.isPlaying }.distinctUntilChanged().transformLatest { playing ->
+                if (!playing) delay(HIDE_AFTER_PAUSE_MS)
+                emit(playing)
+            }
+            combine(
+                settings.lyricsDisplay, appInForeground, player.playerScreenVisible,
+                player.state.map { it.current != null }.distinctUntilChanged(), playingLately,
+            ) { s, inApp, np, hasSong, playing -> Visibility(s, inApp, inApp && np, hasSong, playing) }
+                .collect { v ->
+                    val s = v.settings
+                    // Drawn as locked inside Swan (no buttons that couldn't be tapped there).
+                    displayState.value = if (v.inApp) s.copy(desktopLocked = true) else s
+                    // Unlocked it stays while paused: its play button is right there.
+                    val pausedAway = s.desktopHideWhenPaused && (s.desktopLocked || v.inApp) && !v.playing
+                    val visible = s.desktopEnabled && !v.overPlayer && v.hasSong && !pausedAway && Settings.canDrawOverlays(appContext)
+                    inApp = v.inApp
                     if (visible) show(s) else hide()
-                    params?.let { p -> applyLock(p, s.desktopLocked) }
+                    // Inside Swan it never takes taps meant for the app (e.g. the mini player under it).
+                    params?.let { p -> applyLock(p, s.desktopLocked || v.inApp) }
                 }
         }
     }
@@ -131,11 +162,26 @@ class DesktopLyricsController @Inject constructor(
         appContext = context.applicationContext
         scope.launch {
             val s = settings.lyricsDisplay.first()
-            when {
-                !Settings.canDrawOverlays(appContext) -> requestPermission(appContext)
-                s.desktopEnabled && s.desktopLocked -> settings.updateLyricsDisplay { it.copy(desktopLocked = false) }
-                else -> settings.updateLyricsDisplay { it.copy(desktopEnabled = !it.desktopEnabled) }
+            val message = when {
+                !Settings.canDrawOverlays(appContext) -> {
+                    requestPermission(appContext)
+                    null
+                }
+                // Off → shown and locked (touches pass through) → unlocked (move it, use its buttons) → off.
+                !s.desktopEnabled -> {
+                    settings.updateLyricsDisplay { it.copy(desktopEnabled = true, desktopLocked = true) }
+                    R.string.lyrics_toast_shown
+                }
+                s.desktopLocked -> {
+                    settings.updateLyricsDisplay { it.copy(desktopLocked = false) }
+                    R.string.lyrics_toast_unlocked
+                }
+                else -> {
+                    settings.updateLyricsDisplay { it.copy(desktopEnabled = false) }
+                    R.string.lyrics_toast_hidden
+                }
             }
+            message?.let { Toast.makeText(appContext, it, Toast.LENGTH_SHORT).show() }
         }
         return true
     }
@@ -179,7 +225,7 @@ class DesktopLyricsController @Inject constructor(
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             y = (metrics.heightPixels * s.positionY).toInt().coerceIn(0, metrics.heightPixels - 200)
         }
-        applyLock(p, s.desktopLocked)
+        applyLock(p, s.desktopLocked || inApp)
         val o = OverlayOwner().also { it.start() }
         val v = ComposeView(appContext).apply {
             setViewTreeLifecycleOwner(o)
@@ -238,10 +284,13 @@ class DesktopLyricsController @Inject constructor(
 
     companion object {
         const val ACTION_TOGGLE = "swan.DESKTOP_LYRICS"
+        private const val HIDE_AFTER_PAUSE_MS = 3_000L
         private const val HINT_CHANNEL = "swan_hints"
         private const val HINT_NOTIFICATION_ID = 7342
     }
 }
+
+private data class Visibility(val settings: LyricsDisplaySettings, val inApp: Boolean, val overPlayer: Boolean, val hasSong: Boolean, val playing: Boolean)
 
 /** Minimal lifecycle / saved-state owners so Compose can run inside a WindowManager view. */
 private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
