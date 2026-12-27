@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.automirrored.rounded.List
@@ -133,18 +134,25 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
     // The title is the same as on the other tabs and folds away while a list scrolls down; all five tabs fit in one
     // fixed row under it, so none hides off screen.
     val header = com.luchangcs.swan.core.designsystem.component.rememberCollapsingHeaderState()
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        val actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-            IconButton(onClick = nav.openSearch) { Icon(Icons.Rounded.Search, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_search)) }
-            com.luchangcs.swan.core.designsystem.component.AppOverflowMenu(
-                onRescan = { viewModel.scan() }, onAudioEffects = nav.openAudioEffects, onSettings = nav.openSettings, onHelp = nav.openHelp,
-            )
+    // Landscape and large screens: the sections stand in a column beside the list, which then gets the full height.
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    val actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+        IconButton(onClick = nav.openSearch) { Icon(Icons.Rounded.Search, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_search)) }
+        com.luchangcs.swan.core.designsystem.component.AppOverflowMenu(
+            onRescan = { viewModel.scan() }, onAudioEffects = nav.openAudioEffects, onSettings = nav.openSettings, onHelp = nav.openHelp,
+        )
+    }
+    val select: (Int) -> Unit = { scope.launch { pager.animateScrollToPage(it) } }
+    Row(Modifier.fillMaxSize().statusBarsPadding()) {
+    if (wide) LibrarySideRail(stringResource(R.string.library_title), tabs.map { stringResource(it) }, pager, contentPadding.calculateBottomPadding(), actions, select)
+    Column(Modifier.weight(1f).fillMaxHeight()) {
+        if (!wide) {
+            val folded = header.collapsedFraction > 0.6f
+            com.luchangcs.swan.core.designsystem.component.TabTitle(stringResource(R.string.library_title), Modifier.collapsing(header)) {
+                if (!folded) actions()
+            }
+            LibraryTabs(tabs.map { stringResource(it) }, pager, showActions = folded, actions = actions, onSelect = select)
         }
-        val folded = header.collapsedFraction > 0.6f
-        com.luchangcs.swan.core.designsystem.component.TabTitle(stringResource(R.string.library_title), Modifier.collapsing(header)) {
-            if (!folded) actions()
-        }
-        LibraryTabs(tabs.map { stringResource(it) }, pager, showActions = folded, actions = actions) { scope.launch { pager.animateScrollToPage(it) } }
         (scan as? ScanState.Running)?.let { s ->
             com.luchangcs.swan.core.designsystem.component.ScanProgressBar(s, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp))
         }
@@ -178,8 +186,8 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
             },
             modifier = Modifier.weight(1f),
         ) {
-        HorizontalPager(pager, modifier = Modifier.fillMaxSize().nestedScroll(header.connection), beyondViewportPageCount = 1) { page ->
-            androidx.compose.runtime.CompositionLocalProvider(com.luchangcs.swan.core.designsystem.component.LocalCollapsingHeader provides header) {
+        HorizontalPager(pager, modifier = Modifier.fillMaxSize().then(if (wide) Modifier else Modifier.nestedScroll(header.connection)), beyondViewportPageCount = 1) { page ->
+            androidx.compose.runtime.CompositionLocalProvider(com.luchangcs.swan.core.designsystem.component.LocalCollapsingHeader provides header.takeUnless { wide }) {
             when (page) {
                 0 -> SongsPage(viewModel, nav, contentPadding, active = pager.currentPage == page)
                 1 -> AlbumsPage(viewModel, nav, contentPadding, active = pager.currentPage == page)
@@ -191,6 +199,63 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
         }
         }
     }
+    }
+    }
+}
+
+/**
+ * [LibraryTabs] for wide screens: the title, its buttons and the sections one under another, the selected section
+ * marked by a short bar at its side that slides along as pages change.
+ */
+@Composable
+private fun LibrarySideRail(
+    title: String,
+    titles: List<String>,
+    pager: androidx.compose.foundation.pager.PagerState,
+    bottomPadding: androidx.compose.ui.unit.Dp,
+    actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+    onSelect: (Int) -> Unit,
+) {
+    val selected by remember { androidx.compose.runtime.derivedStateOf { kotlin.math.round(pager.currentPage + pager.currentPageOffsetFraction).toInt() } }
+    val accent = MaterialTheme.colorScheme.primary
+    val itemHeight = 44.dp
+    Row(Modifier.fillMaxHeight()) {
+        // Scrolls above the mini player when the screen is too short for every section.
+        Column(Modifier.width(184.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = bottomPadding + 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    title, style = MaterialTheme.typography.headlineSmall, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 20.dp),
+                )
+                actions()
+            }
+            Box(Modifier.padding(top = 4.dp)) {
+                Box(
+                    Modifier
+                        .offset {
+                            val y = (pager.currentPage + pager.currentPageOffsetFraction) * itemHeight.toPx() + (itemHeight - 20.dp).toPx() / 2
+                            androidx.compose.ui.unit.IntOffset(10.dp.roundToPx(), y.toInt())
+                        }
+                        .size(width = 3.dp, height = 20.dp).clip(RoundedCornerShape(50)).background(accent),
+                )
+                Column {
+                    titles.forEachIndexed { i, t ->
+                        Box(
+                            Modifier.fillMaxWidth().height(itemHeight).padding(start = 16.dp, end = 8.dp).clip(RoundedCornerShape(12.dp)).clickable { onSelect(i) },
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                t, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                fontWeight = if (i == selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (i == selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 12.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        androidx.compose.material3.VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     }
 }
 
