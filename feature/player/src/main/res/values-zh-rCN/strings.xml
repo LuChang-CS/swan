@@ -127,4 +127,8 @@
     <string name="player_queue_cleared">已清空队列，只留下正在播放的这首</string>
     <string name="player_queue_removed">已移出队列：%1$s</string>
     <string name="player_undo">撤销</string>
+    <string name="player_desktop_lyrics">桌面歌词</string>
+    <string name="player_desktop_on">桌面歌词已开启，离开播放页后显示</string>
+    <string name="player_desktop_off">桌面歌词已关闭</string>
+    <string name="player_overlay_permission">请允许 Swan「显示在其他应用的上层」，才能显示桌面歌词</string>
 </resources>

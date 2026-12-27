@@ -75,6 +75,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.Dp
 import androidx.compose.material.icons.rounded.Add
@@ -191,6 +192,9 @@ fun NowPlayingScreen(
             NpEditBar(onReset = { viewModel.updateUi { it.copy(npLayout = NpLayout()) } }, onDone = { editing = false })
           } else {
             NpTopBar(
+                viewModel = viewModel,
+                onQueue = { sheet = Sheet.QUEUE },
+                onSleep = { sheet = Sheet.SLEEP },
                 album = song.album?.takeIf { it.isNotBlank() },
                 queuePosition = state.queue.size.takeIf { it > 1 }?.let { "${state.currentIndex + 1} / $it" },
                 onCollapse = onCollapse,
@@ -442,6 +446,10 @@ private fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modif
         )
         NpButton.LOOK -> button(Icons.Rounded.Palette, stringResource(R.string.player_look), dim) { c.onSheet(Sheet.LOOK) }
         NpButton.SETTINGS -> button(Icons.Rounded.Settings, stringResource(R.string.np_btn_settings), dim, c.onOpenSettings)
+        NpButton.DESKTOP_LYRICS -> {
+            val desktop = rememberDesktopLyricsToggle(c.viewModel)
+            button(Icons.Rounded.Subtitles, stringResource(R.string.player_desktop_lyrics), if (desktop.on) on else dim, desktop.toggle)
+        }
         NpButton.SPACE -> if (c.editing) {
             Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.np_btn_space_short), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.6f))
@@ -454,6 +462,9 @@ private fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modif
 
 @Composable
 private fun NpTopBar(
+    viewModel: PlayerViewModel,
+    onQueue: () -> Unit,
+    onSleep: () -> Unit,
     album: String?,
     queuePosition: String?,
     onCollapse: () -> Unit,
@@ -473,6 +484,8 @@ private fun NpTopBar(
     onArtist: (() -> Unit)?,
 ) {
     var menu by remember { mutableStateOf(false) }
+    val sleep by viewModel.sleepTimer.collectAsStateWithLifecycle()
+    val desktop = rememberDesktopLyricsToggle(viewModel)
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onCollapse) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.player_close), tint = Color.White, modifier = Modifier.size(32.dp)) }
         if (ab != null) {
@@ -512,11 +525,17 @@ private fun NpTopBar(
         }
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.player_more), tint = Color.White) }
+            // Every action is here, grouped (playback, lyrics, this song), whatever the buttons on the page are set to.
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_look)) }, onClick = { menu = false; onLook() })
                 HorizontalDivider()
-                DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_share)) }, onClick = { menu = false; onShare() })
-                onAddToPlaylist?.let { DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist)) }, onClick = { menu = false; it() }) }
+                DropdownMenuItem(text = { Text(stringResource(R.string.player_queue)) }, onClick = { menu = false; onQueue() })
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.player_sleep_timer)) },
+                    trailingIcon = sleep?.let { t -> { SleepRemaining(t) } },
+                    onClick = { menu = false; onSleep() },
+                )
+                DropdownMenuItem(text = { Text(stringResource(R.string.player_speed)) }, onClick = { menu = false; onSpeed() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_audio_effects)) }, onClick = { menu = false; onAudioEffects() })
                 DropdownMenuItem(
                     text = {
@@ -532,9 +551,17 @@ private fun NpTopBar(
                     },
                     onClick = { menu = false; onAb() },
                 )
-                DropdownMenuItem(text = { Text(stringResource(R.string.player_speed)) }, onClick = { menu = false; onSpeed() })
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.player_desktop_lyrics)) },
+                    trailingIcon = { androidx.compose.material3.Switch(checked = desktop.on, onCheckedChange = null, modifier = Modifier.scale(0.8f)) },
+                    onClick = { menu = false; desktop.toggle() },
+                )
                 onLyricsOffset?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_lyrics_offset_menu)) }, onClick = { menu = false; it() }) }
                 onEditLyrics?.let { DropdownMenuItem(text = { Text(stringResource(R.string.lyrics_editor_menu)) }, onClick = { menu = false; it() }) }
+                HorizontalDivider()
+                onAddToPlaylist?.let { DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist)) }, onClick = { menu = false; it() }) }
+                DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_share)) }, onClick = { menu = false; onShare() })
                 DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_song_info)) }, onClick = { menu = false; onInfo() })
                 onEditTags?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_edit_tags)) }, onClick = { menu = false; it() }) }
                 onAlbum?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_go_album)) }, onClick = { menu = false; it() }) }
@@ -967,10 +994,63 @@ private fun LyricsLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) 
                 style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
+        // Floating lyrics belong with the lyrics: switch them here (unless the page already has that button).
+        val layout by c.viewModel.ui.collectAsStateWithLifecycle()
+        if (layout.npLayout.slotOf(NpButton.DESKTOP_LYRICS) == null) {
+            val desktop = rememberDesktopLyricsToggle(c.viewModel)
+            IconButton(onClick = desktop.toggle) {
+                Icon(Icons.Rounded.Subtitles, stringResource(R.string.player_desktop_lyrics), tint = if (desktop.on) Color(0xFFFFC857) else Color.White.copy(alpha = 0.8f))
+            }
+        }
         NpSlotView(c, NpLayout.Slot.Title, lyricsActive = true)
     }
     LyricsView(c.viewModel, Modifier.weight(1f).fillMaxWidth(), onLongPressLine = c.onShareLine)
     NpSeek(c)
     NpControls(c)
     NpBottomRow(c, lyricsActive = true)
+}
+
+internal class DesktopLyricsToggle(val on: Boolean, val toggle: () -> Unit)
+
+/**
+ * Floating lyrics on / off from Now Playing. They stay hidden over Now Playing itself, so a toast says where they
+ * appear; without the "display over other apps" permission its settings page opens first.
+ */
+@Composable
+internal fun rememberDesktopLyricsToggle(viewModel: PlayerViewModel): DesktopLyricsToggle {
+    val on by viewModel.desktopLyrics.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return DesktopLyricsToggle(on) {
+        when {
+            on -> {
+                viewModel.setDesktopLyrics(false)
+                android.widget.Toast.makeText(context, R.string.player_desktop_off, android.widget.Toast.LENGTH_SHORT).show()
+            }
+            !android.provider.Settings.canDrawOverlays(context) -> {
+                android.widget.Toast.makeText(context, R.string.player_overlay_permission, android.widget.Toast.LENGTH_LONG).show()
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${context.packageName}")),
+                    )
+                }
+            }
+            else -> {
+                viewModel.setDesktopLyrics(true)
+                android.widget.Toast.makeText(context, R.string.player_desktop_on, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+}
+
+/** Time left on the sleep timer, ticking each second. */
+@Composable
+private fun SleepRemaining(timer: com.luchangcs.swan.core.playback.SleepTimer) {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(timer) {
+        while (true) {
+            now = System.currentTimeMillis()
+            kotlinx.coroutines.delay(1_000)
+        }
+    }
+    Text(formatDuration((timer.endsAt - now).coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
 }

@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.SpaceBar
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Shuffle
@@ -325,6 +326,7 @@ internal fun npButtonLabel(b: NpButton) = stringResource(
         NpButton.REPEAT -> R.string.np_btn_repeat
         NpButton.LOOK -> R.string.np_btn_look
         NpButton.SETTINGS -> R.string.np_btn_settings
+        NpButton.DESKTOP_LYRICS -> R.string.np_btn_desktop_lyrics
         NpButton.SPACE -> R.string.np_btn_space
     },
 )
@@ -345,6 +347,7 @@ private fun npButtonIcon(b: NpButton): ImageVector = when (b) {
     NpButton.REPEAT -> Icons.Rounded.Repeat
     NpButton.LOOK -> Icons.Rounded.Palette
     NpButton.SETTINGS -> Icons.Rounded.Settings
+    NpButton.DESKTOP_LYRICS -> Icons.Rounded.Subtitles
     NpButton.SPACE -> Icons.Rounded.SpaceBar
 }
 

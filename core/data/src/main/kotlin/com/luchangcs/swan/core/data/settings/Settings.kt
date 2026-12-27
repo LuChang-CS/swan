@@ -34,6 +34,8 @@ enum class StartPage { SONGS, PLAYLISTS, HOME, SEARCH, STATS }
 /** Actions that can sit in a Now Playing button slot (each in at most one slot, except [SPACE]). */
 enum class NpButton {
     LYRICS, DEVICE, SLEEP, QUEUE, SPEED, EQUALIZER, SHARE, AB_REPEAT, ADD_TO_PLAYLIST, INFO, FAVORITE, SHUFFLE, REPEAT, LOOK, SETTINGS,
+    /** Floating (desktop) lyrics on / off. */
+    DESKTOP_LYRICS,
     /** An empty spot in the bottom row, to space the buttons out; can be used several times. */
     SPACE,
 }

@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.SpaceBar
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
@@ -610,6 +611,7 @@ private fun npButtonIcon(b: com.luchangcs.swan.core.data.settings.NpButton): and
     com.luchangcs.swan.core.data.settings.NpButton.REPEAT -> Icons.Rounded.Repeat
     com.luchangcs.swan.core.data.settings.NpButton.LOOK -> Icons.Rounded.Palette
     com.luchangcs.swan.core.data.settings.NpButton.SETTINGS -> Icons.Rounded.Settings
+    com.luchangcs.swan.core.data.settings.NpButton.DESKTOP_LYRICS -> Icons.Rounded.Subtitles
     com.luchangcs.swan.core.data.settings.NpButton.SPACE -> Icons.Rounded.SpaceBar
 }
 
@@ -630,6 +632,7 @@ private fun npButtonName(b: com.luchangcs.swan.core.data.settings.NpButton): Str
     com.luchangcs.swan.core.data.settings.NpButton.REPEAT -> stringResource(R.string.player_repeat)
     com.luchangcs.swan.core.data.settings.NpButton.LOOK -> stringResource(R.string.player_look)
     com.luchangcs.swan.core.data.settings.NpButton.SETTINGS -> stringResource(R.string.np_btn_settings)
+    com.luchangcs.swan.core.data.settings.NpButton.DESKTOP_LYRICS -> stringResource(R.string.player_desktop_lyrics)
     com.luchangcs.swan.core.data.settings.NpButton.SPACE -> stringResource(R.string.np_btn_space)
 }
 

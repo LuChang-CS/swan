@@ -128,4 +128,8 @@
     <string name="player_queue_cleared">Queue cleared, except the song playing</string>
     <string name="player_queue_removed">Removed from queue: %1$s</string>
     <string name="player_undo">Undo</string>
+    <string name="player_desktop_lyrics">Floating lyrics</string>
+    <string name="player_desktop_on">Floating lyrics on: they appear when you leave Now Playing</string>
+    <string name="player_desktop_off">Floating lyrics off</string>
+    <string name="player_overlay_permission">Allow Swan to display over other apps to show floating lyrics</string>
 </resources>

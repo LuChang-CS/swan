@@ -59,6 +59,15 @@ class PlayerViewModel @Inject constructor(
 
     val ui: StateFlow<UiSettings> = settings.ui.stateIn(viewModelScope, SharingStarted.Eagerly, UiSettings())
 
+    /** Floating lyrics are switched on (they show outside Now Playing). */
+    val desktopLyrics: StateFlow<Boolean> = settings.lyricsDisplay.map { it.desktopEnabled }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Turning them on starts locked (touches pass through), as from the notification button. */
+    fun setDesktopLyrics(on: Boolean) = viewModelScope.launch {
+        settings.updateLyricsDisplay { it.copy(desktopEnabled = on, desktopLocked = if (on) true else it.desktopLocked) }
+    }
+
     private val currentId = state.map { it.current?.id }.distinctUntilChanged()
 
     val isFavorite: StateFlow<Boolean> = currentId
