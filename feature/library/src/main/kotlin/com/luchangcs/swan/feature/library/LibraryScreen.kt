@@ -134,16 +134,17 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
     // fixed row under it, so none hides off screen.
     val header = com.luchangcs.swan.core.designsystem.component.rememberCollapsingHeaderState()
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        com.luchangcs.swan.core.designsystem.component.TabTitle(
-            stringResource(R.string.library_title),
-            Modifier.collapsing(header),
-        ) {
+        val actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
             IconButton(onClick = nav.openSearch) { Icon(Icons.Rounded.Search, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_search)) }
             com.luchangcs.swan.core.designsystem.component.AppOverflowMenu(
                 onRescan = { viewModel.scan() }, onAudioEffects = nav.openAudioEffects, onSettings = nav.openSettings, onHelp = nav.openHelp,
             )
         }
-        LibraryTabs(tabs.map { stringResource(it) }, pager) { scope.launch { pager.animateScrollToPage(it) } }
+        val folded = header.collapsedFraction > 0.6f
+        com.luchangcs.swan.core.designsystem.component.TabTitle(stringResource(R.string.library_title), Modifier.collapsing(header)) {
+            if (!folded) actions()
+        }
+        LibraryTabs(tabs.map { stringResource(it) }, pager, showActions = folded, actions = actions) { scope.launch { pager.animateScrollToPage(it) } }
         (scan as? ScanState.Running)?.let { s ->
             com.luchangcs.swan.core.designsystem.component.ScanProgressBar(s, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp))
         }
@@ -180,16 +181,40 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
         HorizontalPager(pager, modifier = Modifier.fillMaxSize().nestedScroll(header.connection), beyondViewportPageCount = 1) { page ->
             androidx.compose.runtime.CompositionLocalProvider(com.luchangcs.swan.core.designsystem.component.LocalCollapsingHeader provides header) {
             when (page) {
-                0 -> SongsPage(viewModel, nav, contentPadding)
-                1 -> AlbumsPage(viewModel, nav, contentPadding)
-                2 -> ArtistsPage(viewModel, nav, contentPadding)
-                3 -> GenresPage(viewModel, nav, contentPadding)
+                0 -> SongsPage(viewModel, nav, contentPadding, active = pager.currentPage == page)
+                1 -> AlbumsPage(viewModel, nav, contentPadding, active = pager.currentPage == page)
+                2 -> ArtistsPage(viewModel, nav, contentPadding, active = pager.currentPage == page)
+                3 -> GenresPage(viewModel, nav, contentPadding, active = pager.currentPage == page)
                 else -> FoldersPage(viewModel, nav, contentPadding, active = pager.currentPage == page)
             }
             }
         }
         }
     }
+    }
+}
+
+/**
+ * The mini player's locate button, for the page on screen: scrolls [listState] to the lazy item [indexOf] finds for
+ * the playing song (a third of the way down, so it's easy to spot), or says it isn't in this list.
+ */
+@Composable
+private fun LocateCurrent(viewModel: LibraryViewModel, active: Boolean, listState: LazyListState, indexOf: (com.luchangcs.swan.core.model.Song) -> Int?) {
+    val header = com.luchangcs.swan.core.designsystem.component.LocalCollapsingHeader.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val find by androidx.compose.runtime.rememberUpdatedState(indexOf)
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
+        viewModel.locateRequests.collect {
+            val song = viewModel.currentSong() ?: return@collect
+            val i = find(song)
+            if (i == null) {
+                android.widget.Toast.makeText(context, R.string.library_locate_missing, android.widget.Toast.LENGTH_SHORT).show()
+            } else {
+                if (i > 0) header?.collapse()
+                listState.animateScrollToItem(i, -(listState.layoutInfo.viewportSize.height / 3))
+            }
+        }
     }
 }
 
@@ -211,48 +236,56 @@ private fun ScrollToTopOnSort(sort: Any?, items: Any?, listState: LazyListState)
 }
 
 /**
- * The library's sections in one fixed row, each the same width: a pill slides under the selected one, following
- * the pages as they are swiped (an underline in the Minimal style).
+ * The library's sections in one fixed row of equal width: the selected one is in the accent color with a short bar
+ * under it that slides along as pages are swiped. Once the big title has folded away, its search and ⋮ buttons
+ * ([actions]) move to the end of this row, so they stay reachable while scrolling.
  */
 @Composable
-private fun LibraryTabs(titles: List<String>, pager: androidx.compose.foundation.pager.PagerState, onSelect: (Int) -> Unit) {
+private fun LibraryTabs(
+    titles: List<String>,
+    pager: androidx.compose.foundation.pager.PagerState,
+    showActions: Boolean,
+    actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+    onSelect: (Int) -> Unit,
+) {
     val style = LocalSwanMetrics.current.style
     val selected by remember { androidx.compose.runtime.derivedStateOf { (pager.currentPage + pager.currentPageOffsetFraction).let { kotlin.math.round(it).toInt() } } }
-    if (style == SwanStyle.MINIMAL) {
-        androidx.compose.material3.SecondaryTabRow(
-            selectedTabIndex = selected, containerColor = Color.Transparent,
-            divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) },
-        ) {
-            titles.forEachIndexed { i, t ->
-                Tab(selected = i == selected, onClick = { onSelect(i) }, text = { Text(t, maxLines = 1, fontWeight = if (i == selected) FontWeight.Bold else FontWeight.Normal) })
-            }
-        }
-        return
-    }
-    val track = if (style == SwanStyle.VIVID) MaterialTheme.colorScheme.surface.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerHigh
-    val pill = MaterialTheme.colorScheme.primary
-    androidx.compose.foundation.layout.BoxWithConstraints(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).height(40.dp)
-            .clip(RoundedCornerShape(50)).background(track),
-    ) {
-        val itemWidth = maxWidth / titles.size
-        Box(
-            Modifier
-                .offset { androidx.compose.ui.unit.IntOffset(((pager.currentPage + pager.currentPageOffsetFraction) * itemWidth.toPx()).toInt(), 0) }
-                .width(itemWidth).fillMaxHeight().padding(3.dp).clip(RoundedCornerShape(50)).background(pill),
-        )
-        Row(Modifier.fillMaxSize()) {
-            titles.forEachIndexed { i, t ->
-                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).clickable { onSelect(i) }, contentAlignment = Alignment.Center) {
-                    Text(
-                        t, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        color = if (i == selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
+    val accent = MaterialTheme.colorScheme.primary
+    Column {
+        Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+                val itemWidth = maxWidth / titles.size
+                val bar = 20.dp
+                Box(
+                    Modifier.align(Alignment.BottomStart)
+                        .offset {
+                            val x = (pager.currentPage + pager.currentPageOffsetFraction) * itemWidth.toPx() + (itemWidth - bar).toPx() / 2
+                            androidx.compose.ui.unit.IntOffset(x.toInt(), -4.dp.roundToPx())
+                        }
+                        .size(width = bar, height = 3.dp).clip(RoundedCornerShape(50)).background(accent),
+                )
+                Row(Modifier.fillMaxSize()) {
+                    titles.forEachIndexed { i, t ->
+                        Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp)).clickable { onSelect(i) }, contentAlignment = Alignment.Center) {
+                            Text(
+                                t, style = MaterialTheme.typography.titleSmall, maxLines = 1, softWrap = false,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                fontWeight = if (i == selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (i == selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 2.dp),
+                            )
+                        }
+                    }
                 }
             }
+            androidx.compose.animation.AnimatedVisibility(
+                showActions,
+                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandHorizontally(),
+                exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkHorizontally(),
+            ) { Row(verticalAlignment = Alignment.CenterVertically, content = actions) }
+            if (!showActions) Spacer(Modifier.width(8.dp))
         }
+        if (style == SwanStyle.MINIMAL) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -277,7 +310,7 @@ internal fun bubbleFor(setting: ScrollerBubble): Pair<BubbleShape, Brush?> {
 }
 
 @Composable
-private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues) {
+private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues, active: Boolean = false) {
     val queueReplaced = com.luchangcs.swan.core.designsystem.component.rememberUndoNotice(androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_queue_replaced))
     val items by viewModel.songs.collectAsStateWithLifecycle()
     val sort by viewModel.songSort.collectAsStateWithLifecycle()
@@ -315,6 +348,7 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
     }
     val listState = rememberLazyListState()
     ScrollToTopOnSort(sort, list, listState)
+    LocateCurrent(viewModel, active, listState) { song -> rows.indexOfFirst { it is Int && list[it].song.id == song.id }.takeIf { it >= 0 } }
     val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
     // The toolbar stays put above the list, so sorting is reachable from anywhere in it.
     Column(Modifier.fillMaxSize()) {
@@ -413,15 +447,15 @@ internal fun ListToolbar(
                 modifier = Modifier.weight(1f, fill = false).padding(horizontal = 4.dp, vertical = 8.dp),
             )
         } else Row(
+            // Text and icon only (no filled chip): the page keeps to the list, one accent color and few shapes.
             Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50))
-                .background(if (style == SwanStyle.MINIMAL) Color.Transparent else MaterialTheme.colorScheme.secondaryContainer)
                 .clickable(onClick = onShuffle)
-                .padding(horizontal = if (style == SwanStyle.MINIMAL) 4.dp else 12.dp, vertical = 6.dp),
+                .padding(horizontal = 4.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Rounded.Shuffle, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(8.dp))
-            Text(shuffleLabel, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(shuffleLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         onSelect?.let { IconButton(onClick = it) { Icon(Icons.Rounded.Checklist, stringResource(R.string.select_start), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
@@ -481,7 +515,7 @@ private fun ScanEmptyState(viewModel: LibraryViewModel) {
 }
 
 @Composable
-private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues) {
+private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues, active: Boolean = false) {
     val albums by viewModel.albums.collectAsStateWithLifecycle()
     val sort by viewModel.albumSort.collectAsStateWithLifecycle()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
@@ -497,6 +531,10 @@ private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
     }
     val listState = rememberLazyListState()
     ScrollToTopOnSort(sort, list, listState)
+    LocateCurrent(viewModel, active, listState) { song ->
+        val id = song.albumId ?: return@LocateCurrent null
+        (if (ui.albumView == AlbumView.LIST) list.indexOfFirst { it.id == id } else rows.indexOfFirst { row -> row.any { it.id == id } }).takeIf { it >= 0 }
+    }
     val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
     val labels = listOf(
         AlbumSortField.TITLE to R.string.library_sort_title, AlbumSortField.ARTIST to R.string.library_sort_artist,
@@ -553,7 +591,7 @@ private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
 }
 
 @Composable
-private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues) {
+private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues, active: Boolean = false) {
     val artists by viewModel.artists.collectAsStateWithLifecycle()
     val mode by viewModel.artistMode.collectAsStateWithLifecycle()
     val sort by viewModel.artistSort.collectAsStateWithLifecycle()
@@ -569,6 +607,14 @@ private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
     }
     val listState = rememberLazyListState()
     ScrollToTopOnSort(sort to mode, list, listState)
+    LocateCurrent(viewModel, active, listState) { song ->
+        val names = when (mode) {
+            ArtistListMode.ALBUM_ARTISTS -> listOfNotNull(song.albumArtist)
+            else -> song.artist.split(" / ")
+        }.map { it.trim().lowercase() }.toSet()
+        val i = list.indexOfFirst { it.name.lowercase() in names }
+        if (i < 0) null else if (ui.artistView == ArtistView.GRID) i / artistColumns else i
+    }
     val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
     val sortLabels = listOf(
         ArtistSortField.NAME to R.string.library_sort_name, ArtistSortField.SONG_COUNT to R.string.library_sort_song_count,
@@ -677,13 +723,14 @@ private fun LazyListScope.artistItems(
 }
 
 @Composable
-private fun GenresPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues) {
+private fun GenresPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues, active: Boolean = false) {
     val genres by viewModel.genres.collectAsStateWithLifecycle()
     val sort by viewModel.genreSort.collectAsStateWithLifecycle()
     val list = remember(genres, sort) { genres.orEmpty().sortedFor(sort, { it.name }, { it.songCount }) }
     val labels = listOf(CollectionSortField.NAME to R.string.library_sort_name, CollectionSortField.SONG_COUNT to R.string.library_sort_song_count)
     val genreState = rememberLazyListState()
     ScrollToTopOnSort(sort, list, genreState)
+    LocateCurrent(viewModel, active, genreState) { song -> song.genre?.let { g -> list.indexOfFirst { it.name.equals(g, ignoreCase = true) }.takeIf { it >= 0 } } }
     Column(Modifier.fillMaxSize()) {
     ListToolbar(
         list.size, onShuffle = null,
@@ -714,6 +761,20 @@ private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
     // A folder that disappeared (rescan) falls back to the top.
     val current = requested?.takeIf { tree.contains(it) } ?: tree.root
     androidx.activity.compose.BackHandler(enabled = active && !flat && current != tree.root) { viewModel.openFolderInTree(tree.parent(current)) }
+    // Locate: open the playing song's folder in the tree.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(active, tree) {
+        if (!active) return@LaunchedEffect
+        viewModel.locateRequests.collect {
+            val folder = viewModel.currentSong()?.folder
+            if (folder != null && tree.contains(folder)) {
+                flat = false
+                viewModel.openFolderInTree(folder)
+            } else {
+                android.widget.Toast.makeText(context, R.string.library_locate_missing, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
     val songs by remember(current) { viewModel.folderSongsDirect(current) }.collectAsStateWithLifecycle(initialValue = emptyList())
     val playing by viewModel.currentSongId.collectAsStateWithLifecycle()
     var actions by remember { mutableStateOf<com.luchangcs.swan.core.model.Song?>(null) }

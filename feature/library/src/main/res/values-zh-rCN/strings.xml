@@ -260,4 +260,5 @@
     <string name="library_sort_by">排序</string>
     <string name="library_artists_empty">暂无%1$s信息</string>
     <string name="library_artists_empty_hint">歌曲标签里填写了这项信息，就会出现在这里。</string>
+    <string name="library_locate_missing">正在播放的歌不在这个列表里</string>
 </resources>

@@ -145,4 +145,5 @@
     <string name="player_mode_repeat_all">Repeat all · the queue starts over at the end</string>
     <string name="player_mode_repeat_one">Repeat one · this song plays again and again</string>
     <string name="player_mode_repeat_off">Repeat off · playback stops after the queue</string>
+    <string name="player_locate">Show in list</string>
 </resources>

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
@@ -59,7 +60,13 @@ import kotlin.math.abs
 
 /** Docked mini player: tap or swipe up to expand, swipe left / right to change songs. */
 @Composable
-fun MiniPlayer(viewModel: PlayerViewModel, onExpand: () -> Unit, modifier: Modifier = Modifier) {
+fun MiniPlayer(
+    viewModel: PlayerViewModel,
+    onExpand: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Shown on the library: scrolls the list on screen to the playing song. */
+    onLocate: (() -> Unit)? = null,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val position by viewModel.position.collectAsStateWithLifecycle()
     val song = state.current ?: return
@@ -96,7 +103,7 @@ fun MiniPlayer(viewModel: PlayerViewModel, onExpand: () -> Unit, modifier: Modif
     // The cover keeps the same curve as the card around it (outer radius minus the 6dp gap), short of a circle.
     val inner = RoundedCornerShape((metrics.miniPlayerRadius - 6.dp).coerceIn(0.dp, 13.dp))
     val content: @Composable (Color, Shape, Boolean) -> Unit = { fg, coverShape, ring ->
-        MiniRow(song, state.isPlaying, if (ring) { { progress } } else null, fg, coverShape, viewModel::togglePlay, viewModel::next)
+        MiniRow(song, state.isPlaying, if (ring) { { progress } } else null, fg, coverShape, viewModel::togglePlay, viewModel::next, onLocate)
     }
 
     when (style) {
@@ -130,7 +137,7 @@ fun MiniPlayer(viewModel: PlayerViewModel, onExpand: () -> Unit, modifier: Modif
 }
 
 @Composable
-private fun MiniRow(song: Song, playing: Boolean, progress: (() -> Float)?, fg: Color, coverShape: Shape, onToggle: () -> Unit, onNext: () -> Unit) {
+private fun MiniRow(song: Song, playing: Boolean, progress: (() -> Float)?, fg: Color, coverShape: Shape, onToggle: () -> Unit, onNext: () -> Unit, onLocate: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         CoverImage(song.artwork, song.album ?: song.title, coverShape, Modifier.size(44.dp), keepPrevious = true)
         Spacer(Modifier.width(12.dp))
@@ -147,6 +154,11 @@ private fun MiniRow(song: Song, playing: Boolean, progress: (() -> Float)?, fg: 
                     s.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
                     style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
+            }
+        }
+        androidx.compose.animation.AnimatedVisibility(onLocate != null, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+            IconButton(onClick = { onLocate?.invoke() }) {
+                Icon(Icons.Rounded.MyLocation, stringResource(R.string.player_locate), tint = fg.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
             }
         }
         IconButton(

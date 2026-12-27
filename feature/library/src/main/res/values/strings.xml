@@ -269,4 +269,5 @@
     <string name="library_sort_by">Sort by</string>
     <string name="library_artists_empty">No %1$s info</string>
     <string name="library_artists_empty_hint">They show up here once your songs\' tags name them.</string>
+    <string name="library_locate_missing">The playing song isn\'t in this list</string>
 </resources>

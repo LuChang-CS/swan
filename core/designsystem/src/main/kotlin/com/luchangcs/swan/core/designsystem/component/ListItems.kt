@@ -204,12 +204,10 @@ fun IndexHeader(label: String, modifier: Modifier = Modifier) {
     val bg = if (style == SwanStyle.VIVID) Color.Transparent else MaterialTheme.colorScheme.surface
     Box(modifier.fillMaxWidth().background(bg).padding(start = if (style == SwanStyle.VIVID) 10.dp else 20.dp, top = 10.dp, bottom = 4.dp)) {
         when (style) {
-            SwanStyle.EXPRESSIVE -> Box(
-                Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label.take(4), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
+            // Plain accent letter (no colored tile): lists stay calm with fewer filled shapes.
+            SwanStyle.EXPRESSIVE -> Text(
+                label.take(4), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold,
+            )
             // Vivid has no solid row behind the sticky letter (the backdrop is a gradient): a small pill keeps it
             // readable over the rows scrolling under it.
             SwanStyle.VIVID -> Text(

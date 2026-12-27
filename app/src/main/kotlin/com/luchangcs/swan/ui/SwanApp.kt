@@ -350,7 +350,7 @@ private fun MainScaffold(
                             },
                         ).navigationBarsPadding(),
                     ) {
-                        if (playerState.current != null) MiniPlayer(playerVm, onExpand = { playerOpen = true })
+                        if (playerState.current != null) MiniPlayer(playerVm, onExpand = { playerOpen = true }, onLocate = if (route == Routes.LIBRARY) libraryVm::locateCurrent else null)
                         if (!wide) {
                             AnimatedVisibility(
                                 visible = navShown || !hideNavOnScroll,

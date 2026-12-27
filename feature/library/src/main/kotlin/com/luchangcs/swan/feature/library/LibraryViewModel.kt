@@ -61,6 +61,18 @@ abstract class SongActionsViewModel(
         player.connect()
     }
 
+    /** The song playing now (for the mini player's locate button). */
+    fun currentSong(): Song? = player.state.value.current
+
+    private val _locate = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** The mini player's locate button: the library page on screen scrolls to what's playing. */
+    val locateRequests: kotlinx.coroutines.flow.SharedFlow<Unit> = _locate
+
+    fun locateCurrent() {
+        _locate.tryEmit(Unit)
+    }
+
     /** The album / playlist / … this screen plays from; remembered for the home screen's "recently played". */
     protected open val playContext: PlayContext? = null
 
