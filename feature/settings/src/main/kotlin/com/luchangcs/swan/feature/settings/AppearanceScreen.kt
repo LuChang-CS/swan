@@ -226,6 +226,18 @@ fun AppearanceScreen(
             }
             Section(stringResource(R.string.settings_np_background)) {
                 Chips(NpBackground.entries, ui.npBackground, { npBackgroundLabel(it) }) { v -> update { it.copy(npBackground = v) } }
+                if (ui.npBackground == NpBackground.BLUR) {
+                    var blur by remember(ui.npBlurDp) { mutableFloatStateOf(ui.npBlurDp.toFloat()) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.appearance_blur), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 12.dp))
+                        Slider(
+                            value = blur, onValueChange = { blur = (it / 10).roundToInt() * 10f },
+                            onValueChangeFinished = { update { it.copy(npBlurDp = blur.toInt()) } },
+                            valueRange = 0f..160f, modifier = Modifier.weight(1f),
+                        )
+                        Text("${blur.toInt()}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp).width(32.dp))
+                    }
+                }
             }
             Section(stringResource(R.string.settings_visualizer)) {
                 Chips(VisualizerStyle.entries.filter { it != VisualizerStyle.NEBULA || shadersSupported }, ui.visualizerStyle, { visualizerLabel(it) }) { v -> update { it.copy(visualizerStyle = v) } }

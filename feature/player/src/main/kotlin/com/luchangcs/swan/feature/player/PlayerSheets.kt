@@ -70,6 +70,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import kotlin.math.roundToInt
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import com.luchangcs.swan.core.designsystem.component.notify
@@ -403,6 +404,7 @@ fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onCustomize: ()
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.player_background), style = MaterialTheme.typography.titleMedium)
             ChipRow(com.luchangcs.swan.core.data.settings.NpBackground.entries, ui.npBackground, { backgroundLabel(it) }) { v -> viewModel.updateUi { it.copy(npBackground = v) } }
+            if (ui.npBackground == com.luchangcs.swan.core.data.settings.NpBackground.BLUR) BlurSlider(ui.npBlurDp) { v -> viewModel.updateUi { it.copy(npBlurDp = v) } }
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.player_visualizer_style), style = MaterialTheme.typography.titleMedium)
             ChipRow(
@@ -709,5 +711,19 @@ internal fun QualitySheet(viewModel: PlayerViewModel, song: com.luchangcs.swan.c
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+/** How strongly the blurred-cover backdrop is blurred (applied when the finger lifts). */
+@Composable
+private fun BlurSlider(value: Int, onChange: (Int) -> Unit) {
+    var v by remember(value) { mutableFloatStateOf(value.toFloat()) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.player_blur), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 12.dp))
+        androidx.compose.material3.Slider(
+            value = v, onValueChange = { v = (it / 10).roundToInt() * 10f }, onValueChangeFinished = { onChange(v.toInt()) },
+            valueRange = 0f..160f, modifier = Modifier.weight(1f),
+        )
+        Text("${v.toInt()}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp).width(32.dp))
     }
 }

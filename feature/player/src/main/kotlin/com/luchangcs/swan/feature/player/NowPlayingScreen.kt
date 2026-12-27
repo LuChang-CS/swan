@@ -224,7 +224,13 @@ fun NowPlayingScreen(
                     FlowBackground(colors, bass, Modifier.fillMaxSize())
                 }
                 NpBackground.BLUR -> {
-                    CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize().blur(80.dp), sizePx = 200, keepPrevious = true)
+                    // Little blur needs a sharper picture underneath, or the pixels show.
+                    val blur = ui.npBlurDp
+                    CoverImage(
+                        song.artwork, song.album ?: song.title, RoundedCornerShape(0.dp),
+                        Modifier.fillMaxSize().then(if (blur > 0) Modifier.blur(blur.dp) else Modifier),
+                        sizePx = if (blur >= 40) 200 else 720, keepPrevious = true,
+                    )
                     // Bright covers get a deeper scrim so the white text stays readable; it is lightest behind the cover
                     // and darkest under the controls.
                     val light = colors?.brightness ?: 0f

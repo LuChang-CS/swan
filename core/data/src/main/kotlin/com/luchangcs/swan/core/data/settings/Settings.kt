@@ -158,6 +158,8 @@ data class UiSettings(
     val lyricsSize: LyricsSize = LyricsSize.MEDIUM,
     val visualizerStyle: VisualizerStyle = VisualizerStyle.RING,
     val npBackground: NpBackground = NpBackground.FLOW,
+    /** Blur radius (dp) of the blurred-cover backdrop; 0 shows the cover sharp. */
+    val npBlurDp: Int = 80,
     /** Multiplies every rounded corner (covers, cards, mini player); 0 is square. */
     val cornerScale: Float = CornerStyle.MEDIUM.scale,
     /** Artist pictures drawn as circles (the usual "this is a person" cue) instead of rounded squares. */
