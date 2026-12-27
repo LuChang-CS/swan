@@ -50,9 +50,26 @@ fun StyledSeekBar(
     modifier: Modifier = Modifier,
     amplitudes: FloatArray = FloatArray(0),
     height: Dp = 40.dp,
+    /** False for previews: taps then go to whatever contains the bar (e.g. a style picker row). */
+    interactive: Boolean = true,
 ) {
     var drag by remember { mutableStateOf<Float?>(null) }
-    val shown = (drag ?: progress).coerceIn(0f, 1f)
+    // Where the finger let go, shown until the player reports that position (it lags a moment behind the seek).
+    var pending by remember { mutableStateOf<Float?>(null) }
+    androidx.compose.runtime.LaunchedEffect(progress) {
+        if (pending?.let { kotlin.math.abs(progress - it) < 0.015f } == true) pending = null
+    }
+    androidx.compose.runtime.LaunchedEffect(pending) {
+        if (pending != null) {
+            kotlinx.coroutines.delay(1_500)
+            pending = null
+        }
+    }
+    val seek: (Float) -> Unit = {
+        pending = it
+        onSeek(it)
+    }
+    val shown = (drag ?: pending ?: progress).coerceIn(0f, 1f)
     val active by animateFloatAsState(if (drag != null) 1f else 0f, tween(180), label = "seekActive")
     // Squiggle amplitude eases to flat when paused; the phase keeps the wave travelling.
     val wave by animateFloatAsState(if (playing && drag == null) 1f else 0f, tween(400), label = "wave")
@@ -60,17 +77,16 @@ fun StyledSeekBar(
     val phase by transition.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(1_600, easing = LinearEasing)), label = "phase")
     val pulse by transition.animateFloat(0.6f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse")
 
-    Canvas(
-        modifier.fillMaxWidth().height(height)
-            .pointerInput(Unit) { detectTapGestures { onSeek((it.x / size.width).coerceIn(0f, 1f)) } }
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragStart = { drag = (it.x / size.width).coerceIn(0f, 1f) },
-                    onDragEnd = { drag?.let(onSeek); drag = null },
-                    onDragCancel = { drag = null },
-                ) { change, _ -> drag = (change.position.x / size.width).coerceIn(0f, 1f) }
-            },
-    ) {
+    val gestures = if (!interactive) Modifier else Modifier
+        .pointerInput(Unit) { detectTapGestures { seek((it.x / size.width).coerceIn(0f, 1f)) } }
+        .pointerInput(Unit) {
+            detectHorizontalDragGestures(
+                onDragStart = { drag = (it.x / size.width).coerceIn(0f, 1f) },
+                onDragEnd = { drag?.let(seek); drag = null },
+                onDragCancel = { drag = null },
+            ) { change, _ -> drag = (change.position.x / size.width).coerceIn(0f, 1f) }
+        }
+    Canvas(modifier.fillMaxWidth().height(height).then(gestures)) {
         when (style) {
             SeekStyle.WAVEFORM -> drawWaveform(amplitudes, shown, playedColor, remainingColor)
             SeekStyle.CLASSIC -> drawClassic(shown, active, playedColor, remainingColor)

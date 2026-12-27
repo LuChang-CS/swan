@@ -29,7 +29,11 @@ import kotlin.math.pow
 @UnstableApi
 class SpectrumAnalyzer @Inject constructor() {
     private val ring = FloatArray(RING)
-    private var writePos = 0
+    /** Frames captured so far (the ring holds the latest [RING]). */
+    private var written = 0L
+    /** [written] when the pipeline was last flushed (seek, new song): what follows starts playing about then. */
+    private var flushedAt = 0L
+    private var flushes = 0
     private val lock = Any()
     @Volatile private var sampleRate = 44_100
     @Volatile private var capturing = false
@@ -73,26 +77,53 @@ class SpectrumAnalyzer @Inject constructor() {
         }
     }
 
+    /**
+     * Audio is decoded in bursts, well ahead of what is heard. Instead of always analysing the newest samples (which
+     * jump with each burst and look silent in between, hence the flicker), a cursor walks through the captured audio
+     * in real time, a little behind the decoder, so the visuals follow what is actually playing.
+     */
     private suspend fun analyzeLoop() {
         val fft = Fft(FFT_SIZE)
         val window = FloatArray(FFT_SIZE)
         val mags = FloatArray(FFT_SIZE / 2)
         val smooth = FloatArray(BANDS)
-        var lastWrite = -1
-        var silentFrames = 0
+        val waveSmooth = FloatArray(WAVE_POINTS)
+        var cursor = -1.0
+        var seenFlushes = -1
+        var lastNanos = System.nanoTime()
+        var starvedFrames = 0
         while (scope.isActive) {
-            val wp: Int
-            synchronized(lock) {
-                wp = writePos
-                for (i in 0 until FFT_SIZE) window[i] = ring[(wp - FFT_SIZE + i + RING) % RING]
-            }
-            // No new audio (paused): decay to zero.
-            if (wp == lastWrite) silentFrames++ else silentFrames = 0
-            lastWrite = wp
-            if (silentFrames > 2) java.util.Arrays.fill(window, 0f)
-            _wave.value = scopeSnippet(window)
-            fft.magnitudes(window, mags)
+            val now = System.nanoTime()
             val sr = sampleRate
+            val lag = sr * LAG_SECONDS
+            synchronized(lock) {
+                val w = written
+                when {
+                    seenFlushes != flushes -> {
+                        // After a seek or a new song, playback restarts with the first samples captured after the flush.
+                        cursor = if (seenFlushes < 0) w - lag else flushedAt.toDouble()
+                        seenFlushes = flushes
+                    }
+                    // Resuming after a pause: the device still holds about [lag] of earlier audio to play first.
+                    starvedFrames > RESUME_FRAMES && w > cursor -> cursor = w - lag
+                    else -> cursor += (now - lastNanos) / 1e9 * sr
+                }
+                val starved = cursor >= w
+                cursor = cursor.coerceIn((w - RING + FFT_SIZE).toDouble().coerceAtLeast(0.0), w.toDouble())
+                starvedFrames = if (starved) starvedFrames + 1 else 0
+                val end = cursor.toLong()
+                for (i in 0 until FFT_SIZE) {
+                    val pos = end - FFT_SIZE + i
+                    window[i] = if (pos < 0) 0f else ring[(pos % RING).toInt()]
+                }
+            }
+            lastNanos = now
+            // Nothing new to play (paused or stopped): fall quietly to zero.
+            if (starvedFrames > 2) java.util.Arrays.fill(window, 0f)
+            val snippet = scopeSnippet(window)
+            for (i in waveSmooth.indices) waveSmooth[i] = waveSmooth[i] * 0.55f + snippet[i] * 0.45f
+            _wave.value = waveSmooth.copyOf()
+            fft.magnitudes(window, mags)
             for (b in 0 until BANDS) {
                 val lo = bandEdge(b, sr)
                 val hi = bandEdge(b + 1, sr).coerceAtLeast(lo + 1)
@@ -101,7 +132,8 @@ class SpectrumAnalyzer @Inject constructor() {
                 // dB scale mapped to 0..1 (−60 dB … 0 dB) with a gentle high-frequency tilt.
                 val db = 20 * log10(peak.coerceAtLeast(1e-6f) * (1f + b * 0.06f))
                 val target = ((db + 60f) / 60f).coerceIn(0f, 1f)
-                smooth[b] = if (target > smooth[b]) smooth[b] + (target - smooth[b]) * 0.6f else smooth[b] * 0.86f + target * 0.14f
+                // Rises quickly, falls slowly: lively without flickering.
+                smooth[b] = if (target > smooth[b]) smooth[b] + (target - smooth[b]) * 0.4f else smooth[b] * 0.92f + target * 0.08f
             }
             _bands.value = smooth.copyOf()
             _bass.value = (smooth[0] + smooth[1] + smooth[2]) / 3f
@@ -137,6 +169,13 @@ class SpectrumAnalyzer @Inject constructor() {
             return inputAudioFormat
         }
 
+        override fun onFlush() {
+            synchronized(lock) {
+                flushedAt = written
+                flushes++
+            }
+        }
+
         override fun queueInput(inputBuffer: ByteBuffer) {
             val size = inputBuffer.remaining()
             if (size == 0) return
@@ -152,8 +191,8 @@ class SpectrumAnalyzer @Inject constructor() {
                         for (f in 0 until frames) {
                             var sum = 0f
                             for (c in 0 until channels) sum += buf.short.toFloat() / 32768f
-                            ring[writePos] = sum / channels
-                            writePos = (writePos + 1) % RING
+                            ring[(written % RING).toInt()] = sum / channels
+                            written++
                         }
                     }
                     C.ENCODING_PCM_FLOAT -> {
@@ -161,8 +200,8 @@ class SpectrumAnalyzer @Inject constructor() {
                         for (f in 0 until frames) {
                             var sum = 0f
                             for (c in 0 until channels) sum += buf.float
-                            ring[writePos] = sum / channels
-                            writePos = (writePos + 1) % RING
+                            ring[(written % RING).toInt()] = sum / channels
+                            written++
                         }
                     }
                     else -> Unit
@@ -174,7 +213,11 @@ class SpectrumAnalyzer @Inject constructor() {
     companion object {
         const val BANDS = 48
         private const val FFT_SIZE = 2048
-        private const val RING = 8192
+        /** About 3 s at 44.1 kHz: room for everything decoded ahead of playback. */
+        private const val RING = 1 shl 17
+        /** How far playback typically trails the decoder (the device's audio buffer). */
+        private const val LAG_SECONDS = 0.35
+        private const val RESUME_FRAMES = 10
         private const val FRAME_MS = 16L
         const val WAVE_POINTS = 256
         private const val WAVE_STEP = 2

@@ -108,8 +108,10 @@ private class Particle(var x: Float, var y: Float, var vx: Float, var vy: Float,
 
 /** Particles streaming out of a ring (the cover sits inside); emission rate and speed follow the bass. */
 @Composable
-fun ParticleField(bass: Float, treble: Float, colors: List<Color>, modifier: Modifier = Modifier, innerRatio: Float = 0.3f) {
+fun ParticleField(bass: Float, treble: Float, colors: List<Color>, modifier: Modifier = Modifier, innerRatio: Float = 0.3f, playing: Boolean = true) {
     val particles = remember { ArrayList<Particle>(MAX_PARTICLES) }
+    // Paused: the stream slows to a standstill (and picks up again on play) instead of carrying on by itself.
+    val motion = androidx.compose.animation.core.animateFloatAsState(if (playing) 1f else 0f, androidx.compose.animation.core.tween(700), label = "particles")
     var frame by remember { mutableLongStateOf(0L) }
     val bassNow by rememberUpdatedState(bass)
     val trebleNow by rememberUpdatedState(treble)
@@ -118,7 +120,8 @@ fun ParticleField(bass: Float, treble: Float, colors: List<Color>, modifier: Mod
     LaunchedEffect(Unit) {
         while (true) {
             withFrameNanos { now ->
-                val dt = if (lastNanos == 0L) 0.016f else ((now - lastNanos) / 1e9f).coerceAtMost(0.05f)
+                val m = motion.value
+                val dt = (if (lastNanos == 0L) 0.016f else ((now - lastNanos) / 1e9f).coerceAtMost(0.05f)) * m
                 lastNanos = now
                 val it = particles.iterator()
                 while (it.hasNext()) {
@@ -134,7 +137,7 @@ fun ParticleField(bass: Float, treble: Float, colors: List<Color>, modifier: Mod
                     p.x += p.vx * dt
                     p.y += p.vy * dt
                 }
-                val emit = (2.5f + bassNow * 12f + trebleNow * 4f).toInt()
+                val emit = ((2.5f + bassNow * 12f + trebleNow * 4f) * m).toInt()
                 repeat(emit) {
                     if (particles.size >= MAX_PARTICLES) return@repeat
                     val a = random.nextFloat() * 2f * PI.toFloat()
@@ -222,13 +225,18 @@ half4 main(float2 frag) {
 /** Swirling AGSL nebula with a pulsing halo ring; only call when [shadersSupported]. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-fun NebulaShader(bass: Float, mid: Float, treble: Float, colors: List<Color>, modifier: Modifier = Modifier) {
+fun NebulaShader(bass: Float, mid: Float, treble: Float, colors: List<Color>, modifier: Modifier = Modifier, playing: Boolean = true) {
     val shader = remember { RuntimeShader(NEBULA_SRC) }
     val brush = remember(shader) { ShaderBrush(shader) }
     var time by remember { mutableFloatStateOf(0f) }
+    // Drifts to a stop while paused.
+    val motion = androidx.compose.animation.core.animateFloatAsState(if (playing) 1f else 0f, androidx.compose.animation.core.tween(900), label = "nebula")
     LaunchedEffect(Unit) {
-        val start = withFrameNanos { it }
-        while (true) withFrameNanos { time = (it - start) / 1e9f }
+        var last = withFrameNanos { it }
+        while (true) withFrameNanos {
+            time += (it - last) / 1e9f * motion.value
+            last = it
+        }
     }
     // Very light palettes would bloom into a white blob; pull them down to a mid tone.
     val c = (colors + List((3 - colors.size).coerceAtLeast(0)) { Color.White }).map { col ->

@@ -310,7 +310,7 @@ fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onCustomize: ()
                     Text(seekStyleLabel(st), style = MaterialTheme.typography.labelLarge, color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
                     com.luchangcs.swan.core.designsystem.component.StyledSeekBar(
                         style = com.luchangcs.swan.core.designsystem.component.SeekStyle.valueOf(st.name),
-                        progress = 0.42f, onSeek = {}, playing = state.isPlaying, amplitudes = waveform, height = 32.dp,
+                        progress = 0.42f, onSeek = {}, playing = state.isPlaying, amplitudes = waveform, height = 32.dp, interactive = false,
                         playedColor = MaterialTheme.colorScheme.primary, remainingColor = MaterialTheme.colorScheme.outlineVariant,
                     )
                 }

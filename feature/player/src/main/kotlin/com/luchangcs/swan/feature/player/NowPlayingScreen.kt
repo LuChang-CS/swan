@@ -89,6 +89,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -609,7 +610,8 @@ private fun NpSeek(c: NpCommon) {
 @Composable
 private fun NpControls(c: NpCommon) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
-    val playScale by animateFloatAsState(if (state.isPlaying) 1f else 0.92f, label = "playScale")
+    // Read in the layer (not during composition), so the animation doesn't recompose the controls every frame.
+    val playScale = animateFloatAsState(if (state.isPlaying) 1f else 0.92f, label = "playScale")
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     val sides = c.editing || ui.npLayout.left != null || ui.npLayout.right != null
     Row(
@@ -623,7 +625,7 @@ private fun NpControls(c: NpCommon) {
         }
         val filled = ui.npPlayButtonFilled
         Box(
-            Modifier.size(if (filled) 80.dp else 72.dp).scale(playScale)
+            Modifier.size(if (filled) 80.dp else 72.dp).graphicsLayer { scaleX = playScale.value; scaleY = playScale.value }
                 .clip(if (filled) RoundedCornerShape(if (state.isPlaying) 28.dp else 40.dp) else CircleShape)
                 .then(if (filled) Modifier.background(Color.White) else Modifier)
                 .combinedClickable(onClick = c.viewModel::togglePlay, onLongClick = c.onCustomize),
@@ -696,11 +698,12 @@ private fun Shell(top: @Composable () -> Unit, content: @Composable androidx.com
 @Composable
 private fun CardLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
-    val coverScale by animateFloatAsState(if (state.isPlaying) 1f else 0.86f, tween(400), label = "cover")
+    val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.86f, tween(400), label = "cover")
     ArtSlot {
         CoverImage(
             c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(28.dp),
-            Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true).scale(coverScale).shadow(24.dp, RoundedCornerShape(28.dp)),
+            Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)
+                .graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }.shadow(24.dp, RoundedCornerShape(28.dp)),
             sizePx = 1080,
         )
     }
@@ -740,11 +743,11 @@ private fun Vinyl(song: Song, playing: Boolean) {
             spin.snapTo(spin.value % 360f)
         }
     }
-    val rotation = spin.value
-    val armAngle by animateFloatAsState(if (playing) 0f else -22f, tween(600), label = "arm")
+    val armAngle = animateFloatAsState(if (playing) 0f else -22f, tween(600), label = "arm")
     BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
         val d = maxWidth * 0.9f
-        Box(Modifier.align(Alignment.Center).size(d).rotate(rotation), contentAlignment = Alignment.Center) {
+        // Rotated in the layer: spinning must not recompose the record 60 times a second.
+        Box(Modifier.align(Alignment.Center).size(d).graphicsLayer { rotationZ = spin.value }, contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize().shadow(30.dp, CircleShape)) {
                 drawCircle(Brush.radialGradient(listOf(Color(0xFF2A2A2E), Color(0xFF0B0B0D))))
                 val r = size.minDimension / 2
@@ -761,7 +764,7 @@ private fun Vinyl(song: Song, playing: Boolean) {
             CoverImage(song.artwork, song.album ?: song.title, CircleShape, Modifier.size(d * 0.62f), sizePx = 800)
             Box(Modifier.size(12.dp).clip(CircleShape).background(Color(0xFF111111)))
         }
-        Canvas(Modifier.align(Alignment.TopEnd).offset(x = (-8).dp).size(width = 90.dp, height = 200.dp).rotate(armAngle)) {
+        Canvas(Modifier.align(Alignment.TopEnd).offset(x = (-8).dp).size(width = 90.dp, height = 200.dp).graphicsLayer { rotationZ = armAngle.value }) {
             val pivot = Offset(size.width * 0.72f, size.height * 0.08f)
             val tip = Offset(size.width * 0.18f, size.height * 0.9f)
             drawLine(Color(0xFFDADADF), pivot, tip, strokeWidth = 7.dp.toPx(), cap = StrokeCap.Round)
@@ -820,6 +823,7 @@ private fun VisualizerStage(c: NpCommon, modifier: Modifier) {
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     val bands by c.viewModel.spectrumBands.collectAsStateWithLifecycle()
     val bass by c.viewModel.bass.collectAsStateWithLifecycle()
+    val playing = c.viewModel.state.collectAsStateWithLifecycle().value.isPlaying
     val cover = LocalCoverColors.current
     val accent = cover?.vibrant ?: Color(0xFFB9A8FF)
     val styles = remember { VisualizerStyle.entries.filter { it != VisualizerStyle.NEBULA || shadersSupported } }
@@ -853,10 +857,10 @@ private fun VisualizerStage(c: NpCommon, modifier: Modifier) {
                 val wave by c.viewModel.wave.collectAsStateWithLifecycle()
                 Oscilloscope(wave, accent, Modifier.fillMaxWidth().height(d * 0.7f))
             }
-            VisualizerStyle.PARTICLES -> ParticleField(bass, treble, palette, Modifier.fillMaxSize(), innerRatio = coverSize * 0.98f)
+            VisualizerStyle.PARTICLES -> ParticleField(bass, treble, palette, Modifier.fillMaxSize(), innerRatio = coverSize * 0.98f, playing = playing)
             VisualizerStyle.NEBULA -> if (shadersSupported) {
                 val neb = listOf(accent, cover?.dominant ?: Color(0xFF6C4BFF), lerp(accent, Color.White, 0.4f))
-                NebulaShader(bass, mid, treble, neb, Modifier.fillMaxSize())
+                NebulaShader(bass, mid, treble, neb, Modifier.fillMaxSize(), playing = playing)
             }
         }
         if (vis != VisualizerStyle.BARS) {
@@ -897,10 +901,11 @@ private fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlayi
                 NowPlayingStyle.VINYL -> Box(Modifier.size(side)) { Vinyl(c.song, state.isPlaying) }
                 NowPlayingStyle.VISUALIZER -> VisualizerStage(c, Modifier.size(side))
                 else -> {
-                    val coverScale by animateFloatAsState(if (state.isPlaying) 1f else 0.9f, tween(400), label = "cover")
+                    val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.9f, tween(400), label = "cover")
                     CoverImage(
                         c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(28.dp),
-                        Modifier.size(side).scale(coverScale).shadow(24.dp, RoundedCornerShape(28.dp)).clickable(onClick = c.onLyrics),
+                        Modifier.size(side).graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }
+                            .shadow(24.dp, RoundedCornerShape(28.dp)).clickable(onClick = c.onLyrics),
                         sizePx = 1080,
                     )
                 }

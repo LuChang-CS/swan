@@ -459,10 +459,39 @@ class PlaybackService : MediaLibraryService() {
             return base.buildUpon().setTitle(line).setArtist(song).build()
         }
 
+        /**
+         * True while a pause fades out: controllers already see "paused" (the button answers at once) although audio
+         * keeps playing for the length of the fade.
+         */
+        private var fadingOut = false
+
+        override fun getPlayWhenReady(): Boolean = !fadingOut && super.getPlayWhenReady()
+
+        override fun isPlaying(): Boolean = !fadingOut && super.isPlaying()
+
+        private fun setFadingOut(value: Boolean) {
+            if (fadingOut == value) return
+            fadingOut = value
+            val reason = androidx.media3.common.Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
+            val events = androidx.media3.common.Player.Events(
+                androidx.media3.common.FlagSet.Builder()
+                    .add(androidx.media3.common.Player.EVENT_PLAY_WHEN_READY_CHANGED)
+                    .add(androidx.media3.common.Player.EVENT_IS_PLAYING_CHANGED)
+                    .build(),
+            )
+            listeners.forEach { l ->
+                l.onPlayWhenReadyChanged(playWhenReady, reason)
+                l.onIsPlayingChanged(isPlaying)
+                l.onEvents(this, events)
+            }
+        }
+
         override fun play() {
             val ms = fadeMs()
             val fadingOut = fadeJob?.isActive == true
             fadeJob?.cancel()
+            // Played again mid-fade: the player never actually paused, so tell controllers it's playing again.
+            setFadingOut(false)
             if (ms <= 0) {
                 exo.volume = 1f
                 super.play()
@@ -481,12 +510,15 @@ class PlaybackService : MediaLibraryService() {
             if (ms <= 0 || !exo.isPlaying) {
                 super.pause()
                 exo.volume = 1f
+                setFadingOut(false)
                 return
             }
+            setFadingOut(true)
             fadeJob = scope.launch {
                 ramp(exo.volume, 0f, ms)
                 exo.pause()
                 exo.volume = 1f
+                setFadingOut(false)
             }
         }
 

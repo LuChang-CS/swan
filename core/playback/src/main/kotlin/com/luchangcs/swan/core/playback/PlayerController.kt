@@ -109,7 +109,7 @@ class PlayerController @Inject constructor(
         _state.value = PlayerState(
             current = currentId?.let { songCache[it] } ?: entries.getOrNull(index)?.song,
             currentIndex = index,
-            isPlaying = c.isPlaying,
+            isPlaying = shownPlaying(c),
             isBuffering = c.playbackState == Player.STATE_BUFFERING,
             durationMs = c.duration.takeIf { it > 0 } ?: entries.getOrNull(index)?.song?.durationMs ?: 0,
             shuffled = shared.shuffled,
@@ -123,6 +123,36 @@ class PlayerController @Inject constructor(
             pitch = c.playbackParameters.pitch,
             connected = true,
         )
+    }
+
+    /** What the user asked for and hasn't been confirmed by the player yet (play / pause just tapped). */
+    private var expectedPlaying: Boolean? = null
+    private var expectedUntil = 0L
+
+    /**
+     * Whether controls show "pause". Follows the intent to play rather than audio coming out, so the button doesn't
+     * flicker while the next song or a seek target buffers, and answers a tap at once even though the pause fade or
+     * the service is still catching up.
+     */
+    private fun shownPlaying(c: Player): Boolean {
+        val actual = !androidx.media3.common.util.Util.shouldShowPlayButton(c)
+        val expected = expectedPlaying ?: return actual
+        if (expected == actual || android.os.SystemClock.elapsedRealtime() > expectedUntil) {
+            expectedPlaying = null
+            return actual
+        }
+        return expected
+    }
+
+    private fun expectPlaying(play: Boolean) {
+        expectedPlaying = play
+        expectedUntil = android.os.SystemClock.elapsedRealtime() + EXPECT_MS
+        _state.value = _state.value.copy(isPlaying = play)
+        // Falls back to the real state if the player never confirms (e.g. playback failed).
+        scope.launch {
+            delay(EXPECT_MS + 50)
+            refresh()
+        }
     }
 
     /** Minimal Song built from MediaItem metadata until the full row is loaded from the database. */
@@ -303,14 +333,22 @@ class PlayerController @Inject constructor(
         c.play()
     }
 
-    fun togglePlay() = transport { c ->
-        if (c.isPlaying) c.pause() else {
-            if (c.playbackState == Player.STATE_ENDED) c.seekTo(0, 0)
-            c.play()
+    fun togglePlay() {
+        val play = !_state.value.isPlaying
+        expectPlaying(play)
+        transport { c ->
+            if (!play) c.pause() else {
+                if (c.playbackState == Player.STATE_ENDED) c.seekTo(0, 0)
+                if (c.playbackState == Player.STATE_IDLE) c.prepare()
+                c.play()
+            }
         }
     }
 
-    fun pause() = transport { it.pause() }
+    fun pause() {
+        expectPlaying(false)
+        transport { it.pause() }
+    }
 
     fun next() = transport { it.seekToNextMediaItem() }
 
@@ -418,6 +456,7 @@ class PlayerController @Inject constructor(
     }
 
     private companion object {
+        const val EXPECT_MS = 1_500L
         const val RESTORE_WAIT_MS = 3_000L
     }
 }
