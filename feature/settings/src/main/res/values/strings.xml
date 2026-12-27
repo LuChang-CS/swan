@@ -302,4 +302,6 @@ Install it from the same place you got Swan (F-Droid or the project’s releases
     <string name="help_go_notifications">Notification settings</string>
     <string name="help_go_backup">Backup &amp; restore</string>
     <string name="help_rescanning">Rescanning the library…</string>
+    <string name="help_q_desktop">How do I lock, unlock or hide floating lyrics?</string>
+    <string name="help_a_desktop">Tap the lyrics button in the media notification (or lock screen controls). It goes: on (locked, touches pass through) → unlocked (drag them, use their buttons) → off, and its icon shows the current state. Settings → Lyrics has the switches too. By default they hide 3 s after pausing (not while unlocked); they stay off Swan\'s Now Playing and let taps through on Swan\'s other pages. Status bar lyrics can be turned off from their own notification.</string>
 </resources>

@@ -79,6 +79,7 @@ private val Questions = listOf(
     Question(R.string.help_q_formats, R.string.help_a_formats, listOf(HelpAction.PACK)),
     Question(R.string.help_q_lyrics, R.string.help_a_lyrics, listOf(HelpAction.LYRICS, HelpAction.ALL_FILES)),
     Question(R.string.help_q_car, R.string.help_a_car, listOf(HelpAction.LYRICS)),
+    Question(R.string.help_q_desktop, R.string.help_a_desktop, listOf(HelpAction.LYRICS)),
     Question(R.string.help_q_headset, R.string.help_a_headset, listOf(HelpAction.PLAYBACK)),
     Question(R.string.help_q_tap, R.string.help_a_tap, listOf(HelpAction.TAP)),
     Question(R.string.help_q_buttons, R.string.help_a_buttons),

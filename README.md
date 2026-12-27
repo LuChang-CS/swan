@@ -16,20 +16,23 @@ No ads, no tracking, no network, no Google Play Services.</p>
   an A–Z bubble and index bar, and search by full pinyin or initials (`zjl` → 周杰伦). Sorting is pluggable for more languages.
 - **Multiple artists**: multi-value tags, configurable separators with exceptions (e.g. `AC/DC`), `feat.` detection from titles.
 - Songs, albums, artists / album artists / composers, genres, years; multi-disc albums; a **folder tree** to browse
-  your storage the way it is organised.
+  your storage the way it is organised. Tracks without an album artist tag stay one album (a soundtrack sung by
+  several people isn't split per singer). Pick your own picture for any artist.
 - **Follows the device**: new, changed and deleted files are picked up within seconds while Swan is open (or when you
   come back to it), pull down to rescan, and deleted songs leave the play queue. Moved or renamed files are relinked,
   keeping favorites, play counts and playlist entries.
 - Hide single songs (ringtones, voice notes): they leave every list but keep their favorites, playlist places and
   statistics, and come back as they were from Settings.
 - **List views**: standard, compact or text-only song rows with optional album, quality badge, file format and
-  duration; albums as a large grid, small grid or list; artists as a list or grid.
+  duration; albums as a large grid, small grid or list; artists as a list or grid. Every list (genres and folders
+  too) sorts ascending or descending, with a sort bar that stays on top.
 - Choose what tapping a song does: play its list, play only that song, or insert it into the current queue
   (replacing a queue you edited can be undone).
 - **CUE sheets**: one-file albums (FLAC / APE / WAV … + `.cue`, or a sheet embedded as a `CUESHEET` tag) show up as
   separate, gapless tracks; GBK / Big5 sheets and mismatched `FILE` names (`.wav` vs `.flac`) are handled.
   External `.cue` files need "All files access".
-- Removing songs from a playlist or the play queue can be undone from a snackbar.
+- Removing songs from a playlist or the play queue can be undone from a snackbar. In the queue, swipe a song left to
+  remove it, long-press for play next / move to end / go to album or artist, drag the handle to reorder.
 - Playlists have their own tab in the bottom bar (Library · Playlists · Home · Search · Stats), with drag-to-reorder, custom covers (a song's artwork or any picture), **smart playlists** (15 rule types),
   automatic playlists, **M3U import / export** (understands Windows paths and GBK encoding); save the play queue as a playlist.
 - **Multi-select** in song lists, albums and playlists: play, play next, queue, add to a playlist or remove from a playlist in one go;
@@ -53,8 +56,9 @@ No ads, no tracking, no network, no Google Play Services.</p>
 **Lyrics**
 - LRC, enhanced (word-by-word) LRC, TTML and bilingual lyrics, from `.lrc` files, embedded tags or your own folders.
 - Scrolling karaoke lyrics, offset adjustment, a **tap-to-sync lyrics editor**.
-- **Desktop lyrics** (floating, lockable, word highlighting, translation) and **status bar lyrics**
-  (Android 16 live-update chip, Flyme, and lyric-module broadcasts).
+- **Desktop lyrics** (floating, lockable, word highlighting, translation; hidden while paused if you like, also shown
+  on Swan's own pages; the notification button shows off / locked / unlocked) and **status bar lyrics**
+  (Android 16 live-update chip, Flyme, and lyric-module broadcasts), which can be turned off from their notification.
 
 **Look and feel**
 - Three styles (Expressive / Minimal / Vivid), light / dark / AMOLED black, colors from the cover, the wallpaper or your pick,
