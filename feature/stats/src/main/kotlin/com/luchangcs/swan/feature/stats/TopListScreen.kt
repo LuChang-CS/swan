@@ -62,7 +62,8 @@ fun TopListScreen(
     var infoFor by remember { mutableStateOf<Song?>(null) }
     infoFor?.let { song ->
         val songStats by remember(song.id) { viewModel.songStats(song.id) }.collectAsStateWithLifecycle(null)
-        com.luchangcs.swan.core.designsystem.component.SongInfoSheet(song, songStats, onDismiss = { infoFor = null })
+        val lists by remember(song.id) { viewModel.songPlaylists(song.id) }.collectAsStateWithLifecycle(null)
+        com.luchangcs.swan.core.designsystem.component.SongInfoSheet(song, songStats, lists, onDismiss = { infoFor = null })
     }
     val all: List<RankedItem> = when (kind) {
         TopKind.SONGS -> summary?.topSongs

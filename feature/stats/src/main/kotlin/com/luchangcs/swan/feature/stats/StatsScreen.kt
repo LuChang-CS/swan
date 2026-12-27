@@ -100,8 +100,10 @@ class StatsViewModel @Inject constructor(
     library: LibraryRepository,
     private val player: com.luchangcs.swan.core.playback.PlayerController,
     savedState: androidx.lifecycle.SavedStateHandle,
+    private val playlists: com.luchangcs.swan.core.data.playlist.PlaylistRepository,
 ) : ViewModel() {
     fun songStats(songId: Long) = stats.songStats(songId)
+    fun songPlaylists(songId: Long) = playlists.playlistNamesContaining(songId)
 
     val achievements: StateFlow<List<com.luchangcs.swan.core.data.repository.Achievement>> = stats.achievements()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -159,7 +161,8 @@ fun StatsScreen(
     var infoFor by remember { mutableStateOf<Song?>(null) }
     infoFor?.let { song ->
         val songStats by remember(song.id) { viewModel.songStats(song.id) }.collectAsStateWithLifecycle(null)
-        com.luchangcs.swan.core.designsystem.component.SongInfoSheet(song, songStats, onDismiss = { infoFor = null })
+        val lists by remember(song.id) { viewModel.songPlaylists(song.id) }.collectAsStateWithLifecycle(null)
+        com.luchangcs.swan.core.designsystem.component.SongInfoSheet(song, songStats, lists, onDismiss = { infoFor = null })
     }
 
     LazyColumn(

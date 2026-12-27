@@ -109,6 +109,13 @@ class PlaylistRepository @Inject constructor(
 
     fun playlistsContaining(songId: Long): Flow<Set<Long>> = dao.observePlaylistsContaining(songId).map { it.toSet() }
 
+    /** Names of the user's own (non-smart) playlists that contain [songId], for the song info sheet. */
+    fun playlistNamesContaining(songId: Long): Flow<List<String>> =
+        kotlinx.coroutines.flow.combine(dao.observePlaylistsContaining(songId), dao.observePlaylists()) { ids, rows ->
+            val set = ids.toSet()
+            rows.filter { it.id in set && it.smartRules == null }.map { it.name }
+        }
+
     suspend fun create(name: String, songIds: List<Long> = emptyList(), rules: SmartRules? = null): Long {
         val now = System.currentTimeMillis()
         val sort = sortInfo(name)

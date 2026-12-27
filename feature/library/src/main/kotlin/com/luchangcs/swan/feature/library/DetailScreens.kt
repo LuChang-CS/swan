@@ -393,7 +393,8 @@ fun SongActionsSheet(
     }
     if (info) {
         val stats by remember(song.id) { viewModel.songStats(song.id) }.collectAsState(initial = null)
-        com.luchangcs.swan.core.designsystem.component.SongInfoSheet(song, stats, onDismiss = onDismiss)
+        val lists by remember(song.id) { viewModel.songPlaylists(song.id) }.collectAsState(initial = null)
+        com.luchangcs.swan.core.designsystem.component.SongInfoSheet(song, stats, lists, onDismiss = onDismiss)
         return
     }
     if (share) {

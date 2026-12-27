@@ -45,6 +45,7 @@ class PlayerViewModel @Inject constructor(
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
 ) : ViewModel() {
     fun songStats(songId: Long) = stats.songStats(songId)
+    fun songPlaylists(songId: Long) = playlistRepository.playlistNamesContaining(songId)
 
     init {
         controller.connect()

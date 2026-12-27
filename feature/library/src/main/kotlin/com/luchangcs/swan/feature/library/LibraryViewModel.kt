@@ -53,6 +53,7 @@ abstract class SongActionsViewModel(
     protected val recents: com.luchangcs.swan.core.data.history.RecentPlaysRepository,
 ) : ViewModel() {
     fun songStats(songId: Long) = statsRepository.songStats(songId)
+    fun songPlaylists(songId: Long) = playlistRepository.playlistNamesContaining(songId)
 
     val currentSongId: StateFlow<Long?> = player.state.map { it.current?.id }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

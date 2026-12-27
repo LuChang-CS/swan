@@ -80,4 +80,6 @@
     <string name="ds_scan_title">Scanning your music…</string>
     <string name="ds_scan_finding">Looking for music files…</string>
     <string name="ds_scan_reading">Reading %1$d of %2$d files</string>
+    <string name="ds_in_playlists">In playlists</string>
+    <string name="ds_in_no_playlists">none</string>
 </resources>

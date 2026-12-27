@@ -3,6 +3,12 @@ package com.luchangcs.swan.core.designsystem.component
 import android.text.format.DateUtils
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,10 +46,13 @@ import com.luchangcs.swan.core.model.artwork
 import java.text.DateFormatSymbols
 import java.util.Calendar
 
-/** Listening history (plays, rank, months, time of day) and technical details of one song. */
+/**
+ * One song's details: audio information first, then the user's playlists it is in (folded until tapped), then its
+ * listening history (plays, rank, months, time of day). [playlists] null = still loading.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SongInfoSheet(song: Song, stats: SongPlayStats?, onDismiss: () -> Unit) {
+fun SongInfoSheet(song: Song, stats: SongPlayStats?, playlists: List<String>? = null, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.sheetMaxHeight().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -55,6 +64,61 @@ fun SongInfoSheet(song: Song, stats: SongPlayStats?, onDismiss: () -> Unit) {
                         listOfNotNull(song.artist.takeIf { it.isNotBlank() }, song.album).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
+                }
+            }
+            SectionTitle(stringResource(R.string.ds_audio_info))
+            val rows = listOfNotNull(
+                R.string.ds_info_format to song.format + if (song.lossless) " (lossless)" else "",
+                song.sampleRate?.let { R.string.ds_info_sample_rate to "%,d Hz".format(it) },
+                song.bitDepth?.let { R.string.ds_info_bit_depth to "$it bit" },
+                song.bitrate?.let { R.string.ds_info_bitrate to "$it kbps" },
+                R.string.ds_info_duration to formatDuration(song.durationMs),
+                song.takeIf { it.isCueTrack }?.let { R.string.ds_info_cue to "${formatDuration(it.startMs)} – ${it.endMs?.let(::formatDuration) ?: "…"}" },
+                R.string.ds_info_path to song.path,
+            )
+            rows.forEach { (label, value) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                    Text(stringResource(label), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(96.dp))
+                    Text(value, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            // In playlists: folded by default (it can be long), one tap shows the names.
+            var listsOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            val count = playlists?.size
+            Row(
+                Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(12.dp))
+                    .then(if ((count ?: 0) > 0) Modifier.clickable { listsOpen = !listsOpen } else Modifier)
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.ds_in_playlists), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                Text(
+                    when (count) {
+                        null -> "…"
+                        0 -> stringResource(R.string.ds_in_no_playlists)
+                        else -> count.toString()
+                    },
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if ((count ?: 0) > 0) {
+                    androidx.compose.material3.Icon(
+                        if (listsOpen) androidx.compose.material.icons.Icons.Rounded.ExpandLess else androidx.compose.material.icons.Icons.Rounded.ExpandMore,
+                        null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+            }
+            androidx.compose.animation.AnimatedVisibility(listsOpen && !playlists.isNullOrEmpty()) {
+                Column {
+                    playlists.orEmpty().forEach { name ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Icon(
+                                androidx.compose.material.icons.Icons.AutoMirrored.Rounded.QueueMusic, null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
             }
             SectionTitle(stringResource(R.string.ds_play_stats))
@@ -99,22 +163,6 @@ fun SongInfoSheet(song: Song, stats: SongPlayStats?, onDismiss: () -> Unit) {
                 }
             }
 
-            SectionTitle(stringResource(R.string.ds_audio_info))
-            val rows = listOfNotNull(
-                R.string.ds_info_format to song.format + if (song.lossless) " (lossless)" else "",
-                song.sampleRate?.let { R.string.ds_info_sample_rate to "%,d Hz".format(it) },
-                song.bitDepth?.let { R.string.ds_info_bit_depth to "$it bit" },
-                song.bitrate?.let { R.string.ds_info_bitrate to "$it kbps" },
-                R.string.ds_info_duration to formatDuration(song.durationMs),
-                song.takeIf { it.isCueTrack }?.let { R.string.ds_info_cue to "${formatDuration(it.startMs)} – ${it.endMs?.let(::formatDuration) ?: "…"}" },
-                R.string.ds_info_path to song.path,
-            )
-            rows.forEach { (label, value) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                    Text(stringResource(label), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(96.dp))
-                    Text(value, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
         }
     }
 }

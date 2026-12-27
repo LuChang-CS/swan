@@ -330,7 +330,8 @@ fun NowPlayingScreen(
         Sheet.SPEED -> SpeedSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.INFO -> {
             val stats by remember(song.id) { viewModel.songStats(song.id) }.collectAsStateWithLifecycle(null)
-            com.luchangcs.swan.core.designsystem.component.SongInfoSheet(song, stats, onDismiss = { sheet = Sheet.NONE })
+            val lists by remember(song.id) { viewModel.songPlaylists(song.id) }.collectAsStateWithLifecycle(null)
+            com.luchangcs.swan.core.designsystem.component.SongInfoSheet(song, stats, lists, onDismiss = { sheet = Sheet.NONE })
         }
         Sheet.LYRICS_OFFSET -> LyricsOffsetSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.LYRICS_EDITOR -> LyricsEditorDialog(viewModel, onDismiss = { sheet = Sheet.NONE })
