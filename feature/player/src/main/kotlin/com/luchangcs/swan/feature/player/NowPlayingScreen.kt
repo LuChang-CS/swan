@@ -117,6 +117,10 @@ import com.luchangcs.swan.core.designsystem.component.SpectrumBars
 import com.luchangcs.swan.core.designsystem.component.SeekStyle
 import com.luchangcs.swan.core.designsystem.component.StyledSeekBar
 import com.luchangcs.swan.core.designsystem.component.formatDuration
+import com.luchangcs.swan.core.designsystem.component.BloomPetals
+import com.luchangcs.swan.core.designsystem.component.AuroraWaves
+import com.luchangcs.swan.core.designsystem.component.RippleRings
+import com.luchangcs.swan.core.designsystem.component.LedMatrix
 import com.luchangcs.swan.core.designsystem.component.qualityLabel
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
@@ -863,7 +867,10 @@ private fun VisualizerLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(t
     val accent = LocalCoverColors.current?.vibrant ?: Color(0xFFB9A8FF)
     ArtSlot { VisualizerStage(c, Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) }
     NpInfo(c)
-    if (ui.visualizerStyle != VisualizerStyle.BARS) SpectrumBars(bands, accent, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
+    // Styles that are a spectrum already don't get a second one under the title.
+    if (ui.visualizerStyle !in setOf(VisualizerStyle.BARS, VisualizerStyle.DOTS, VisualizerStyle.AURORA)) {
+        SpectrumBars(bands, accent, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
+    }
     NpSeek(c)
     NpControls(c)
     Spacer(Modifier.height(20.dp))
@@ -899,13 +906,20 @@ private fun VisualizerStage(c: NpCommon, modifier: Modifier) {
         // Bright tones only: dark particles read as dust on the dark backdrop.
         val palette = listOf(lerp(accent, Color.White, 0.15f), cover?.lightMuted ?: Color.White, lerp(cover?.dominant ?: Color(0xFFF0507C), Color.White, 0.35f))
         val coverSize = when (vis) {
-            VisualizerStyle.BARS -> 0.5f
-            VisualizerStyle.SCOPE, VisualizerStyle.NEBULA -> 0.46f
+            VisualizerStyle.BARS, VisualizerStyle.DOTS -> 0.5f
+            VisualizerStyle.SCOPE, VisualizerStyle.NEBULA, VisualizerStyle.BLOOM -> 0.46f
+            VisualizerStyle.RIPPLE -> 0.5f
             else -> 0.56f
         }
+        // Spectrum styles drawn under a small cover at the top; it ends at 38 % of the stage.
+        val coverOnTop = vis == VisualizerStyle.BARS || vis == VisualizerStyle.DOTS
         when (vis) {
             VisualizerStyle.RING -> RingSpectrum(bands.copyOfRange(0, bands.size.coerceAtMost(40)), accent, Modifier.fillMaxSize())
-            VisualizerStyle.BARS -> ReflectedBars(bands.copyOfRange(0, bands.size.coerceAtMost(32)), accent, Modifier.fillMaxSize())
+            VisualizerStyle.BARS -> ReflectedBars(bands.copyOfRange(0, bands.size.coerceAtMost(32)), accent, Modifier.fillMaxSize(), topRatio = 0.43f)
+            VisualizerStyle.DOTS -> LedMatrix(bands.copyOfRange(0, bands.size.coerceAtMost(40)), accent, Modifier.fillMaxSize(), topRatio = 0.43f)
+            VisualizerStyle.RIPPLE -> RippleRings(bass, accent, Modifier.fillMaxSize(), innerRatio = coverSize / 2, playing = playing)
+            VisualizerStyle.AURORA -> AuroraWaves(bands, palette, Modifier.fillMaxSize(), playing = playing)
+            VisualizerStyle.BLOOM -> BloomPetals(bands, accent, cover?.lightMuted ?: Color.White, Modifier.fillMaxSize(), innerRatio = coverSize / 2 * 0.98f, playing = playing)
             VisualizerStyle.SCOPE -> {
                 val wave by c.viewModel.wave.collectAsStateWithLifecycle()
                 Oscilloscope(wave, accent, Modifier.fillMaxWidth().height(d * 0.7f))
@@ -916,7 +930,7 @@ private fun VisualizerStage(c: NpCommon, modifier: Modifier) {
                 NebulaShader(bass, mid, treble, neb, Modifier.fillMaxSize(), playing = playing)
             }
         }
-        if (vis != VisualizerStyle.BARS) {
+        if (!coverOnTop) {
             CoverImage(
                 c.song.artwork, c.song.album ?: c.song.title, CircleShape,
                 Modifier.size(d * coverSize).scale(1f + bass * 0.06f).shadow(20.dp, CircleShape), sizePx = 800,

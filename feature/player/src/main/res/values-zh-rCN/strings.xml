@@ -131,4 +131,8 @@
     <string name="player_desktop_on">桌面歌词已开启，离开播放页后显示</string>
     <string name="player_desktop_off">桌面歌词已关闭</string>
     <string name="player_overlay_permission">请允许 Swan「显示在其他应用的上层」，才能显示桌面歌词</string>
+    <string name="vis_dots">LED 点阵</string>
+    <string name="vis_ripple">涟漪</string>
+    <string name="vis_aurora">极光</string>
+    <string name="vis_bloom">花瓣</string>
 </resources>

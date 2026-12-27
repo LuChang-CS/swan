@@ -21,7 +21,7 @@ enum class NowPlayingStyle { CARD, VINYL, FULLBLEED, VISUALIZER, LYRICS }
 enum class ScrollerBubble { FOLLOW_STYLE, TEARDROP, CIRCLE, SQUIRCLE }
 enum class SeekBarStyle { WAVEFORM, CLASSIC, SQUIGGLE, PILL, DOTS, GLOW }
 /** Center visual of the "visualizer" Now Playing layout; NEBULA needs AGSL (Android 13+). */
-enum class VisualizerStyle { RING, BARS, SCOPE, PARTICLES, NEBULA }
+enum class VisualizerStyle { RING, BARS, SCOPE, PARTICLES, NEBULA, DOTS, RIPPLE, AURORA, BLOOM }
 /** Now Playing backdrop: flowing cover colors, blurred cover, or a flat cover tone. */
 enum class NpBackground { FLOW, BLUR, SOLID }
 /** Corner radius family; [scale] multiplies the style's base radii. */

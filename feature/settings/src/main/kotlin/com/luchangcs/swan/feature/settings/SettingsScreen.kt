@@ -524,6 +524,10 @@ internal fun visualizerLabel(v: com.luchangcs.swan.core.data.settings.Visualizer
         com.luchangcs.swan.core.data.settings.VisualizerStyle.SCOPE -> R.string.settings_vis_scope
         com.luchangcs.swan.core.data.settings.VisualizerStyle.PARTICLES -> R.string.settings_vis_particles
         com.luchangcs.swan.core.data.settings.VisualizerStyle.NEBULA -> R.string.settings_vis_nebula
+        com.luchangcs.swan.core.data.settings.VisualizerStyle.DOTS -> R.string.settings_vis_dots
+        com.luchangcs.swan.core.data.settings.VisualizerStyle.RIPPLE -> R.string.settings_vis_ripple
+        com.luchangcs.swan.core.data.settings.VisualizerStyle.AURORA -> R.string.settings_vis_aurora
+        com.luchangcs.swan.core.data.settings.VisualizerStyle.BLOOM -> R.string.settings_vis_bloom
     },
 )
 

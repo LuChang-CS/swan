@@ -306,4 +306,8 @@
     <string name="np_btn_desktop_lyrics">桌面歌词</string>
     <string name="settings_hide_nav">滚动时隐藏底部导航</string>
     <string name="settings_hide_nav_desc">向下滚动列表时收起底部的标签栏，多显示几行；向上滚动立即回来</string>
+    <string name="settings_vis_dots">LED 点阵</string>
+    <string name="settings_vis_ripple">涟漪</string>
+    <string name="settings_vis_aurora">极光</string>
+    <string name="settings_vis_bloom">花瓣</string>
 </resources>

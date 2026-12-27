@@ -307,4 +307,8 @@ Install it from the same place you got Swan (F-Droid or the project’s releases
     <string name="np_btn_desktop_lyrics">Floating lyrics</string>
     <string name="settings_hide_nav">Hide the bottom bar while scrolling</string>
     <string name="settings_hide_nav_desc">Scrolling down a list tucks the tabs away so more of it fits; scrolling up brings them back</string>
+    <string name="settings_vis_dots">LED matrix</string>
+    <string name="settings_vis_ripple">Ripples</string>
+    <string name="settings_vis_aurora">Aurora</string>
+    <string name="settings_vis_bloom">Bloom</string>
 </resources>

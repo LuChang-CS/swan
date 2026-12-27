@@ -256,18 +256,19 @@ fun NebulaShader(bass: Float, mid: Float, treble: Float, colors: List<Color>, mo
     }
 }
 
-/** Mirrored bars with a soft reflection below the baseline. */
+/** Bars with a soft reflection below the baseline; they never rise above [topRatio] of the height (the cover's spot). */
 @Composable
-fun ReflectedBars(values: FloatArray, color: Color, modifier: Modifier = Modifier) {
+fun ReflectedBars(values: FloatArray, color: Color, modifier: Modifier = Modifier, topRatio: Float = 0.03f) {
     Canvas(modifier) {
         val n = values.size
         if (n == 0) return@Canvas
         val gap = 4.dp.toPx()
         val w = ((size.width - gap * (n - 1)) / n).coerceAtLeast(1f)
-        val base = size.height * 0.68f
+        val base = size.height * 0.8f
+        val tallest = base - size.height * topRatio
         values.forEachIndexed { i, raw ->
             val v = raw.coerceIn(0.02f, 1f)
-            val h = base * 0.95f * v
+            val h = tallest * v
             val x = i * (w + gap)
             drawRoundRect(
                 Brush.verticalGradient(listOf(Color.White, color), startY = base - h, endY = base),
