@@ -51,6 +51,8 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Switch
+import com.luchangcs.swan.core.designsystem.component.SettingsBlock
+import com.luchangcs.swan.core.designsystem.component.SettingsGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -125,20 +127,21 @@ fun AppearanceScreen(
                 Text(stringResource(R.string.appearance_title), style = MaterialTheme.typography.headlineSmall)
             }
         }
-        item { SkinsSection(viewModel, ui, currentIcon, onIcon) }
-        if (icons.isNotEmpty()) item { IconSection(icons, currentIcon, onIcon) }
         item {
+            SettingsGroup(stringResource(R.string.appearance_group_skin)) {
+                SkinsSection(viewModel, ui, currentIcon, onIcon)
+                if (icons.isNotEmpty()) IconSection(icons, currentIcon, onIcon)
+            }
+        }
+        item {
+            SettingsGroup(stringResource(R.string.appearance_group_ui)) {
             Section(stringResource(R.string.settings_style)) {
                 Chips(UiStyle.entries, ui.style, { styleLabel(it) }) { v -> update { it.copy(style = v) } }
             }
-        }
-        item {
             Section(stringResource(R.string.settings_theme)) {
                 Chips(ThemeMode.entries, ui.themeMode, { themeLabel(it) }) { v -> update { it.copy(themeMode = v) } }
             }
-        }
-        item { AccentSection(ui, update) }
-        item {
+            AccentSection(ui, update)
             Section(stringResource(R.string.appearance_font)) {
                 val hasCustom = remember(ui.appFont) { CustomFont.exists(context) }
                 val fonts = if (hasCustom) AppFont.entries else listOf(AppFont.SYSTEM, AppFont.SERIF)
@@ -154,8 +157,6 @@ fun AppearanceScreen(
                 }
                 Text(stringResource(R.string.font_preview), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
             }
-        }
-        item {
             Section(stringResource(R.string.appearance_corner)) {
                 var scale by remember(ui.cornerScale) { mutableFloatStateOf(ui.cornerScale) }
                 val m = com.luchangcs.swan.core.designsystem.theme.metricsFor(LocalSwanMetrics.current.style, scale, ui.roundArtists)
@@ -207,34 +208,28 @@ fun AppearanceScreen(
                     Switch(checked = ui.roundArtists, onCheckedChange = { v -> update { it.copy(roundArtists = v) } })
                 }
             }
+            }
         }
-        item { Header(stringResource(R.string.appearance_np)) }
         item {
+            SettingsGroup(stringResource(R.string.appearance_np)) {
             Section(stringResource(R.string.settings_player_style)) {
                 Chips(NowPlayingStyle.entries, ui.nowPlayingStyle, { playerLabel(it) }) { v -> update { it.copy(nowPlayingStyle = v) } }
             }
-        }
-        item {
             Section(stringResource(R.string.settings_np_background)) {
                 Chips(NpBackground.entries, ui.npBackground, { npBackgroundLabel(it) }) { v -> update { it.copy(npBackground = v) } }
             }
-        }
-        item {
             Section(stringResource(R.string.settings_visualizer)) {
                 Chips(VisualizerStyle.entries.filter { it != VisualizerStyle.NEBULA || shadersSupported }, ui.visualizerStyle, { visualizerLabel(it) }) { v -> update { it.copy(visualizerStyle = v) } }
             }
-        }
-        item {
             Section(stringResource(R.string.settings_seek_style)) {
                 Chips(SeekBarStyle.entries, ui.seekBarStyle, { seekLabel(it) }) { v -> update { it.copy(seekBarStyle = v) } }
             }
-        }
-        item {
             Section(stringResource(R.string.settings_lyrics_size)) {
                 Chips(LyricsSize.entries, ui.lyricsSize, { lyricsSizeLabel(it) }) { v -> update { it.copy(lyricsSize = v) } }
             }
+            NpButtonsSection(ui.npLayout) { layout -> update { it.copy(npLayout = layout) } }
+            }
         }
-        item { NpButtonsSection(ui.npLayout) { layout -> update { it.copy(npLayout = layout) } } }
     }
 }
 
@@ -389,10 +384,7 @@ private fun npButtonIcon(b: NpButton): ImageVector = when (b) {
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
-        content()
-    }
+    SettingsBlock(title) { content() }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -418,11 +410,8 @@ private fun SkinsSection(viewModel: SettingsViewModel, ui: UiSettings, currentIc
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         uri?.let { viewModel.exportSkin(context, it, currentIcon) }
     }
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Text(
-            stringResource(R.string.skin_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 20.dp, bottom = 8.dp),
-        )
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        Text(stringResource(R.string.skin_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, bottom = 10.dp))
         androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(viewModel.builtInSkins.size) { i ->
                 val skin = viewModel.builtInSkins[i]
@@ -433,7 +422,7 @@ private fun SkinsSection(viewModel: SettingsViewModel, ui: UiSettings, currentIc
                 SkinCard(skin, skin.displayName(chinese), skin.matches(ui), onClick = { apply(skin) }, onDelete = { viewModel.deleteSkin(skin.id) })
             }
         }
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Row(Modifier.padding(horizontal = 8.dp).padding(top = 4.dp)) {
             TextButton(onClick = { importer.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.skin_import)) }
             TextButton(onClick = { exporter.launch("my-skin.${com.luchangcs.swan.core.data.skin.Skin.EXTENSION}") }) { Text(stringResource(R.string.skin_export)) }
         }

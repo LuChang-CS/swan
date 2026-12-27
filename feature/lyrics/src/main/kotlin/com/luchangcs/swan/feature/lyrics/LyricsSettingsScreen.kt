@@ -1,5 +1,14 @@
 package com.luchangcs.swan.feature.lyrics
 
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.ui.draw.clip
+import com.luchangcs.swan.core.designsystem.component.SettingsBlock
+import com.luchangcs.swan.core.designsystem.component.SettingsDivider
+import com.luchangcs.swan.core.designsystem.component.SettingsGroup
+import com.luchangcs.swan.core.designsystem.component.SettingsItem
+import com.luchangcs.swan.core.designsystem.component.SettingsSlider
+import com.luchangcs.swan.core.designsystem.component.SettingsSwitch
+import kotlin.math.roundToInt
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -86,73 +95,66 @@ fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit,
         }
         item { Preview(s) }
         item {
-            Toggle(stringResource(R.string.lyrics_desktop), stringResource(R.string.lyrics_desktop_desc), s.desktopEnabled) { v ->
-                if (v && !Settings.canDrawOverlays(context)) viewModel.desktop.requestPermission(context)
-                viewModel.update { it.copy(desktopEnabled = v) }
+            SettingsGroup(stringResource(R.string.lyrics_desktop)) {
+                Toggle(stringResource(R.string.lyrics_desktop_show), stringResource(R.string.lyrics_desktop_desc), s.desktopEnabled) { v ->
+                    if (v && !Settings.canDrawOverlays(context)) viewModel.desktop.requestPermission(context)
+                    viewModel.update { it.copy(desktopEnabled = v) }
+                }
+                Toggle(stringResource(R.string.lyrics_lock), stringResource(R.string.lyrics_unlock_hint), s.desktopLocked) { v -> viewModel.update { it.copy(desktopLocked = v) } }
+                Toggle(stringResource(R.string.lyrics_hide_paused), stringResource(R.string.lyrics_hide_paused_desc), s.desktopHideWhenPaused) { v -> viewModel.update { it.copy(desktopHideWhenPaused = v) } }
             }
         }
-        item { Toggle(stringResource(R.string.lyrics_lock), stringResource(R.string.lyrics_unlock_hint), s.desktopLocked) { v -> viewModel.update { it.copy(desktopLocked = v) } } }
-        item { Toggle(stringResource(R.string.lyrics_hide_paused), stringResource(R.string.lyrics_hide_paused_desc), s.desktopHideWhenPaused) { v -> viewModel.update { it.copy(desktopHideWhenPaused = v) } } }
-        item { Toggle(stringResource(R.string.lyrics_two_lines), "", s.twoLines) { v -> viewModel.update { it.copy(twoLines = v) } } }
-        item { Toggle(stringResource(R.string.lyrics_translation), "", s.showTranslation) { v -> viewModel.update { it.copy(showTranslation = v) } } }
-        item { Toggle(stringResource(R.string.lyrics_karaoke), "", s.karaoke) { v -> viewModel.update { it.copy(karaoke = v) } } }
-        item { Toggle(stringResource(R.string.lyrics_stroke), "", s.stroke) { v -> viewModel.update { it.copy(stroke = v) } } }
         item {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                Text(stringResource(R.string.lyrics_font_size, s.fontSizeSp))
-                Slider(value = s.fontSizeSp.toFloat(), onValueChange = { v -> viewModel.update { it.copy(fontSizeSp = v.toInt()) } }, valueRange = 12f..40f)
-                Text(stringResource(R.string.lyrics_background))
-                Slider(value = s.backgroundAlpha, onValueChange = { v -> viewModel.update { it.copy(backgroundAlpha = v) } }, valueRange = 0f..0.9f)
-                Text(stringResource(R.string.lyrics_played_color), modifier = Modifier.padding(top = 8.dp))
-                ColorRow(s.playedColor) { c -> viewModel.update { it.copy(playedColor = c) } }
-                Text(stringResource(R.string.lyrics_unplayed_color), modifier = Modifier.padding(top = 8.dp))
-                ColorRow(s.unplayedColor) { c -> viewModel.update { it.copy(unplayedColor = c) } }
+            SettingsGroup(stringResource(R.string.lyrics_group_style)) {
+                Toggle(stringResource(R.string.lyrics_two_lines), "", s.twoLines) { v -> viewModel.update { it.copy(twoLines = v) } }
+                Toggle(stringResource(R.string.lyrics_translation), "", s.showTranslation) { v -> viewModel.update { it.copy(showTranslation = v) } }
+                Toggle(stringResource(R.string.lyrics_karaoke), "", s.karaoke) { v -> viewModel.update { it.copy(karaoke = v) } }
+                Toggle(stringResource(R.string.lyrics_stroke), "", s.stroke) { v -> viewModel.update { it.copy(stroke = v) } }
+                SettingsSlider(stringResource(R.string.lyrics_size), s.fontSizeSp.toFloat(), 12f..40f, "${s.fontSizeSp} sp") { v -> viewModel.update { it.copy(fontSizeSp = v.toInt()) } }
+                SettingsSlider(stringResource(R.string.lyrics_background), s.backgroundAlpha, 0f..0.9f, "${(s.backgroundAlpha * 100).roundToInt()}%") { v -> viewModel.update { it.copy(backgroundAlpha = v) } }
+                SettingsBlock(stringResource(R.string.lyrics_played_color)) { ColorRow(s.playedColor) { c -> viewModel.update { it.copy(playedColor = c) } } }
+                SettingsBlock(stringResource(R.string.lyrics_unplayed_color)) { ColorRow(s.unplayedColor) { c -> viewModel.update { it.copy(unplayedColor = c) } } }
             }
         }
-        item { Toggle(stringResource(R.string.lyrics_status_bar), stringResource(R.string.lyrics_status_bar_desc), s.statusBarEnabled) { v -> viewModel.update { it.copy(statusBarEnabled = v) } } }
-        item { Toggle(stringResource(R.string.lyrics_car), stringResource(R.string.lyrics_car_desc), s.carLyrics) { v -> viewModel.update { it.copy(carLyrics = v) } } }
+        item {
+            SettingsGroup(stringResource(R.string.lyrics_group_more)) {
+                Toggle(stringResource(R.string.lyrics_status_bar), stringResource(R.string.lyrics_status_bar_desc), s.statusBarEnabled) { v -> viewModel.update { it.copy(statusBarEnabled = v) } }
+                Toggle(stringResource(R.string.lyrics_car), stringResource(R.string.lyrics_car_desc), s.carLyrics) { v -> viewModel.update { it.copy(carLyrics = v) } }
+            }
+        }
         item {
             val pref by viewModel.preference.collectAsStateWithLifecycle()
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                Text(stringResource(R.string.lyrics_source_title), style = MaterialTheme.typography.bodyLarge)
-                Text(stringResource(R.string.lyrics_source_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                listOf(
-                    com.luchangcs.swan.core.data.settings.LyricsPreference.AUTO to R.string.lyrics_source_auto,
-                    com.luchangcs.swan.core.data.settings.LyricsPreference.FILE to R.string.lyrics_source_file,
-                    com.luchangcs.swan.core.data.settings.LyricsPreference.EMBEDDED to R.string.lyrics_source_embedded,
-                ).forEach { (p, label) ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { viewModel.setPreference(p) }.padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        androidx.compose.material3.RadioButton(selected = pref == p, onClick = { viewModel.setPreference(p) })
-                        Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
+            SettingsGroup(stringResource(R.string.lyrics_group_source)) {
+                SettingsBlock(stringResource(R.string.lyrics_source_title), summary = stringResource(R.string.lyrics_source_desc)) {
+                    listOf(
+                        com.luchangcs.swan.core.data.settings.LyricsPreference.AUTO to R.string.lyrics_source_auto,
+                        com.luchangcs.swan.core.data.settings.LyricsPreference.FILE to R.string.lyrics_source_file,
+                        com.luchangcs.swan.core.data.settings.LyricsPreference.EMBEDDED to R.string.lyrics_source_embedded,
+                    ).forEach { (p, label) ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { viewModel.setPreference(p) }.padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            androidx.compose.material3.RadioButton(selected = pref == p, onClick = { viewModel.setPreference(p) })
+                            Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                 }
-            }
-        }
-        item {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.lyrics_folders)) },
-                supportingContent = {
-                    Text(
-                        stringResource(R.string.lyrics_folders_desc) +
-                            if (!com.luchangcs.swan.core.data.scan.StorageAccess.hasAllFiles()) "\n" + stringResource(R.string.lyrics_folders_permission) else "",
-                    )
-                },
-                trailingContent = { androidx.compose.material3.TextButton(onClick = { folderPicker.launch(null) }) { Text(stringResource(R.string.lyrics_folders_add)) } },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-        }
-        folders.forEach { f ->
-            item(key = f) {
-                ListItem(
-                    headlineContent = { Text(f, style = MaterialTheme.typography.bodyMedium) },
-                    trailingContent = { IconButton(onClick = { viewModel.removeFolder(f) }) { Icon(androidx.compose.material.icons.Icons.Rounded.Close, stringResource(R.string.lyrics_folders_remove)) } },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.padding(start = 12.dp),
-                )
+                SettingsDivider()
+                SettingsItem(
+                    stringResource(R.string.lyrics_folders),
+                    stringResource(R.string.lyrics_folders_desc) +
+                        if (!com.luchangcs.swan.core.data.scan.StorageAccess.hasAllFiles()) "\n" + stringResource(R.string.lyrics_folders_permission) else "",
+                ) {
+                    androidx.compose.material3.TextButton(onClick = { folderPicker.launch(null) }) { Text(stringResource(R.string.lyrics_folders_add)) }
+                }
+                folders.forEach { f ->
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(androidx.compose.material.icons.Icons.Rounded.Folder, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(f, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+                        IconButton(onClick = { viewModel.removeFolder(f) }) { Icon(androidx.compose.material.icons.Icons.Rounded.Close, stringResource(R.string.lyrics_folders_remove)) }
+                    }
+                }
             }
         }
     }
@@ -180,7 +182,7 @@ private fun Preview(s: LyricsDisplaySettings) {
 
 @Composable
 private fun ColorRow(selected: Long, onPick: (Long) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Swatches.forEach { c ->
             Box(
                 Modifier.size(32.dp).background(Color(c.toInt()), CircleShape)
@@ -193,13 +195,7 @@ private fun ColorRow(selected: Long, onPick: (Long) -> Unit) {
 
 @Composable
 private fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = if (subtitle.isNotEmpty()) ({ Text(subtitle) }) else null,
-        trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable { onChange(!checked) }.padding(horizontal = 4.dp),
-    )
+    SettingsSwitch(title, subtitle.ifEmpty { null }, checked, onChange = onChange)
 }
 
 /** File system path of a folder picked with the system picker (primary storage and SD cards). */

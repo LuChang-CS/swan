@@ -316,5 +316,14 @@
     <string name="help_q_lyrics_search">搜索歌词为什么有时没有结果？</string>
     <string name="help_a_lyrics_search">歌词搜索查的是 Swan 从 .lrc 文件和内嵌标签里读到的歌词（扫描后在后台建立索引，新加的歌要等一会儿）。单个英文字母会被忽略，因为几乎每首都能匹配；单个中文、日文或韩文字（比如「你」）可以搜。最多列出 30 首，想缩小范围就多输入几个字。没有歌词的歌用这种方式搜不到。</string>
     <string name="help_q_tags">用别的 App 改了标签，Swan 怎么更新？</string>
-    <string name="help_a_tags">普通的重新扫描（在任意曲库列表下拉，或 ⋮ 菜单里的「重新扫描」）会重新读取大小或修改时间变了的文件，新下载的歌也会自动发现。如果那个 App 改完没有更新文件的修改时间，就用「设置 → 曲库 → 完整重新扫描」，它会把每个文件都重新读一遍。</string>
+    <string name="help_a_tags">普通的重新扫描（在任意曲库列表下拉，或 ⋮ 菜单里的「重新扫描」）会重新读取大小或修改时间变了的文件，新下载的歌也会自动发现。如果那个 App 改完没有更新文件的修改时间，就用「设置 → 曲库与扫描 → 重建曲库」，它会把每个文件都重新读一遍。</string>
+    <string name="settings_group_basics">基本</string>
+    <string name="settings_group_lists">列表与导航</string>
+    <string name="settings_group_backup">备份与恢复</string>
+    <string name="settings_group_records">记录与日志</string>
+    <string name="settings_thanks">开源致谢</string>
+    <string name="settings_thanks_footer">Swan 是 MIT 许可的自由软件，建立在这些开源项目之上。点按可打开项目主页。</string>
+    <string name="appearance_group_skin">皮肤与图标</string>
+    <string name="appearance_group_ui">界面</string>
+    <string name="audio_eq_enable">开启均衡器</string>
 </resources>

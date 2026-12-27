@@ -43,6 +43,9 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import com.luchangcs.swan.core.designsystem.component.SettingsGroup
+import com.luchangcs.swan.core.designsystem.component.SettingsSlider
+import com.luchangcs.swan.core.designsystem.component.SettingsSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -145,12 +148,8 @@ fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, con
 
         // ---- equalizer
         item {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.audio_eq), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Switch(checked = eq.enabled, onCheckedChange = { v -> viewModel.updateProfile { it.copy(enabled = v) } })
-            }
-        }
-        item {
+            SettingsGroup(stringResource(R.string.audio_eq)) {
+            SettingsSwitch(stringResource(R.string.audio_eq_enable), null, eq.enabled) { v -> viewModel.updateProfile { it.copy(enabled = v) } }
             Column(Modifier.alpha(if (eq.enabled) 1f else 0.45f)) {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
@@ -180,7 +179,7 @@ fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, con
                     stringResource(R.string.audio_preamp), eq.preampDb, -12f..6f, db(eq.preampDb),
                     onChange = { v -> viewModel.updateProfile { it.copy(preampDb = (v * 2).roundToInt() / 2f) } },
                 )
-                Row(Modifier.padding(horizontal = 12.dp)) {
+                Row(Modifier.padding(horizontal = 4.dp)) {
                     TextButton(onClick = { viewModel.updateProfile { it.copy(preset = EqPresets.FLAT, gainsDb = List(EqPresets.BANDS) { 0f }, preampDb = 0f) } }) {
                         Text(stringResource(R.string.audio_reset))
                     }
@@ -199,12 +198,13 @@ fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, con
                     }
                 }
             }
+            }
         }
 
         // ---- ReplayGain
-        item { SectionHeader(stringResource(R.string.audio_replaygain)) }
         item {
-            Text(stringResource(R.string.audio_replaygain_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp))
+            SettingsGroup(stringResource(R.string.audio_replaygain)) {
+            Text(stringResource(R.string.audio_replaygain_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 val modes = listOf(
                     ReplayGainMode.OFF to R.string.audio_rg_off, ReplayGainMode.TRACK to R.string.audio_rg_track,
@@ -216,33 +216,31 @@ fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, con
                     }
                 }
             }
-        }
-        if (audio.replayGain != ReplayGainMode.OFF) {
-            item {
+            if (audio.replayGain != ReplayGainMode.OFF) {
                 LabeledSlider(stringResource(R.string.audio_rg_preamp), audio.rgPreampDb, -6f..6f, db(audio.rgPreampDb)) { v -> viewModel.update { it.copy(rgPreampDb = (v * 2).roundToInt() / 2f) } }
                 LabeledSlider(stringResource(R.string.audio_rg_untagged), audio.noRgPreampDb, -12f..0f, db(audio.noRgPreampDb)) { v -> viewModel.update { it.copy(noRgPreampDb = (v * 2).roundToInt() / 2f) } }
                 ToggleRow(stringResource(R.string.audio_rg_clipping), stringResource(R.string.audio_rg_clipping_desc), audio.preventClipping) { v -> viewModel.update { it.copy(preventClipping = v) } }
             }
+            }
         }
 
         // ---- playback
-        item { SectionHeader(stringResource(R.string.audio_playback)) }
-        item { ToggleRow(stringResource(R.string.audio_fade), stringResource(R.string.audio_fade_desc), audio.fadeOnPause) { v -> viewModel.update { it.copy(fadeOnPause = v) } } }
-        if (audio.fadeOnPause) {
-            item { LabeledSlider(stringResource(R.string.audio_fade_length), audio.fadeMs.toFloat(), 100f..1_000f, "${audio.fadeMs} ms") { v -> viewModel.update { it.copy(fadeMs = (v / 50).roundToInt() * 50) } } }
-        }
         item {
+            SettingsGroup(stringResource(R.string.audio_playback)) {
+            ToggleRow(stringResource(R.string.audio_fade), stringResource(R.string.audio_fade_desc), audio.fadeOnPause) { v -> viewModel.update { it.copy(fadeOnPause = v) } }
+            if (audio.fadeOnPause) {
+                LabeledSlider(stringResource(R.string.audio_fade_length), audio.fadeMs.toFloat(), 100f..1_000f, "${audio.fadeMs} ms") { v -> viewModel.update { it.copy(fadeMs = (v / 50).roundToInt() * 50) } }
+            }
             LabeledSlider(
                 stringResource(R.string.audio_crossfade), audio.crossfadeSec.toFloat(), 0f..12f,
                 if (audio.crossfadeSec == 0) stringResource(R.string.audio_crossfade_off) else stringResource(R.string.audio_crossfade_seconds, audio.crossfadeSec),
             ) { v -> viewModel.update { it.copy(crossfadeSec = v.roundToInt()) } }
-        }
-        if (audio.crossfadeSec > 0) {
-            item { ToggleRow(stringResource(R.string.audio_crossfade_albums), stringResource(R.string.audio_crossfade_albums_desc), audio.crossfadeKeepAlbums) { v -> viewModel.update { it.copy(crossfadeKeepAlbums = v) } } }
-        }
-        item { ToggleRow(stringResource(R.string.audio_skip_silence), stringResource(R.string.audio_skip_silence_desc), audio.skipSilence) { v -> viewModel.update { it.copy(skipSilence = v) } } }
-        item { ToggleRow(stringResource(R.string.audio_mono), stringResource(R.string.audio_mono_desc), audio.mono) { v -> viewModel.update { it.copy(mono = v) } } }
-        item {
+            if (audio.crossfadeSec > 0) {
+                ToggleRow(stringResource(R.string.audio_crossfade_albums), stringResource(R.string.audio_crossfade_albums_desc), audio.crossfadeKeepAlbums) { v -> viewModel.update { it.copy(crossfadeKeepAlbums = v) } }
+            }
+            ToggleRow(stringResource(R.string.audio_skip_silence), stringResource(R.string.audio_skip_silence_desc), audio.skipSilence) { v -> viewModel.update { it.copy(skipSilence = v) } }
+            ToggleRow(stringResource(R.string.audio_mono), stringResource(R.string.audio_mono_desc), audio.mono) { v -> viewModel.update { it.copy(mono = v) } }
+            run {
             val label = when {
                 abs(audio.balance) < 0.02f -> stringResource(R.string.audio_balance_center)
                 audio.balance < 0 -> "L ${(-audio.balance * 100).roundToInt()}%"
@@ -251,21 +249,24 @@ fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, con
             LabeledSlider(stringResource(R.string.audio_balance), audio.balance, -1f..1f, label) { v ->
                 viewModel.update { it.copy(balance = if (abs(v) < 0.04f) 0f else (v * 50).roundToInt() / 50f) }
             }
-        }
-        item { ToggleRow(stringResource(R.string.audio_long_audio), stringResource(R.string.audio_long_audio_desc, audio.longAudioMinutes), audio.resumeLongAudio) { v -> viewModel.update { it.copy(resumeLongAudio = v) } } }
-        if (audio.resumeLongAudio) {
-            item {
-                Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            }
+            ToggleRow(stringResource(R.string.audio_long_audio), stringResource(R.string.audio_long_audio_desc, audio.longAudioMinutes), audio.resumeLongAudio) { v -> viewModel.update { it.copy(resumeLongAudio = v) } }
+            if (audio.resumeLongAudio) {
+                Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(10, 20, 30, 60).forEach { m ->
                         FilterChip(selected = audio.longAudioMinutes == m, onClick = { viewModel.update { it.copy(longAudioMinutes = m) } }, label = { Text(stringResource(R.string.audio_minutes, m)) })
                     }
                 }
             }
+            }
         }
-        item { SectionHeader(stringResource(R.string.audio_focus_title)) }
-        item { ToggleRow(stringResource(R.string.audio_resume_connect), stringResource(R.string.audio_resume_connect_desc), audio.resumeOnConnect) { v -> viewModel.update { it.copy(resumeOnConnect = v) } } }
-        item { ToggleRow(stringResource(R.string.audio_resume_interrupt), stringResource(R.string.audio_resume_interrupt_desc), audio.resumeAfterInterruption) { v -> viewModel.update { it.copy(resumeAfterInterruption = v) } } }
-        item { ToggleRow(stringResource(R.string.audio_duck), stringResource(R.string.audio_duck_desc), audio.pauseForShortSounds) { v -> viewModel.update { it.copy(pauseForShortSounds = v) } } }
+        item {
+            SettingsGroup(stringResource(R.string.audio_focus_title)) {
+            ToggleRow(stringResource(R.string.audio_resume_connect), stringResource(R.string.audio_resume_connect_desc), audio.resumeOnConnect) { v -> viewModel.update { it.copy(resumeOnConnect = v) } }
+            ToggleRow(stringResource(R.string.audio_resume_interrupt), stringResource(R.string.audio_resume_interrupt_desc), audio.resumeAfterInterruption) { v -> viewModel.update { it.copy(resumeAfterInterruption = v) } }
+            ToggleRow(stringResource(R.string.audio_duck), stringResource(R.string.audio_duck_desc), audio.pauseForShortSounds) { v -> viewModel.update { it.copy(pauseForShortSounds = v) } }
+            }
+        }
     }
 }
 
@@ -402,29 +403,12 @@ private fun EqCurveEditor(gains: List<Float>, enabled: Boolean, onChange: (Int, 
 
 @Composable
 private fun LabeledSlider(title: String, value: Float, range: ClosedFloatingPointRange<Float>, valueLabel: String, onChange: (Float) -> Unit) {
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
-        Row {
-            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(valueLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        }
-        Slider(value = value, onValueChange = onChange, valueRange = range)
-    }
+    SettingsSlider(title, value, range, valueLabel, onChange = onChange)
 }
 
 @Composable
 private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = { Text(subtitle) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable { onChange(!checked) }.padding(horizontal = 4.dp),
-    )
-}
-
-@Composable
-private fun SectionHeader(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 4.dp))
+    SettingsSwitch(title, subtitle, checked, onChange = onChange)
 }
 
 @Composable

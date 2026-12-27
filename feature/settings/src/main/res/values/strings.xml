@@ -317,5 +317,14 @@ Install it from the same place you got Swan (F-Droid or the project’s releases
     <string name="help_q_lyrics_search">Why does searching lyrics sometimes find nothing?</string>
     <string name="help_a_lyrics_search">Lyrics search looks through the lyrics Swan has read from your .lrc files and embedded tags (it indexes them in the background after a scan, so new songs take a moment). A single letter is ignored because it would match almost everything, but a single Chinese, Japanese or Korean character works. At most 30 songs are listed; type a longer phrase to narrow it down. Songs without lyrics can\'t be found this way.</string>
     <string name="help_q_tags">I changed tags in another app. How does Swan pick that up?</string>
-    <string name="help_a_tags">A normal rescan (pull down on any library list, or Rescan in the ⋮ menu) re-reads every file whose size or modification time changed, and new downloads are noticed by themselves. If the other app kept the old modification time, use Full rescan in Settings → Library: it reads every file again.</string>
+    <string name="help_a_tags">A normal rescan (pull down on any library list, or Rescan in the ⋮ menu) re-reads every file whose size or modification time changed, and new downloads are noticed by themselves. If the other app kept the old modification time, use Rebuild library in Settings → Library &amp; scanning: it reads every file again.</string>
+    <string name="settings_group_basics">Basics</string>
+    <string name="settings_group_lists">Lists &amp; navigation</string>
+    <string name="settings_group_backup">Backup &amp; restore</string>
+    <string name="settings_group_records">History &amp; logs</string>
+    <string name="settings_thanks">Open-source thanks</string>
+    <string name="settings_thanks_footer">Swan is free software (MIT) built on these open-source projects. Tap one to open its page.</string>
+    <string name="appearance_group_skin">Skins &amp; icon</string>
+    <string name="appearance_group_ui">Interface</string>
+    <string name="audio_eq_enable">Use the equalizer</string>
 </resources>

@@ -44,4 +44,9 @@
     <string name="lyrics_source_auto">自动：用更完整的那份（带时间轴、逐字、有翻译），一样时用歌词文件</string>
     <string name="lyrics_source_file">.lrc / .ttml 文件优先</string>
     <string name="lyrics_source_embedded">内嵌歌词优先</string>
+    <string name="lyrics_desktop_show">显示桌面歌词</string>
+    <string name="lyrics_group_style">样式</string>
+    <string name="lyrics_group_more">状态栏与车机</string>
+    <string name="lyrics_group_source">歌词来源</string>
+    <string name="lyrics_size">字号</string>
 </resources>

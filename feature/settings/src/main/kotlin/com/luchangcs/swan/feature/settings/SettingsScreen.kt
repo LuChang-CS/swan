@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
+import com.luchangcs.swan.core.designsystem.component.SettingsGroup
+import com.luchangcs.swan.core.designsystem.component.SettingsItem
+import com.luchangcs.swan.core.designsystem.component.SettingsSwitch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -224,15 +227,19 @@ fun SettingsScreen(
         ) {
             when (category) {
                 SettingsCategory.GENERAL -> {
+                    SettingsGroup(stringResource(R.string.settings_group_basics)) {
                     Entry(stringResource(R.string.settings_language), languageLabel(languageTag), key = "language") { picker = Picker.LANGUAGE }
                     Entry(stringResource(R.string.settings_start_page), startPageLabel(ui.startPage), key = "start_page") { picker = Picker.START_PAGE }
                     Entry(stringResource(R.string.settings_tap), tapLabel(ui.tapToPlay), key = "tap") { picker = Picker.TAP }
+                    }
+                    SettingsGroup(stringResource(R.string.settings_group_lists)) {
                     Toggle(stringResource(R.string.settings_index_bar), stringResource(R.string.settings_index_bar_desc), ui.showIndexBar, key = "index_bar") { v -> viewModel.updateUi { it.copy(showIndexBar = v) } }
                     Toggle(stringResource(R.string.settings_hide_nav), stringResource(R.string.settings_hide_nav_desc), ui.hideNavOnScroll, key = "hide_nav") { v -> viewModel.updateUi { it.copy(hideNavOnScroll = v) } }
                     Entry(stringResource(R.string.settings_bubble), bubbleLabel(ui.scrollerBubble), key = "bubble") { picker = Picker.BUBBLE }
+                    }
                 }
                 SettingsCategory.LIBRARY -> {
-                    Header(stringResource(R.string.settings_scan))
+                    SettingsGroup(stringResource(R.string.settings_scan)) {
                     Entry(
                         stringResource(R.string.settings_rescan),
                         stringResource(R.string.settings_rescan_desc, lastScan?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) } ?: stringResource(R.string.settings_never)),
@@ -255,12 +262,14 @@ fun SettingsScreen(
                         else androidx.compose.ui.res.pluralStringResource(R.plurals.settings_hidden_count, lib.hiddenFiles.size, lib.hiddenFiles.size),
                         key = "hidden",
                     ) { if (lib.hiddenFiles.isNotEmpty()) picker = Picker.HIDDEN }
-                    Header(stringResource(R.string.settings_tags))
+                    }
+                    SettingsGroup(stringResource(R.string.settings_tags)) {
                     Toggle(stringResource(R.string.settings_ignore_articles), stringResource(R.string.settings_ignore_articles_desc), lib.ignoreArticles, key = "ignore_articles") { v -> viewModel.updateLibrary { it.copy(ignoreArticles = v) } }
                     Toggle(stringResource(R.string.settings_featured), stringResource(R.string.settings_featured_desc), lib.featuredFromTitle, key = "featured") { v -> viewModel.updateLibrary { it.copy(featuredFromTitle = v) } }
                     Entry(stringResource(R.string.settings_separators), lib.artistSeparators.joinToString("  "), key = "separators") { picker = Picker.SEPARATORS }
                     Entry(stringResource(R.string.settings_exceptions), stringResource(R.string.settings_exceptions_desc) + " · ${lib.artistExceptions.size}", key = "exceptions") { picker = Picker.EXCEPTIONS }
-                    Header(stringResource(R.string.settings_formats))
+                    }
+                    SettingsGroup(stringResource(R.string.settings_formats)) {
                     val pack by viewModel.packStatus.collectAsStateWithLifecycle()
                     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
                         viewModel.refreshPack()
@@ -274,12 +283,16 @@ fun SettingsScreen(
                         } ?: "…",
                         key = "pack",
                     ) { showPackInfo = true }
+                    }
                 }
                 SettingsCategory.DATA -> {
+                    SettingsGroup(stringResource(R.string.settings_group_backup)) {
                     Entry(stringResource(R.string.settings_backup), stringResource(R.string.settings_backup_desc), key = "backup") {
                         backupLauncher.launch("swan-backup-${java.time.LocalDate.now()}.zip")
                     }
                     Entry(stringResource(R.string.settings_restore), stringResource(R.string.settings_restore_desc), key = "restore") { restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream")) }
+                    }
+                    SettingsGroup(stringResource(R.string.settings_group_records)) {
                     Entry(stringResource(R.string.settings_clear_history), stringResource(R.string.settings_clear_history_desc), key = "clear_history") { confirmClearHistory = true }
                     Entry(
                         stringResource(R.string.settings_crash_logs),
@@ -291,10 +304,20 @@ fun SettingsScreen(
                     if (crashes.isNotEmpty()) {
                         Entry(stringResource(R.string.settings_crash_clear), "") { com.luchangcs.swan.core.data.backup.CrashLog.clear(context); crashes = emptyList() }
                     }
+                    }
                 }
                 SettingsCategory.ABOUT -> {
+                    SettingsGroup(null) {
                     Entry(stringResource(R.string.help_title), stringResource(R.string.settings_help_desc), key = "help") { onOpenHelp() }
-                    Entry("Swan", stringResource(R.string.settings_version, versionName) + " · " + stringResource(R.string.settings_license), key = "version") {}
+                    Entry("Swan", stringResource(R.string.settings_version, versionName) + " · " + stringResource(R.string.settings_license), key = "version", onClick = null)
+                    }
+                    SettingsGroup(stringResource(R.string.settings_thanks), footer = stringResource(R.string.settings_thanks_footer)) {
+                        Credits.forEach { c ->
+                            Entry(c.name, "${c.by} · ${c.license}", key = if (c === Credits.first()) "thanks" else null) {
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c.url))) }
+                            }
+                        }
+                    }
                 }
                 // These have their own screens.
                 SettingsCategory.APPEARANCE, SettingsCategory.PLAYBACK, SettingsCategory.LYRICS -> Unit
@@ -426,30 +449,31 @@ private fun languageLabel(tag: String) = when {
     else -> "English"
 }
 
-@Composable
-internal fun Header(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp))
-}
+/** Open-source projects Swan ships with (or, for FFmpeg, the optional decoder pack does). */
+private data class Credit(val name: String, val by: String, val license: String, val url: String)
+
+private val Credits = listOf(
+    Credit("Kotlin · kotlinx.coroutines · kotlinx.serialization", "JetBrains", "Apache-2.0", "https://kotlinlang.org"),
+    Credit("Jetpack Compose · Material 3", "Google / AOSP", "Apache-2.0", "https://developer.android.com/jetpack/compose"),
+    Credit("AndroidX Media3 (ExoPlayer)", "Google / AOSP", "Apache-2.0", "https://github.com/androidx/media"),
+    Credit("AndroidX Room · DataStore · Navigation · Lifecycle · Palette", "Google / AOSP", "Apache-2.0", "https://developer.android.com/jetpack/androidx"),
+    Credit("Dagger Hilt", "Google", "Apache-2.0", "https://dagger.dev/hilt"),
+    Credit("Coil", "Coil contributors", "Apache-2.0", "https://coil-kt.github.io/coil"),
+    Credit("Reorderable", "Calvin Liang", "Apache-2.0", "https://github.com/Calvin-LL/Reorderable"),
+    Credit("MaterialKolor", "Jordon de Hoog", "MIT", "https://github.com/jordond/MaterialKolor"),
+    Credit("Material Symbols", "Google", "Apache-2.0", "https://fonts.google.com/icons"),
+    Credit("ICU (pinyin / transliteration)", "Unicode, Inc.", "Unicode-3.0", "https://icu.unicode.org"),
+    Credit("FFmpeg (Swan Decoder Pack)", "FFmpeg developers", "LGPL-2.1+", "https://ffmpeg.org"),
+)
 
 @Composable
-private fun Entry(title: String, subtitle: String, key: String? = null, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = { Text(subtitle, maxLines = 2) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.settingFocus(key).clickable(onClick = onClick).padding(horizontal = 4.dp),
-    )
+private fun Entry(title: String, subtitle: String, key: String? = null, onClick: (() -> Unit)?) {
+    SettingsItem(title, subtitle, Modifier.settingFocus(key), onClick = onClick)
 }
 
 @Composable
 private fun Toggle(title: String, subtitle: String, checked: Boolean, key: String? = null, onChange: (Boolean) -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = { Text(subtitle) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.settingFocus(key).clickable { onChange(!checked) }.padding(horizontal = 4.dp),
-    )
+    SettingsSwitch(title, subtitle, checked, Modifier.settingFocus(key), onChange = onChange)
 }
 
 @Composable

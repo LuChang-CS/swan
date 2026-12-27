@@ -44,4 +44,9 @@
     <string name="lyrics_source_auto">Automatic: the more complete one (timed, word by word, translated); the file on a tie</string>
     <string name="lyrics_source_file">The .lrc / .ttml file</string>
     <string name="lyrics_source_embedded">The embedded lyrics</string>
+    <string name="lyrics_desktop_show">Show desktop lyrics</string>
+    <string name="lyrics_group_style">Style</string>
+    <string name="lyrics_group_more">Status bar &amp; car</string>
+    <string name="lyrics_group_source">Lyrics sources</string>
+    <string name="lyrics_size">Text size</string>
 </resources>
