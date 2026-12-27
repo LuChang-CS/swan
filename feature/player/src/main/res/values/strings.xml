@@ -46,7 +46,7 @@
     <string name="player_queue_to_end">Move to end</string>
     <string name="player_queue_remove">Remove from queue</string>
     <string name="player_queue_drag">Drag to reorder</string>
-    <string name="player_queue_hint">Drag ≡ to reorder · swipe left to remove · long-press for more</string>
+    <string name="player_queue_hint" formatted="false">Drag %1$s to reorder · swipe left to remove · long-press for more</string>
     <string name="player_go_artist">Go to artist</string>
     <plurals name="player_queue_count">
         <item quantity="one">%1$d song · %2$s</item>
@@ -140,4 +140,9 @@
     <string name="vis_mist">Sea mist</string>
     <string name="vis_kaleido">Kaleidoscope</string>
     <string name="player_queue_end">This is the last song in the queue</string>
+    <string name="player_mode_shuffle_on">Shuffle on · the queue is mixed up</string>
+    <string name="player_mode_shuffle_off">Shuffle off · back to the original order</string>
+    <string name="player_mode_repeat_all">Repeat all · the queue starts over at the end</string>
+    <string name="player_mode_repeat_one">Repeat one · this song plays again and again</string>
+    <string name="player_mode_repeat_off">Repeat off · playback stops after the queue</string>
 </resources>

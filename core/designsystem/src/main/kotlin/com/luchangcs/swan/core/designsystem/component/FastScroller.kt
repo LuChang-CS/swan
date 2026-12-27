@@ -76,6 +76,9 @@ class IndexSections(val labels: List<String?>) {
     fun labelAt(index: Int): String? =
         if (labels.isEmpty()) null else labels[index.coerceIn(0, labels.lastIndex)]
 
+    /** Same list without letters: the thumb still scrolls, but shows no bubble (sorts that aren't by name). */
+    fun withoutLabels(): IndexSections = IndexSections(List(labels.size) { null })
+
     /** Item to jump to for [label]; a missing label resolves to the next present label in [alphabet]. */
     fun targetFor(label: String, alphabet: List<String>): Int? {
         starts[label]?.let { return it }
@@ -108,6 +111,12 @@ fun FastScroller(
     forcedBubble: String? = null,
 ) {
     val scope = rememberCoroutineScope()
+    val header = LocalCollapsingHeader.current
+    // Jumps don't scroll, so the collapsing title above the list is folded / unfolded to match by hand.
+    fun jump(target: Int) {
+        scope.launch { listState.scrollToItem(target) }
+        if (target == 0) header?.expand() else header?.collapse()
+    }
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
     var bubbleLabel by remember { mutableStateOf<String?>(null) }
@@ -175,7 +184,7 @@ fun FastScroller(
                                 val target = (fraction * (totalItems - 1)).roundToInt()
                                 bubbleY = (heightPx - thumbHeightPx) * fraction + thumbHeightPx / 2
                                 announce(sections.labelAt(target))
-                                scope.launch { listState.scrollToItem(target) }
+                                jump(target)
                             } while (change.pressed)
                             thumbDragging = false
                             bubbleLabel = null
@@ -200,7 +209,9 @@ fun FastScroller(
             IndexBar(
                 alphabet = alphabet,
                 present = sections.starts.keys,
-                current = currentLabel,
+                // While touching, the letter under the finger: a short last section (#) can't scroll to the top,
+                // so the list position alone would never mark it.
+                current = if (indexTouching) bubbleLabel ?: currentLabel else currentLabel,
                 active = indexTouching,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -219,7 +230,7 @@ fun FastScroller(
                                 bubbleY = top + (i + 0.5f) * slot
                                 if (label != bubbleLabel) {
                                     announce(label)
-                                    sections.targetFor(label, alphabet)?.let { scope.launch { listState.scrollToItem(it) } }
+                                    sections.targetFor(label, alphabet)?.let { jump(it) }
                                 }
                             }
                             handle(down.position.y)

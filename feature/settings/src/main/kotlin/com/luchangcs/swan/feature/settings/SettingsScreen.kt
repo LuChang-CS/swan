@@ -179,6 +179,7 @@ fun SettingsScreen(
     focus: String? = null,
     onOpenCategory: (SettingsCategory, String?) -> Unit = { _, _ -> },
     onOpenHelp: () -> Unit = {},
+    onOpenThanks: () -> Unit = {},
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val lib by viewModel.library.collectAsStateWithLifecycle()
@@ -309,15 +310,10 @@ fun SettingsScreen(
                 SettingsCategory.ABOUT -> {
                     SettingsGroup(null) {
                     Entry(stringResource(R.string.help_title), stringResource(R.string.settings_help_desc), key = "help") { onOpenHelp() }
+                    Entry(stringResource(R.string.settings_thanks), stringResource(R.string.settings_thanks_desc), key = "thanks") { onOpenThanks() }
                     Entry("Swan", stringResource(R.string.settings_version, versionName) + " · " + stringResource(R.string.settings_license), key = "version", onClick = null)
                     }
-                    SettingsGroup(stringResource(R.string.settings_thanks), footer = stringResource(R.string.settings_thanks_footer)) {
-                        Credits.forEach { c ->
-                            Entry(c.name, "${c.by} · ${c.license}", key = if (c === Credits.first()) "thanks" else null) {
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c.url))) }
-                            }
-                        }
-                    }
+
                 }
                 // These have their own screens.
                 SettingsCategory.APPEARANCE, SettingsCategory.PLAYBACK, SettingsCategory.LYRICS -> Unit
@@ -448,23 +444,6 @@ private fun languageLabel(tag: String) = when {
     tag.startsWith("zh") -> "简体中文"
     else -> "English"
 }
-
-/** Open-source projects Swan ships with (or, for FFmpeg, the optional decoder pack does). */
-private data class Credit(val name: String, val by: String, val license: String, val url: String)
-
-private val Credits = listOf(
-    Credit("Kotlin · kotlinx.coroutines · kotlinx.serialization", "JetBrains", "Apache-2.0", "https://kotlinlang.org"),
-    Credit("Jetpack Compose · Material 3", "Google / AOSP", "Apache-2.0", "https://developer.android.com/jetpack/compose"),
-    Credit("AndroidX Media3 (ExoPlayer)", "Google / AOSP", "Apache-2.0", "https://github.com/androidx/media"),
-    Credit("AndroidX Room · DataStore · Navigation · Lifecycle · Palette", "Google / AOSP", "Apache-2.0", "https://developer.android.com/jetpack/androidx"),
-    Credit("Dagger Hilt", "Google", "Apache-2.0", "https://dagger.dev/hilt"),
-    Credit("Coil", "Coil contributors", "Apache-2.0", "https://coil-kt.github.io/coil"),
-    Credit("Reorderable", "Calvin Liang", "Apache-2.0", "https://github.com/Calvin-LL/Reorderable"),
-    Credit("MaterialKolor", "Jordon de Hoog", "MIT", "https://github.com/jordond/MaterialKolor"),
-    Credit("Material Symbols", "Google", "Apache-2.0", "https://fonts.google.com/icons"),
-    Credit("ICU (pinyin / transliteration)", "Unicode, Inc.", "Unicode-3.0", "https://icu.unicode.org"),
-    Credit("FFmpeg (Swan Decoder Pack)", "FFmpeg developers", "LGPL-2.1+", "https://ffmpeg.org"),
-)
 
 @Composable
 private fun Entry(title: String, subtitle: String, key: String? = null, onClick: (() -> Unit)?) {

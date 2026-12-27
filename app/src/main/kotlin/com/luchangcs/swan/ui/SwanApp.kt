@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.LinearEasing
@@ -105,6 +104,7 @@ private object Routes {
     const val AUDIO_SETTINGS = "settings/audio"
     const val APPEARANCE = "settings/appearance"
     const val HELP = "settings/help"
+    const val THANKS = "settings/thanks"
     const val SETTINGS_PAGE = "settings/c/{category}?focus={focus}"
     const val COLLECTION = "collection/{kind}?id={id}&key={key}&title={title}"
     const val PLAYLIST = "playlist/{id}"
@@ -365,19 +365,19 @@ private fun MainScaffold(
                     // to the left) and slides back out to the right; tabs cross-fade; Now Playing slides up and down.
                     enterTransition = {
                         if (isTabSwitch()) fadeIn(tween(TAB_FADE_MS))
-                        else slideInHorizontally(tween(PUSH_MS, easing = FastOutSlowInEasing)) { it }
+                        else slideInHorizontally(tween(PUSH_MS, easing = PageEasing)) { it }
                     },
                     exitTransition = {
                         if (isTabSwitch()) fadeOut(tween(TAB_FADE_MS))
-                        else slideOutHorizontally(tween(PUSH_MS, easing = FastOutSlowInEasing)) { -it / 4 }
+                        else slideOutHorizontally(tween(PUSH_MS, easing = PageEasing)) { -it / 4 }
                     },
                     popEnterTransition = {
                         if (isTabSwitch()) fadeIn(tween(TAB_FADE_MS))
-                        else slideInHorizontally(tween(PUSH_MS, easing = FastOutSlowInEasing)) { -it / 4 }
+                        else slideInHorizontally(tween(PUSH_MS, easing = PageEasing)) { -it / 4 }
                     },
                     popExitTransition = {
                         if (isTabSwitch()) fadeOut(tween(TAB_FADE_MS))
-                        else slideOutHorizontally(tween(PUSH_MS, easing = FastOutSlowInEasing)) { it }
+                        else slideOutHorizontally(tween(PUSH_MS, easing = PageEasing)) { it }
                     },
                     // Back gesture: the page follows the finger to the right, revealing the one below. Holding the back
                     // button (no edge) only previews it, a third of the way, like Now Playing's half-closed preview,
@@ -464,6 +464,7 @@ private fun MainScaffold(
                             hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, versionName = versionName(),
                             onOpenCategory = { c, focus -> nav.openSettings(c, focus) },
                             onOpenHelp = { nav.navigate(Routes.HELP) },
+                            onOpenThanks = { nav.navigate(Routes.THANKS) },
                         )
                     }
                     page(
@@ -481,6 +482,7 @@ private fun MainScaffold(
                             category = category, focus = entry.arguments?.getString("focus"),
                             onOpenCategory = { c, focus -> nav.openSettings(c, focus) },
                             onOpenHelp = { nav.navigate(Routes.HELP) },
+                            onOpenThanks = { nav.navigate(Routes.THANKS) },
                         )
                     }
                     page(Routes.APPEARANCE) {
@@ -499,6 +501,9 @@ private fun MainScaffold(
                             onOpenSettings = { c, focus -> nav.openSettings(c, focus) },
                             onRescan = { libraryVm.scan() },
                         )
+                    }
+                    page(Routes.THANKS) {
+                        com.luchangcs.swan.feature.settings.ThanksScreen(onBack = { nav.popBackStack() }, contentPadding = padding)
                     }
                     page(Routes.AUDIO_SETTINGS) {
                         com.luchangcs.swan.feature.settings.AudioEffectsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
@@ -766,3 +771,9 @@ private fun androidx.navigation.NavGraphBuilder.page(
     val background = LocalPageBackground.current
     Box(Modifier.fillMaxSize().drawBehind(background)) { content(entry) }
 }
+
+/**
+ * Material's "emphasized decelerate": pages start moving at full speed and settle gently, so a tap or a back press
+ * gets an immediate response (an ease-in-out curve felt slow at the start).
+ */
+private val PageEasing = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)

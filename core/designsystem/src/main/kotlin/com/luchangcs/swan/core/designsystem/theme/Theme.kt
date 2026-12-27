@@ -56,7 +56,7 @@ fun metricsFor(style: SwanStyle, cornerScale: Float = 1f, roundArtists: Boolean 
     val k = cornerScale
     val base = when (style) {
         SwanStyle.EXPRESSIVE -> SwanMetrics(style, 52.dp, 14.dp * k, 68.dp, 28.dp * k, useDividers = false, miniPlayerRadius = 28.dp * k)
-        SwanStyle.MINIMAL -> SwanMetrics(style, 44.dp, 6.dp * k, 60.dp, 12.dp * k, useDividers = true, miniPlayerRadius = 0.dp)
+        SwanStyle.MINIMAL -> SwanMetrics(style, 44.dp, 6.dp * k, 60.dp, 12.dp * k, useDividers = false, miniPlayerRadius = 0.dp)
         SwanStyle.VIVID -> SwanMetrics(style, 52.dp, 18.dp * k, 68.dp, 24.dp * k, useDividers = false, miniPlayerRadius = 26.dp * k)
     }
     return base.copy(

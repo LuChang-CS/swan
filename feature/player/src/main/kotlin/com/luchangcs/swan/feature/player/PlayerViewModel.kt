@@ -116,15 +116,39 @@ class PlayerViewModel @Inject constructor(
         val s = state.value
         // At the end of the queue (unless repeating all), Next would silently do nothing.
         if (s.repeat != com.luchangcs.swan.core.playback.RepeatMode.ALL && s.queue.isNotEmpty() && s.currentIndex >= s.queue.lastIndex) {
-            android.widget.Toast.makeText(appContext, R.string.player_queue_end, android.widget.Toast.LENGTH_SHORT).show()
+            notice(R.string.player_queue_end)
             return
         }
         controller.next()
     }
     fun previous() = controller.previous()
     fun seekTo(ms: Long) = controller.seekTo(ms)
-    fun toggleShuffle() = controller.setShuffle(!state.value.shuffled)
-    fun cycleRepeat() = controller.cycleRepeat()
+    /** Shuffle and repeat say what the new mode means, since the icons alone are easy to misread. */
+    fun toggleShuffle() {
+        val on = !state.value.shuffled
+        controller.setShuffle(on)
+        // A single song can't be shuffled (the button stays off).
+        if (on && state.value.queue.size < 2) return
+        notice(if (on) R.string.player_mode_shuffle_on else R.string.player_mode_shuffle_off)
+    }
+
+    fun cycleRepeat() {
+        val next = when (state.value.repeat) {
+            com.luchangcs.swan.core.playback.RepeatMode.OFF -> R.string.player_mode_repeat_all
+            com.luchangcs.swan.core.playback.RepeatMode.ALL -> R.string.player_mode_repeat_one
+            com.luchangcs.swan.core.playback.RepeatMode.ONE -> R.string.player_mode_repeat_off
+        }
+        controller.cycleRepeat()
+        notice(next)
+    }
+
+    private var lastNotice: android.widget.Toast? = null
+
+    private fun notice(text: Int) {
+        // Replaces the previous one, so tapping through the repeat modes doesn't queue up messages.
+        lastNotice?.cancel()
+        lastNotice = android.widget.Toast.makeText(appContext, text, android.widget.Toast.LENGTH_SHORT).also { it.show() }
+    }
     fun skipTo(index: Int) = controller.skipTo(index)
     fun moveQueueItem(from: Int, to: Int) = controller.moveQueueItem(from, to)
     fun removeQueueItem(index: Int, onDone: (com.luchangcs.swan.core.playback.QueueUndo) -> Unit) = controller.removeQueueItem(index, onDone)

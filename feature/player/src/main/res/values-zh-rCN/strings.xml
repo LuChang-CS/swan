@@ -46,7 +46,7 @@
     <string name="player_queue_to_end">移到队列末尾</string>
     <string name="player_queue_remove">从队列移除</string>
     <string name="player_queue_drag">拖动排序</string>
-    <string name="player_queue_hint">按住 ≡ 拖动排序 · 左滑移除 · 长按更多</string>
+    <string name="player_queue_hint" formatted="false">按住 %1$s 拖动排序 · 左滑移除 · 长按更多</string>
     <string name="player_go_artist">查看歌手</string>
     <plurals name="player_queue_count">
         <item quantity="other">%1$d 首 · %2$s</item>
@@ -139,4 +139,9 @@
     <string name="vis_mist">海雾</string>
     <string name="vis_kaleido">万花筒</string>
     <string name="player_queue_end">已经是队列里的最后一首</string>
+    <string name="player_mode_shuffle_on">随机播放 · 队列已打乱</string>
+    <string name="player_mode_shuffle_off">顺序播放 · 恢复原来的顺序</string>
+    <string name="player_mode_repeat_all">列表循环 · 播完队列从头再来</string>
+    <string name="player_mode_repeat_one">单曲循环 · 一直重复这首歌</string>
+    <string name="player_mode_repeat_off">不循环 · 播完队列后停止</string>
 </resources>

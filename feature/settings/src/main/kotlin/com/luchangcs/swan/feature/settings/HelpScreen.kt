@@ -175,8 +175,9 @@ fun HelpScreen(
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    .clickable { open = if (open == i) -1 else i }
+                    // Size animation outside the click area: the press highlight then covers the whole opened card.
                     .animateContentSize()
+                    .clickable { open = if (open == i) -1 else i }
                     .padding(16.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

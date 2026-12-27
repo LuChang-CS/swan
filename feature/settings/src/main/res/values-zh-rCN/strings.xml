@@ -329,4 +329,5 @@
     <string name="appearance_group_skin">皮肤与图标</string>
     <string name="appearance_group_ui">界面</string>
     <string name="audio_eq_enable">开启均衡器</string>
+    <string name="settings_thanks_desc">Kotlin、Jetpack Compose、Media3、Coil、FFmpeg…</string>
 </resources>

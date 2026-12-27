@@ -79,6 +79,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.designsystem.component.CoverImage
 import com.luchangcs.swan.core.designsystem.component.formatDuration
@@ -147,9 +149,21 @@ fun QueueSheet(
                             pluralStringResource(R.plurals.player_queue_count, items.size, items.size, formatDuration(items.sumOf { it.song?.durationMs ?: 0 })),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        // The hint shows the very handle icon the rows use (a text "≡" didn't match it).
+                        val hint = stringResource(R.string.player_queue_hint)
+                        val hintColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         Text(
-                            stringResource(R.string.player_queue_hint),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            androidx.compose.ui.text.buildAnnotatedString {
+                                append(hint.substringBefore("%1\$s"))
+                                if ("%1\$s" in hint) appendInlineContent("handle", "≡")
+                                append(hint.substringAfter("%1\$s", ""))
+                            },
+                            style = MaterialTheme.typography.bodySmall, color = hintColor,
+                            inlineContent = mapOf(
+                                "handle" to androidx.compose.foundation.text.InlineTextContent(
+                                    androidx.compose.ui.text.Placeholder(1.2.em, 1.2.em, androidx.compose.ui.text.PlaceholderVerticalAlign.Center),
+                                ) { Icon(Icons.Rounded.DragHandle, null, tint = hintColor) },
+                            ),
                         )
                     }
                     TextButton(onClick = { naming = true }, enabled = items.any { (it.song?.id ?: 0) > 0 }) { Text(stringResource(R.string.player_queue_save)) }

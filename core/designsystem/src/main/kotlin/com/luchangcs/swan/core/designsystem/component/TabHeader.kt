@@ -75,6 +75,14 @@ class CollapsingHeaderState {
     fun expand() {
         offsetPx = 0f
     }
+
+    /** Folds the header away (the list jumped into its middle, e.g. from the A–Z bar). */
+    fun collapse() {
+        offsetPx = -heightPx
+    }
+
+    /** Whether the header is (partly) folded away. */
+    val collapsed: Boolean get() = offsetPx < 0f
 }
 
 @Composable

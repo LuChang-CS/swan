@@ -354,19 +354,20 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
                             favorite = item.favorite,
                             onClick = { if (selection.active) selection.toggle(item.song.id) else viewModel.playTapped(songs, i) { u -> queueReplaced { u.undo() } } },
                             onMore = { if (selection.active) selection.toggle(item.song.id) else actions = item.song },
-                            trailingEndPadding = ui.showIndexBar,
+                            trailingEndPadding = grouped && ui.showIndexBar,
                             selected = if (selection.active) item.song.id in selection else null,
                         )
                     }
                 }
             }
         }
-        if (grouped) {
+        // Other sorts (duration, date…) still get the draggable thumb, without letters.
+        run {
             FastScroller(
                 listState = listState,
-                sections = sections,
+                sections = if (grouped) sections else sections.withoutLabels(),
                 alphabet = alphabet,
-                showIndexBar = ui.showIndexBar && alphabet.size <= 30,
+                showIndexBar = grouped && ui.showIndexBar && alphabet.size <= 30,
                 bubbleShape = bubbleShape,
                 bubbleBrush = bubbleBrush,
                 modifier = Modifier.padding(top = 4.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
@@ -538,11 +539,11 @@ private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
                 }
             }
         }
-        if (grouped) {
+        run {
             FastScroller(
-                listState, sections,
+                listState, if (grouped) sections else sections.withoutLabels(),
                 alphabet = if (sort.field == AlbumSortField.YEAR) sections.starts.keys.toList() else com.luchangcs.swan.core.designsystem.component.DefaultIndexAlphabet,
-                showIndexBar = ui.showIndexBar && sort.field != AlbumSortField.YEAR,
+                showIndexBar = grouped && ui.showIndexBar && sort.field != AlbumSortField.YEAR,
                 bubbleShape = bubbleShape, bubbleBrush = bubbleBrush,
                 modifier = Modifier.padding(top = 4.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
             )
@@ -626,9 +627,9 @@ private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
                 endPadding = if (ui.showIndexBar && grouped) 26.dp else 10.dp,
             )
         }
-        if (grouped) {
+        run {
             FastScroller(
-                listState, sections, showIndexBar = ui.showIndexBar, bubbleShape = bubbleShape, bubbleBrush = bubbleBrush,
+                listState, if (grouped) sections else sections.withoutLabels(), showIndexBar = grouped && ui.showIndexBar, bubbleShape = bubbleShape, bubbleBrush = bubbleBrush,
                 modifier = Modifier.padding(top = 4.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
             )
         }

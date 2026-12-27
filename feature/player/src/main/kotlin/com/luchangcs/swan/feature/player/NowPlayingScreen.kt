@@ -918,13 +918,8 @@ private fun VisualizerLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(t
     val accent = LocalCoverColors.current?.vibrant ?: Color(0xFFB9A8FF)
     ArtSlot { VisualizerStage(c, Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) }
     NpInfo(c)
-    // Styles that are a spectrum already don't get a second one under the title.
-    // (Its space is kept, so title and controls don't jump while cycling through the effects.)
-    if (ui.visualizerStyle !in setOf(VisualizerStyle.BARS, VisualizerStyle.DOTS, VisualizerStyle.AURORA, VisualizerStyle.FLAMES, VisualizerStyle.MIST)) {
-        SpectrumBars(bands, accent, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
-    } else {
-        Spacer(Modifier.height(56.dp))
-    }
+    // The small spectrum above the seek bar is part of this layout, whatever effect the big visual shows.
+    SpectrumBars(bands, accent, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
     NpSeek(c)
     NpControls(c)
     Spacer(Modifier.height(20.dp))

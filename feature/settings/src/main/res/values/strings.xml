@@ -330,4 +330,5 @@ Install it from the same place you got Swan (F-Droid or the project’s releases
     <string name="appearance_group_skin">Skins &amp; icon</string>
     <string name="appearance_group_ui">Interface</string>
     <string name="audio_eq_enable">Use the equalizer</string>
+    <string name="settings_thanks_desc">Kotlin, Jetpack Compose, Media3, Coil, FFmpeg…</string>
 </resources>
