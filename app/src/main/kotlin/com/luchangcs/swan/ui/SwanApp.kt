@@ -606,7 +606,7 @@ private fun NewSongsNotice(snackbar: androidx.compose.material3.SnackbarHostStat
     LaunchedEffect(scan) {
         val s = scan as? com.luchangcs.swan.core.model.ScanState.Finished ?: return@LaunchedEffect
         // The first scan of an empty library isn't news.
-        if (s.added == 0 || s.added >= s.total || appVm.consumeNotice(s)) return@LaunchedEffect
+        if (s.added == 0 || s.firstScan || s.added >= s.total || appVm.consumeNotice(s)) return@LaunchedEffect
         snackbar.currentSnackbarData?.dismiss()
         val text = context.resources.getQuantityString(R.plurals.new_songs, s.added, s.added)
         scope.launch {
