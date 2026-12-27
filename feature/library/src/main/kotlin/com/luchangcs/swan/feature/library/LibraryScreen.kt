@@ -399,7 +399,7 @@ internal fun ListToolbar(
                 Text(sortLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
                 Icon(direction.icon, stringResource(if (direction == SortDirection.DESCENDING) R.string.library_sort_descending else R.string.library_sort_ascending), Modifier.padding(start = 2.dp).size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) { menu { open = false } }
+            com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = open, onDismissRequest = { open = false }) { menu { open = false } }
         }
         }
     }
@@ -478,10 +478,10 @@ private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
         shuffleLabel = pluralStringResource(R.plurals.library_shuffle_albums, list.size, list.size),
     ) { dismiss ->
         SortItems(labels, sort.field, sort.direction, dismiss) { f, d -> viewModel.albumSort.value = AlbumSort(f, d) }
-        HorizontalDivider()
+        com.luchangcs.swan.core.designsystem.component.MenuDivider()
         MenuLabel(R.string.view_layout)
         listOf(AlbumView.GRID to R.string.view_grid, AlbumView.COMPACT_GRID to R.string.view_grid_compact, AlbumView.LIST to R.string.view_list).forEach { (v, l) ->
-            DropdownMenuItem(text = { Text((if (ui.albumView == v) "● " else "    ") + stringResource(l)) }, onClick = { viewModel.updateUi { it.copy(albumView = v) }; dismiss() })
+            DropdownMenuItem(text = { Text(stringResource(l)) }, leadingIcon = { androidx.compose.material3.RadioButton(selected = ui.albumView == v, onClick = null) }, onClick = { viewModel.updateUi { it.copy(albumView = v) }; dismiss() })
         }
     }
     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -561,13 +561,13 @@ private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
                 onClick = { viewModel.artistMode.value = m; dismiss() },
             )
         }
-        HorizontalDivider()
+        com.luchangcs.swan.core.designsystem.component.MenuDivider()
         MenuLabel(R.string.library_sort_by)
         SortItems(sortLabels, sort.field, sort.direction, dismiss) { f, d -> viewModel.artistSort.value = ArtistSort(f, d) }
-        HorizontalDivider()
+        com.luchangcs.swan.core.designsystem.component.MenuDivider()
         MenuLabel(R.string.view_layout)
         listOf(ArtistView.LIST to R.string.view_list, ArtistView.GRID to R.string.view_grid_plain).forEach { (v, l) ->
-            DropdownMenuItem(text = { Text((if (ui.artistView == v) "● " else "    ") + stringResource(l)) }, onClick = { viewModel.updateUi { it.copy(artistView = v) }; dismiss() })
+            DropdownMenuItem(text = { Text(stringResource(l)) }, leadingIcon = { androidx.compose.material3.RadioButton(selected = ui.artistView == v, onClick = null) }, onClick = { viewModel.updateUi { it.copy(artistView = v) }; dismiss() })
         }
     }
     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -698,7 +698,7 @@ private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
                 var sortOpen by remember { mutableStateOf(false) }
                 Box {
                     IconButton(onClick = { sortOpen = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_sort)) }
-                    DropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
+                    com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
                         SortItems(
                             listOf(CollectionSortField.NAME to R.string.library_sort_name, CollectionSortField.SONG_COUNT to R.string.library_sort_song_count),
                             sort.field, sort.direction, { sortOpen = false },
@@ -758,12 +758,12 @@ internal fun MenuLabel(label: Int) {
 /** Row style and the details song rows show; applies to every song list. */
 @Composable
 internal fun SongViewItems(ui: UiSettings, update: ((UiSettings) -> UiSettings) -> Unit) {
-    HorizontalDivider()
+    com.luchangcs.swan.core.designsystem.component.MenuDivider()
     MenuLabel(R.string.view_rows)
     listOf(SongRowStyle.STANDARD to R.string.view_row_standard, SongRowStyle.COMPACT to R.string.view_row_compact, SongRowStyle.NO_COVER to R.string.view_row_text).forEach { (v, l) ->
-        DropdownMenuItem(text = { Text((if (ui.songRowStyle == v) "● " else "    ") + stringResource(l)) }, onClick = { update { it.copy(songRowStyle = v) } })
+        DropdownMenuItem(text = { Text(stringResource(l)) }, leadingIcon = { androidx.compose.material3.RadioButton(selected = ui.songRowStyle == v, onClick = null) }, onClick = { update { it.copy(songRowStyle = v) } })
     }
-    HorizontalDivider()
+    com.luchangcs.swan.core.designsystem.component.MenuDivider()
     MenuLabel(R.string.view_show)
     @Composable
     fun check(label: Int, on: Boolean, flip: (UiSettings) -> UiSettings) = DropdownMenuItem(

@@ -347,7 +347,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
                     if (smart) IconButton(onClick = { editing = true }) { Icon(Icons.Rounded.Tune, stringResource(R.string.playlist_edit_rules)) }
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(DsR.string.ds_more)) }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.playlist_rename)) }, onClick = { menu = false; renaming = true })
                             DropdownMenuItem(text = { Text(stringResource(R.string.playlist_cover)) }, onClick = { menu = false; choosingCover = true })
                             DropdownMenuItem(text = { Text(stringResource(R.string.playlist_export)) }, onClick = { menu = false; exportLauncher.launch("${d.playlist.name}.m3u8") })

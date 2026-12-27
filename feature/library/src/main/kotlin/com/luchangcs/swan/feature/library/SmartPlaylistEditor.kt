@@ -213,7 +213,7 @@ private fun <T> Picker(label: String, options: List<Pair<T, String>>, onPick: (T
             Text(label)
             Icon(Icons.Rounded.ArrowDropDown, null)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { (value, text) -> DropdownMenuItem(text = { Text(text) }, onClick = { open = false; onPick(value) }) }
         }
     }

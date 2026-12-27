@@ -242,7 +242,7 @@ fun QueueSheet(
                             )
                         }
                     }
-                    androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, offset = androidx.compose.ui.unit.DpOffset(56.dp, 0.dp)) {
+                    com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = menu, onDismissRequest = { menu = false }, offset = androidx.compose.ui.unit.DpOffset(56.dp, 0.dp)) {
                         val currentIndex = state.currentIndex
                         if (!current && entry.index != currentIndex + 1) {
                             androidx.compose.material3.DropdownMenuItem(

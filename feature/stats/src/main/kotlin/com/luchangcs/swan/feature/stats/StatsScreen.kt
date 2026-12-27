@@ -479,7 +479,7 @@ private fun ClearHistoryMenu(range: StatsRange, onClear: (StatsRange) -> Unit) {
         androidx.compose.material3.IconButton(onClick = { menu = true }) {
             Icon(Icons.Rounded.MoreVert, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_more))
         }
-        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             androidx.compose.material3.DropdownMenuItem(
                 text = { Text(stringResource(R.string.stats_clear_menu, period)) },
                 leadingIcon = { Icon(Icons.Rounded.DeleteSweep, null) },

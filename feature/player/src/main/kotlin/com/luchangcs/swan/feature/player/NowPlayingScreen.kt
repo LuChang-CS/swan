@@ -549,9 +549,9 @@ private fun NpTopBar(
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.player_more), tint = Color.White) }
             // Every action is here, grouped (playback, lyrics, this song), whatever the buttons on the page are set to.
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_look)) }, onClick = { menu = false; onLook() })
-                HorizontalDivider()
+                com.luchangcs.swan.core.designsystem.component.MenuDivider()
                 DropdownMenuItem(text = { Text(stringResource(R.string.player_queue)) }, onClick = { menu = false; onQueue() })
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.player_sleep_timer)) },
@@ -574,7 +574,7 @@ private fun NpTopBar(
                     },
                     onClick = { menu = false; onAb() },
                 )
-                HorizontalDivider()
+                com.luchangcs.swan.core.designsystem.component.MenuDivider()
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.player_desktop_lyrics)) },
                     trailingIcon = { androidx.compose.material3.Switch(checked = desktop.on, onCheckedChange = null, modifier = Modifier.scale(0.8f)) },
@@ -582,7 +582,7 @@ private fun NpTopBar(
                 )
                 onLyricsOffset?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_lyrics_offset_menu)) }, onClick = { menu = false; it() }) }
                 onEditLyrics?.let { DropdownMenuItem(text = { Text(stringResource(R.string.lyrics_editor_menu)) }, onClick = { menu = false; it() }) }
-                HorizontalDivider()
+                com.luchangcs.swan.core.designsystem.component.MenuDivider()
                 onAddToPlaylist?.let { DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist)) }, onClick = { menu = false; it() }) }
                 DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_share)) }, onClick = { menu = false; onShare() })
                 DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_song_info)) }, onClick = { menu = false; onInfo() })
@@ -614,7 +614,7 @@ private fun NpInfo(c: NpCommon) {
                         onLongClick = c.onCustomize,
                     ),
                 )
-                androidx.compose.material3.DropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
+                com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
                     artists.forEach { name ->
                         androidx.compose.material3.DropdownMenuItem(
                             text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
