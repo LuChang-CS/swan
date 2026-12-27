@@ -22,6 +22,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.keyframes
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.animation.scaleOut
 import androidx.compose.material.icons.Icons
@@ -503,12 +504,35 @@ private fun MainScaffold(
                 }
             }
         }
+        // Back gesture over the player: it shrinks a little and lowers with the finger, then slides away (or springs
+        // back if the gesture is cancelled). The player's own handlers (lyrics, layout editing) come first.
+        val backProgress = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+        LaunchedEffect(playerOpen) { if (playerOpen) backProgress.snapTo(0f) }
         AnimatedVisibility(
             visible = playerOpen && playerState.current != null,
             enter = slideInVertically(tween(380)) { it } + fadeIn(),
             exit = slideOutVertically(tween(320)) { it } + fadeOut(),
         ) {
-            Surface(Modifier.fillMaxSize(), color = Color.Black) {
+            androidx.activity.compose.PredictiveBackHandler(enabled = playerOpen) { events ->
+                try {
+                    events.collect { backProgress.snapTo(it.progress) }
+                    playerOpen = false
+                } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                    scope.launch { backProgress.animateTo(0f) }
+                    throw e
+                }
+            }
+            Surface(
+                Modifier.fillMaxSize().graphicsLayer {
+                    val p = backProgress.value
+                    scaleX = 1f - 0.08f * p
+                    scaleY = 1f - 0.08f * p
+                    translationY = p * 48.dp.toPx()
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp * p)
+                    clip = p > 0f
+                },
+                color = Color.Black,
+            ) {
                 NowPlayingScreen(
                     playerVm,
                     onCollapse = { playerOpen = false },

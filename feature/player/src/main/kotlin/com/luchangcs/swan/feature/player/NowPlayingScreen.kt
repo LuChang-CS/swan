@@ -142,7 +142,7 @@ fun NowPlayingScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val song = state.current
-    BackHandler(onBack = onCollapse)
+    // Back closes the player: handled (with the predictive gesture) by the screen that shows it.
     if (song == null) {
         Box(Modifier.fillMaxSize().background(Color.Black))
         return
