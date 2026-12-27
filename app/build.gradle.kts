@@ -10,8 +10,8 @@ android {
 
     defaultConfig {
         applicationId = "com.luchangcs.swan"
-        versionCode = 7
-        versionName = "0.7.0"
+        versionCode = 8
+        versionName = "0.8.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

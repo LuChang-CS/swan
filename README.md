@@ -50,15 +50,18 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - **Headphones and interruptions**: optionally start playing when headphones, a Bluetooth headset or a car connect;
   choose whether playback carries on after a call, and whether navigation prompts pause it or only lower the volume.
 - Android Auto, Bluetooth, notification and lock-screen controls; optional **car lyrics** (the current line is sent as the
-  title over Bluetooth, so car head units show it); home-screen widgets (from 2×1 up to a
-  full-cover 4×4 with queue position and the next song) and a quick-settings tile.
+  title over Bluetooth, so car head units show it); home-screen widgets offered as Bar 4×1, Square 2×2, Card 4×2 and
+  Big cover 4×4 (queue position and the next song), all freely resizable, and a quick-settings tile.
 
 **Lyrics**
-- LRC, enhanced (word-by-word) LRC, TTML and bilingual lyrics, from `.lrc` files, embedded tags or your own folders.
-- Scrolling karaoke lyrics, offset adjustment, a **tap-to-sync lyrics editor**.
+- LRC, word-by-word LRC (`<mm:ss.xx>` or `[mm:ss.xx]` tags inside the line), TTML and bilingual lyrics, from `.lrc`
+  files, embedded tags or your own folders.
+- Scrolling karaoke lyrics that light word-timed lines character by character, offset adjustment, a
+  **tap-to-sync lyrics editor**.
 - **Desktop lyrics** (floating, lockable, word highlighting, translation; hidden while paused if you like, also shown
   on Swan's own pages; the notification button shows off / locked / unlocked) and **status bar lyrics**
   (Android 16 live-update chip, Flyme, and lyric-module broadcasts), which can be turned off from their notification.
+  Desktop lyrics can be switched from the lyrics page, the Now Playing menu or an optional button.
 
 **Look and feel**
 - Three styles (Expressive / Minimal / Vivid), light / dark / AMOLED black, colors from the cover, the wallpaper or your pick,
@@ -71,8 +74,10 @@ No ads, no tracking, no network, no Google Play Services.</p>
   Text stays readable over light covers.
 - **Settings grouped into categories with search** (a result opens its page and highlights the setting), and a
   searchable FAQ whose answers link straight to the settings they mention.
-- **Visualizers** computed from decoded PCM (no microphone permission): spectrum ring, reflected bars, oscilloscope, particles,
-  an AGSL nebula shader (Android 13+), beat-pulsing cover.
+- **Nine visualizers** computed from decoded PCM (no microphone permission): spectrum ring, reflected bars, oscilloscope,
+  particles, an AGSL nebula shader (Android 13+), LED matrix, ripples, aurora and bloom, with a beat-pulsing cover.
+- Room for your lists: a one-row library header, a slim bottom bar that tucks away while scrolling (optional), and
+  predictive back gestures that follow your finger.
 - Tablet, landscape and foldable layouts with a navigation rail and a two-pane player.
 
 **Statistics**

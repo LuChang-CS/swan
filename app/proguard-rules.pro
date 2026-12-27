@@ -3,3 +3,8 @@
 -keepclassmembers class * extends androidx.work.InputMerger {
     public <init>();
 }
+
+# Glance creates widget action callbacks (actionRunCallback<…>) by reflection from their class name.
+-keepclassmembers class * implements androidx.glance.appwidget.action.ActionCallback {
+    public <init>();
+}
