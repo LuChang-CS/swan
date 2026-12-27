@@ -20,7 +20,6 @@
     <string name="home_new_albums">Recently added albums</string>
     <string name="home_top_artists">Your artists</string>
     <string name="home_rediscover">Rediscover</string>
-    <string name="home_empty">Your library is empty. Open Library to scan your music.</string>
     <plurals name="home_summary">
         <item quantity="one">%d song in your library</item>
         <item quantity="other">%d songs in your library</item>

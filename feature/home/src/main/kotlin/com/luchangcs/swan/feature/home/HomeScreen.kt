@@ -268,9 +268,6 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
             SectionTitle(stringResource(R.string.home_rediscover))
             Column { rediscover.forEachIndexed { i, s -> SongRow(s, s.id == current, onClick = { viewModel.playTapped(rediscover, i) { u -> queueReplaced { u.undo() } } }, onMore = { nav.songActions(s) }, trailingEndPadding = false) } }
         }
-        if (count == 0) item {
-            Text(stringResource(R.string.home_empty), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
-        }
     }
 }
 
