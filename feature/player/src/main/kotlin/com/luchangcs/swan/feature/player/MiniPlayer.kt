@@ -129,7 +129,7 @@ fun MiniPlayer(viewModel: PlayerViewModel, onExpand: () -> Unit, modifier: Modif
 @Composable
 private fun MiniRow(song: Song, playing: Boolean, fg: Color, coverShape: Shape, onToggle: () -> Unit, onNext: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        CoverImage(song.artwork, song.album ?: song.title, coverShape, Modifier.size(44.dp))
+        CoverImage(song.artwork, song.album ?: song.title, coverShape, Modifier.size(44.dp), keepPrevious = true)
         Spacer(Modifier.width(12.dp))
         AnimatedContent(
             targetState = song,

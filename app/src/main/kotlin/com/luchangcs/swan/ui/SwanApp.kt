@@ -23,6 +23,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.keyframes
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.animation.scaleOut
 import androidx.compose.material.icons.Icons
@@ -315,11 +316,16 @@ private fun MainScaffold(
     NewSongsNotice(snackbar, onShow = { nav.navigate(Routes.collection("added")) })
     CompositionLocalProvider(com.luchangcs.swan.core.designsystem.component.LocalSnackbarHost provides snackbar) {
     Box(Modifier.fillMaxSize()) {
+        // Blends into the next song's colors (read while drawing, so the fade doesn't recompose the app).
+        val bgAnim = androidx.compose.animation.animateColorAsState(bg, tween(600), label = "appBg")
+        val tintAnim = androidx.compose.animation.animateColorAsState(tint, tween(600), label = "appTint")
+        val vivid = style == SwanStyle.VIVID
         Row(
-            Modifier.fillMaxSize().background(
-                if (style == SwanStyle.VIVID) Brush.verticalGradient(0f to lerp(bg, tint, 0.30f), 0.45f to lerp(bg, tint, 0.08f), 1f to bg)
-                else Brush.verticalGradient(listOf(bg, bg)),
-            ),
+            Modifier.fillMaxSize().drawBehind {
+                val b = bgAnim.value
+                if (vivid) drawRect(Brush.verticalGradient(0f to lerp(b, tintAnim.value, 0.30f), 0.45f to lerp(b, tintAnim.value, 0.08f), 1f to b))
+                else drawRect(b)
+            },
         ) {
             if (wide && route != Routes.WRAPPED) SideRail(nav, style, startRoute)
             Scaffold(

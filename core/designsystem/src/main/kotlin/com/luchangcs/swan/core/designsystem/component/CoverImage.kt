@@ -29,12 +29,17 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
+import coil3.request.crossfade
 import coil3.toBitmap
 import com.luchangcs.swan.core.model.ArtworkRef
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Artwork for a song / album; shows a deterministic gradient placeholder while loading or when missing. */
+/**
+ * Artwork for a song / album; shows a deterministic gradient placeholder while loading or when missing.
+ * [keepPrevious]: for a picture that changes in place (Now Playing, the mini player), the previous artwork stays
+ * until the next one is decoded and then cross-fades, instead of flashing the placeholder in between.
+ */
 @Composable
 fun CoverImage(
     artwork: ArtworkRef?,
@@ -42,25 +47,37 @@ fun CoverImage(
     shape: Shape,
     modifier: Modifier = Modifier,
     sizePx: Int = 256,
+    keepPrevious: Boolean = false,
 ) {
+    var previousKey by remember { mutableStateOf<coil3.memory.MemoryCache.Key?>(null) }
     Box(modifier.clip(shape), contentAlignment = Alignment.Center) {
         if (artwork == null) {
             Placeholder(seed)
         } else {
             val context = LocalContext.current
             val request = remember(artwork, sizePx) {
-                ImageRequest.Builder(context).data(artwork).size(sizePx).build()
+                ImageRequest.Builder(context).data(artwork).size(sizePx).apply {
+                    if (keepPrevious && previousKey != null) {
+                        placeholderMemoryCacheKey(previousKey)
+                        crossfade(250)
+                    }
+                }.build()
             }
             // AsyncImage over a placeholder instead of SubcomposeAsyncImage: no subcomposition per row, which matters
             // in long lists. The placeholder simply stays visible until (or if) the artwork loads.
             var loaded by remember(request) { mutableStateOf(false) }
-            if (!loaded) Placeholder(seed)
+            var failed by remember(request) { mutableStateOf(false) }
+            if (!loaded && (failed || !(keepPrevious && previousKey != null))) Placeholder(seed)
             AsyncImage(
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
-                onSuccess = { loaded = true },
+                onSuccess = { state ->
+                    loaded = true
+                    if (keepPrevious) previousKey = state.result.memoryCacheKey
+                },
+                onError = { failed = true },
             )
         }
     }
@@ -104,12 +121,11 @@ fun Color.withMinLuminance(min: Float): Color {
 @Composable
 fun rememberCoverColors(artwork: ArtworkRef?): CoverColors? {
     val context = LocalContext.current
-    var colors by remember(artwork) { mutableStateOf<CoverColors?>(null) }
+    // Not reset when the artwork changes: the old colors stay until the new ones are ready (no flash of the default
+    // theme in between), and a song without artwork keeps them.
+    var colors by remember { mutableStateOf<CoverColors?>(null) }
     LaunchedEffect(artwork) {
-        if (artwork == null) {
-            colors = null
-            return@LaunchedEffect
-        }
+        if (artwork == null) return@LaunchedEffect
         val request = ImageRequest.Builder(context).data(artwork).size(160).allowHardware(false).build()
         val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return@LaunchedEffect
         colors = withContext(Dispatchers.Default) {

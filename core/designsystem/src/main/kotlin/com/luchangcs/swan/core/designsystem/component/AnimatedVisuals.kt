@@ -46,23 +46,28 @@ val shadersSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_COD
  */
 @Composable
 fun FlowBackground(colors: CoverColors?, energy: Float, modifier: Modifier = Modifier) {
-    val base = colors?.darkDeep ?: Color(0xFF1B1530)
+    // The cover's own main color sets the tone (light covers give a lighter backdrop than before); the blobs stay below
+    // a luminance where white text is still readable, helped by the scrim at the bottom where the controls are.
+    val base = colors?.dominant?.withMaxLuminance(0.2f) ?: Color(0xFF1B1530)
     val palette = remember(colors) {
         val c = colors
         if (c == null) listOf(Color(0xFF6C4BFF), Color(0xFFB44CE0), Color(0xFFF0507C), Color(0xFF2B1B5A))
-        // Pale covers would otherwise wash the background out behind the white text.
-        else listOf(c.vibrant, c.dominant, lerp(c.lightMuted, Color.Black, 0.35f), lerp(c.vibrant, c.darkMuted, 0.5f)).map { it.withMaxLuminance(0.22f) }
+        else listOf(c.vibrant, c.dominant, c.lightMuted, lerp(c.vibrant, c.darkMuted, 0.5f)).map { it.withMaxLuminance(0.34f) }
     }
+    // A new song's colors blend in over a moment instead of switching in one frame (read while drawing only).
+    val baseAnim = androidx.compose.animation.animateColorAsState(base, tween(700), label = "flowBase")
+    val animated = palette.mapIndexed { i, c -> androidx.compose.animation.animateColorAsState(c, tween(700), label = "flow$i") }
     val t by rememberInfiniteTransition(label = "flow").animateFloat(
         0f, 1f, infiniteRepeatable(tween(90_000, easing = LinearEasing)), label = "flowT",
     )
     val pulse = rememberSmoothed(energy)
     Canvas(modifier) {
-        drawRect(lerp(base, Color.Black, 0.2f))
+        drawRect(baseAnim.value)
         val w = size.width
         val h = size.height
         val big = max(w, h)
-        palette.forEachIndexed { i, color ->
+        animated.forEachIndexed { i, state ->
+            val color = state.value
             val k1 = 3 + i
             val k2 = 2 + (i * 2) % 5
             val ph = i * 1.7f
@@ -75,7 +80,7 @@ fun FlowBackground(colors: CoverColors?, energy: Float, modifier: Modifier = Mod
                 radius = r, center = Offset(cx, cy),
             )
         }
-        drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.18f), Color.Black.copy(alpha = 0.05f), Color.Black.copy(alpha = 0.5f))))
+        drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.14f), 0.4f to Color.Black.copy(alpha = 0.02f), 1f to Color.Black.copy(alpha = 0.5f)))
     }
 }
 

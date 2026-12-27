@@ -117,6 +117,7 @@ import com.luchangcs.swan.core.designsystem.component.SpectrumBars
 import com.luchangcs.swan.core.designsystem.component.SeekStyle
 import com.luchangcs.swan.core.designsystem.component.StyledSeekBar
 import com.luchangcs.swan.core.designsystem.component.formatDuration
+import com.luchangcs.swan.core.designsystem.component.withMaxLuminance
 import com.luchangcs.swan.core.designsystem.component.BloomPetals
 import com.luchangcs.swan.core.designsystem.component.AuroraWaves
 import com.luchangcs.swan.core.designsystem.component.RippleRings
@@ -183,12 +184,29 @@ fun NowPlayingScreen(
                     FlowBackground(colors, bass, Modifier.fillMaxSize())
                 }
                 NpBackground.BLUR -> {
-                    CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize().blur(80.dp), sizePx = 200)
-                    // Bright covers get a deeper scrim so the white text stays readable.
+                    CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize().blur(80.dp), sizePx = 200, keepPrevious = true)
+                    // Bright covers get a deeper scrim so the white text stays readable; it is lightest behind the cover
+                    // and darkest under the controls.
                     val light = colors?.brightness ?: 0f
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.3f + 0.4f * light), Color.Black.copy(alpha = 0.6f + 0.25f * light)))))
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(
+                                0f to Color.Black.copy(alpha = 0.15f + 0.3f * light),
+                                0.45f to Color.Black.copy(alpha = 0.1f + 0.2f * light),
+                                1f to Color.Black.copy(alpha = 0.55f + 0.2f * light),
+                            ),
+                        ),
+                    )
                 }
-                NpBackground.SOLID -> Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(lerp(base, Color.White, 0.08f), lerp(base, Color.Black, 0.25f)))))
+                NpBackground.SOLID -> {
+                    // The cover's main color (not its darkest tone), blending into the next song's.
+                    val solid = androidx.compose.animation.animateColorAsState(colors?.dominant?.withMaxLuminance(0.26f) ?: base, tween(700), label = "solidBg")
+                    Box(
+                        Modifier.fillMaxSize().drawBehind {
+                            drawRect(Brush.verticalGradient(listOf(lerp(solid.value, Color.White, 0.06f), lerp(solid.value, Color.Black, 0.35f))))
+                        },
+                    )
+                }
             }
         }
         val topBar: @Composable () -> Unit = {
@@ -762,7 +780,7 @@ private fun CardLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
             c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(28.dp),
             Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)
                 .graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }.shadow(24.dp, RoundedCornerShape(28.dp)),
-            sizePx = 1080,
+            sizePx = 1080, keepPrevious = true,
         )
     }
     NpInfo(c)
@@ -819,7 +837,7 @@ private fun Vinyl(song: Song, playing: Boolean) {
                     0f, 360f, true,
                 )
             }
-            CoverImage(song.artwork, song.album ?: song.title, CircleShape, Modifier.size(d * 0.62f), sizePx = 800)
+            CoverImage(song.artwork, song.album ?: song.title, CircleShape, Modifier.size(d * 0.62f), sizePx = 800, keepPrevious = true)
             Box(Modifier.size(12.dp).clip(CircleShape).background(Color(0xFF111111)))
         }
         Canvas(Modifier.align(Alignment.TopEnd).offset(x = (-8).dp).size(width = 90.dp, height = 200.dp).graphicsLayer { rotationZ = armAngle.value }) {
@@ -837,7 +855,7 @@ private fun Vinyl(song: Song, playing: Boolean) {
 private fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Color) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.86f)) {
-            CoverImage(c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize(), sizePx = 1080)
+            CoverImage(c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize(), sizePx = 1080, keepPrevious = true)
             val light = LocalCoverColors.current?.brightness ?: 0f
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f + 0.35f * light), 0.25f to Color.Black.copy(alpha = 0.25f * light), 0.7f to Color.Transparent, 1f to base)))
         }
@@ -926,12 +944,12 @@ private fun VisualizerStage(c: NpCommon, modifier: Modifier) {
         if (!coverOnTop) {
             CoverImage(
                 c.song.artwork, c.song.album ?: c.song.title, CircleShape,
-                Modifier.size(d * coverSize).scale(1f + bass * 0.06f).shadow(20.dp, CircleShape), sizePx = 800,
+                Modifier.size(d * coverSize).scale(1f + bass * 0.06f).shadow(20.dp, CircleShape), sizePx = 800, keepPrevious = true,
             )
         } else {
             CoverImage(
                 c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(20.dp),
-                Modifier.align(Alignment.TopCenter).padding(top = d * 0.04f).size(d * 0.34f).scale(1f + bass * 0.05f).shadow(16.dp, RoundedCornerShape(20.dp)), sizePx = 600,
+                Modifier.align(Alignment.TopCenter).padding(top = d * 0.04f).size(d * 0.34f).scale(1f + bass * 0.05f).shadow(16.dp, RoundedCornerShape(20.dp)), sizePx = 600, keepPrevious = true,
             )
         }
         androidx.compose.animation.AnimatedVisibility(labelShown, Modifier.align(Alignment.BottomCenter), enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
@@ -966,7 +984,7 @@ private fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlayi
                         c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(28.dp),
                         Modifier.size(side).graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }
                             .shadow(24.dp, RoundedCornerShape(28.dp)).clickable(onClick = c.onLyrics),
-                        sizePx = 1080,
+                        sizePx = 1080, keepPrevious = true,
                     )
                 }
             }
@@ -992,7 +1010,7 @@ private fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlayi
 @Composable
 private fun LyricsLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
-        CoverImage(c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(12.dp), Modifier.size(56.dp).clickable(onClick = c.onLyrics))
+        CoverImage(c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(12.dp), Modifier.size(56.dp).clickable(onClick = c.onLyrics), keepPrevious = true)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(c.song.title, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))
