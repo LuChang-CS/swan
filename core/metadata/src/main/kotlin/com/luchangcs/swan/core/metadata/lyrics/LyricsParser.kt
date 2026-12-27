@@ -1,13 +1,15 @@
 package com.luchangcs.swan.core.metadata.lyrics
 
 /**
- * Parses LRC (incl. multiple time tags per line, `[offset:]`, enhanced `<mm:ss.xx>` word timing),
+ * Parses LRC (incl. multiple time tags per line, `[offset:]`, word timing as enhanced `<mm:ss.xx>` tags or as
+ * further `[mm:ss.xx]` tags inside the line),
  * bilingual LRC (two lines with the same timestamp → original + translation), basic TTML, and plain text.
  */
 object LyricsParser {
     private val TIME_TAG = Regex("\\[(\\d{1,3}):(\\d{1,2})(?:[.:](\\d{1,3}))?]")
     private val META_TAG = Regex("^\\[([a-zA-Z#]+):(.*)]\\s*$")
-    private val WORD_TAG = Regex("<(\\d{1,3}):(\\d{1,2})(?:[.:](\\d{1,3}))?>")
+    /** A time tag inside the text of a line: `<00:01.50>` (enhanced LRC) or `[00:01.50]`. */
+    private val WORD_TAG = Regex("[<\\[](\\d{1,3}):(\\d{1,2})(?:[.:](\\d{1,3}))?[>\\]]")
 
     fun parse(text: String): Lyrics {
         val clean = text.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n')
@@ -52,7 +54,7 @@ object LyricsParser {
                 META_TAG.matchEntire(l)?.let { tags[it.groupValues[1].lowercase()] = it.groupValues[2].trim() }
                 continue
             }
-            val (lineText, words) = wordTiming(rest)
+            val (lineText, words) = wordTiming(rest, times.singleOrNull())
             times.forEach { t -> raws += Raw(t, lineText, if (times.size == 1) words else emptyList(), order++) }
         }
         val offset = tags["offset"]?.trim()?.toLongOrNull() ?: 0L
@@ -83,12 +85,20 @@ object LyricsParser {
         return Lyrics(withEnds, synced = true, tags = tags)
     }
 
-    /** `<00:01.00>Hel<00:01.50>lo` → ("Hello", words). Text before the first tag is kept as plain text. */
-    private fun wordTiming(rest: String): Pair<String, List<LyricsWord>> {
+    /**
+     * `<00:01.00>Hel<00:01.50>lo` → ("Hello", words). Text before the first tag is kept as plain text, except in the
+     * `[00:01.00]Hel[00:01.50]lo` form, where it is the first word and starts at the line's own time ([lineStart]).
+     * A tag with no text after it ends the word before it.
+     */
+    private fun wordTiming(rest: String, lineStart: Long?): Pair<String, List<LyricsWord>> {
         val matches = WORD_TAG.findAll(rest).toList()
         if (matches.isEmpty()) return rest.trim() to emptyList()
         val words = mutableListOf<LyricsWord>()
-        val prefix = rest.substring(0, matches.first().range.first)
+        var prefix = rest.substring(0, matches.first().range.first)
+        if (lineStart != null && matches.first().value.startsWith("[") && prefix.isNotBlank()) {
+            words += LyricsWord(lineStart, null, prefix)
+            prefix = ""
+        }
         matches.forEachIndexed { k, m ->
             val start = ms(m.groupValues[1], m.groupValues[2], m.groupValues[3])
             val end = matches.getOrNull(k + 1)?.range?.first ?: rest.length

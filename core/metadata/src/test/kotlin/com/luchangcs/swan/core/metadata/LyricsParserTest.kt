@@ -54,6 +54,25 @@ class LyricsParserTest {
     }
 
     @Test
+    fun `word timing with square bracket tags inside the line`() {
+        val l = LyricsParser.parse(
+            "[00:14.453][02:03.269]Music...\n" +
+                "[00:39.631]曾[00:39.895]经[00:40.208]天 真[00:40.672]的\n" +
+                "[00:51.604]我[00:51.894]转[00:55.122]\n[01:00.000]end",
+        )
+        val line = l.lines.first { it.startMs == 39_631L }
+        assertThat(line.text).isEqualTo("曾经天 真的")
+        assertThat(line.words.map { it.text }).containsExactly("曾", "经", "天 真", "的").inOrder()
+        assertThat(line.words.map { it.startMs }).containsExactly(39_631L, 39_895L, 40_208L, 40_672L).inOrder()
+        assertThat(line.words[1].endMs).isEqualTo(40_208)
+        val last = l.lines.first { it.startMs == 51_604L }
+        assertThat(last.text).isEqualTo("我转")
+        assertThat(last.words[1].endMs).isEqualTo(55_122)
+        // Repeated leading tags are still one line at each time.
+        assertThat(l.lines.filter { it.text == "Music..." }.map { it.startMs }).containsExactly(14_453L, 123_269L)
+    }
+
+    @Test
     fun `ttml with spans and translation`() {
         val xml = """<?xml version="1.0"?><tt xmlns="http://www.w3.org/ns/ttml"><body><div>
             <p begin="00:01.000" end="00:03.000"><span begin="00:01.000" end="00:01.500">Hel</span><span begin="00:01.500" end="00:02.000">lo</span><span ttm:role="x-translation">你好</span></p>

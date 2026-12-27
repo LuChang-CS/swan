@@ -18,6 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +66,10 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
     val size = ui.lyricsSize.sp
     val lyrics = state.lyrics
     val current = if (lyrics.synced) lyrics.indexAt(position) else -1
+    val player by viewModel.state.collectAsStateWithLifecycle()
+    // Word-timed lines are lit character by character: follow the clock every frame between the 200 ms position updates.
+    val wordTimed = lyrics.lines.getOrNull(current)?.words?.isNotEmpty() == true
+    val wordPosition = smoothPosition(position, wordTimed && player.isPlaying, player.speed)
     val sung = remember(lyrics) { lyrics.sungRange() }
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
@@ -105,7 +112,7 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
                     ),
             ) {
                 Text(
-                    text = if (active && line.words.isNotEmpty()) karaoke(line, position) else AnnotatedString(line.text),
+                    text = if (active && line.words.isNotEmpty()) karaoke(line, wordPosition) else AnnotatedString(line.text),
                     fontSize = size.sp,
                     lineHeight = (size * 1.32f).sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -117,6 +124,21 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
             }
         }
     }
+}
+
+/** [position] advanced every frame while [running], so per-word highlighting moves smoothly. */
+@Composable
+private fun smoothPosition(position: Long, running: Boolean, speed: Float): Long {
+    var value by remember { mutableLongStateOf(position) }
+    LaunchedEffect(position, running) {
+        // Don't step back when a tick lands slightly behind the extrapolated value.
+        val base = if (running && value - position in 0..250) value else position
+        value = base
+        if (!running) return@LaunchedEffect
+        val start = withFrameMillis { it }
+        while (true) withFrameMillis { t -> value = base + ((t - start) * speed).toLong() }
+    }
+    return value
 }
 
 /** Word-timed line: sung characters bright, upcoming characters dim, the current word fading in. */
