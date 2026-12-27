@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Picker preview of the 4×2 widget: cover, song and all controls. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_preview_bg" android:gravity="center_vertical"
+    android:orientation="horizontal" android:padding="14dp">
+    <ImageView android:layout_width="96dp" android:layout_height="96dp"
+        android:background="@drawable/widget_preview_cover" android:padding="26dp"
+        android:src="@drawable/ic_w_note" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:layout_marginStart="14dp" android:orientation="vertical">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1"
+            android:text="@string/widget_preview_title" android:textColor="#FFFFFFFF" android:textSize="18sp" android:textStyle="bold" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1"
+            android:text="@string/widget_preview_artist" android:textColor="#B3FFFFFF" android:textSize="14sp" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:layout_width="40dp" android:layout_height="40dp" android:padding="8dp" android:src="@drawable/ic_w_heart_border" android:importantForAccessibility="no" />
+            <ImageView android:layout_width="40dp" android:layout_height="40dp" android:padding="8dp" android:src="@drawable/ic_w_prev" android:importantForAccessibility="no" />
+            <ImageView android:layout_width="40dp" android:layout_height="40dp" android:padding="6dp" android:src="@drawable/ic_w_play" android:importantForAccessibility="no" />
+            <ImageView android:layout_width="40dp" android:layout_height="40dp" android:padding="8dp" android:src="@drawable/ic_w_next" android:importantForAccessibility="no" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

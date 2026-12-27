@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_name">Swan · Now playing</string>
-    <string name="widget_description">Cover, song and controls. Resize it from small to large.</string>
+    <string name="widget_name">Swan · Bar</string>
+    <string name="widget_description">Cover, song and controls in one row. Every Swan widget can be resized.</string>
     <string name="widget_preview_title">Five Hundred Miles</string>
     <string name="widget_preview_artist">Justin Timberlake · Carey Mulligan</string>
     <string name="widget_nothing">Tap to start listening</string>
@@ -14,4 +14,10 @@
     <string name="tile_idle">Play music</string>
     <string name="widget_next_song">Next: %1$s</string>
     <string name="widget_up_next_empty">Nothing up next</string>
+    <string name="widget_square_name">Swan · Square</string>
+    <string name="widget_square_description">Cover with play controls.</string>
+    <string name="widget_card_name">Swan · Card</string>
+    <string name="widget_card_description">Cover, song, favorite and all controls.</string>
+    <string name="widget_cover_name">Swan · Big cover</string>
+    <string name="widget_cover_description">The cover fills the widget, with the song, controls, queue position and what plays next.</string>
 </resources>

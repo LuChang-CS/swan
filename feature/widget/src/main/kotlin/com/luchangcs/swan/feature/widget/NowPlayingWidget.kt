@@ -184,7 +184,20 @@ class NowPlayingWidget : GlanceAppWidget() {
     }
 }
 
+/** The 4×1 widget. The others are the same widget offered at other starting sizes in the launcher's picker. */
 class NowPlayingWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = NowPlayingWidget()
+}
+
+class NowPlayingWidgetSquareReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = NowPlayingWidget()
+}
+
+class NowPlayingWidgetCardReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = NowPlayingWidget()
+}
+
+class NowPlayingWidgetCoverReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = NowPlayingWidget()
 }
 

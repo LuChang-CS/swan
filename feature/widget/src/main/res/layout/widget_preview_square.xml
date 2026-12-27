@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Picker preview of the 2×2 widget: cover with a control strip. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_preview_bg" android:gravity="center_horizontal"
+    android:orientation="vertical" android:padding="10dp">
+    <ImageView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:adjustViewBounds="true" android:background="@drawable/widget_preview_cover" android:padding="28dp"
+        android:scaleType="fitCenter" android:src="@drawable/ic_w_note" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:layout_width="36dp" android:layout_height="36dp" android:padding="7dp" android:src="@drawable/ic_w_prev" android:importantForAccessibility="no" />
+        <ImageView android:layout_width="36dp" android:layout_height="36dp" android:padding="5dp" android:src="@drawable/ic_w_play" android:importantForAccessibility="no" />
+        <ImageView android:layout_width="36dp" android:layout_height="36dp" android:padding="7dp" android:src="@drawable/ic_w_next" android:importantForAccessibility="no" />
+    </LinearLayout>
+</LinearLayout>

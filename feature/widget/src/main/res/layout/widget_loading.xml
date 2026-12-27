@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shown by the launcher until Swan renders the widget (e.g. right after install). -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Shown by the launcher for a moment until Swan renders the widget (e.g. right after it is placed). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/widget_preview_bg">
-    <ImageView android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="center"
-        android:alpha="0.6" android:src="@drawable/ic_tile" android:importantForAccessibility="no" />
-</FrameLayout>
+    android:background="@drawable/widget_preview_bg" android:gravity="center"
+    android:orientation="horizontal" android:padding="12dp">
+    <ImageView android:layout_width="32dp" android:layout_height="32dp"
+        android:alpha="0.7" android:src="@drawable/ic_tile" android:importantForAccessibility="no" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+        android:text="@string/tile_label" android:textColor="#B3FFFFFF" android:textSize="15sp" />
+</LinearLayout>
