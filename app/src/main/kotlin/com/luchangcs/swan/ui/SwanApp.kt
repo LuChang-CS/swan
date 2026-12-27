@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.scaleOut
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.BarChart
@@ -324,6 +327,19 @@ private fun MainScaffold(
                         if (isTabSwitch()) fadeOut(tween(TAB_FADE_MS))
                         else slideOutHorizontally(tween(PUSH_MS - 40, easing = FastOutSlowInEasing)) { it / 12 } + fadeOut(tween(PUSH_MS - 80))
                     },
+                    // Back gesture: while the finger moves, the page shifts away from the edge and shrinks a little;
+                    // the cross-fade to the page below happens in the second half (pages have transparent backgrounds,
+                    // so fading early would overlap both). The library default shrinks it to 70 % without fading,
+                    // then drops it abruptly when the gesture ends.
+                    predictivePopEnterTransition = {
+                        fadeIn(keyframes { durationMillis = PREDICTIVE_MS; 0f at PREDICTIVE_MS * 45 / 100 })
+                    },
+                    predictivePopExitTransition = { edge ->
+                        val towards = if (edge == androidx.activity.BackEventCompat.EDGE_RIGHT) -1 else 1
+                        slideOutHorizontally(tween(PREDICTIVE_MS, easing = LinearEasing)) { towards * it / 10 } +
+                            scaleOut(tween(PREDICTIVE_MS, easing = LinearEasing), targetScale = 0.9f) +
+                            fadeOut(keyframes { durationMillis = PREDICTIVE_MS; 1f at PREDICTIVE_MS * 40 / 100 })
+                    },
                 ) {
                     composable(Routes.HOME) {
                         var homeActions by androidx.compose.runtime.remember { mutableStateOf<com.luchangcs.swan.core.model.Song?>(null) }
@@ -526,6 +542,7 @@ private fun NavHostController.openSettings(category: com.luchangcs.swan.feature.
 
 private const val TAB_FADE_MS = 120
 private const val PUSH_MS = 260
+private const val PREDICTIVE_MS = 300
 
 private val TabRoutes = setOf(Routes.LIBRARY, Routes.PLAYLISTS, Routes.HOME, Routes.SEARCH, Routes.STATS)
 
