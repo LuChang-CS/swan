@@ -1,65 +1,37 @@
 package com.luchangcs.swan.feature.widget
 
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import android.view.KeyEvent
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import android.view.View
+import android.widget.RemoteViews
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.glance.ColorFilter
-import androidx.glance.GlanceId
-import androidx.glance.GlanceModifier
-import androidx.glance.Image
-import androidx.glance.ImageProvider
-import androidx.glance.LocalSize
-import androidx.glance.action.Action
-import androidx.glance.action.ActionParameters
-import androidx.glance.action.clickable
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.action.ActionCallback
-import androidx.glance.action.actionParametersOf
-import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.action.actionStartService
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.updateAll
-import androidx.glance.background
-import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
-import androidx.glance.layout.Column
-import androidx.glance.layout.ContentScale
-import androidx.glance.layout.Row
-import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxHeight
-import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.height
-import androidx.glance.layout.padding
-import androidx.glance.layout.size
-import androidx.glance.layout.width
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
+import androidx.compose.ui.graphics.toArgb
 import androidx.palette.graphics.Palette
-import com.luchangcs.swan.core.designsystem.component.withMaxLuminance
-import com.luchangcs.swan.core.designsystem.component.withMinLuminance
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.bitmapConfig
 import coil3.toBitmap
 import com.luchangcs.swan.core.data.repository.LibraryRepository
+import com.luchangcs.swan.core.data.settings.SettingsRepository
+import com.luchangcs.swan.core.designsystem.component.withMaxLuminance
+import com.luchangcs.swan.core.designsystem.component.withMinLuminance
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
 import com.luchangcs.swan.core.playback.PlaybackService
@@ -69,12 +41,13 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -82,6 +55,7 @@ interface WidgetEntryPoint {
     fun controller(): PlayerController
     fun library(): LibraryRepository
     fun queueStore(): QueueStore
+    fun settings(): SettingsRepository
 }
 
 /** The next queued song shown in the large widget; [index] is its position in the play queue. */
@@ -99,6 +73,9 @@ internal data class WidgetData(
     /** 1-based position of the current song in the queue (0 when unknown) and the queue length. */
     val position: Int = 0,
     val queueSize: Int = 0,
+    /** Floating lyrics switched on, and whether Swan may draw them (the overlay permission). */
+    val desktopLyrics: Boolean = false,
+    val canOverlay: Boolean = false,
 ) {
     companion object {
         private const val UP_NEXT_MAX = 1
@@ -134,24 +111,15 @@ internal data class WidgetData(
                 .withMaxLuminance(com.luchangcs.swan.core.designsystem.component.WHITE_TEXT_MAX_LUMINANCE)
             val accent = (palette?.let { p -> (p.lightVibrantSwatch ?: p.vibrantSwatch ?: p.lightMutedSwatch)?.rgb?.let { Color(it) } } ?: DEFAULT_ACCENT)
                 .withMinLuminance(0.4f)
-            return WidgetData(song, state.isPlaying && state.current?.id == song?.id, favorite, cover, darken(bg), accent, upNext, position, queueSize)
-        }
-
-        /** Re-renders while a Glance session is open; [NowPlayingWidget.refresh] starts a new session when needed. */
-        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-        fun updates(context: Context): kotlinx.coroutines.flow.Flow<WidgetData> {
-            val ep = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
-            return ep.controller().state
-                .map { Triple(it.current?.id, it.isPlaying, queueKey(it)) }
-                .distinctUntilChanged()
-                .flatMapLatest { key -> (key.first?.let { ep.library().isFavorite(it) } ?: flowOf(false)).map { key to it } }
-                .distinctUntilChanged()
-                .mapLatest { load(context) }
+            val desktop = ep.settings().lyricsDisplay.first().desktopEnabled
+            val overlay = android.provider.Settings.canDrawOverlays(context)
+            return WidgetData(song, state.isPlaying && state.current?.id == song?.id, favorite, cover, darken(bg), accent, upNext, position, queueSize, desktop, overlay)
         }
 
         private suspend fun loadCover(context: Context, song: Song): Bitmap? = runCatching {
-            // 540 px in RGB_565 stays sharp across a 4×4 widget while keeping the RemoteViews bitmap well under the binder limit.
-            val request = ImageRequest.Builder(context).data(song.artwork).size(540).allowHardware(false)
+            // 480 px in RGB_565 (~450 KB) stays sharp across a 4×4 widget and well under the binder limit; every size of
+            // the widget shares this one bitmap.
+            val request = ImageRequest.Builder(context).data(song.artwork).size(480).allowHardware(false)
                 .bitmapConfig(Bitmap.Config.RGB_565).build()
             SingletonImageLoader.get(context).execute(request).image?.toBitmap()
         }.getOrNull()
@@ -166,246 +134,228 @@ internal data class WidgetData(
     }
 }
 
-class NowPlayingWidget : GlanceAppWidget() {
-    // Exact: layouts adapt to the real size (e.g. how many "up next" rows fit), not to the nearest preset.
-    override val sizeMode: SizeMode = SizeMode.Exact
-
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val initial = WidgetData.load(context)
-        provideContent {
-            val data by remember { WidgetData.updates(context) }.collectAsState(initial)
-            WidgetContent(context, data)
-        }
-    }
-
-    companion object {
-
-        suspend fun refresh(context: Context) = NowPlayingWidget().updateAll(context)
-    }
-}
-
-/** The 4×1 widget. The others are the same widget offered at other starting sizes in the launcher's picker. */
-class NowPlayingWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = NowPlayingWidget()
-}
-
-class NowPlayingWidgetSquareReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = NowPlayingWidget()
-}
-
-class NowPlayingWidgetCardReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = NowPlayingWidget()
-}
-
-class NowPlayingWidgetCoverReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = NowPlayingWidget()
-}
-
-class ToggleFavoriteAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        val ep = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
-        val id = WidgetData.load(context).song?.id ?: return
-        ep.library().setFavorite(id, !ep.library().isFavorite(id).first())
-        NowPlayingWidget.refresh(context)
-    }
-}
 
 /**
- * Previous / next / pause don't start playback, so they go through the media controller (binding the service, no
- * foreground promise to keep); see [TransportAction].
+ * Home screen widget drawn with plain RemoteViews and pushed straight to the launcher (no rendering sessions or
+ * background work that could stall): by [WidgetUpdater] while music plays, after a button press, and when the
+ * launcher asks. One adaptive widget, offered at four starting sizes (bar, square, card, big cover).
  */
-private fun transport(command: String): Action = actionRunCallback<TransportAction>(actionParametersOf(TransportAction.COMMAND to command))
+object NowPlayingWidget {
+    private val providers = listOf(
+        NowPlayingWidgetReceiver::class.java, NowPlayingWidgetSquareReceiver::class.java,
+        NowPlayingWidgetCardReceiver::class.java, NowPlayingWidgetCoverReceiver::class.java,
+    )
+    private val lock = Mutex()
 
-class TransportAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        val c = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java).controller()
-        when (parameters[COMMAND]) {
-            PREVIOUS -> c.previous()
-            NEXT -> c.next()
-            PAUSE -> c.pause()
+    /** Redraws every Swan widget on the home screen. */
+    suspend fun refresh(context: Context) = lock.withLock {
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = providers.flatMap { manager.getAppWidgetIds(ComponentName(context, it)).toList() }
+        if (ids.isEmpty()) return@withLock
+        val data = WidgetData.load(context)
+        ids.forEach { id -> runCatching { manager.updateAppWidget(id, WidgetViews.build(context, data, manager.getAppWidgetOptions(id))) } }
+    }
+}
+
+internal object WidgetViews {
+    private enum class Layout(val res: Int, val minWidth: Float, val minHeight: Float) {
+        BAR(R.layout.widget_bar, 0f, 0f),
+        SQUARE(R.layout.widget_square, 0f, 110f),
+        CARD(R.layout.widget_card, 250f, 110f),
+        COVER(R.layout.widget_cover, 250f, 250f),
+    }
+
+    fun build(context: Context, d: WidgetData, options: Bundle?): RemoteViews {
+        val small = d.cover?.let { roundedSquare(it, 200, 28f) }
+        // Android 12+: the launcher picks the layout for the widget's current size itself (also while resizing).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return RemoteViews(Layout.entries.associate { SizeF(maxOf(it.minWidth, 110f), maxOf(it.minHeight, 40f)) to views(context, d, it, small) })
+        }
+        val w = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
+        val h = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0
+        val layout = Layout.entries.last { w >= it.minWidth && h >= it.minHeight }
+        return views(context, d, layout, small)
+    }
+
+    private fun views(context: Context, d: WidgetData, layout: Layout, smallCover: Bitmap?): RemoteViews = RemoteViews(context.packageName, layout.res).apply {
+        val white = android.graphics.Color.WHITE
+        setInt(R.id.bg_color, "setColorFilter", d.background.toArgb())
+        // Cover: the big widget shows it edge to edge, the others as a rounded tile.
+        val cover = if (layout == Layout.COVER) d.cover else smallCover
+        if (cover != null) {
+            setImageViewBitmap(R.id.cover, cover)
+            setViewVisibility(R.id.cover, View.VISIBLE)
+            setViewVisibility(R.id.cover_placeholder, View.GONE)
+        } else {
+            setViewVisibility(R.id.cover, View.GONE)
+            setViewVisibility(R.id.cover_placeholder, View.VISIBLE)
+            setInt(R.id.cover_placeholder, "setColorFilter", d.accent.toArgb())
+        }
+        val open = openPlayer(context)
+        setOnClickPendingIntent(if (layout == Layout.COVER) R.id.open_area else R.id.cover_box, open)
+        if (layout != Layout.SQUARE) {
+            setTextViewText(R.id.title, d.song?.title ?: context.getString(R.string.widget_nothing))
+            val sub = listOfNotNull(d.song?.artist?.ifBlank { null }, d.song?.album?.ifBlank { null }?.takeIf { layout == Layout.COVER }).joinToString(" · ")
+            setTextViewText(R.id.subtitle, sub)
+            setViewVisibility(R.id.subtitle, if (sub.isEmpty()) View.GONE else View.VISIBLE)
+            setOnClickPendingIntent(R.id.text_box, open)
+        }
+        // Play has no backdrop: just a slightly larger icon between previous and next.
+        setImageViewResource(R.id.btn_play, if (d.playing) R.drawable.ic_w_pause else R.drawable.ic_w_play)
+        setContentDescription(R.id.btn_play, context.getString(if (d.playing) R.string.widget_pause else R.string.widget_play))
+        setOnClickPendingIntent(
+            R.id.btn_play,
+            when {
+                d.playing -> action(context, WidgetActionReceiver.PAUSE)
+                // Nothing to resume: open the app instead of starting a service with nothing to play.
+                d.song == null -> open
+                else -> mediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY)
+            },
+        )
+        setOnClickPendingIntent(R.id.btn_prev, action(context, WidgetActionReceiver.PREVIOUS))
+        setOnClickPendingIntent(R.id.btn_next, action(context, WidgetActionReceiver.NEXT))
+        if (layout == Layout.CARD || layout == Layout.COVER) {
+            setImageViewResource(R.id.btn_fav, if (d.favorite) R.drawable.ic_w_heart else R.drawable.ic_w_heart_border)
+            setInt(R.id.btn_fav, "setColorFilter", if (d.favorite) d.accent.toArgb() else white)
+            setViewVisibility(R.id.btn_fav, if (d.song != null) View.VISIBLE else View.INVISIBLE)
+            setOnClickPendingIntent(R.id.btn_fav, action(context, WidgetActionReceiver.FAVORITE))
+        }
+        if (layout == Layout.COVER) {
+            setTextViewText(R.id.position, if (d.position > 0 && d.queueSize > 1) "${d.position} / ${d.queueSize}" else "")
+            setViewVisibility(R.id.position, if (d.position > 0 && d.queueSize > 1) View.VISIBLE else View.GONE)
+            val next = d.upNext.firstOrNull()
+            setTextViewText(
+                R.id.next_up,
+                when {
+                    d.song == null -> ""
+                    next != null -> context.getString(R.string.widget_next_song, next.title)
+                    else -> context.getString(R.string.widget_up_next_empty)
+                },
+            )
+            next?.let { setOnClickPendingIntent(R.id.next_up, skipTo(context, it.index)) }
+            setInt(R.id.btn_lyrics, "setColorFilter", if (d.desktopLyrics && d.canOverlay) d.accent.toArgb() else white)
+            // Without the "display over other apps" permission the button opens that setting instead.
+            setOnClickPendingIntent(R.id.btn_lyrics, if (d.canOverlay) action(context, WidgetActionReceiver.DESKTOP_LYRICS) else overlaySettings(context))
+        }
+    }
+
+    private fun openPlayer(context: Context): PendingIntent {
+        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+            .putExtra(PlaybackService.EXTRA_OPEN_PLAYER, true)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        return PendingIntent.getActivity(context, 1, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    private fun overlaySettings(context: Context): PendingIntent = PendingIntent.getActivity(
+        context, 2,
+        Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /** Previous / next / pause / favorite / floating lyrics: handled in-process, without starting a foreground service. */
+    private fun action(context: Context, action: String): PendingIntent = PendingIntent.getBroadcast(
+        context, action.hashCode(),
+        Intent(context, WidgetActionReceiver::class.java).setAction(action),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /** Play goes to the service as a media button: starting it from a widget tap is allowed in the background. */
+    private fun mediaKey(context: Context, keyCode: Int): PendingIntent = PendingIntent.getForegroundService(
+        context, 100 + keyCode,
+        Intent(Intent.ACTION_MEDIA_BUTTON)
+            .setComponent(ComponentName(context, PlaybackService::class.java))
+            .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, keyCode)),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /** Plays a queue position (the service also restores the queue if it wasn't running). */
+    private fun skipTo(context: Context, index: Int): PendingIntent = PendingIntent.getForegroundService(
+        context, 200,
+        Intent(PlaybackService.ACTION_SKIP_TO)
+            .setComponent(ComponentName(context, PlaybackService::class.java))
+            .putExtra(PlaybackService.EXTRA_INDEX, index),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /** The cover cropped square with rounded corners, for the small tile (RemoteViews can't clip images on Android 10–11). */
+    private fun roundedSquare(src: Bitmap, size: Int, radius: Float): Bitmap {
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val side = minOf(src.width, src.height).toFloat()
+        val scale = size / side
+        val shader = BitmapShader(src, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+            setLocalMatrix(
+                android.graphics.Matrix().apply {
+                    postTranslate(-(src.width - side) / 2f, -(src.height - side) / 2f)
+                    postScale(scale, scale)
+                },
+            )
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader }
+        Canvas(out).drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), radius, radius, paint)
+        return out
+    }
+}
+
+/** Common receiver of the four widget sizes: draws on the launcher's request (placed, resized, after an update). */
+abstract class NowPlayingWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) = redraw(context)
+
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) = redraw(context)
+
+    private fun redraw(context: Context) {
+        val pending = goAsync()
+        WidgetScope.launch {
+            try {
+                NowPlayingWidget.refresh(context.applicationContext)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+}
+
+/** The 4×1 widget (class name kept so widgets placed with earlier versions stay). */
+class NowPlayingWidgetReceiver : NowPlayingWidgetProvider()
+class NowPlayingWidgetSquareReceiver : NowPlayingWidgetProvider()
+class NowPlayingWidgetCardReceiver : NowPlayingWidgetProvider()
+class NowPlayingWidgetCoverReceiver : NowPlayingWidgetProvider()
+
+internal val WidgetScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+/** Widget buttons that act through the media controller (or settings) and then redraw the widgets at once. */
+class WidgetActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val app = context.applicationContext
+        val ep = EntryPointAccessors.fromApplication(app, WidgetEntryPoint::class.java)
+        val pending = goAsync()
+        WidgetScope.launch {
+            try {
+                val c = ep.controller()
+                when (intent.action) {
+                    PREVIOUS -> c.previous()
+                    NEXT -> c.next()
+                    PAUSE -> c.pause()
+                    FAVORITE -> WidgetData.load(app).song?.id?.takeIf { it > 0 }?.let { id ->
+                        ep.library().setFavorite(id, !ep.library().isFavorite(id).first())
+                    }
+                    DESKTOP_LYRICS -> ep.settings().updateLyricsDisplay { s ->
+                        s.copy(desktopEnabled = !s.desktopEnabled, desktopLocked = if (!s.desktopEnabled) true else s.desktopLocked)
+                    }
+                }
+                // Playback changes also redraw through WidgetUpdater; this covers the rest (and a stopped service).
+                kotlinx.coroutines.delay(300)
+                NowPlayingWidget.refresh(app)
+            } finally {
+                pending.finish()
+            }
         }
     }
 
     companion object {
-        val COMMAND = ActionParameters.Key<String>("command")
-        const val PREVIOUS = "previous"
-        const val NEXT = "next"
-        const val PAUSE = "pause"
-    }
-}
-
-/** Media button intent handled by Media3's MediaSessionService; starting it from a widget tap is allowed in the background. */
-private fun mediaKey(context: Context, keyCode: Int): Action = actionStartService(
-    Intent(Intent.ACTION_MEDIA_BUTTON)
-        .setComponent(ComponentName(context, PlaybackService::class.java))
-        .setData(Uri.parse("swan-widget://key/$keyCode"))
-        .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, keyCode)),
-    isForegroundService = true,
-)
-
-/** Jumps to a queue position (handled by PlaybackService, which also restores the queue if it wasn't running). */
-private fun skipTo(context: Context, index: Int): Action = actionStartService(
-    Intent(PlaybackService.ACTION_SKIP_TO)
-        .setComponent(ComponentName(context, PlaybackService::class.java))
-        .setData(Uri.parse("swan-widget://skip/$index"))
-        .putExtra(PlaybackService.EXTRA_INDEX, index),
-    isForegroundService = true,
-)
-
-private fun openPlayer(context: Context): Action {
-    val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
-        .putExtra(PlaybackService.EXTRA_OPEN_PLAYER, true)
-        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-    return actionStartActivity(intent)
-}
-
-@Composable
-private fun WidgetContent(context: Context, d: WidgetData) {
-    val size = LocalSize.current
-    val white = ColorProvider(Color.White)
-    val dim = ColorProvider(Color.White.copy(alpha = 0.72f))
-    val playAction = when {
-        d.playing -> transport(TransportAction.PAUSE)
-        // Nothing to resume: open the app instead of starting a service that would have nothing to play.
-        d.song == null -> openPlayer(context)
-        else -> mediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY)
-    }
-    val title = d.song?.title ?: context.getString(R.string.widget_nothing)
-    val artist = d.song?.artist.orEmpty()
-
-    @Composable
-    fun Cover(sizeDp: Int) {
-        if (d.cover != null) {
-            Image(
-                ImageProvider(d.cover), d.song?.album ?: title, contentScale = ContentScale.Crop,
-                modifier = GlanceModifier.size(sizeDp.dp).cornerRadius(14.dp).clickable(openPlayer(context)),
-            )
-        } else {
-            Box(GlanceModifier.size(sizeDp.dp).cornerRadius(14.dp).background(ColorProvider(d.accent)).clickable(openPlayer(context)), contentAlignment = Alignment.Center) {
-                Image(ImageProvider(R.drawable.ic_w_note), null, colorFilter = ColorFilter.tint(ColorProvider(d.background)), modifier = GlanceModifier.size((sizeDp / 2).dp))
-            }
-        }
-    }
-
-    @Composable
-    fun Button(icon: Int, label: Int, action: Action, big: Boolean = false, tint: ColorProvider = white) {
-        val box = if (big) 48 else 40
-        Box(
-            GlanceModifier.size(box.dp).cornerRadius((box / 2).dp)
-                .background(if (big) ColorProvider(d.accent) else ColorProvider(Color.Transparent))
-                .clickable(action),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                ImageProvider(icon), context.getString(label),
-                colorFilter = ColorFilter.tint(if (big) ColorProvider(d.background) else tint),
-                modifier = GlanceModifier.size(if (big) 28.dp else 24.dp),
-            )
-        }
-    }
-
-    @Composable
-    fun Controls(favorite: Boolean) {
-        if (favorite) {
-            Button(
-                if (d.favorite) R.drawable.ic_w_heart else R.drawable.ic_w_heart_border, R.string.widget_favorite,
-                actionRunCallback<ToggleFavoriteAction>(), tint = if (d.favorite) ColorProvider(d.accent) else white,
-            )
-            Spacer(GlanceModifier.width(4.dp))
-        }
-        Button(R.drawable.ic_w_prev, R.string.widget_previous, transport(TransportAction.PREVIOUS))
-        Spacer(GlanceModifier.width(4.dp))
-        Button(if (d.playing) R.drawable.ic_w_pause else R.drawable.ic_w_play, if (d.playing) R.string.widget_pause else R.string.widget_play, playAction, big = true)
-        Spacer(GlanceModifier.width(4.dp))
-        Button(R.drawable.ic_w_next, R.string.widget_next, transport(TransportAction.NEXT))
-    }
-
-    val bg = GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ColorProvider(d.background))
-    when {
-        // Extra large (4×4): the cover fills the widget; title, controls, queue position and the next song sit on a scrim.
-        size.width >= 220.dp && size.height >= 260.dp -> Box(bg.clickable(openPlayer(context))) {
-            if (d.cover != null) {
-                Image(ImageProvider(d.cover), d.song?.album ?: title, contentScale = ContentScale.Crop, modifier = GlanceModifier.fillMaxSize())
-            } else {
-                Box(GlanceModifier.fillMaxSize().padding(bottom = 120.dp), contentAlignment = Alignment.Center) {
-                    Image(ImageProvider(R.drawable.ic_w_note), null, colorFilter = ColorFilter.tint(ColorProvider(d.accent)), modifier = GlanceModifier.size(72.dp))
-                }
-            }
-            Column(GlanceModifier.fillMaxSize()) {
-                if (d.position > 0 && d.queueSize > 1) {
-                    Row(GlanceModifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.End) {
-                        Text(
-                            "${d.position} / ${d.queueSize}",
-                            style = TextStyle(color = white, fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                            modifier = GlanceModifier.background(ColorProvider(Color.Black.copy(alpha = 0.6f))).cornerRadius(10.dp)
-                                .padding(horizontal = 8.dp, vertical = 3.dp),
-                        )
-                    }
-                }
-                Spacer(GlanceModifier.defaultWeight())
-                Column(GlanceModifier.fillMaxWidth().background(ImageProvider(R.drawable.widget_scrim)).padding(start = 16.dp, end = 8.dp, top = 40.dp, bottom = 4.dp)) {
-                    Text(title, maxLines = 1, style = TextStyle(color = white, fontSize = 20.sp, fontWeight = FontWeight.Bold))
-                    val line = listOfNotNull(artist.ifBlank { null }, d.song?.album?.ifBlank { null }).joinToString(" · ")
-                    if (line.isNotEmpty()) Text(line, maxLines = 1, style = TextStyle(color = dim, fontSize = 13.sp))
-                    Spacer(GlanceModifier.height(8.dp))
-                    // Previous / play / next stay centered; the heart sits in the bottom-right corner next to "Next: …".
-                    Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
-                        Controls(favorite = false)
-                    }
-                    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        val next = d.upNext.firstOrNull()
-                        Text(
-                            when {
-                                d.song == null -> ""
-                                next != null -> context.getString(R.string.widget_next_song, next.title)
-                                else -> context.getString(R.string.widget_up_next_empty)
-                            },
-                            maxLines = 1,
-                            style = TextStyle(color = dim, fontSize = 12.sp),
-                            modifier = GlanceModifier.defaultWeight().let { m -> next?.let { m.clickable(skipTo(context, it.index)) } ?: m },
-                        )
-                        if (d.song != null) {
-                            Button(
-                                if (d.favorite) R.drawable.ic_w_heart else R.drawable.ic_w_heart_border, R.string.widget_favorite,
-                                actionRunCallback<ToggleFavoriteAction>(), tint = if (d.favorite) ColorProvider(d.accent) else white,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        // Square: big cover with a control strip.
-        size.width < 220.dp && size.height >= 130.dp -> Column(bg.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(GlanceModifier.defaultWeight().fillMaxWidth(), contentAlignment = Alignment.Center) { Cover(((size.height.value - 70).toInt()).coerceAtMost(size.width.value.toInt() - 20)) }
-            Spacer(GlanceModifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) { Controls(favorite = false) }
-        }
-        // Small: cover + play.
-        size.width < 220.dp -> Row(bg.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(((size.height.value - 12).toInt()).coerceIn(36, 64))
-            Spacer(GlanceModifier.defaultWeight())
-            Button(if (d.playing) R.drawable.ic_w_pause else R.drawable.ic_w_play, R.string.widget_play, playAction, big = true)
-        }
-        // Large: cover, text and all controls.
-        size.height >= 130.dp -> Row(bg.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(((size.height.value - 28).toInt()).coerceAtMost(160))
-            Spacer(GlanceModifier.width(14.dp))
-            Column(GlanceModifier.defaultWeight().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, maxLines = 2, style = TextStyle(color = white, fontSize = 18.sp, fontWeight = FontWeight.Bold))
-                if (artist.isNotEmpty()) Text(artist, maxLines = 1, style = TextStyle(color = dim, fontSize = 14.sp))
-                Spacer(GlanceModifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) { Controls(favorite = true) }
-            }
-        }
-        // Medium: one row.
-        else -> Row(bg.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(((size.height.value - 12).toInt()).coerceIn(40, 72))
-            Spacer(GlanceModifier.width(10.dp))
-            Column(GlanceModifier.defaultWeight()) {
-                Text(title, maxLines = 1, style = TextStyle(color = white, fontSize = 15.sp, fontWeight = FontWeight.Bold))
-                if (artist.isNotEmpty()) Text(artist, maxLines = 1, style = TextStyle(color = dim, fontSize = 13.sp))
-            }
-            Controls(favorite = false)
-        }
+        const val PREVIOUS = "com.luchangcs.swan.widget.PREVIOUS"
+        const val NEXT = "com.luchangcs.swan.widget.NEXT"
+        const val PAUSE = "com.luchangcs.swan.widget.PAUSE"
+        const val FAVORITE = "com.luchangcs.swan.widget.FAVORITE"
+        const val DESKTOP_LYRICS = "com.luchangcs.swan.widget.DESKTOP_LYRICS"
     }
 }

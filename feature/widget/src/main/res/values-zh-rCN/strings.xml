@@ -20,4 +20,5 @@
     <string name="widget_card_description">封面、歌曲、收藏和全部播放控制。</string>
     <string name="widget_cover_name">Swan · 大封面</string>
     <string name="widget_cover_description">封面铺满整个小组件，带歌曲、播放控制、队列位置和下一首。</string>
+    <string name="widget_desktop_lyrics">桌面歌词</string>
 </resources>

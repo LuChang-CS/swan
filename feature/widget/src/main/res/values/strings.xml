@@ -20,4 +20,5 @@
     <string name="widget_card_description">Cover, song, favorite and all controls.</string>
     <string name="widget_cover_name">Swan · Big cover</string>
     <string name="widget_cover_description">The cover fills the widget, with the song, controls, queue position and what plays next.</string>
+    <string name="widget_desktop_lyrics">Floating lyrics</string>
 </resources>

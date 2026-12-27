@@ -17,6 +17,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -32,11 +33,12 @@ import javax.inject.Singleton
 class WidgetUpdater @Inject constructor(
     private val controller: PlayerController,
     private val library: LibraryRepository,
+    private val settings: com.luchangcs.swan.core.data.settings.SettingsRepository,
 ) : PlaybackPlugin {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
 
-    private data class Key(val songId: Long?, val playing: Boolean, val queue: Int, val favorite: Boolean)
+    private data class Key(val songId: Long?, val playing: Boolean, val queue: Int, val favorite: Boolean, val desktopLyrics: Boolean)
 
     override fun onServiceStarted(context: Context) {
         val app = context.applicationContext
@@ -46,7 +48,8 @@ class WidgetUpdater @Inject constructor(
             controller.state
                 .map { Triple(it.current?.id, it.isPlaying, WidgetData.queueKey(it)) }
                 .distinctUntilChanged()
-                .flatMapLatest { (id, playing, queue) -> (id?.let(library::isFavorite) ?: flowOf(false)).map { Key(id, playing, queue, it) } }
+                .flatMapLatest { (id, playing, queue) -> (id?.let(library::isFavorite) ?: flowOf(false)).map { Triple(id, playing, queue) to it } }
+                .combine(settings.lyricsDisplay.map { it.desktopEnabled }.distinctUntilChanged()) { (t, fav), desktop -> Key(t.first, t.second, t.third, fav, desktop) }
                 .distinctUntilChanged()
                 .debounce(150)
                 .collect {

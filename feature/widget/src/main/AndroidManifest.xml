@@ -41,6 +41,8 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/now_playing_widget_cover_info" />
         </receiver>
 
+        <receiver android:name="com.luchangcs.swan.feature.widget.WidgetActionReceiver" android:exported="false" />
+
         <service
             android:name="com.luchangcs.swan.feature.widget.PlaybackTileService"
             android:exported="true"

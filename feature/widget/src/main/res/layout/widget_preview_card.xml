@@ -13,12 +13,13 @@
             android:text="@string/widget_preview_title" android:textColor="#FFFFFFFF" android:textSize="18sp" android:textStyle="bold" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1"
             android:text="@string/widget_preview_artist" android:textColor="#B3FFFFFF" android:textSize="14sp" />
-        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="8dp" android:gravity="center_vertical" android:orientation="horizontal">
-            <ImageView android:layout_width="40dp" android:layout_height="40dp" android:padding="8dp" android:src="@drawable/ic_w_heart_border" android:importantForAccessibility="no" />
             <ImageView android:layout_width="40dp" android:layout_height="40dp" android:padding="8dp" android:src="@drawable/ic_w_prev" android:importantForAccessibility="no" />
-            <ImageView android:layout_width="40dp" android:layout_height="40dp" android:padding="6dp" android:src="@drawable/ic_w_play" android:importantForAccessibility="no" />
+            <ImageView android:layout_width="44dp" android:layout_height="44dp" android:layout_marginStart="10dp" android:layout_marginEnd="10dp" android:padding="6dp" android:src="@drawable/ic_w_play" android:importantForAccessibility="no" />
             <ImageView android:layout_width="40dp" android:layout_height="40dp" android:padding="8dp" android:src="@drawable/ic_w_next" android:importantForAccessibility="no" />
+            <FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+            <ImageView android:layout_width="40dp" android:layout_height="40dp" android:padding="9dp" android:src="@drawable/ic_w_heart_border" android:importantForAccessibility="no" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
