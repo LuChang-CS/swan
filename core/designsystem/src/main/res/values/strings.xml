@@ -64,6 +64,7 @@
         <item quantity="one">%d album</item>
         <item quantity="other">%d albums</item>
     </plurals>
+    <string name="ds_various_artists">Various Artists</string>
     <string name="ds_unknown_artist">Unknown artist</string>
     <string name="ds_close">Close</string>
     <string name="ds_back">Back</string>

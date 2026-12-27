@@ -455,7 +455,7 @@ private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
                     item(key = album.id) {
                         SimpleRow(
                             album.title,
-                            listOfNotNull(album.artist.ifBlank { null }, album.year?.toString(), pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, album.songCount, album.songCount)).joinToString(" · "),
+                            listOfNotNull(album.artist.ifBlank { null }?.let { com.luchangcs.swan.core.designsystem.component.artistDisplayName(it) }, album.year?.toString(), pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, album.songCount, album.songCount)).joinToString(" · "),
                             onClick = { nav.openAlbum(album.id) }, cover = album.cover, icon = Icons.Rounded.Album, onLongClick = collectionLongPress { album.target() },
                         )
                     }

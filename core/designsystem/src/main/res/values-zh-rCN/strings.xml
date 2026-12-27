@@ -61,6 +61,7 @@
     <plurals name="ds_albums">
         <item quantity="other">%d 张专辑</item>
     </plurals>
+    <string name="ds_various_artists">群星</string>
     <string name="ds_unknown_artist">未知歌手</string>
     <string name="ds_close">关闭</string>
     <string name="ds_back">返回</string>

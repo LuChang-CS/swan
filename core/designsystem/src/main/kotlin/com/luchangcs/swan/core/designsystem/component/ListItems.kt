@@ -224,7 +224,7 @@ fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Modifier, 
         Spacer(Modifier.height(8.dp))
         Text(album.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-            listOfNotNull(album.artist.ifBlank { null }, album.year?.toString()).joinToString(" · "),
+            listOfNotNull(album.artist.ifBlank { null }?.let { artistDisplayName(it) }, album.year?.toString()).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -271,7 +271,12 @@ fun ArtistRow(artist: Artist, subtitle: String, onClick: () -> Unit, modifier: M
 
 /** Songs without an artist tag are grouped under an internal placeholder name; show it in the user's language. */
 @Composable
-fun artistDisplayName(name: String): String = if (name == "<unknown>") androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_unknown_artist) else name
+fun artistDisplayName(name: String): String = when (name) {
+    "<unknown>" -> androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_unknown_artist)
+    // Album artist of compilations and of albums whose tracks have different artists.
+    "Various Artists" -> androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_various_artists)
+    else -> name
+}
 
 @Composable
 fun SimpleRow(
