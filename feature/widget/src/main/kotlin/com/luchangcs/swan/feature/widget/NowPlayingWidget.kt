@@ -232,7 +232,8 @@ internal object WidgetViews {
                     else -> context.getString(R.string.widget_up_next_empty)
                 },
             )
-            next?.let { setOnClickPendingIntent(R.id.next_up, skipTo(context, it.index)) }
+            // Always (re)set: RemoteViews updates keep the last tap action otherwise, so "queue ends here" would still skip.
+            setOnClickPendingIntent(R.id.next_up, if (next != null) skipTo(context, next.index) else openPlayer(context))
             setInt(R.id.btn_lyrics, "setColorFilter", if (d.desktopLyrics && d.canOverlay) d.accent.toArgb() else white)
             // Without the "display over other apps" permission the button opens that setting instead.
             setOnClickPendingIntent(R.id.btn_lyrics, if (d.canOverlay) action(context, WidgetActionReceiver.DESKTOP_LYRICS) else overlaySettings(context))

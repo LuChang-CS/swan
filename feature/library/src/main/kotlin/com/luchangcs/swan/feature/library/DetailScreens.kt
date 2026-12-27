@@ -212,7 +212,11 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
         "artist" -> "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_albums, albums.size, albums.size)} · ${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, list.size, list.size)}"
         else -> "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, list.size, list.size)} · ${formatDuration(list.sumOf { it.durationMs })}"
     }
-    val cover: ArtworkRef? = album?.cover ?: artistImage ?: artistCover ?: list.firstOrNull { it.hasArt }?.artwork
+    val cover: ArtworkRef? = album?.cover ?: artistImage ?: artistCover ?: when (viewModel.kind) {
+        // Same pick as the artist list (newest song with art), so the header doesn't switch when artistCover arrives.
+        "artist" -> list.filter { it.hasArt }.maxByOrNull { it.id }?.artwork
+        else -> list.firstOrNull { it.hasArt }?.artwork
+    }
     val multiDisc = viewModel.kind == "album" && list.mapNotNull { it.discNumber }.distinct().size > 1
 
     ProvideCollectionMenu(viewModel, nav) {

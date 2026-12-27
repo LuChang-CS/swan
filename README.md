@@ -17,12 +17,14 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - **Multiple artists**: multi-value tags, configurable separators with exceptions (e.g. `AC/DC`), `feat.` detection from titles.
 - Songs, albums, artists / album artists / composers, genres, years; multi-disc albums; a **folder tree** to browse
   your storage the way it is organised. Tracks without an album artist tag stay one album (a soundtrack sung by
-  several people isn't split per singer). Pick your own picture for any artist.
+  several people isn't split per singer); compilations tagged Various, VA, 群星, 原声带, OST … are grouped under
+  Various Artists. Pick a picture for any artist (a photo or one of their album covers); it is the same everywhere.
 - **Follows the device**: new, changed and deleted files are picked up within seconds while Swan is open (or when you
   come back to it), pull down to rescan, and deleted songs leave the play queue. Moved or renamed files are relinked,
   keeping favorites, play counts and playlist entries.
 - Hide single songs (ringtones, voice notes): they leave every list but keep their favorites, playlist places and
   statistics, and come back as they were from Settings.
+- Pull down to rescan and see what changed ("up to date" or what was added); a progress card shows the first scan.
 - **List views**: standard, compact or text-only song rows with optional album, quality badge, file format and
   duration; albums as a large grid, small grid or list; artists as a list or grid. Every list (genres and folders
   too) sorts ascending or descending, with a sort bar that stays on top.
@@ -51,11 +53,13 @@ No ads, no tracking, no network, no Google Play Services.</p>
   choose whether playback carries on after a call, and whether navigation prompts pause it or only lower the volume.
 - Android Auto, Bluetooth, notification and lock-screen controls; optional **car lyrics** (the current line is sent as the
   title over Bluetooth, so car head units show it); home-screen widgets offered as Bar 4×1, Square 2×2, Card 4×2 and
-  Big cover 4×4 (queue position and the next song), all freely resizable, and a quick-settings tile.
+  Big cover 4×4 (queue position, the next song, desktop lyrics and favorite buttons), all freely resizable and kept in
+  sync with the app, and a quick-settings tile.
 
 **Lyrics**
 - LRC, word-by-word LRC (`<mm:ss.xx>` or `[mm:ss.xx]` tags inside the line), TTML and bilingual lyrics, from `.lrc`
-  files, embedded tags or your own folders.
+  files, embedded tags or your own folders. When a song has both, the richer one wins (timing, word timing,
+  translation), or always prefer the file or the embedded lyrics.
 - Scrolling karaoke lyrics that light word-timed lines character by character, offset adjustment, a
   **tap-to-sync lyrics editor**.
 - **Desktop lyrics** (floating, lockable, word highlighting, translation; hidden while paused if you like, also shown
@@ -65,23 +69,26 @@ No ads, no tracking, no network, no Google Play Services.</p>
 
 **Look and feel**
 - Three styles (Expressive / Minimal / Vivid), light / dark / AMOLED black, colors from the cover, the wallpaper or your pick,
-  your own font file, adjustable corners.
+  your own font file, a corner slider (square to round, mini player included), round or square artist pictures.
 - **Skins**: six built-in looks plus shareable `.swanskin` files ([format](docs/skins.md)), and five launcher icons.
 - Five Now Playing layouts with an **in-place button layout editor** (long-press any button: pick what goes next to the
   title, beside the play controls and in the bottom row, empty spots, drag to reorder), the album and queue position
   on top, a flowing cover-color background, a **real waveform** seek bar and five other seek bar styles.
   Long-press the audio info line to choose what it shows (format, bit depth, sample rate, bitrate, output device).
   Text stays readable over light covers.
-- **Settings grouped into categories with search** (a result opens its page and highlights the setting), and a
-  searchable FAQ whose answers link straight to the settings they mention.
-- **Nine visualizers** computed from decoded PCM (no microphone permission): spectrum ring, reflected bars, oscilloscope,
-  particles, an AGSL nebula shader (Android 13+), LED matrix, ripples, aurora and bloom, with a beat-pulsing cover.
-- Room for your lists: a one-row library header, a slim bottom bar that tucks away while scrolling (optional), and
-  predictive back gestures that follow your finger.
+- **Settings grouped into categories with search**, every page laid out the same way in titled cards (a result opens its page and highlights the setting), and a
+  searchable FAQ whose answers link straight to the settings they mention, and the open-source projects Swan builds on.
+- **Twelve visualizers** computed from decoded PCM (no microphone permission): spectrum ring, reflected bars, oscilloscope,
+  particles, an AGSL nebula shader (Android 13+), LED matrix, ripples, aurora, bloom, flames, sea mist and
+  kaleidoscope, with a beat-pulsing cover.
+- Room for your lists: the same big title on every tab that folds away while scrolling, all five library sections in
+  one row, a slim bottom bar that tucks away while scrolling (optional), one slide motion for every page and
+  predictive back gestures that follow your finger; the mini player shows progress as a ring around play / pause.
 - Tablet, landscape and foldable layouts with a navigation rail and a two-pane player.
 
 **Statistics**
-- Listening time, plays, streaks, top songs / artists / albums (each with a full top list: Top 10 / 100 / 500 / 1000 or everything), heatmaps and insights ("72% of your listening happens late at night").
+- Listening time, plays, streaks, top songs / artists / albums (each with a full top list: Top 10 / 100 / 500 / 1000 or everything), heatmaps and insights ("72% of your listening happens late at night"); tap a summary card for its top list,
+  clear this week, month, year or everything.
 - **Year and month in review** as story cards with a shareable summary; 15 achievements.
 - Per-song history: plays, listening time, rank, months, time of day, weekdays, how much is heard and the latest plays.
 

@@ -53,6 +53,8 @@ fun CoverImage(
     Box(modifier.clip(shape), contentAlignment = Alignment.Center) {
         if (artwork == null) {
             Placeholder(seed)
+            // The next song must not fade in from the cover shown before this placeholder.
+            if (keepPrevious) androidx.compose.runtime.SideEffect { previousKey = null }
         } else {
             val context = LocalContext.current
             val request = remember(artwork, sizePx) {
@@ -77,7 +79,10 @@ fun CoverImage(
                     loaded = true
                     if (keepPrevious) previousKey = state.result.memoryCacheKey
                 },
-                onError = { failed = true },
+                onError = {
+                    failed = true
+                    if (keepPrevious) previousKey = null
+                },
             )
         }
     }

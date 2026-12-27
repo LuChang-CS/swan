@@ -94,7 +94,8 @@ class HomeViewModel @Inject constructor(
     }
 
     val playerState: StateFlow<PlayerState> = player.state
-    val songCount = library.songCount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    /** Null until the database first answers, so a full library doesn't flash the "empty" card on start. */
+    val songCount: StateFlow<Int?> = library.songCount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val newAlbums: StateFlow<List<Album>> = library.albums(AlbumSort(AlbumSortField.DATE_ADDED, SortDirection.DESCENDING))
         .map { it.take(12) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val topArtists: StateFlow<List<Artist>> = library.artists(sort = ArtistSort(ArtistSortField.SONG_COUNT, SortDirection.DESCENDING))
@@ -142,7 +143,8 @@ data class HomeNav(
 fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingValues) {
     val queueReplaced = com.luchangcs.swan.core.designsystem.component.rememberUndoNotice(androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_queue_replaced))
     val player by viewModel.playerState.collectAsStateWithLifecycle()
-    val count by viewModel.songCount.collectAsStateWithLifecycle()
+    val loadedCount by viewModel.songCount.collectAsStateWithLifecycle()
+    val count = loadedCount ?: -1
     val albums by viewModel.newAlbums.collectAsStateWithLifecycle()
     val artists by viewModel.topArtists.collectAsStateWithLifecycle()
     val most by viewModel.mostPlayed.collectAsStateWithLifecycle()
@@ -172,7 +174,7 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
                         style = MaterialTheme.typography.displaySmall,
                     )
                     Text(
-                        if (today > 60_000) stringResource(R.string.home_today, durationText(today)) else pluralStringResource(R.plurals.home_summary, count, count),
+                        if (today > 60_000) stringResource(R.string.home_today, durationText(today)) else pluralStringResource(R.plurals.home_summary, count.coerceAtLeast(0), count.coerceAtLeast(0)),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

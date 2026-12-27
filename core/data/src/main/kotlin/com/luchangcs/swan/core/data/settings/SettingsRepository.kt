@@ -280,6 +280,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
                     }
                 }
             }
+            // Backups from before the corner slider only carry the named size; it must win over this phone's slider.
+            val names = entries.map { it.key }.toSet()
+            if (Keys.corner.name in names && Keys.cornerScale.name !in names) p.remove(Keys.cornerScale)
         }
     }
 
