@@ -48,6 +48,9 @@ interface PlaylistDao {
     @Query("DELETE FROM playlists WHERE id = :id")
     suspend fun delete(id: Long)
 
+    @Query("UPDATE playlists SET sortKey = :sortKey, bucket = :bucket WHERE id = :id")
+    suspend fun setSort(id: Long, sortKey: String, bucket: String)
+
     @Query("UPDATE playlists SET coverSongId = :songId, coverFile = :file WHERE id = :id")
     suspend fun setCover(id: Long, songId: Long?, file: String?)
 

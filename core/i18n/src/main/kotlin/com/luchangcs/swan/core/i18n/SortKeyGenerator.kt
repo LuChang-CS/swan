@@ -49,6 +49,8 @@ enum class TextKind {
  *
  * - Han characters are converted to toneless pinyin (with phrase and surname corrections), other scripts
  *   are transliterated to Latin; Chinese and Latin text therefore interleave alphabetically (阿杜 next to Adele).
+ * - Different characters with the same reading do not interleave: every 哀… title comes before every 爱… title
+ *   (each syllable is followed by its character in the key), like a pinyin dictionary.
  * - Text whose first significant character is not a letter is grouped under `#` and sorted after `Z`.
  * - An explicit sort tag from the file (`TITLESORT`, `TSOP`, …) always wins.
  */
@@ -61,12 +63,15 @@ class SortKeyGenerator(
         val source = sortTag?.takeIf { it.isNotBlank() } ?: text
         val normalized = Normalizer.normalize(source, Normalizer.Form.NFKC).trim()
         val tokens = tokenize(stripArticle(normalized), kind)
-        val romanized = tokens.joinToString(" ")
-        val initials = tokens.joinToString("") { it.take(1) }
+        val romanized = tokens.joinToString(" ") { it.text }
+        val initials = tokens.joinToString("") { it.text.take(1) }
         val first = romanized.firstOrNull()
         val isLetter = first != null && first in 'a'..'z'
         val bucket = if (isLetter) first.uppercaseChar().toString() else SortInfo.OTHER_BUCKET
-        val body = tokens.joinToString(" ") { if (options.naturalNumbers) padNumbers(it) else it }
+        val body = tokens.joinToString(" ") { t ->
+            val text = if (options.naturalNumbers) padNumbers(t.text) else t.text
+            if (t.han != null) "$text$HAN_TIE${t.han}" else text
+        }
         // '~' sorts after every lowercase letter, so the '#' group ends up last.
         val key = buildString {
             if (!isLetter) append('~')
@@ -86,22 +91,25 @@ class SortKeyGenerator(
         return if (word in options.ignoredArticles && rest.isNotEmpty()) rest else text
     }
 
-    private fun tokenize(text: String, kind: TextKind): List<String> {
-        val tokens = mutableListOf<String>()
+    /** One romanized word; [han] is the character a pinyin syllable was read from. */
+    private data class Token(val text: String, val han: String? = null)
+
+    private fun tokenize(text: String, kind: TextKind): List<Token> {
+        val tokens = mutableListOf<Token>()
         val latin = StringBuilder()
         val other = StringBuilder()
         var firstHan = kind == TextKind.NAME
 
         fun flushLatin() {
             if (latin.isNotEmpty()) {
-                tokens += splitWords(foldLatin(latin.toString()))
+                tokens += splitWords(foldLatin(latin.toString())).map(::Token)
                 latin.clear()
             }
         }
 
         fun flushOther() {
             if (other.isNotEmpty()) {
-                tokens += splitWords(transliteration.toLatin(other.toString()))
+                tokens += splitWords(transliteration.toLatin(other.toString())).map(::Token)
                 other.clear()
             }
         }
@@ -115,7 +123,11 @@ class SortKeyGenerator(
                     flushLatin()
                     flushOther()
                     val (syllables, consumed) = hanRun(cps, i, surname = firstHan)
-                    tokens += syllables
+                    tokens += if (syllables.size == consumed) {
+                        syllables.mapIndexed { k, syllable -> Token(syllable, String(Character.toChars(cps[i + k]))) }
+                    } else {
+                        syllables.map(::Token)
+                    }
                     i += consumed
                     firstHan = false
                     continue
@@ -133,7 +145,7 @@ class SortKeyGenerator(
         }
         flushLatin()
         flushOther()
-        return tokens.filter { it.isNotEmpty() }
+        return tokens.filter { it.text.isNotEmpty() }
     }
 
     /** Converts the Han characters starting at [start], preferring the longest dictionary match. */
@@ -165,6 +177,8 @@ class SortKeyGenerator(
 
     private companion object {
         const val NUMBER_WIDTH = 10
+        /** Below space and letters, so a syllable's character is compared before the next syllable. */
+        const val HAN_TIE = '\u0002'
         val NUMBER = Regex("\\d+")
         val NON_WORD = Regex("[^a-z0-9]+")
         val DIACRITICS = Regex("\\p{Mn}+")

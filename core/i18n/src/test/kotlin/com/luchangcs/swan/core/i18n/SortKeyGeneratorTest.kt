@@ -66,6 +66,14 @@ class SortKeyGeneratorTest {
     }
 
     @Test
+    fun `titles starting with the same character stay together`() {
+        assertThat(sorted("爱是你我", "哀と悲", "哀と愁", "爱相随", "爱情"))
+            .containsExactly("哀と悲", "哀と愁", "爱情", "爱是你我", "爱相随").inOrder()
+        assertThat(sorted("可乐", "渴望", "可爱", "Kelly"))
+            .containsExactly("可爱", "可乐", "渴望", "Kelly").inOrder()
+    }
+
+    @Test
     fun `u umlaut is written as v so it sorts after u`() {
         assertThat(generator.generate("绿光").romanized).isEqualTo("lv guang")
         assertThat(sorted("绿光", "路过")).containsExactly("路过", "绿光").inOrder()

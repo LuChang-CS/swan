@@ -185,7 +185,9 @@ class LibraryScanner @Inject constructor(
         if (hold) Log.w(TAG, "${missing.size} of $total songs are missing: kept until confirmed")
 
         val indexer = SongIndexer(sortKeys.generator(libSettings), libSettings)
-        val writer = Writer(hiddenPaths)
+        // A forced scan re-reads every file: also refresh the order of artists, albums and genres that already exist
+        // (sort options or the sort key format may have changed).
+        val writer = Writer(hiddenPaths, refreshSort = force)
         writer.preload()
         var added = 0
         var updated = 0
@@ -223,6 +225,12 @@ class LibraryScanner @Inject constructor(
             dao.deleteOrphanAlbums()
             consolidateAlbums(sortKeys.generator(libSettings))
             dao.deleteOrphanAlbums()
+            if (force) {
+                val keys = sortKeys.generator(libSettings)
+                db.playlistDao().allPlaylists().forEach { p ->
+                    keys.generate(p.name.trim()).let { db.playlistDao().setSort(p.id, it.key, it.bucket) }
+                }
+            }
             dao.deleteOrphanGenres()
             dao.deleteOrphanArtists()
         }
@@ -392,10 +400,12 @@ class LibraryScanner @Inject constructor(
     }.onFailure { Log.w(TAG, "tags: ${file.path}: $it") }.getOrNull()
 
     /** Applies [IndexedSong]s to the database, caching artist / album / genre ids for the whole scan. */
-    private inner class Writer(private val hiddenPaths: Set<String>) {
+    private inner class Writer(private val hiddenPaths: Set<String>, private val refreshSort: Boolean = false) {
         private val artistIds = HashMap<String, Long>()
         private val albumIds = HashMap<String, Long>()
         private val genreIds = HashMap<String, Long>()
+        /** Existing rows whose sort data this scan already rewrote. */
+        private val resorted = HashSet<String>()
 
         suspend fun preload() {
             dao.allArtists().forEach { artistIds[it.nameKey] = it.id }
@@ -404,7 +414,7 @@ class LibraryScanner @Inject constructor(
 
         /** @return true if the song was inserted, false if updated. */
         suspend fun write(s: IndexedSong, existingId: Long?, cue: Cue? = null): Boolean {
-            val albumId = s.albumGroupKey?.let { key -> albumIds[key] ?: insertAlbum(s, key) }
+            val albumId = s.albumGroupKey?.let { key -> albumIds[key]?.also { resortAlbum(it, s, key) } ?: insertAlbum(s, key) }
             val m = s.meta
             val a = m.audio
             // Formats like WMA, TAK or DSD where our reader has no duration: ask the decoder pack, if installed.
@@ -478,7 +488,18 @@ class LibraryScanner @Inject constructor(
             return existingId == null
         }
 
-        private suspend fun artistId(n: IndexedName): Long = artistIds[n.key] ?: run {
+        private suspend fun resortAlbum(id: Long, s: IndexedSong, key: String) {
+            if (!refreshSort || !resorted.add("album\u0000$key")) return
+            val sort = s.albumSort ?: return
+            dao.updateAlbumSort(id, sort.key, sort.bucket, s.albumArtists.firstOrNull()?.sort?.key.orEmpty(), albumSearchText(s))
+        }
+
+        private fun albumSearchText(s: IndexedSong): String =
+            s.albumSort!!.searchText(s.album!!) + "\u0002" + s.albumArtists.joinToString("\u0002") { it.sort.searchText(it.name) }
+
+        private suspend fun artistId(n: IndexedName): Long = artistIds[n.key]?.also { id ->
+            if (refreshSort && resorted.add("artist\u0000${n.key}")) dao.updateArtistSort(id, n.sort.key, n.sort.bucket, n.sort.searchText(n.name))
+        } ?: run {
             val id = dao.insertArtist(ArtistEntity(name = n.name, nameKey = n.key, sortKey = n.sort.key, bucket = n.sort.bucket, searchText = n.sort.searchText(n.name)))
                 .takeIf { it > 0 } ?: dao.artistByKey(n.key)!!.id
             artistIds[n.key] = id
@@ -487,7 +508,7 @@ class LibraryScanner @Inject constructor(
 
         private suspend fun genreId(n: IndexedName): Long = genreIds[n.key] ?: run {
             val id = dao.insertGenre(GenreEntity(name = n.name, nameKey = n.key, sortKey = n.sort.key, bucket = n.sort.bucket))
-                .takeIf { it > 0 } ?: dao.genreByKey(n.key)!!.id
+                .takeIf { it > 0 } ?: dao.genreByKey(n.key)!!.id.also { if (refreshSort) dao.updateGenreSort(it, n.sort.key, n.sort.bucket) }
             genreIds[n.key] = id
             id
         }
@@ -501,7 +522,7 @@ class LibraryScanner @Inject constructor(
                 sortKey = sort.key,
                 bucket = sort.bucket,
                 artistKey = s.albumArtists.firstOrNull()?.sort?.key.orEmpty(),
-                searchText = sort.searchText(s.album) + "\u0002" + s.albumArtists.joinToString("\u0002") { it.sort.searchText(it.name) },
+                searchText = albumSearchText(s),
                 year = s.meta.year,
             )
             val id = dao.insertAlbum(entity).takeIf { it > 0 } ?: dao.albumByKey(key)!!.id
@@ -514,7 +535,7 @@ class LibraryScanner @Inject constructor(
     internal companion object {
         const val TAG = "LibraryScanner"
         /** Bump to rebuild existing libraries once after a change to how songs are indexed. */
-        const val INDEX_VERSION = 3
+        const val INDEX_VERSION = 4
         const val BATCH = 50
         const val CUE_MATCH_MS = 50L
         const val MAX_CUE_BYTES = 1_000_000L

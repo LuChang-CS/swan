@@ -134,6 +134,9 @@ interface LibraryDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertArtist(artist: ArtistEntity): Long
 
+    @Query("UPDATE artists SET sortKey = :sortKey, bucket = :bucket, searchText = :searchText WHERE id = :id")
+    suspend fun updateArtistSort(id: Long, sortKey: String, bucket: String, searchText: String)
+
     @Update
     suspend fun updateArtist(artist: ArtistEntity)
 
@@ -173,6 +176,9 @@ interface LibraryDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAlbum(album: AlbumEntity): Long
+
+    @Query("UPDATE albums SET sortKey = :sortKey, bucket = :bucket, artistKey = :artistKey, searchText = :searchText WHERE id = :id")
+    suspend fun updateAlbumSort(id: Long, sortKey: String, bucket: String, artistKey: String, searchText: String)
 
     @Update
     suspend fun updateAlbum(album: AlbumEntity)
@@ -241,6 +247,9 @@ interface LibraryDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertGenre(genre: GenreEntity): Long
+
+    @Query("UPDATE genres SET sortKey = :sortKey, bucket = :bucket WHERE id = :id")
+    suspend fun updateGenreSort(id: Long, sortKey: String, bucket: String)
 
     @Query("DELETE FROM song_genres WHERE songId = :songId")
     suspend fun clearSongGenres(songId: Long)
