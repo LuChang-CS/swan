@@ -177,7 +177,12 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
                         style = MaterialTheme.typography.displaySmall,
                     )
                     Text(
-                        if (today > 60_000) stringResource(R.string.home_today, durationText(today)) else pluralStringResource(R.plurals.home_summary, count.coerceAtLeast(0), count.coerceAtLeast(0)),
+                        when {
+                            today > 60_000 -> stringResource(R.string.home_today, durationText(today))
+                            // Still loading: no "0 songs" flash.
+                            count < 0 -> ""
+                            else -> pluralStringResource(R.plurals.home_summary, count, count)
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

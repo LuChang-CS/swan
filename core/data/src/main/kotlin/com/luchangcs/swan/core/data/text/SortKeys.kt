@@ -12,6 +12,9 @@ class SortKeys @Inject constructor() {
     private val transliteration by lazy { AndroidTransliteration() }
     private val dictionary by lazy { PinyinDictionary.bundled() }
 
+    /** Finds what a search query matched in a displayed text (typed text, pinyin or initials). */
+    val highlighter by lazy { com.luchangcs.swan.core.i18n.SearchHighlighter(transliteration::pinyinOf) }
+
     fun generator(settings: LibrarySettings) = SortKeyGenerator(
         transliteration,
         dictionary,

@@ -116,7 +116,7 @@ fun SongRow(
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        song.title,
+                        highlighted(song.title),
                         style = MaterialTheme.typography.titleMedium,
                         color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -143,7 +143,7 @@ fun SongRow(
                         Spacer(Modifier.width(6.dp))
                     }
                     Text(
-                        secondLine,
+                        highlighted(secondLine),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -235,9 +235,9 @@ fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Modifier, 
     Column(modifier.clip(RoundedCornerShape(metrics.cardRadius * 0.6f)).combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(6.dp)) {
         CoverImage(album.cover, album.title, RoundedCornerShape(metrics.cardRadius * 0.6f), Modifier.fillMaxWidth().aspectRatio(1f), sizePx = 420)
         Spacer(Modifier.height(8.dp))
-        Text(album.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(highlighted(album.title), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-            listOfNotNull(album.artist.ifBlank { null }?.let { artistDisplayName(it) }, album.year?.toString()).joinToString(" · "),
+            highlighted(listOfNotNull(album.artist.ifBlank { null }?.let { artistDisplayName(it) }, album.year?.toString()).joinToString(" · ")),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -274,7 +274,7 @@ fun ArtistRow(artist: Artist, subtitle: String, onClick: () -> Unit, modifier: M
             CoverImage(artist.cover, artist.name, metrics.artistShape, Modifier.size(metrics.listCoverSize + 4.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(artistDisplayName(artist.name), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(highlighted(artistDisplayName(artist.name)), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

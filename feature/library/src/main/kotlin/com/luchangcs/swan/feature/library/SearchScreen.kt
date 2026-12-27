@@ -95,7 +95,9 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
             query.isBlank() -> EmptyState(Icons.Rounded.Search, stringResource(R.string.search_start), stringResource(R.string.search_tip), emptyInsets)
             results.isEmpty && lyricHits.isEmpty() && settled -> EmptyState(Icons.Rounded.Search, stringResource(R.string.search_empty, query), stringResource(R.string.search_tip), emptyInsets)
             results.isEmpty && lyricHits.isEmpty() -> Spacer(Modifier.fillMaxSize())
-            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+            else -> androidx.compose.runtime.CompositionLocalProvider(
+                com.luchangcs.swan.core.designsystem.component.LocalTextHighlighter provides remember(searched.query) { viewModel.highlighter(searched.query) },
+            ) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
                 if (results.artists.isNotEmpty()) {
                     item { SectionLabel(stringResource(R.string.search_artists)) }
                     items(results.artists.take(5), key = { "ar${it.id}" }) { a ->
@@ -123,17 +125,34 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
                         val hit = lyricHits[i]
                         SongRow(
                             hit.song, playing = hit.song.id == current, trailingEndPadding = false,
-                            subtitle = "♪ ${hit.line}",
+                            subtitle = "♪ ${lyricExcerpt(hit.line, lyricsSearched.query)}",
                             onClick = { viewModel.rememberQuery(); viewModel.playTapped(lyricHits.map { it.song }, i) { u -> queueReplaced { u.undo() } } },
                             onMore = { actions = hit.song },
                         )
                     }
                 }
-            }
+            } }
         }
     }
     }
     actions?.let { SongActionsSheet(it, viewModel, nav, onDismiss = { actions = null }) }
+}
+
+/** A long lyric line starts shortly before the match, so the highlighted words aren't cut off at the end. */
+private fun lyricExcerpt(line: String, query: String): String {
+    val trimmed = line.trim()
+    val at = trimmed.indexOf(query.trim(), ignoreCase = true)
+    if (at <= 10) return trimmed
+    // Keep a few words of context, starting at a word boundary when there is one.
+    var start = at - 8
+    val before = trimmed.lastIndexOf(' ', start)
+    val after = trimmed.indexOf(' ', start)
+    when {
+        before >= 0 && start - before <= 6 -> start = before + 1
+        after in start until at -> start = after + 1
+    }
+    if (Character.isLowSurrogate(trimmed[start])) start--
+    return "…" + trimmed.substring(start)
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)

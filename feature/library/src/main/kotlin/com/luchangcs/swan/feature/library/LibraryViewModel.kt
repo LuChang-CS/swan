@@ -156,6 +156,7 @@ class LibraryViewModel @Inject constructor(
     lyricsRepository: com.luchangcs.swan.core.data.repository.LyricsRepository,
     statsRepository: com.luchangcs.swan.core.data.repository.StatsRepository,
     recents: com.luchangcs.swan.core.data.history.RecentPlaysRepository,
+    private val sortKeys: com.luchangcs.swan.core.data.text.SortKeys,
 ) : SongActionsViewModel(library, player, playlistRepository, lyricsRepository, statsRepository, recents) {
     val songSort = MutableStateFlow(SongSort())
     val albumSort = MutableStateFlow(AlbumSort())
@@ -261,6 +262,12 @@ class LibraryViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Searched("", SearchResults()))
 
     /** Songs whose lyrics contain the query (one Chinese / Japanese / Korean character, or two of anything else). */
+    /** Emphasizes what [query] matched in result rows. */
+    fun highlighter(query: String): (String) -> List<IntRange> {
+        val q = com.luchangcs.swan.core.i18n.SearchMatcher.prepare(query)
+        return { text -> runCatching { sortKeys.highlighter.ranges(text, q) }.getOrDefault(emptyList()) }
+    }
+
     val lyricsResults: StateFlow<Searched<List<com.luchangcs.swan.core.data.repository.LyricsMatch>>> = query.debounce(250).distinctUntilChanged()
         .mapLatest { q -> Searched(q, if (q.isBlank()) emptyList() else runCatching { lyricsSearch.search(q) }.getOrDefault(emptyList())) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Searched("", emptyList()))
