@@ -25,6 +25,37 @@ class StatsRepository @Inject constructor(private val db: SwanDatabase) {
     }
 
     /**
+     * Forgets the listening history of [range] (this week, month, year or everything): its plays are deleted and taken
+     * off the songs' play counts, listening time and first / last played dates.
+     */
+    suspend fun clearHistory(range: StatsRange, now: Long = System.currentTimeMillis()) {
+        if (range == StatsRange.ALL) return clearHistory()
+        val from = StatsCalculator.rangeStart(range, now)
+        db.withTransaction {
+            val removed = dao.eventsSince(from)
+            dao.deleteEventsSince(from)
+            removed.filter { it.songId != null }.groupBy { it.songId!! }.forEach { (songId, events) ->
+                val old = dao.stats(songId) ?: return@forEach
+                val plays = (old.playCount - events.count { it.counted }).coerceAtLeast(0)
+                val first = dao.firstPlay(songId)
+                if (first == null) {
+                    dao.deleteStats(songId)
+                } else {
+                    dao.upsertStats(
+                        old.copy(
+                            playCount = plays,
+                            skipCount = (old.skipCount - events.count { it.skipped }).coerceAtLeast(0),
+                            totalPlayedMs = (old.totalPlayedMs - events.sumOf { it.playedMs }).coerceAtLeast(0),
+                            firstPlayedAt = first,
+                            lastPlayedAt = dao.lastCountedPlay(songId),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /**
      * Records one listening session. A play "counts" when at least half of the song or 4 minutes were heard
      * (Last.fm rule); a session shorter than [SKIP_THRESHOLD_MS] that did not reach the end is a skip.
      */

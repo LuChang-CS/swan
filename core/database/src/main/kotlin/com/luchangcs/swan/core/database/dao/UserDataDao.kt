@@ -57,6 +57,11 @@ interface UserDataDao {
     @Query("SELECT * FROM play_events ORDER BY startedAt") suspend fun allEvents(): List<PlayEventEntity>
     @Insert suspend fun insertEvents(list: List<PlayEventEntity>)
     @Query("DELETE FROM play_events") suspend fun clearEvents()
+    @Query("SELECT * FROM play_events WHERE startedAt >= :from") suspend fun eventsSince(from: Long): List<PlayEventEntity>
+    @Query("DELETE FROM play_events WHERE startedAt >= :from") suspend fun deleteEventsSince(from: Long)
+    @Query("SELECT MIN(startedAt) FROM play_events WHERE songId = :songId") suspend fun firstPlay(songId: Long): Long?
+    @Query("SELECT MAX(startedAt) FROM play_events WHERE songId = :songId AND counted = 1") suspend fun lastCountedPlay(songId: Long): Long?
+    @Query("DELETE FROM song_stats WHERE songId = :songId") suspend fun deleteStats(songId: Long)
     @Query("SELECT * FROM song_stats") suspend fun allStats(): List<SongStatsEntity>
     @Upsert suspend fun upsertStatsList(list: List<SongStatsEntity>)
     @Query("DELETE FROM song_stats") suspend fun clearStats()

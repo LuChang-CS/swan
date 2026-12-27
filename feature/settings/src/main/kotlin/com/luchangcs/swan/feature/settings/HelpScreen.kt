@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 /** Shortcuts under an answer: straight to the setting or system screen it talks about. */
 private enum class HelpAction(val label: Int) {
     RESCAN(R.string.help_go_rescan),
+    FULL_RESCAN(R.string.settings_full_rescan),
     EXCLUDED(R.string.settings_excluded),
     MIN_DURATION(R.string.settings_min_duration),
     HIDDEN(R.string.settings_hidden),
@@ -78,6 +79,8 @@ private val Questions = listOf(
     Question(R.string.help_q_missing, R.string.help_a_missing, listOf(HelpAction.RESCAN, HelpAction.HIDDEN, HelpAction.EXCLUDED, HelpAction.MIN_DURATION)),
     Question(R.string.help_q_formats, R.string.help_a_formats, listOf(HelpAction.PACK)),
     Question(R.string.help_q_lyrics, R.string.help_a_lyrics, listOf(HelpAction.LYRICS, HelpAction.ALL_FILES)),
+    Question(R.string.help_q_lyrics_search, R.string.help_a_lyrics_search),
+    Question(R.string.help_q_tags, R.string.help_a_tags, listOf(HelpAction.RESCAN, HelpAction.FULL_RESCAN)),
     Question(R.string.help_q_car, R.string.help_a_car, listOf(HelpAction.LYRICS)),
     Question(R.string.help_q_desktop, R.string.help_a_desktop, listOf(HelpAction.LYRICS)),
     Question(R.string.help_q_headset, R.string.help_a_headset, listOf(HelpAction.PLAYBACK)),
@@ -116,6 +119,7 @@ fun HelpScreen(
                 onRescan()
                 android.widget.Toast.makeText(context, R.string.help_rescanning, android.widget.Toast.LENGTH_SHORT).show()
             }
+            HelpAction.FULL_RESCAN -> onOpenSettings(SettingsCategory.LIBRARY, "full_rescan")
             HelpAction.EXCLUDED -> onOpenSettings(SettingsCategory.LIBRARY, "excluded")
             HelpAction.MIN_DURATION -> onOpenSettings(SettingsCategory.LIBRARY, "min_duration")
             HelpAction.HIDDEN -> onOpenSettings(SettingsCategory.LIBRARY, "hidden")

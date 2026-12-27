@@ -86,7 +86,9 @@ class HomeViewModel @Inject constructor(
     private val player: PlayerController,
     stats: StatsRepository,
     private val recents: RecentPlaysRepository,
+    scanner: com.luchangcs.swan.core.data.scan.LibraryScanner,
 ) : ViewModel() {
+    val scanState = scanner.state
     init {
         player.connect()
     }
@@ -148,6 +150,7 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
     val today by viewModel.todayMs.collectAsStateWithLifecycle()
     val current by viewModel.currentId.collectAsStateWithLifecycle()
     val recent by viewModel.recentPlays.collectAsStateWithLifecycle()
+    val scan by viewModel.scanState.collectAsStateWithLifecycle()
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp),
@@ -177,6 +180,24 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
                 com.luchangcs.swan.core.designsystem.component.AppOverflowMenu(
                     onRescan = nav.rescan, onAudioEffects = nav.openAudioEffects, onSettings = nav.openSettings, onHelp = nav.openHelp,
                 )
+            }
+        }
+        // First launch: the library is still empty while the first scan runs, so say what is happening.
+        if (count == 0) item {
+            val running = scan as? com.luchangcs.swan.core.model.ScanState.Running
+            if (running != null) {
+                com.luchangcs.swan.core.designsystem.component.ScanProgressCard(running, Modifier.padding(horizontal = 16.dp))
+            } else {
+                androidx.compose.material3.Surface(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.home_empty_message), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+                        androidx.compose.material3.Button(onClick = nav.rescan) { Text(stringResource(R.string.home_empty_scan)) }
+                    }
+                }
             }
         }
         item {

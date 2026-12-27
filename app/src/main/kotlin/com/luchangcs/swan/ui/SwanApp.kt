@@ -235,8 +235,9 @@ private fun MainScaffold(
     val libraryVm: LibraryViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
     val libraryNav = LibraryNav(
-        openAlbum = { nav.navigate(Routes.collection("album", it)) },
-        openArtist = { nav.navigate(Routes.collection("artist", it)) },
+        // Already on that album / artist (e.g. "Go to album" from its own list): stay instead of stacking a copy.
+        openAlbum = { if (!nav.isShowing("album", it)) nav.navigate(Routes.collection("album", it)) },
+        openArtist = { if (!nav.isShowing("artist", it)) nav.navigate(Routes.collection("artist", it)) },
         openGenre = { id, name -> nav.navigate(Routes.collection("genre", id, title = name)) },
         openFolder = { path -> nav.navigate(Routes.collection("folder", key = path, title = path.substringAfterLast('/'))) },
         openSearch = { nav.selectTab(Routes.SEARCH, startRoute) },
@@ -244,7 +245,7 @@ private fun MainScaffold(
         openPlaylist = { nav.navigate(Routes.playlist(it)) },
         openCollection = { kind -> nav.navigate(Routes.collection(kind)) },
         editTags = { id -> nav.navigate("tags/$id") },
-        openArtistAs = { id, role -> nav.navigate(Routes.collection("artist", id, key = role.name)) },
+        openArtistAs = { id, role -> if (!nav.isShowing("artist", id)) nav.navigate(Routes.collection("artist", id, key = role.name)) },
         openAudioEffects = { nav.navigate(Routes.AUDIO_SETTINGS) },
         openHelp = { nav.navigate(Routes.HELP) },
     )
@@ -290,12 +291,22 @@ private fun MainScaffold(
     LaunchedEffect(route, hideNavOnScroll) { navShown = true }
     val navScroll = androidx.compose.runtime.remember {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            // Any pull downwards brings it back, even at the top of a list that can't scroll further (a short list
+            // could otherwise lose its bottom bar for good); it hides only when content really scrolled up.
+            override fun onPreScroll(
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ): androidx.compose.ui.geometry.Offset {
+                if (available.y > NAV_HIDE_SLOP) navShown = true
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+
             override fun onPostScroll(
                 consumed: androidx.compose.ui.geometry.Offset,
                 available: androidx.compose.ui.geometry.Offset,
                 source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
             ): androidx.compose.ui.geometry.Offset {
-                if (consumed.y < -NAV_HIDE_SLOP) navShown = false else if (consumed.y > NAV_HIDE_SLOP) navShown = true
+                if (consumed.y < -NAV_HIDE_SLOP) navShown = false
                 return androidx.compose.ui.geometry.Offset.Zero
             }
         }
@@ -594,6 +605,13 @@ private const val PREDICTIVE_MS = 300
 private const val NAV_HIDE_SLOP = 4f
 
 private val TabRoutes = setOf(Routes.LIBRARY, Routes.PLAYLISTS, Routes.HOME, Routes.SEARCH, Routes.STATS)
+
+/** The current page is the album / artist page with this id. */
+private fun NavHostController.isShowing(kind: String, id: Long): Boolean {
+    val entry = currentBackStackEntry ?: return false
+    return entry.destination.route == Routes.COLLECTION && entry.arguments?.getString("kind") == kind &&
+        entry.arguments?.getString("id")?.toLongOrNull() == id
+}
 
 private fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.isTabSwitch() =
     initialState.destination.route in TabRoutes && targetState.destination.route in TabRoutes

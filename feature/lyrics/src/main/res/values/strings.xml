@@ -39,4 +39,9 @@
     <string name="lyrics_status_bar_off_toast">Status bar lyrics are off; turn them back on in Settings → Lyrics</string>
     <string name="lyrics_hide_paused">Hide while paused</string>
     <string name="lyrics_hide_paused_desc">Hidden 3 s after pausing, back when playback continues. Stays while unlocked, so its play button is at hand</string>
+    <string name="lyrics_source_title">When a song has both a lyrics file and embedded lyrics</string>
+    <string name="lyrics_source_desc">Lyrics you edited in Swan always come first.</string>
+    <string name="lyrics_source_auto">Automatic: the more complete one (timed, word by word, translated); the file on a tie</string>
+    <string name="lyrics_source_file">The .lrc / .ttml file</string>
+    <string name="lyrics_source_embedded">The embedded lyrics</string>
 </resources>

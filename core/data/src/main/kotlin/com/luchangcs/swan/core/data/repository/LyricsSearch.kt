@@ -77,7 +77,9 @@ class LyricsSearch @Inject constructor(
 
     suspend fun search(query: String, limit: Int = 30): List<LyricsMatch> = withContext(Dispatchers.IO) {
         val q = query.trim()
-        if (q.length < 2) return@withContext emptyList()
+        // One Latin letter matches nearly everything; one Chinese character (爱, 你) is already a word.
+        val wide = q.codePoints().allMatch { Character.UnicodeScript.of(it) in WIDE_SCRIPTS }
+        if (q.isEmpty() || (q.length < 2 && !wide)) return@withContext emptyList()
         val escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         val hits = dao.searchLyrics(escaped, limit)
         val songs = library.songsByIds(hits.map { it.songId }).associateBy { it.id }
@@ -89,6 +91,7 @@ class LyricsSearch @Inject constructor(
     }
 
     private companion object {
+        val WIDE_SCRIPTS = setOf(Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA, Character.UnicodeScript.HANGUL)
         const val TAG = "LyricsSearch"
         const val BATCH = 40
         /** Bump when what gets indexed changes, to rebuild the index. */

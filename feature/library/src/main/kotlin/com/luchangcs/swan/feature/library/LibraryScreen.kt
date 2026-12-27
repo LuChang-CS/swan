@@ -141,16 +141,23 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
             )
         }
         (scan as? ScanState.Running)?.let { s ->
-            LinearProgressIndicator(
-                progress = { if (s.total > 0) s.processed.toFloat() / s.total else 0f },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
-            )
+            com.luchangcs.swan.core.designsystem.component.ScanProgressBar(s, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp))
         }
         // Pull down on any list to rescan (new downloads also appear by themselves after a few seconds).
         var pulledAt by remember { mutableStateOf<ScanState?>(null) }
+        val snackbar = com.luchangcs.swan.core.designsystem.component.LocalSnackbarHost.current
+        val context = androidx.compose.ui.platform.LocalContext.current
         LaunchedEffect(scan) {
             val from = pulledAt ?: return@LaunchedEffect
-            if (scan !== from && scan !is ScanState.Running) pulledAt = null
+            if (scan !== from && scan !is ScanState.Running) {
+                pulledAt = null
+                // Say what the pull found, also when nothing changed (otherwise it looks like it did nothing).
+                (scan as? ScanState.Finished)?.let { f ->
+                    val msg = if (f.added + f.updated + f.removed == 0) context.getString(R.string.library_scan_up_to_date)
+                    else context.getString(R.string.library_scan_summary, f.added, f.updated, f.removed)
+                    snackbar?.showSnackbar(msg, duration = androidx.compose.material3.SnackbarDuration.Short)
+                }
+            }
         }
         LaunchedEffect(pulledAt) {
             if (pulledAt != null) {
@@ -431,6 +438,12 @@ private fun ScanEmptyState(viewModel: LibraryViewModel) {
     val permission = com.luchangcs.swan.core.data.scan.StorageAccess.audioPermission
     val request = rememberPermissionRequest(context, permission) { viewModel.scan() }
     val noAccess = scan is ScanState.NoPermission
+    (scan as? ScanState.Running)?.let { running ->
+        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            com.luchangcs.swan.core.designsystem.component.ScanProgressCard(running)
+        }
+        return
+    }
     EmptyState(
         Icons.Rounded.LibraryMusic,
         stringResource(if (noAccess) R.string.library_no_access_title else R.string.library_empty_title),

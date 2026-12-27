@@ -600,7 +600,7 @@ private fun npSlotName(slot: com.luchangcs.swan.core.data.settings.NpLayout.Slot
 }
 
 private fun npButtonIcon(b: com.luchangcs.swan.core.data.settings.NpButton): androidx.compose.ui.graphics.vector.ImageVector = when (b) {
-    com.luchangcs.swan.core.data.settings.NpButton.LYRICS -> Icons.Rounded.Lyrics
+    com.luchangcs.swan.core.data.settings.NpButton.LYRICS -> com.luchangcs.swan.core.designsystem.component.SwanIcons.Lyrics
     com.luchangcs.swan.core.data.settings.NpButton.DEVICE -> Icons.Rounded.Speaker
     com.luchangcs.swan.core.data.settings.NpButton.SLEEP -> Icons.Rounded.Timer
     com.luchangcs.swan.core.data.settings.NpButton.QUEUE -> Icons.AutoMirrored.Rounded.QueueMusic

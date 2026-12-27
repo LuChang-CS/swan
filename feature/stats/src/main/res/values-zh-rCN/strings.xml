@@ -123,4 +123,12 @@
     <string name="duration_hm">%1$d 小时 %2$d 分</string>
     <string name="duration_m">%1$d 分钟</string>
     <string name="wrapped_songs_label">听过的歌曲</string>
+    <string name="stats_range_week_name">本周</string>
+    <string name="stats_range_month_name">本月</string>
+    <string name="stats_range_year_name">今年</string>
+    <string name="stats_range_all_name">全部时间</string>
+    <string name="stats_clear_menu">清除%1$s的听歌记录…</string>
+    <string name="stats_clear_title">清除%1$s的听歌记录？</string>
+    <string name="stats_clear_message">这段时间的播放记录会被删除，并从歌曲的播放次数和听歌时长里扣除。收藏和歌单不受影响。此操作无法撤销。</string>
+    <string name="stats_clear_confirm">清除</string>
 </resources>

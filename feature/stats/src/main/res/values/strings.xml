@@ -124,4 +124,12 @@
     <string name="duration_hm">%1$dh %2$dm</string>
     <string name="duration_m">%1$d min</string>
     <string name="wrapped_songs_label">Different songs</string>
+    <string name="stats_range_week_name">this week</string>
+    <string name="stats_range_month_name">this month</string>
+    <string name="stats_range_year_name">this year</string>
+    <string name="stats_range_all_name">all time</string>
+    <string name="stats_clear_menu">Clear history of %1$s…</string>
+    <string name="stats_clear_title">Clear the listening history of %1$s?</string>
+    <string name="stats_clear_message">Its plays are deleted and taken off the songs\' play counts and listening time. Favorites and playlists stay. This can\'t be undone.</string>
+    <string name="stats_clear_confirm">Clear</string>
 </resources>

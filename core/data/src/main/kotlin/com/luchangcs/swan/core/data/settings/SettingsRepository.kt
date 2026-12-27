@@ -82,6 +82,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val lyricsDisplay = stringPreferencesKey("lyrics_display")
         val audio = stringPreferencesKey("audio")
         val lyricsFolders = stringPreferencesKey("lyrics_folders")
+        val lyricsPreference = stringPreferencesKey("lyrics_preference")
         val recentSearches = stringPreferencesKey("recent_searches")
         val recentContexts = stringPreferencesKey("recent_contexts")
         val librarySorts = stringPreferencesKey("library_sorts")
@@ -337,6 +338,14 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
 
     suspend fun setLyricsFolders(folders: List<String>) {
         store.edit { it[Keys.lyricsFolders] = folders.encode() }
+    }
+
+    val lyricsPreference: Flow<LyricsPreference> = store.data
+        .map { p -> p[Keys.lyricsPreference]?.let { v -> LyricsPreference.entries.firstOrNull { it.name == v } } ?: LyricsPreference.AUTO }
+        .distinctUntilChanged()
+
+    suspend fun setLyricsPreference(preference: LyricsPreference) {
+        store.edit { it[Keys.lyricsPreference] = preference.name }
     }
 
     val audio: Flow<AudioSettings> = store.data.map { AudioSettings.decode(it[Keys.audio]) }.distinctUntilChanged()

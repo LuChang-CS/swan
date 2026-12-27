@@ -410,10 +410,15 @@ fun SongActionsSheet(
         action(Icons.Rounded.Info, com.luchangcs.swan.core.designsystem.R.string.ds_song_info, dismiss = false) { info = true }
         action(Icons.Rounded.Share, com.luchangcs.swan.core.designsystem.R.string.ds_share, dismiss = false) { share = true }
         action(Icons.Rounded.Edit, R.string.action_edit_tags) { nav.editTags(song.id) }
-        if (song.artist.isNotBlank()) {
-            action(Icons.Rounded.Person, R.string.action_go_artist) {
-                scope.launch { viewModel.artistIdByName(song.artist.substringBefore(" / "))?.let(nav.openArtist) }
-            }
+        // One entry per artist, so a duet can open either singer's page.
+        val artists = remember(song.artist) { song.artist.split(" / ").map { it.trim() }.filter { it.isNotEmpty() && it != "<unknown>" } }
+        artists.forEach { name ->
+            ListItem(
+                headlineContent = { Text(if (artists.size > 1) stringResource(R.string.action_go_artist_named, name) else stringResource(R.string.action_go_artist), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingContent = { Icon(Icons.Rounded.Person, null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable { viewModel.openArtistNamed(name, nav.openArtist); onDismiss() },
+            )
         }
         // A CUE track is part of one album file: hiding or deleting it would affect the whole album.
         if (!song.isCueTrack && song.path.isNotEmpty()) {

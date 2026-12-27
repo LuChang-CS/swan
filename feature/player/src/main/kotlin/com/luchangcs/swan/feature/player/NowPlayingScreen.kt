@@ -410,7 +410,7 @@ private fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modif
         NpIconButton(onClick = onClick, onLongClick = long, modifier = modifier) { Icon(icon, label, tint = tint, modifier = Modifier.size(iconSize)) }
 
     when (b) {
-        NpButton.LYRICS -> button(Icons.Rounded.Lyrics, stringResource(R.string.player_lyrics), if (lyricsActive) Color.White else dim, c.onLyrics)
+        NpButton.LYRICS -> button(com.luchangcs.swan.core.designsystem.component.SwanIcons.Lyrics, stringResource(R.string.player_lyrics), if (lyricsActive) Color.White else dim, c.onLyrics)
         // An icon like the other buttons (headphones, Bluetooth, USB or speaker); the name can go in the audio info line.
         NpButton.DEVICE -> {
             val device = rememberOutputDevice()
@@ -678,11 +678,11 @@ private fun NpControls(c: NpCommon) {
     ) {
         if (sides) NpSlotView(c, NpLayout.Slot.Left, keepSpace = true)
         IconButton(onClick = c.viewModel::previous, modifier = Modifier.size(56.dp)) {
-            Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_previous), tint = Color.White, modifier = Modifier.size(40.dp))
+            Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_previous), tint = Color.White, modifier = Modifier.size(44.dp))
         }
         val filled = ui.npPlayButtonFilled
         Box(
-            Modifier.size(if (filled) 80.dp else 72.dp).graphicsLayer { scaleX = playScale.value; scaleY = playScale.value }
+            Modifier.size(if (filled) 80.dp else 56.dp).graphicsLayer { if (filled) { scaleX = playScale.value; scaleY = playScale.value } }
                 .clip(if (filled) RoundedCornerShape(if (state.isPlaying) 28.dp else 40.dp) else CircleShape)
                 .then(if (filled) Modifier.background(Color.White) else Modifier)
                 .combinedClickable(onClick = c.viewModel::togglePlay, onLongClick = c.onCustomize),
@@ -691,11 +691,12 @@ private fun NpControls(c: NpCommon) {
             Icon(
                 if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
-                tint = if (filled) Color.Black else Color.White, modifier = Modifier.size(if (filled) 44.dp else 64.dp),
+                // Without a backdrop, play / pause matches previous and next instead of towering over them.
+                tint = if (filled) Color.Black else Color.White, modifier = Modifier.size(44.dp),
             )
         }
         IconButton(onClick = c.viewModel::next, modifier = Modifier.size(56.dp)) {
-            Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), tint = Color.White, modifier = Modifier.size(40.dp))
+            Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), tint = Color.White, modifier = Modifier.size(44.dp))
         }
         if (sides) NpSlotView(c, NpLayout.Slot.Right, keepSpace = true)
     }
@@ -842,16 +843,8 @@ private fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Colo
         }
         Shell(top) {
             Spacer(Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(c.song.title, style = MaterialTheme.typography.displaySmall, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        c.song.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
-                        style = MaterialTheme.typography.titleLarge, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                NpSlotView(c, NpLayout.Slot.Title, iconSize = 28.dp)
-            }
+            // Same title and artist as the other layouts (tap the artist, long titles scroll).
+            NpInfo(c)
             NpSeek(c)
             NpControls(c)
             Spacer(Modifier.height(16.dp))

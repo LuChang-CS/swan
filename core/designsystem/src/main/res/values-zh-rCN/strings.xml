@@ -74,4 +74,7 @@
     <string name="ds_help">帮助与常见问题</string>
     <string name="ds_queue_replaced">已换成新的播放队列（原来的你改动过）</string>
     <string name="ds_pause">暂停</string>
+    <string name="ds_scan_title">正在扫描你的音乐…</string>
+    <string name="ds_scan_finding">正在查找音乐文件…</string>
+    <string name="ds_scan_reading">正在读取 %1$d / %2$d 个文件</string>
 </resources>

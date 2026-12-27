@@ -58,7 +58,9 @@ class SongIndexer(
             .ifEmpty { listOf(UNKNOWN_ARTIST) }
         val artists = names(artistNames, if (artistNames.size == 1) meta.artistSort else null)
 
+        // "Various", "VA", "群星", "原声带"…: placeholders rather than names, all shown as Various Artists (群星).
         val taggedAlbumArtists = splitter.split(meta.albumArtists)
+            .let { tagged -> if (tagged.isNotEmpty() && tagged.all(::isVariousArtists)) listOf(VARIOUS_ARTISTS) else tagged }
         val albumArtistNames = taggedAlbumArtists.ifEmpty {
             if (meta.compilation) listOf(VARIOUS_ARTISTS) else artistNames.take(1)
         }
@@ -119,6 +121,15 @@ class SongIndexer(
             val dir = path.substringBeforeLast('/', "")
             return if (DISC_FOLDER.matches(dir.substringAfterLast('/').trim())) dir.substringBeforeLast('/', "") else dir
         }
+
+        private val VARIOUS_ALIASES = setOf(
+            "various artists", "various artist", "various", "va", "v.a.", "v/a", "v.a", "multiple artists", "varios artistas",
+            "verschiedene interpreten", "artistes divers", "群星", "华语群星", "多位艺术家", "多位歌手", "合辑", "群星合辑",
+            "原声带", "原声", "电视原声带", "电影原声带", "ost", "o.s.t.", "soundtrack", "original soundtrack",
+        )
+
+        /** Album artist tags that mean "several artists" (or a soundtrack) rather than naming one. */
+        fun isVariousArtists(name: String): Boolean = nameKey(name) in VARIOUS_ALIASES
 
         /** Identity used to merge spellings: NFKC, collapsed spaces, case-insensitive. */
         fun nameKey(name: String): String =

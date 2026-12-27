@@ -39,4 +39,9 @@
     <string name="lyrics_status_bar_off_toast">已关闭状态栏歌词，可以在「设置 → 歌词」里重新打开</string>
     <string name="lyrics_hide_paused">暂停时隐藏</string>
     <string name="lyrics_hide_paused_desc">暂停 3 秒后隐藏，继续播放时再出现。解锁时保持显示，方便直接点播放</string>
+    <string name="lyrics_source_title">同时有歌词文件和内嵌歌词时</string>
+    <string name="lyrics_source_desc">你在 Swan 里编辑过的歌词始终优先。</string>
+    <string name="lyrics_source_auto">自动：用更完整的那份（带时间轴、逐字、有翻译），一样时用歌词文件</string>
+    <string name="lyrics_source_file">.lrc / .ttml 文件优先</string>
+    <string name="lyrics_source_embedded">内嵌歌词优先</string>
 </resources>

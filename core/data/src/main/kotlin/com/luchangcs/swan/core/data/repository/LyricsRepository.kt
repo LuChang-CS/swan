@@ -43,17 +43,23 @@ class LyricsRepository @Inject constructor(
     val edited: kotlinx.coroutines.flow.SharedFlow<Long> = _edited
 
     /** Reloads whenever the song's lyrics are edited. */
-    fun observe(song: Song): Flow<LoadedLyrics?> = kotlinx.coroutines.flow.combine(_version, settings.lyricsFolders) { _, folders -> folders }
-        .mapLatestCompat { folders -> load(song, folders) }
+    fun observe(song: Song): Flow<LoadedLyrics?> = kotlinx.coroutines.flow.combine(_version, settings.lyricsFolders, settings.lyricsPreference) { _, folders, pref -> folders to pref }
+        .mapLatestCompat { (folders, pref) -> load(song, folders, pref) }
 
     private fun <T, R> Flow<T>.mapLatestCompat(transform: suspend (T) -> R): Flow<R> =
         @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class) this.mapLatest(transform)
 
     /**
-     * Lyrics edited in Swan win; then synced lyrics over unsynced ones; among equals, a lyrics file next to the song
-     * (or in [extraFolders]) wins over embedded lyrics because it is easier for users to fix.
+     * Lyrics edited in Swan always win. Otherwise, with both a lyrics file (next to the song or in [extraFolders]) and
+     * embedded lyrics: [LyricsPreference.AUTO] takes the richer one (timed over plain, then word timing, then a
+     * translation) and the file on a tie, because it is easier for users to fix; the other choices take that source
+     * whenever it has lyrics.
      */
-    suspend fun load(song: Song, extraFolders: List<String>? = null): LoadedLyrics? = withContext(Dispatchers.IO) {
+    suspend fun load(
+        song: Song,
+        extraFolders: List<String>? = null,
+        preference: com.luchangcs.swan.core.data.settings.LyricsPreference? = null,
+    ): LoadedLyrics? = withContext(Dispatchers.IO) {
         userFile(song.id).takeIf { it.canRead() }?.let { f ->
             runCatching { LyricsParser.parse(f.readText()) }.getOrNull()?.takeIf { it.lines.isNotEmpty() }?.let { return@withContext LoadedLyrics(it, LyricsSource.USER, f) }
         }
@@ -63,15 +69,22 @@ class LyricsRepository @Inject constructor(
             runCatching { LyricsParser.parse(TextDecoding.decodeFile(f.readBytes())) }.getOrNull()
                 ?.takeIf { it.lines.isNotEmpty() }?.let { LoadedLyrics(it, LyricsSource.FILE, f) }
         }
-        if (fromFile?.lyrics?.synced == true) return@withContext fromFile
+        val pref = preference ?: settings.lyricsPreference.first()
+        if (pref == com.luchangcs.swan.core.data.settings.LyricsPreference.FILE && fromFile != null) return@withContext fromFile
         val embedded = embeddedText(song)?.let { LyricsParser.parse(it) }?.takeIf { it.lines.isNotEmpty() }
             ?.let { LoadedLyrics(it, LyricsSource.EMBEDDED, null) }
         when {
-            embedded?.lyrics?.synced == true -> embedded
-            fromFile != null -> fromFile
-            else -> embedded
+            pref == com.luchangcs.swan.core.data.settings.LyricsPreference.EMBEDDED && embedded != null -> embedded
+            fromFile == null -> embedded
+            embedded == null -> fromFile
+            richness(embedded.lyrics) > richness(fromFile.lyrics) -> embedded
+            else -> fromFile
         }
     }
+
+    /** Timed beats plain; then word timing; then a translation. */
+    private fun richness(l: com.luchangcs.swan.core.metadata.lyrics.Lyrics): Int =
+        (if (l.synced) 4 else 0) + (if (l.hasWordTiming) 2 else 0) + (if (l.lines.any { it.translation != null }) 1 else 0)
 
     /** Saves lyrics edited in Swan (kept in app storage, so no file permission is needed). */
     suspend fun saveUserLyrics(songId: Long, text: String) = withContext(Dispatchers.IO) {

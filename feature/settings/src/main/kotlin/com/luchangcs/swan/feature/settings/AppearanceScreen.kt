@@ -332,7 +332,7 @@ internal fun npButtonLabel(b: NpButton) = stringResource(
 )
 
 private fun npButtonIcon(b: NpButton): ImageVector = when (b) {
-    NpButton.LYRICS -> Icons.Rounded.Lyrics
+    NpButton.LYRICS -> com.luchangcs.swan.core.designsystem.component.SwanIcons.Lyrics
     NpButton.DEVICE -> Icons.Rounded.Speaker
     NpButton.SLEEP -> Icons.Rounded.Timer
     NpButton.QUEUE -> Icons.AutoMirrored.Rounded.QueueMusic

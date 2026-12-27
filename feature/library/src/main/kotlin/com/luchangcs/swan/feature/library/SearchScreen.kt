@@ -30,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,10 +53,18 @@ import com.luchangcs.swan.core.model.Song
 fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues, autoFocus: Boolean = true) {
     val queueReplaced = com.luchangcs.swan.core.designsystem.component.rememberUndoNotice(androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_queue_replaced))
     val query by viewModel.query.collectAsStateWithLifecycle()
-    val results by viewModel.searchResults.collectAsStateWithLifecycle()
+    val searched by viewModel.searchResults.collectAsStateWithLifecycle()
+    val results = searched.value
     val current by viewModel.currentSongId.collectAsStateWithLifecycle()
     val recent by viewModel.recentSearches.collectAsStateWithLifecycle()
-    val lyricHits by viewModel.lyricsResults.collectAsStateWithLifecycle()
+    val lyricsSearched by viewModel.lyricsResults.collectAsStateWithLifecycle()
+    val lyricHits = lyricsSearched.value
+    // Until both searches have answered the current text, keep showing what's there instead of "nothing found".
+    val settled = searched.query == query && lyricsSearched.query == query
+    // The field keeps its own cursor (at the end when coming back), and follows the query when it changes elsewhere
+    // (a recent search picked, cleared).
+    var field by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(query, androidx.compose.ui.text.TextRange(query.length))) }
+    LaunchedEffect(query) { if (query != field.text) field = androidx.compose.ui.text.input.TextFieldValue(query, androidx.compose.ui.text.TextRange(query.length)) }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var actions by remember { mutableStateOf<Song?>(null) }
     val focus = remember { FocusRequester() }
@@ -63,8 +72,8 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
     ProvideCollectionMenu(viewModel, nav) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         OutlinedTextField(
-            value = query,
-            onValueChange = { viewModel.query.value = it },
+            value = field,
+            onValueChange = { field = it; viewModel.query.value = it.text },
             modifier = Modifier.fillMaxWidth().padding(16.dp).focusRequester(focus),
             placeholder = { Text(stringResource(R.string.search_hint), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
@@ -84,7 +93,8 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
                 onClear = viewModel::clearRecentSearches,
             )
             query.isBlank() -> EmptyState(Icons.Rounded.Search, stringResource(R.string.search_start), stringResource(R.string.search_tip), emptyInsets)
-            results.isEmpty && lyricHits.isEmpty() -> EmptyState(Icons.Rounded.Search, stringResource(R.string.search_empty, query), stringResource(R.string.search_tip), emptyInsets)
+            results.isEmpty && lyricHits.isEmpty() && settled -> EmptyState(Icons.Rounded.Search, stringResource(R.string.search_empty, query), stringResource(R.string.search_tip), emptyInsets)
+            results.isEmpty && lyricHits.isEmpty() -> Spacer(Modifier.fillMaxSize())
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
                 if (results.artists.isNotEmpty()) {
                     item { SectionLabel(stringResource(R.string.search_artists)) }

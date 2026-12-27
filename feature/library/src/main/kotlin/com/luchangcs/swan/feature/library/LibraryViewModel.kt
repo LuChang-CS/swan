@@ -103,6 +103,11 @@ abstract class SongActionsViewModel(
 
     suspend fun artistIdByName(name: String): Long? = library.artistIdByName(name)
 
+    /** Looks the artist up and opens their page; runs in this screen's scope, so closing a menu first doesn't cancel it. */
+    fun openArtistNamed(name: String, open: (Long) -> Unit) {
+        viewModelScope.launch { library.artistIdByName(name)?.let(open) }
+    }
+
     suspend fun shareLines(song: Song): List<com.luchangcs.swan.core.designsystem.component.ShareLine>? =
         if (song.path.isEmpty()) null
         else lyricsRepository.load(song)?.lyrics?.lines?.map { com.luchangcs.swan.core.designsystem.component.ShareLine(it.text, it.translation) }?.takeIf { it.isNotEmpty() }
@@ -235,14 +240,17 @@ class LibraryViewModel @Inject constructor(
 
     // ---------- search ----------
     val query = MutableStateFlow("")
-    val searchResults: StateFlow<SearchResults> = query.debounce(120).distinctUntilChanged()
-        .flatMapLatest { q -> if (q.isBlank()) flowOf(SearchResults()) else library.search(q) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchResults())
+    /** Results with the query they answer, so the screen can tell "still searching" from "nothing found". */
+    data class Searched<T>(val query: String, val value: T)
 
-    /** Songs whose lyrics contain the query (two characters or more). */
-    val lyricsResults: StateFlow<List<com.luchangcs.swan.core.data.repository.LyricsMatch>> = query.debounce(250).distinctUntilChanged()
-        .mapLatest { q -> if (q.isBlank()) emptyList() else runCatching { lyricsSearch.search(q) }.getOrDefault(emptyList()) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val searchResults: StateFlow<Searched<SearchResults>> = query.debounce(120).distinctUntilChanged()
+        .flatMapLatest { q -> if (q.isBlank()) flowOf(SearchResults()).map { Searched(q, it) } else library.search(q).map { Searched(q, it) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Searched("", SearchResults()))
+
+    /** Songs whose lyrics contain the query (one Chinese / Japanese / Korean character, or two of anything else). */
+    val lyricsResults: StateFlow<Searched<List<com.luchangcs.swan.core.data.repository.LyricsMatch>>> = query.debounce(250).distinctUntilChanged()
+        .mapLatest { q -> Searched(q, if (q.isBlank()) emptyList() else runCatching { lyricsSearch.search(q) }.getOrDefault(emptyList())) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Searched("", emptyList()))
 
     val recentSearches: StateFlow<List<String>> = settings.recentSearches.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

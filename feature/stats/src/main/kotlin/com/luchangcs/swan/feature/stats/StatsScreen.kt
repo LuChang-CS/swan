@@ -30,6 +30,8 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import com.luchangcs.swan.core.data.repository.LibraryRepository
 import com.luchangcs.swan.core.data.repository.RankedItem
 import com.luchangcs.swan.core.data.repository.StatsRange
@@ -107,6 +110,8 @@ class StatsViewModel @Inject constructor(
     val range = MutableStateFlow(savedState.get<String>("range")?.let { r -> StatsRange.entries.firstOrNull { it.name == r } } ?: StatsRange.MONTH)
 
     fun play(songs: List<Song>) = player.play(songs, 0)
+
+    fun clearHistory(range: StatsRange) = viewModelScope.launch { stats.clearHistory(range) }
     val summary: StateFlow<StatsSummary?> = range.flatMapLatest { stats.summary(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -164,7 +169,10 @@ fun StatsScreen(
     ) {
         item {
             Column(Modifier.padding(start = 4.dp, top = 12.dp)) {
-                Text(stringResource(R.string.stats_title), style = MaterialTheme.typography.displaySmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.stats_title), style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
+                    ClearHistoryMenu(range, onClear = viewModel::clearHistory)
+                }
                 Spacer(Modifier.height(12.dp))
                 RangeSelector(range) { viewModel.range.value = it }
             }
@@ -176,14 +184,14 @@ fun StatsScreen(
             item { HeroCard(s, style) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MiniStat(Icons.Rounded.Headphones, "%,d".format(s.playCount), stringResource(R.string.stats_plays), Color(0xFF3B82F6), style, Modifier.weight(1f))
+                    MiniStat(Icons.Rounded.Headphones, "%,d".format(s.playCount), stringResource(R.string.stats_plays), Color(0xFF3B82F6), style, Modifier.weight(1f)) { onOpenTop(TopKind.SONGS, range) }
                     MiniStat(Icons.Rounded.LocalFireDepartment, "${s.currentStreakDays}", stringResource(R.string.stats_streak), Color(0xFFF97316), style, Modifier.weight(1f))
                 }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MiniStat(Icons.Rounded.Album, "${s.distinctSongs}", stringResource(R.string.stats_songs), Color(0xFF10B981), style, Modifier.weight(1f))
-                    MiniStat(Icons.Rounded.Person, "${s.distinctArtists}", stringResource(R.string.stats_artists), Color(0xFFE5487D), style, Modifier.weight(1f))
+                    MiniStat(Icons.Rounded.Album, "${s.distinctSongs}", stringResource(R.string.stats_songs), Color(0xFF10B981), style, Modifier.weight(1f)) { onOpenTop(TopKind.SONGS, range) }
+                    MiniStat(Icons.Rounded.Person, "${s.distinctArtists}", stringResource(R.string.stats_artists), Color(0xFFE5487D), style, Modifier.weight(1f)) { onOpenTop(TopKind.ARTISTS, range) }
                 }
             }
             item {
@@ -283,15 +291,23 @@ private fun HeroCard(s: StatsSummary, style: SwanStyle) {
 }
 
 @Composable
-private fun MiniStat(icon: ImageVector, value: String, label: String, accent: Color, style: SwanStyle, modifier: Modifier) {
+private fun MiniStat(icon: ImageVector, value: String, label: String, accent: Color, style: SwanStyle, modifier: Modifier, onClick: (() -> Unit)? = null) {
     val metrics = LocalSwanMetrics.current
     val bg = when (style) {
         SwanStyle.EXPRESSIVE -> accent.copy(alpha = 0.13f)
         SwanStyle.MINIMAL -> MaterialTheme.colorScheme.surfaceContainer
         SwanStyle.VIVID -> MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
     }
-    Column(modifier.clip(RoundedCornerShape(metrics.cardRadius * 0.75f)).background(bg).padding(16.dp)) {
-        Icon(icon, null, tint = accent)
+    Column(
+        modifier.clip(RoundedCornerShape(metrics.cardRadius * 0.75f)).background(bg)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = accent)
+            Spacer(Modifier.weight(1f))
+            // Cards that open a top list show it like the "Top …" headers do.
+            if (onClick != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        }
         Spacer(Modifier.height(10.dp))
         Text(value, style = MaterialTheme.typography.headlineSmall)
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -443,5 +459,45 @@ private fun StackedBar(parts: List<Triple<String, Int, Color>>) {
                 }
             }
         }
+    }
+}
+
+/** ⋮ menu of the Stats title: forget the listening history of the range on screen, after confirming. */
+@Composable
+private fun ClearHistoryMenu(range: StatsRange, onClear: (StatsRange) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    val period = stringResource(
+        when (range) {
+            StatsRange.WEEK -> R.string.stats_range_week_name
+            StatsRange.MONTH -> R.string.stats_range_month_name
+            StatsRange.YEAR -> R.string.stats_range_year_name
+            StatsRange.ALL -> R.string.stats_range_all_name
+        },
+    )
+    Box {
+        androidx.compose.material3.IconButton(onClick = { menu = true }) {
+            Icon(Icons.Rounded.MoreVert, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_more))
+        }
+        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text(stringResource(R.string.stats_clear_menu, period)) },
+                leadingIcon = { Icon(Icons.Rounded.DeleteSweep, null) },
+                onClick = { menu = false; confirm = true },
+            )
+        }
+    }
+    if (confirm) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(stringResource(R.string.stats_clear_title, period)) },
+            text = { Text(stringResource(R.string.stats_clear_message)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { confirm = false; onClear(range) }) {
+                    Text(stringResource(R.string.stats_clear_confirm), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm = false }) { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_cancel)) } },
+        )
     }
 }

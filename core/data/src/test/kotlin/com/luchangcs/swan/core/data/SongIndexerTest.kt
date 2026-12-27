@@ -62,6 +62,11 @@ class SongIndexerTest {
         assertThat(single.albumArtistText).isEqualTo("周杰伦")
         val comp = indexer.index(file, AudioMetadata(title = "a", artists = listOf("X"), album = "Hits", compilation = true))
         assertThat(comp.albumArtistText).isEqualTo(SongIndexer.VARIOUS_ARTISTS)
+        // Placeholder album artists ("Various", "原声带") count as Various Artists, so they group and display alike.
+        for (tag in listOf("Various", "VA", "原声带", "Original Soundtrack")) {
+            val s = indexer.index(file, AudioMetadata(title = "a", artists = listOf("赵薇"), albumArtists = listOf(tag), album = "情深深雨濛濛"))
+            assertThat(s.albumArtistText).isEqualTo(SongIndexer.VARIOUS_ARTISTS)
+        }
     }
 
     @Test

@@ -231,7 +231,7 @@ Install it from the same place you got Swan (F-Droid or the project’s releases
     <string name="help_q_formats">Can Swan play APE, WMA or DSD?</string>
     <string name="help_a_formats">Android can\'t decode them by itself. Install the Swan Decoder Pack next to Swan and APE, WMA, WavPack, DSF / DFF, TAK, TTA, Musepack and AIFF just play, with seeking, waveform and EQ.</string>
     <string name="help_q_lyrics">Where do lyrics come from?</string>
-    <string name="help_a_lyrics">In this order: lyrics you edited in Swan, an .lrc / .ttml file named like the song, lyrics embedded in the file, and the lyrics folders set in Settings → Lyrics. Swan doesn\'t download lyrics. Reading .lrc files needs All files access.</string>
+    <string name="help_a_lyrics">Lyrics you edited in Swan always come first. Otherwise Swan looks at an .lrc / .ttml file named like the song (also in the lyrics folders set in Settings → Lyrics) and the lyrics embedded in the file. With both, it takes the more complete one (timed, then word by word, then translated; the file on a tie); Settings → Lyrics can make one source always win. Swan doesn\'t download lyrics. Reading .lrc files needs All files access.</string>
     <string name="help_q_car">How do I see lyrics in my car or on Bluetooth headphones?</string>
     <string name="help_a_car">Turn on Settings → Lyrics → Bluetooth / car lyrics. The current line is sent as the song title; the artist field shows "title · artist".</string>
     <string name="help_q_tap">What happens to the queue when I tap a song?</string>
@@ -311,4 +311,8 @@ Install it from the same place you got Swan (F-Droid or the project’s releases
     <string name="settings_vis_ripple">Ripples</string>
     <string name="settings_vis_aurora">Aurora</string>
     <string name="settings_vis_bloom">Bloom</string>
+    <string name="help_q_lyrics_search">Why does searching lyrics sometimes find nothing?</string>
+    <string name="help_a_lyrics_search">Lyrics search looks through the lyrics Swan has read from your .lrc files and embedded tags (it indexes them in the background after a scan, so new songs take a moment). A single letter is ignored because it would match almost everything, but a single Chinese, Japanese or Korean character works. At most 30 songs are listed; type a longer phrase to narrow it down. Songs without lyrics can\'t be found this way.</string>
+    <string name="help_q_tags">I changed tags in another app. How does Swan pick that up?</string>
+    <string name="help_a_tags">A normal rescan (pull down on any library list, or Rescan in the ⋮ menu) re-reads every file whose size or modification time changed, and new downloads are noticed by themselves. If the other app kept the old modification time, use Full rescan in Settings → Library: it reads every file again.</string>
 </resources>

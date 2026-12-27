@@ -59,6 +59,9 @@ class LyricsSettingsViewModel @Inject constructor(
 ) : ViewModel() {
     val state: StateFlow<LyricsDisplaySettings> = settings.lyricsDisplay.stateIn(viewModelScope, SharingStarted.Eagerly, LyricsDisplaySettings())
     val folders: StateFlow<List<String>> = settings.lyricsFolders.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val preference: StateFlow<com.luchangcs.swan.core.data.settings.LyricsPreference> =
+        settings.lyricsPreference.stateIn(viewModelScope, SharingStarted.Eagerly, com.luchangcs.swan.core.data.settings.LyricsPreference.AUTO)
+    fun setPreference(p: com.luchangcs.swan.core.data.settings.LyricsPreference) = viewModelScope.launch { settings.setLyricsPreference(p) }
     fun update(t: (LyricsDisplaySettings) -> LyricsDisplaySettings) = viewModelScope.launch { settings.updateLyricsDisplay(t) }
     fun addFolder(path: String) = viewModelScope.launch { settings.setLyricsFolders((folders.value + path).distinct()) }
     fun removeFolder(path: String) = viewModelScope.launch { settings.setLyricsFolders(folders.value - path) }
@@ -108,6 +111,26 @@ fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit,
         }
         item { Toggle(stringResource(R.string.lyrics_status_bar), stringResource(R.string.lyrics_status_bar_desc), s.statusBarEnabled) { v -> viewModel.update { it.copy(statusBarEnabled = v) } } }
         item { Toggle(stringResource(R.string.lyrics_car), stringResource(R.string.lyrics_car_desc), s.carLyrics) { v -> viewModel.update { it.copy(carLyrics = v) } } }
+        item {
+            val pref by viewModel.preference.collectAsStateWithLifecycle()
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Text(stringResource(R.string.lyrics_source_title), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.lyrics_source_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                listOf(
+                    com.luchangcs.swan.core.data.settings.LyricsPreference.AUTO to R.string.lyrics_source_auto,
+                    com.luchangcs.swan.core.data.settings.LyricsPreference.FILE to R.string.lyrics_source_file,
+                    com.luchangcs.swan.core.data.settings.LyricsPreference.EMBEDDED to R.string.lyrics_source_embedded,
+                ).forEach { (p, label) ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { viewModel.setPreference(p) }.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.RadioButton(selected = pref == p, onClick = { viewModel.setPreference(p) })
+                        Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
         item {
             ListItem(
                 headlineContent = { Text(stringResource(R.string.lyrics_folders)) },

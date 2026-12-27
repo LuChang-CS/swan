@@ -89,7 +89,7 @@ fun SongRow(
                 .fillMaxWidth()
                 // Grows with large font sizes instead of clipping the second line.
                 .heightIn(min = if (options.compact) 56.dp else if (!options.cover) 52.dp else metrics.listRowHeight)
-                .padding(start = 12.dp, end = if (trailingEndPadding) 26.dp else 8.dp)
+                .padding(start = 12.dp, end = if (trailingEndPadding) 18.dp else 8.dp)
                 .clip(RoundedCornerShape(metrics.cardRadius / 1.6f))
                 .then(
                     when {
@@ -111,14 +111,22 @@ fun SongRow(
             } else {
                 Spacer(Modifier.width(4.dp))
             }
+            // The length sits on the title's line, and the menu button at the top, level with the title.
+            val showDuration = options.duration && selected == null && trailing == null && style != SwanStyle.MINIMAL
             Column(Modifier.weight(1f)) {
-                Text(
-                    song.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        song.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (showDuration) {
+                        Text(formatDuration(song.durationMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
                 if (!options.compact) Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (favorite) {
@@ -144,9 +152,6 @@ fun SongRow(
                     )
                 }
             }
-            if (options.duration && selected == null && trailing == null && style != SwanStyle.MINIMAL) {
-                Text(formatDuration(song.durationMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
-            }
             when {
                 selected != null -> androidx.compose.material3.Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(horizontal = 12.dp))
                 trailing != null -> trailing()
@@ -157,7 +162,7 @@ fun SongRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
-                else -> IconButton(onClick = onMore) {
+                else -> IconButton(onClick = onMore, modifier = Modifier.align(Alignment.Top)) {
                     Icon(Icons.Rounded.MoreVert, stringResource(R.string.ds_more), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 }
             }

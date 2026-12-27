@@ -269,4 +269,7 @@
     </plurals>
     <string name="artist_image_change">Change artist picture</string>
     <string name="artist_image_reset">Use a song cover again</string>
+    <string name="action_go_artist_named">Go to artist: %1$s</string>
+    <string name="library_scan_up_to_date">Library is up to date</string>
+    <string name="library_scan_summary">Added %1$d · updated %2$d · removed %3$d</string>
 </resources>

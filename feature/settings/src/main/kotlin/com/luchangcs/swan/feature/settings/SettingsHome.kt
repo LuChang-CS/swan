@@ -69,7 +69,7 @@ private data class CategoryInfo(val category: SettingsCategory, val icon: ImageV
 private val Categories = listOf(
     CategoryInfo(SettingsCategory.APPEARANCE, Icons.Rounded.Palette, R.string.settings_cat_appearance, R.string.settings_cat_appearance_items, Color(0xFF8B5CF6)),
     CategoryInfo(SettingsCategory.PLAYBACK, Icons.Rounded.GraphicEq, R.string.settings_cat_playback, R.string.settings_cat_playback_items, Color(0xFF3B82F6)),
-    CategoryInfo(SettingsCategory.LYRICS, Icons.Rounded.Lyrics, R.string.settings_cat_lyrics, R.string.settings_cat_lyrics_items, Color(0xFFE5487D)),
+    CategoryInfo(SettingsCategory.LYRICS, com.luchangcs.swan.core.designsystem.component.SwanIcons.Lyrics, R.string.settings_cat_lyrics, R.string.settings_cat_lyrics_items, Color(0xFFE5487D)),
     CategoryInfo(SettingsCategory.LIBRARY, Icons.Rounded.LibraryMusic, R.string.settings_cat_library, R.string.settings_cat_library_items, Color(0xFF10B981)),
     CategoryInfo(SettingsCategory.GENERAL, Icons.Rounded.TouchApp, R.string.settings_cat_general, R.string.settings_cat_general_items, Color(0xFFF97316)),
     CategoryInfo(SettingsCategory.DATA, Icons.Rounded.Backup, R.string.settings_cat_data, R.string.settings_cat_data_items, Color(0xFF0EA5E9)),
