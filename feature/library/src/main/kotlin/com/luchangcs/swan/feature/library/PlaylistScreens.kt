@@ -98,6 +98,8 @@ import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import javax.inject.Inject
+import com.luchangcs.swan.core.designsystem.component.collapsing
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.luchangcs.swan.core.designsystem.R as DsR
 
 // ---------------------------------------------------------------- list tab
@@ -106,21 +108,19 @@ import com.luchangcs.swan.core.designsystem.R as DsR
 @Composable
 fun PlaylistsScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues) {
     ProvideCollectionMenu(viewModel, nav) {
+        // Same title as the other tabs, folding away while the list scrolls.
+        val header = com.luchangcs.swan.core.designsystem.component.rememberCollapsingHeaderState()
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.library_tab_playlists),
-                    style = if (com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.style == com.luchangcs.swan.core.designsystem.theme.SwanStyle.MINIMAL) {
-                        MaterialTheme.typography.headlineMedium
-                    } else MaterialTheme.typography.displaySmall,
-                    modifier = Modifier.weight(1f),
-                )
+            com.luchangcs.swan.core.designsystem.component.TabTitle(
+                stringResource(R.string.library_tab_playlists),
+                Modifier.collapsing(header),
+            ) {
                 IconButton(onClick = nav.openSearch) { Icon(Icons.Rounded.Search, stringResource(DsR.string.ds_search)) }
                 com.luchangcs.swan.core.designsystem.component.AppOverflowMenu(
                     onRescan = { viewModel.scan() }, onAudioEffects = nav.openAudioEffects, onSettings = nav.openSettings, onHelp = nav.openHelp,
                 )
             }
-            Box(Modifier.weight(1f)) { PlaylistsPage(viewModel, nav, contentPadding) }
+            Box(Modifier.weight(1f).nestedScroll(header.connection)) { PlaylistsPage(viewModel, nav, contentPadding) }
         }
     }
 }

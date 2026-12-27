@@ -261,4 +261,6 @@
     <string name="action_go_artist_named">查看歌手：%1$s</string>
     <string name="library_scan_up_to_date">曲库已是最新</string>
     <string name="library_scan_summary">新增 %1$d 首 · 更新 %2$d 首 · 移除 %3$d 首</string>
+    <string name="library_artist_show">显示</string>
+    <string name="library_sort_by">排序</string>
 </resources>

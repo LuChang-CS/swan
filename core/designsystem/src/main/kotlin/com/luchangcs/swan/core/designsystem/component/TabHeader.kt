@@ -1,0 +1,84 @@
+package com.luchangcs.swan.core.designsystem.component
+
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
+import com.luchangcs.swan.core.designsystem.theme.SwanStyle
+import kotlin.math.roundToInt
+
+/**
+ * The big title of a bottom-bar tab (Library, Playlists, Stats…), the same on every tab, with its actions on the
+ * right.
+ */
+@Composable
+fun TabTitle(title: String, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
+    Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            title,
+            style = if (LocalSwanMetrics.current.style == SwanStyle.MINIMAL) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        actions()
+    }
+}
+
+/**
+ * A header that folds away while the list under it scrolls down and unfolds when the list is back at its top (or
+ * can't scroll), like a title that scrolls with the content. Attach [connection] between the list and anything
+ * else that reacts to over-scrolling (pull to refresh), so the header unfolds first.
+ */
+@Stable
+class CollapsingHeaderState {
+    internal var heightPx by mutableFloatStateOf(0f)
+    /** 0 (shown) down to -[heightPx] (folded away). */
+    internal var offsetPx by mutableFloatStateOf(0f)
+
+    val connection: NestedScrollConnection = object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (available.y >= 0f) return Offset.Zero
+            val next = (offsetPx + available.y).coerceIn(-heightPx, 0f)
+            val used = next - offsetPx
+            offsetPx = next
+            return Offset(0f, used)
+        }
+
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            if (available.y <= 0f) return Offset.Zero
+            val next = (offsetPx + available.y).coerceIn(-heightPx, 0f)
+            val used = next - offsetPx
+            offsetPx = next
+            return Offset(0f, used)
+        }
+    }
+}
+
+@Composable
+fun rememberCollapsingHeaderState(): CollapsingHeaderState = remember { CollapsingHeaderState() }
+
+/** Lays [content] out at its full height, then shows only what [state] leaves of it (sliding up as it folds). */
+fun Modifier.collapsing(state: CollapsingHeaderState): Modifier = this.clipToBounds().layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minHeight = 0))
+    state.heightPx = placeable.height.toFloat()
+    val offset = state.offsetPx.coerceIn(-placeable.height.toFloat(), 0f).roundToInt()
+    layout(placeable.width, placeable.height + offset) { placeable.place(0, offset) }
+}
