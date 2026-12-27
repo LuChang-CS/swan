@@ -56,6 +56,7 @@ fun TopListScreen(
     val range by viewModel.range.collectAsStateWithLifecycle()
     val summary by viewModel.summary.collectAsStateWithLifecycle()
     val songs by viewModel.songIndex.collectAsStateWithLifecycle()
+    val artistImage by viewModel.artistImage.collectAsStateWithLifecycle()
     var kind by rememberSaveable { mutableStateOf(initialKind) }
     var limit by rememberSaveable { mutableStateOf(100) }
     var infoFor by remember { mutableStateOf<Song?>(null) }
@@ -146,7 +147,8 @@ fun TopListScreen(
             val rankWidth = (shown.size.toString().length * 10 + 4).dp
             itemsIndexed(shown, key = { _, it -> it.key }) { i, t ->
                 val song = t.songId?.let(songs::get)
-                RankRow(i + 1, t.title, if (kind == TopKind.ARTISTS) null else t.subtitle, song?.artwork, t.plays, max, circle = kind == TopKind.ARTISTS, rankWidth = rankWidth) {
+                val cover = (if (kind == TopKind.ARTISTS) artistImage(t.title) else null) ?: song?.artwork
+                RankRow(i + 1, t.title, if (kind == TopKind.ARTISTS) null else t.subtitle, cover, t.plays, max, circle = kind == TopKind.ARTISTS, rankWidth = rankWidth) {
                     when (kind) {
                         TopKind.SONGS -> song?.let { infoFor = it }
                         TopKind.ARTISTS -> onOpenArtist(t.title)

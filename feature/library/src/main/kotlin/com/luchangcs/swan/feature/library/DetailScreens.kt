@@ -25,6 +25,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import kotlinx.coroutines.flow.flatMapLatest
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
@@ -152,6 +156,18 @@ class CollectionViewModel @Inject constructor(
 
     val artistName: StateFlow<String?> = flow { if (kind == "artist") emit(library.artistName(id)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The picture picked for this artist, if any. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val artistImage: StateFlow<ArtworkRef?> = artistName.flatMapLatest { name -> name?.let(library::artistImage) ?: kotlinx.coroutines.flow.flowOf(null) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setArtistImage(context: android.content.Context, uri: android.net.Uri) = viewModelScope.launch {
+        val name = artistName.value ?: return@launch
+        if (!library.setArtistImage(name, uri)) android.widget.Toast.makeText(context, R.string.playlist_cover_failed, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    fun clearArtistImage() = viewModelScope.launch { artistName.value?.let { library.clearArtistImage(it) } }
 }
 
 @Composable
@@ -161,6 +177,8 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
     val album by viewModel.album.collectAsStateWithLifecycle()
     val artistName by viewModel.artistName.collectAsStateWithLifecycle()
     val albums by viewModel.artistAlbums.collectAsStateWithLifecycle()
+    val artistImage by viewModel.artistImage.collectAsStateWithLifecycle()
+    var choosingImage by remember { mutableStateOf(false) }
     val current by viewModel.currentSongId.collectAsStateWithLifecycle()
     val list = songs ?: emptyList()
     var actions by remember { mutableStateOf<Song?>(null) }
@@ -184,7 +202,7 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
         "artist" -> "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_albums, albums.size, albums.size)} · ${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, list.size, list.size)}"
         else -> "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, list.size, list.size)} · ${formatDuration(list.sumOf { it.durationMs })}"
     }
-    val cover: ArtworkRef? = album?.cover ?: list.firstOrNull { it.hasArt }?.artwork
+    val cover: ArtworkRef? = album?.cover ?: artistImage ?: list.firstOrNull { it.hasArt }?.artwork
     val multiDisc = viewModel.kind == "album" && list.mapNotNull { it.discNumber }.distinct().size > 1
 
     ProvideCollectionMenu(viewModel, nav) {
@@ -200,6 +218,9 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
                 onPlay = { viewModel.play(list, 0) },
                 onShuffle = { viewModel.shuffle(list) },
                 actions = {
+                    if (viewModel.kind == "artist" && artistName != null) {
+                        IconButton(onClick = { choosingImage = true }) { Icon(Icons.Rounded.AddPhotoAlternate, stringResource(R.string.artist_image_change)) }
+                    }
                     if (list.isNotEmpty()) {
                         IconButton(onClick = selection::begin) { Icon(Icons.Rounded.Checklist, stringResource(R.string.select_start)) }
                         IconButton(onClick = { addAll = true }) { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.action_add_to_playlist)) }
@@ -247,6 +268,14 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = contentPadding.calculateBottomPadding()),
     )
     }
+    }
+    if (choosingImage) {
+        ArtistImageSheet(
+            hasCustom = artistImage != null,
+            onImage = { choosingImage = false; viewModel.setArtistImage(context, it) },
+            onReset = { choosingImage = false; viewModel.clearArtistImage() },
+            onDismiss = { choosingImage = false },
+        )
     }
     actions?.let { s -> SongActionsSheet(s, viewModel, nav, onDismiss = { actions = null }, onSelect = { selection.start(s.id) }) }
     if (addAll) AddToPlaylistFlow(list, viewModel, onDismiss = { addAll = false })
@@ -539,4 +568,33 @@ private fun DeleteSongDialog(song: Song, onDone: () -> Unit) {
         },
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDone) { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_cancel)) } },
     )
+}
+
+/** Picks the artist's picture from the gallery, or goes back to a song cover. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun ArtistImageSheet(hasCustom: Boolean, onImage: (android.net.Uri) -> Unit, onReset: () -> Unit, onDismiss: () -> Unit) {
+    // The system photo picker needs no storage permission.
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(onImage) }
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+            Text(stringResource(R.string.artist_image_change), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            androidx.compose.material3.ListItem(
+                headlineContent = { Text(stringResource(R.string.playlist_cover_gallery)) },
+                leadingContent = { Icon(Icons.Rounded.Image, null) },
+                colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable {
+                    picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+            )
+            if (hasCustom) {
+                androidx.compose.material3.ListItem(
+                    headlineContent = { Text(stringResource(R.string.artist_image_reset)) },
+                    leadingContent = { Icon(Icons.Rounded.Restore, null) },
+                    colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable(onClick = onReset),
+                )
+            }
+        }
+    }
 }

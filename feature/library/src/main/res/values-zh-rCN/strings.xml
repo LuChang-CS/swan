@@ -256,4 +256,6 @@
     <plurals name="library_genre_count">
         <item quantity="other">%d 个流派</item>
     </plurals>
+    <string name="artist_image_change">更换歌手图片</string>
+    <string name="artist_image_reset">恢复为歌曲封面</string>
 </resources>

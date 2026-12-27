@@ -114,6 +114,10 @@ class StatsViewModel @Inject constructor(
     val songIndex: StateFlow<Map<Long, Song>> = songs.map { list -> list.associateBy { it.id } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
+    /** Pictures the user picked for artists, by name. */
+    val artistImage: StateFlow<(String) -> ArtworkRef?> = library.artistImageLookup
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000)) { _ -> null }
+
     val profile: StateFlow<LibraryProfile> = combine(songs, library.albums()) { list, albums ->
         LibraryProfile(
             songs = list.size,
@@ -143,6 +147,7 @@ fun StatsScreen(
     val summary by viewModel.summary.collectAsStateWithLifecycle()
     val songs by viewModel.songIndex.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val artistImage by viewModel.artistImage.collectAsStateWithLifecycle()
     val style = LocalSwanMetrics.current.style
     fun cover(item: RankedItem): ArtworkRef? = item.songId?.let { songs[it] }?.artwork
     // Tapping a top song shows its own listening history.
@@ -200,7 +205,7 @@ fun StatsScreen(
                 Card(style, stringResource(R.string.stats_top_artists), null, onMore = { onOpenTop(TopKind.ARTISTS, range) }) {
                     val max = s.topArtists.first().plays.coerceAtLeast(1)
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        s.topArtists.take(5).forEachIndexed { i, a -> RankRow(i + 1, a.title, null, cover(a), a.plays, max, circle = true) { onOpenArtist(a.title) } }
+                        s.topArtists.take(5).forEachIndexed { i, a -> RankRow(i + 1, a.title, null, artistImage(a.title) ?: cover(a), a.plays, max, circle = true) { onOpenArtist(a.title) } }
                     }
                 }
             }

@@ -73,31 +73,7 @@ class PlaylistRepository @Inject constructor(
     /** Copies (and downsizes) a picked image into app storage and uses it as the cover. */
     suspend fun setCoverImage(id: Long, image: android.net.Uri): Boolean = withContext(Dispatchers.IO) {
         val name = "$id-${System.currentTimeMillis()}.jpg"
-        val ok = runCatching {
-            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(image)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
-            var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= COVER_MAX_PX) sample *= 2
-            val bitmap = context.contentResolver.openInputStream(image)?.use {
-                android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
-            } ?: return@runCatching false
-            // Camera photos store their rotation in EXIF instead of in the pixels.
-            val degrees: Int = runCatching {
-                context.contentResolver.openInputStream(image)?.use { input ->
-                    when (android.media.ExifInterface(input).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {
-                        android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90
-                        android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180
-                        android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270
-                        else -> 0
-                    }
-                }
-            }.getOrNull() ?: 0
-            val upright = if (degrees == 0) bitmap else android.graphics.Bitmap.createBitmap(
-                bitmap, 0, 0, bitmap.width, bitmap.height, android.graphics.Matrix().apply { postRotate(degrees.toFloat()) }, true,
-            )
-            File(coversDir(), name).outputStream().use { upright.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
-            true
-        }.getOrDefault(false)
+        val ok = com.luchangcs.swan.core.data.files.ImageFiles.importScaled(context, image, File(coversDir(), name), COVER_MAX_PX)
         if (ok) {
             dao.playlist(id)?.coverFile?.let { File(coversDir(), it).delete() }
             dao.setCover(id, null, name)

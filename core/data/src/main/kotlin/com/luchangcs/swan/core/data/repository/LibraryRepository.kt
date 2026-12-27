@@ -52,7 +52,10 @@ data class SearchResults(
 }
 
 @Singleton
-class LibraryRepository @Inject constructor(private val db: SwanDatabase) {
+class LibraryRepository @Inject constructor(
+    private val db: SwanDatabase,
+    private val artistImages: com.luchangcs.swan.core.data.files.ArtistImages,
+) {
     private val dao = db.libraryDao()
     private val userDao = db.userDataDao()
 
@@ -113,15 +116,29 @@ class LibraryRepository @Inject constructor(private val db: SwanDatabase) {
     }.flowOn(Dispatchers.Default)
 
     fun artists(role: ArtistRole = ArtistRole.ARTIST, sort: ArtistSort = ArtistSort()): Flow<List<Artist>> =
-        dao.observeArtists(role.ordinal).map { rows ->
+        combine(dao.observeArtists(role.ordinal), artistImages.files) { rows, images ->
             val sorted = when (sort.field) {
                 ArtistSortField.NAME -> rows.sortedBy { it.sortKey }
                 ArtistSortField.SONG_COUNT -> rows.sortedBy { it.songCount }
                 ArtistSortField.ALBUM_COUNT -> rows.sortedBy { it.albumCount }
                 ArtistSortField.PLAY_COUNT -> rows.sortedBy { it.playCount ?: 0 }
             }.let { if (sort.direction == SortDirection.DESCENDING) it.reversed() else it }
-            sorted.map { toArtist(it).copy(sortBucket = if (sort.field == ArtistSortField.NAME) it.bucket else "") }
+            sorted.map { withImage(toArtist(it), images).copy(sortBucket = if (sort.field == ArtistSortField.NAME) it.bucket else "") }
         }.flowOn(Dispatchers.Default)
+
+    /** An artist's picked picture replaces the song cover shown by default. */
+    private fun withImage(a: Artist, images: Map<String, java.io.File>): Artist = artistImages.imageFor(a.name, images)?.let { a.copy(cover = it) } ?: a
+
+    /** The picture the user picked for [name], or null (then a song cover is used). */
+    fun artistImage(name: String): Flow<com.luchangcs.swan.core.model.ArtworkRef?> = artistImages.files.map { artistImages.imageFor(name, it) }
+
+    /** Looks up picked artist pictures by name (for lists that only know names, like statistics). */
+    val artistImageLookup: Flow<(String) -> com.luchangcs.swan.core.model.ArtworkRef?> =
+        artistImages.files.map { files -> { name: String -> artistImages.imageFor(name, files) } }
+
+    suspend fun setArtistImage(name: String, image: android.net.Uri): Boolean = artistImages.set(name, image)
+
+    suspend fun clearArtistImage(name: String) = artistImages.clear(name)
 
     fun genres(): Flow<List<Genre>> = dao.observeGenres().map { rows ->
         rows.map { Genre(it.id, it.name, it.songCount, cover(it.coverSongId, it.coverPath, it.coverMediaStoreId), it.bucket) }
@@ -146,14 +163,14 @@ class LibraryRepository @Inject constructor(private val db: SwanDatabase) {
 
     fun search(query: String): Flow<SearchResults> {
         val q = SearchMatcher.prepare(query)
-        return combine(dao.observeSongs(), dao.observeAlbums(), dao.observeArtists(ArtistRole.ARTIST.ordinal)) { songs, albums, artists ->
+        return combine(dao.observeSongs(), dao.observeAlbums(), dao.observeArtists(ArtistRole.ARTIST.ordinal), artistImages.files) { songs, albums, artists, images ->
             if (q.isEmpty) return@combine SearchResults()
             fun score(text: String) = text.split('\u0002').minOf { SearchMatcher.score(it, q) }
             fun matches(text: String) = text.split('\u0002').any { SearchMatcher.matches(it, q) }
             SearchResults(
                 songs = songs.filter { matches(it.searchText) }.sortedWith(compareBy({ score(it.searchText) }, { it.titleKey })).take(200).map(::toSong),
                 albums = albums.filter { matches(it.searchText) }.sortedWith(compareBy({ score(it.searchText) }, { it.sortKey })).take(50).map(::toAlbum),
-                artists = artists.filter { SearchMatcher.matches(it.searchText, q) }.sortedWith(compareBy({ SearchMatcher.score(it.searchText, q) }, { it.sortKey })).take(50).map(::toArtist),
+                artists = artists.filter { SearchMatcher.matches(it.searchText, q) }.sortedWith(compareBy({ SearchMatcher.score(it.searchText, q) }, { it.sortKey })).take(50).map { withImage(toArtist(it), images) },
             )
         }.flowOn(Dispatchers.Default)
     }
