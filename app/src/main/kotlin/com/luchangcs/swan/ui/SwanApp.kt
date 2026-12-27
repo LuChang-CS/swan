@@ -148,6 +148,7 @@ fun SwanApp(openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) 
         },
         dynamicColor = ui.wallpaperColors,
         seedColor = seed,
+        monochromeSeed = ui.customAccent == null && coverColors?.monochrome == true,
         cornerScale = ui.cornerScale,
         roundArtists = ui.roundArtists,
         fontFamily = rememberAppFont(ui.appFont, appVm.fontVersion.collectAsStateWithLifecycle().value),

@@ -123,7 +123,16 @@ private fun Placeholder(seed: String) {
 }
 
 /** Colors extracted from artwork for cover-based theming. */
-data class CoverColors(val dominant: Color, val vibrant: Color, val darkMuted: Color, val lightMuted: Color) {
+data class CoverColors(
+    val dominant: Color,
+    val vibrant: Color,
+    val darkMuted: Color,
+    val lightMuted: Color,
+    /** The cover's main colors, most of the picture first (up to four distinct ones), for backdrops. */
+    val swatches: List<Color> = emptyList(),
+    /** Black-and-white (or nearly) artwork: themes and backdrops stay neutral instead of inventing a hue. */
+    val monochrome: Boolean = false,
+) {
     /** [vibrant], darkened if needed so white text on it stays readable (light covers give pale "vibrant" colors). */
     val vibrantDeep: Color get() = vibrant.withMaxLuminance(WHITE_TEXT_MAX_LUMINANCE)
     /** [darkMuted], made sure to be dark (a cover without dark tones falls back to a mid tone). */
@@ -159,19 +168,48 @@ fun rememberCoverColors(artwork: ArtworkRef?): CoverColors? {
         if (artwork == null) return@LaunchedEffect
         val request = ImageRequest.Builder(context).data(artwork).size(160).allowHardware(false).build()
         val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return@LaunchedEffect
-        colors = withContext(Dispatchers.Default) {
-            val p = Palette.from(result.image.toBitmap()).generate()
-            val fallback = 0xFF6750F5.toInt()
-            val dom = p.getDominantColor(fallback)
-            CoverColors(
-                dominant = Color(dom),
-                vibrant = Color(p.getVibrantColor(p.getLightVibrantColor(dom))),
-                darkMuted = Color(p.getDarkMutedColor(p.getDarkVibrantColor(Color(0xFF1B1B21).toArgb()))),
-                lightMuted = Color(p.getLightMutedColor(p.getLightVibrantColor(Color(0xFFF2EEFA).toArgb()))),
-            )
-        }
+        colors = withContext(Dispatchers.Default) { coverColorsOf(Palette.from(result.image.toBitmap()).maximumColorCount(24).generate()) }
     }
     return colors
+}
+
+/**
+ * Picks colors that represent the whole cover. Palette's "vibrant" swatch can come from a few pixels (a small logo
+ * on a black-and-white photo turned the theme purple), so accents only count when they cover a noticeable part of
+ * the picture; a picture with hardly any color is treated as monochrome.
+ */
+internal fun coverColorsOf(p: Palette): CoverColors {
+    val swatches = p.swatches
+    val total = swatches.sumOf { it.population }.coerceAtLeast(1)
+    fun Palette.Swatch?.significant(share: Float) = this?.takeIf { it.population >= total * share }
+    val dom = p.dominantSwatch?.rgb ?: 0xFF6750F5.toInt()
+    // Population-weighted saturation: how colorful the picture is overall.
+    val saturation = swatches.sumOf { (it.hsl[1] * it.population).toDouble() } / total
+    val monochrome = saturation < 0.12 && p.vibrantSwatch.significant(0.04f) == null
+    val vibrant = if (monochrome) dom
+    else (p.vibrantSwatch.significant(0.02f) ?: p.lightVibrantSwatch.significant(0.02f) ?: p.darkVibrantSwatch.significant(0.04f))?.rgb ?: dom
+    // The colors that characterise the cover: large and colorful areas first (white, black and grey backgrounds
+    // would make every backdrop look the same), skipping near duplicates. Monochrome covers keep their greys.
+    val main = mutableListOf<Int>()
+    val ranked = if (monochrome) swatches.sortedByDescending { it.population }
+    else swatches.filter { it.hsl[1] >= 0.2f && it.hsl[2] in 0.08f..0.92f }.sortedByDescending { it.population * (0.3f + it.hsl[1]) }
+    ranked.forEach { sw -> if (main.size < 4 && main.none { distance(it, sw.rgb) < 60 }) main += sw.rgb }
+    return CoverColors(
+        dominant = Color(dom),
+        vibrant = Color(vibrant),
+        darkMuted = Color(p.getDarkMutedColor(p.getDarkVibrantColor(Color(0xFF1B1B21).toArgb()))),
+        lightMuted = Color(p.getLightMutedColor(p.getLightVibrantColor(Color(0xFFF2EEFA).toArgb()))),
+        swatches = main.map { Color(it) },
+        monochrome = monochrome,
+    )
+}
+
+/** Rough RGB distance between two colors (0–441). */
+private fun distance(a: Int, b: Int): Int {
+    val dr = ((a shr 16) and 0xFF) - ((b shr 16) and 0xFF)
+    val dg = ((a shr 8) and 0xFF) - ((b shr 8) and 0xFF)
+    val db = (a and 0xFF) - (b and 0xFF)
+    return kotlin.math.sqrt((dr * dr + dg * dg + db * db).toDouble()).toInt()
 }
 
 /** Colors of the currently playing song's artwork, provided at the app root for cover-based styling. */

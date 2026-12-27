@@ -48,11 +48,20 @@ val shadersSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_COD
 fun FlowBackground(colors: CoverColors?, energy: Float, modifier: Modifier = Modifier) {
     // The cover's own main color sets the tone (light covers give a lighter backdrop than before); the blobs stay below
     // a luminance where white text is still readable, helped by the scrim at the bottom where the controls are.
-    val base = colors?.dominant?.withMaxLuminance(0.2f) ?: Color(0xFF1B1530)
+    // A grey / white / black main color is tinted with the cover's most characteristic color, so covers differ.
+    val base = colors?.let { c ->
+        val tint = c.swatches.firstOrNull()
+        (if (!c.monochrome && tint != null) lerp(c.dominant, tint, 0.55f) else c.dominant).withMaxLuminance(0.2f)
+    } ?: Color(0xFF1B1530)
     val palette = remember(colors) {
         val c = colors
         if (c == null) listOf(Color(0xFF6C4BFF), Color(0xFFB44CE0), Color(0xFFF0507C), Color(0xFF2B1B5A))
-        else listOf(c.vibrant, c.dominant, c.lightMuted, lerp(c.vibrant, c.darkMuted, 0.5f)).map { it.withMaxLuminance(0.34f) }
+        else {
+            // The cover's own main colors by area (plus its accent), so different covers look different here.
+            val main = (listOf(c.vibrant) + c.swatches).distinct().take(4)
+            val filled = main + List((4 - main.size).coerceAtLeast(0)) { i -> listOf(c.dominant, c.lightMuted, c.darkMuted)[i % 3] }
+            filled.map { it.withMaxLuminance(0.34f) }
+        }
     }
     // A new song's colors blend in over a moment instead of switching in one frame (read while drawing only).
     val baseAnim = androidx.compose.animation.animateColorAsState(base, tween(700), label = "flowBase")

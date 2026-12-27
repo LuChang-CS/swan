@@ -146,6 +146,8 @@ fun SwanTheme(
     darkMode: DarkMode = DarkMode.SYSTEM,
     dynamicColor: Boolean = false,
     seedColor: Color? = null,
+    /** The seed comes from a black-and-white cover: a grey scheme instead of a made-up hue. */
+    monochromeSeed: Boolean = false,
     cornerScale: Float = 1f,
     roundArtists: Boolean = true,
     fontFamily: FontFamily? = null,
@@ -163,7 +165,11 @@ fun SwanTheme(
             seedColor = seedColor,
             isDark = dark,
             isAmoled = darkMode == DarkMode.BLACK,
-            style = if (style == SwanStyle.VIVID) com.materialkolor.PaletteStyle.Vibrant else com.materialkolor.PaletteStyle.TonalSpot,
+            style = when {
+                monochromeSeed -> com.materialkolor.PaletteStyle.Monochrome
+                style == SwanStyle.VIVID -> com.materialkolor.PaletteStyle.Vibrant
+                else -> com.materialkolor.PaletteStyle.TonalSpot
+            },
         )
         style == SwanStyle.MINIMAL -> if (dark) minimalDark() else minimalLight()
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
