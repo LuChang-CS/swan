@@ -132,11 +132,26 @@ class LibraryRepository @Inject constructor(
     /** The picture the user picked for [name], or null (then a song cover is used). */
     fun artistImage(name: String): Flow<com.luchangcs.swan.core.model.ArtworkRef?> = artistImages.files.map { artistImages.imageFor(name, it) }
 
-    /** Looks up picked artist pictures by name (for lists that only know names, like statistics). */
-    val artistImageLookup: Flow<(String) -> com.luchangcs.swan.core.model.ArtworkRef?> =
-        artistImages.files.map { files -> { name: String -> artistImages.imageFor(name, files) } }
+    /**
+     * The picture shown for an artist, by name, for lists that only know names (statistics): the picked one,
+     * else the same song cover the artist list and the artist page use.
+     */
+    val artistCoverLookup: Flow<(String) -> com.luchangcs.swan.core.model.ArtworkRef?> =
+        combine(dao.observeArtists(ArtistRole.ARTIST.ordinal), artistImages.files) { rows, files ->
+            val byKey = rows.associateBy({ SongIndexer.nameKey(it.name) }, { toArtist(it).cover })
+            val lookup: (String) -> com.luchangcs.swan.core.model.ArtworkRef? = { name -> artistImages.imageFor(name, files) ?: byKey[SongIndexer.nameKey(name)] }
+            lookup
+        }.flowOn(Dispatchers.Default)
+
+    /** The picture shown for one artist (picked, else the artist list's song cover). */
+    fun artistCover(id: Long, role: ArtistRole = ArtistRole.ARTIST): Flow<com.luchangcs.swan.core.model.ArtworkRef?> =
+        combine(dao.observeArtists(role.ordinal), artistImages.files) { rows, files ->
+            rows.firstOrNull { it.id == id }?.let { withImage(toArtist(it), files).cover }
+        }.flowOn(Dispatchers.Default)
 
     suspend fun setArtistImage(name: String, image: android.net.Uri): Boolean = artistImages.set(name, image)
+
+    suspend fun setArtistImageFrom(name: String, art: com.luchangcs.swan.core.model.ArtworkRef): Boolean = artistImages.setFromArtwork(name, art)
 
     suspend fun clearArtistImage(name: String) = artistImages.clear(name)
 

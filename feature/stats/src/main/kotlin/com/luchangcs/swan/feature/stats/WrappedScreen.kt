@@ -98,10 +98,7 @@ class WrappedViewModel @Inject constructor(stats: StatsRepository, library: Libr
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     private val library = library
 
-    suspend fun artistCover(name: String): ArtworkRef? {
-        val id = library.artistIdByName(name) ?: return null
-        return library.artistSongs(id).first().firstOrNull { it.hasArt }?.artwork
-    }
+    suspend fun artistCover(name: String): ArtworkRef? = library.artistCoverLookup.first()(name)
 }
 
 /** Story-style year / month in review: tap or swipe through the pages, share the summary card. */

@@ -167,6 +167,15 @@ class CollectionViewModel @Inject constructor(
         if (!library.setArtistImage(name, uri)) android.widget.Toast.makeText(context, R.string.playlist_cover_failed, android.widget.Toast.LENGTH_SHORT).show()
     }
 
+    /** What the artist list shows for this artist too: the picked picture, else the same song cover. */
+    val artistCover: StateFlow<ArtworkRef?> = (if (kind == "artist") library.artistCover(id, ArtistRole.entries.firstOrNull { it.name == key } ?: ArtistRole.ARTIST) else emptyFlow())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setArtistImageFrom(context: android.content.Context, art: ArtworkRef) = viewModelScope.launch {
+        val name = artistName.value ?: return@launch
+        if (!library.setArtistImageFrom(name, art)) android.widget.Toast.makeText(context, R.string.playlist_cover_failed, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
     fun clearArtistImage() = viewModelScope.launch { artistName.value?.let { library.clearArtistImage(it) } }
 }
 
@@ -178,6 +187,7 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
     val artistName by viewModel.artistName.collectAsStateWithLifecycle()
     val albums by viewModel.artistAlbums.collectAsStateWithLifecycle()
     val artistImage by viewModel.artistImage.collectAsStateWithLifecycle()
+    val artistCover by viewModel.artistCover.collectAsStateWithLifecycle()
     var choosingImage by remember { mutableStateOf(false) }
     val current by viewModel.currentSongId.collectAsStateWithLifecycle()
     val list = songs ?: emptyList()
@@ -202,7 +212,7 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
         "artist" -> "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_albums, albums.size, albums.size)} · ${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, list.size, list.size)}"
         else -> "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, list.size, list.size)} · ${formatDuration(list.sumOf { it.durationMs })}"
     }
-    val cover: ArtworkRef? = album?.cover ?: artistImage ?: list.firstOrNull { it.hasArt }?.artwork
+    val cover: ArtworkRef? = album?.cover ?: artistImage ?: artistCover ?: list.firstOrNull { it.hasArt }?.artwork
     val multiDisc = viewModel.kind == "album" && list.mapNotNull { it.discNumber }.distinct().size > 1
 
     ProvideCollectionMenu(viewModel, nav) {
@@ -272,6 +282,8 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
     if (choosingImage) {
         ArtistImageSheet(
             hasCustom = artistImage != null,
+            covers = albums.mapNotNull { a -> a.cover?.let { a.title to it } }.distinctBy { it.second }.take(30),
+            onCover = { choosingImage = false; viewModel.setArtistImageFrom(context, it) },
             onImage = { choosingImage = false; viewModel.setArtistImage(context, it) },
             onReset = { choosingImage = false; viewModel.clearArtistImage() },
             onDismiss = { choosingImage = false },
@@ -578,12 +590,37 @@ private fun DeleteSongDialog(song: Song, onDone: () -> Unit) {
 /** Picks the artist's picture from the gallery, or goes back to a song cover. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun ArtistImageSheet(hasCustom: Boolean, onImage: (android.net.Uri) -> Unit, onReset: () -> Unit, onDismiss: () -> Unit) {
+private fun ArtistImageSheet(
+    hasCustom: Boolean,
+    covers: List<Pair<String, ArtworkRef>>,
+    onCover: (ArtworkRef) -> Unit,
+    onImage: (android.net.Uri) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     // The system photo picker needs no storage permission.
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(onImage) }
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(stringResource(R.string.artist_image_change), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            if (covers.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.artist_image_from_albums), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 8.dp),
+                )
+                androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(covers) { (title, art) ->
+                        Column(Modifier.width(96.dp).clip(RoundedCornerShape(LocalSwanMetrics.current.listCoverRadius)).clickable { onCover(art) }) {
+                            CoverImage(art, title, LocalSwanMetrics.current.artistShape, Modifier.size(96.dp), sizePx = 240)
+                            Text(
+                                title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             androidx.compose.material3.ListItem(
                 headlineContent = { Text(stringResource(R.string.playlist_cover_gallery)) },
                 leadingContent = { Icon(Icons.Rounded.Image, null) },

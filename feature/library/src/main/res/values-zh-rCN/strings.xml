@@ -258,6 +258,7 @@
     </plurals>
     <string name="artist_image_change">更换歌手图片</string>
     <string name="artist_image_reset">恢复为歌曲封面</string>
+    <string name="artist_image_from_albums">从专辑封面选择</string>
     <string name="action_go_artist_named">查看歌手：%1$s</string>
     <string name="library_scan_up_to_date">曲库已是最新</string>
     <string name="library_scan_summary">新增 %1$d 首 · 更新 %2$d 首 · 移除 %3$d 首</string>

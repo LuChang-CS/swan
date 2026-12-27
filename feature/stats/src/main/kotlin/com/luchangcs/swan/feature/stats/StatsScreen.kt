@@ -119,8 +119,8 @@ class StatsViewModel @Inject constructor(
     val songIndex: StateFlow<Map<Long, Song>> = songs.map { list -> list.associateBy { it.id } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    /** Pictures the user picked for artists, by name. */
-    val artistImage: StateFlow<(String) -> ArtworkRef?> = library.artistImageLookup
+    /** The picture each artist shows elsewhere in the app, by name. */
+    val artistImage: StateFlow<(String) -> ArtworkRef?> = library.artistCoverLookup
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000)) { _ -> null }
 
     val profile: StateFlow<LibraryProfile> = combine(songs, library.albums()) { list, albums ->
