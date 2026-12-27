@@ -12,6 +12,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -249,6 +255,15 @@ class PlaylistViewModel @Inject constructor(
     val songs: StateFlow<List<PlaylistSong>?> = playlistRepository.songs(id)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Every song in the library, for "Add songs" (loaded only while that sheet is open). */
+    val allSongs: StateFlow<List<Song>?> = library.songs().map { list -> list.map { it.song } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun addSongs(context: Context, songIds: List<Long>, name: String) = viewModelScope.launch {
+        val added = playlistRepository.add(id, songIds)
+        Toast.makeText(context, context.getString(com.luchangcs.swan.core.designsystem.R.string.ds_added_to, added, name), Toast.LENGTH_SHORT).show()
+    }
+
     fun rename(name: String) = viewModelScope.launch { playlistRepository.rename(id, name) }
     fun updateRules(name: String, rules: SmartRules) = viewModelScope.launch {
         playlistRepository.rename(id, name)
@@ -312,6 +327,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
     var renaming by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var addingSongs by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var choosingCover by remember { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
@@ -344,6 +360,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
                 onShuffle = { if (plain.isNotEmpty()) viewModel.shuffle(plain) },
                 playable = plain.isNotEmpty(),
                 actions = {
+                    if (!smart) IconButton(onClick = { addingSongs = true }) { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.playlist_add_songs)) }
                     if (items.isNotEmpty()) IconButton(onClick = selection::begin) { Icon(Icons.Rounded.Checklist, stringResource(R.string.select_start)) }
                     if (smart) IconButton(onClick = { editing = true }) { Icon(Icons.Rounded.Tune, stringResource(R.string.playlist_edit_rules)) }
                     Box {
@@ -360,7 +377,12 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
         }
         if (songs?.isEmpty() == true) {
             item(key = "empty") {
-                EmptyState(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.playlist_empty_title), if (smart) "" else stringResource(R.string.playlist_empty_message))
+                EmptyState(
+                    Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.playlist_empty_title), if (smart) "" else stringResource(R.string.playlist_empty_message),
+                    action = if (smart) null else {
+                        { androidx.compose.material3.Button(onClick = { addingSongs = true }) { Text(stringResource(R.string.playlist_add_songs)) } }
+                    },
+                )
             }
         }
         items(items, key = { it.entryId }) { entry ->
@@ -418,6 +440,13 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
             onImage = { choosingCover = false; viewModel.setCoverImage(context, it) },
             onReset = { choosingCover = false; viewModel.clearCover() },
             onDismiss = { choosingCover = false },
+        )
+    }
+    if (addingSongs) {
+        AddSongsSheet(
+            viewModel, alreadyIn = songs.orEmpty().mapTo(HashSet()) { it.song.id },
+            onAdd = { ids -> details?.let { viewModel.addSongs(context, ids, it.playlist.name) } },
+            onDismiss = { addingSongs = false },
         )
     }
     if (renaming) {
@@ -532,4 +561,64 @@ private fun readAtMost(input: java.io.InputStream, limit: Int): ByteArray {
         out.write(buf, 0, n)
     }
     return out.toByteArray()
+}
+
+/**
+ * Add songs to a playlist from its own page: every library song with a search box and check boxes; songs already
+ * in the playlist are shown ticked and can't be added twice.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun AddSongsSheet(viewModel: PlaylistViewModel, alreadyIn: Set<Long>, onAdd: (List<Long>) -> Unit, onDismiss: () -> Unit) {
+    val all by viewModel.allSongs.collectAsStateWithLifecycle()
+    var query by remember { mutableStateOf("") }
+    val picked = remember { androidx.compose.runtime.mutableStateListOf<Long>() }
+    val shown = remember(all, query) {
+        val q = query.trim().lowercase()
+        all.orEmpty().filter { s -> q.isEmpty() || listOfNotNull(s.title, s.artist, s.album).any { it.lowercase().contains(q) } }
+    }
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.playlist_add_songs), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                androidx.compose.material3.Button(onClick = { onAdd(picked.toList()); onDismiss() }, enabled = picked.isNotEmpty()) {
+                    Text(if (picked.isEmpty()) stringResource(R.string.playlist_add_action) else stringResource(R.string.playlist_add_action_count, picked.size))
+                }
+            }
+            androidx.compose.material3.OutlinedTextField(
+                value = query, onValueChange = { query = it }, singleLine = true,
+                placeholder = { Text(stringResource(R.string.playlist_add_search)) },
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(50),
+            )
+            if (all == null) {
+                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
+            }
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).navigationBarsPadding()) {
+                items(shown, key = { it.id }) { song ->
+                    val already = song.id in alreadyIn
+                    val checked = already || song.id in picked
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clickable(enabled = !already) { if (song.id in picked) picked.remove(song.id) else picked.add(song.id) }
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.Checkbox(checked = checked, onCheckedChange = null, enabled = !already)
+                        Spacer(Modifier.width(8.dp))
+                        CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(LocalSwanMetrics.current.listCoverRadius), Modifier.size(44.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(song.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                if (already) stringResource(R.string.playlist_add_already) else song.artist,
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

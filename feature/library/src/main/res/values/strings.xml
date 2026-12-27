@@ -270,4 +270,9 @@
     <string name="library_artists_empty">No %1$s info</string>
     <string name="library_artists_empty_hint">They show up here once your songs\' tags name them.</string>
     <string name="library_locate_missing">The playing song isn\'t in this list</string>
+    <string name="playlist_add_songs">Add songs</string>
+    <string name="playlist_add_action">Add</string>
+    <string name="playlist_add_action_count">Add %1$d</string>
+    <string name="playlist_add_search">Search songs, artists, albums</string>
+    <string name="playlist_add_already">Already in this playlist</string>
 </resources>
