@@ -28,6 +28,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Set when the activity was opened from the playback notification. */
     private val openPlayer = MutableStateFlow(false)
+    private var waitForPlayer = false
 
     private val appVm: com.luchangcs.swan.ui.AppViewModel by viewModels()
 
@@ -42,6 +43,9 @@ class MainActivity : AppCompatActivity() {
         // the same "open file" / voice intent comes back and would restart playback.
         val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (savedInstanceState == null && !fromHistory) handleIntent(intent)
+        // Opened to show Now Playing: keep the splash until the player knows the song, so the start page doesn't
+        // flash first.
+        waitForPlayer = openPlayer.value
         setContent { SwanApp(openPlayerRequests = openPlayer, onPlayerOpened = { openPlayer.value = false }) }
     }
 
@@ -51,7 +55,8 @@ class MainActivity : AppCompatActivity() {
         val content = findViewById<android.view.View>(android.R.id.content)
         content.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
-                val ready = appVm.ready || android.os.SystemClock.uptimeMillis() - started > SPLASH_TIMEOUT_MS
+                val ready = (appVm.ready && (!waitForPlayer || player.state.value.current != null)) ||
+                    android.os.SystemClock.uptimeMillis() - started > SPLASH_TIMEOUT_MS
                 if (ready) content.viewTreeObserver.removeOnPreDrawListener(this)
                 return ready
             }

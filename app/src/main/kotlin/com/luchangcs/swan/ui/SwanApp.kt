@@ -194,7 +194,10 @@ private fun MainScaffold(
             com.luchangcs.swan.core.data.settings.StartPage.HOME -> Routes.HOME
         }
     }
-    var playerOpen by rememberSaveable { mutableStateOf(false) }
+    // Opened from a widget / the notification: Now Playing is shown straight away, without sliding up over the
+    // page the app was left on (or the start page on a cold start).
+    var playerOpen by rememberSaveable { mutableStateOf(openPlayerRequests.value) }
+    var openInstantly by androidx.compose.runtime.remember { mutableStateOf(openPlayerRequests.value) }
     // A text field under the player (e.g. search) must not keep the keyboard up over Now Playing.
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
@@ -207,6 +210,7 @@ private fun MainScaffold(
     val openRequest by openPlayerRequests.collectAsState()
     LaunchedEffect(openRequest) {
         if (openRequest) {
+            openInstantly = true
             playerOpen = true
             onPlayerOpened()
         }
@@ -242,7 +246,8 @@ private fun MainScaffold(
         openArtist = { if (!nav.isShowing("artist", it)) nav.navigate(Routes.collection("artist", it)) },
         openGenre = { id, name -> nav.navigate(Routes.collection("genre", id, title = name)) },
         openFolder = { path -> nav.navigate(Routes.collection("folder", key = path, title = path.substringAfterLast('/'))) },
-        openSearch = { nav.selectTab(Routes.SEARCH, startRoute) },
+        // Opened on top of the library / playlists (not as a tab switch), so Back returns there.
+        openSearch = { nav.navigate(Routes.SEARCH) { launchSingleTop = true } },
         openSettings = { nav.navigate(Routes.SETTINGS) },
         openPlaylist = { nav.navigate(Routes.playlist(it)) },
         openCollection = { kind -> nav.navigate(Routes.collection(kind)) },
@@ -555,9 +560,16 @@ private fun MainScaffold(
             }
         }
         LaunchedEffect(playerOpen) { if (playerOpen) backProgress.snapTo(0f) }
+        val playerShown = playerOpen && playerState.current != null
+        LaunchedEffect(playerShown) {
+            if (playerShown && openInstantly) {
+                kotlinx.coroutines.delay(500)
+                openInstantly = false
+            }
+        }
         AnimatedVisibility(
-            visible = playerOpen && playerState.current != null,
-            enter = slideInVertically(tween(380)) { it } + fadeIn(),
+            visible = playerShown,
+            enter = if (openInstantly) androidx.compose.animation.EnterTransition.None else slideInVertically(tween(380)) { it } + fadeIn(),
             exit = slideOutVertically(tween(320)) { it } + fadeOut(),
         ) {
             androidx.compose.runtime.key(playerBackOrder) {
@@ -585,8 +597,24 @@ private fun MainScaffold(
                 NowPlayingScreen(
                     playerVm,
                     onCollapse = { playerOpen = false },
-                    onOpenAlbum = { id -> playerOpen = false; libraryNav.openAlbum(id) },
-                    onOpenArtist = { name -> playerOpen = false; openArtistByName(name) },
+                    // Album and artist pages opened from Now Playing lead back to it, like settings do.
+                    onOpenAlbum = { id ->
+                        playerOpen = false
+                        if (!nav.isShowing("album", id)) {
+                            returnToPlayerAt = nav.currentBackStackEntry?.id
+                            nav.navigate(Routes.collection("album", id))
+                        }
+                    },
+                    onOpenArtist = { name ->
+                        playerOpen = false
+                        scope.launch {
+                            val id = libraryVm.artistIdByName(name) ?: return@launch
+                            if (!nav.isShowing("artist", id)) {
+                                returnToPlayerAt = nav.currentBackStackEntry?.id
+                                nav.navigate(Routes.collection("artist", id))
+                            }
+                        }
+                    },
                     onOpenAudioEffects = { openFromPlayer(Routes.AUDIO_SETTINGS) },
                     onEditTags = { id -> openFromPlayer("tags/$id") },
                     onOpenSettings = { openFromPlayer(Routes.SETTINGS) },

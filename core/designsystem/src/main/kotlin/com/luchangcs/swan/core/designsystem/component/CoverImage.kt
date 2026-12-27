@@ -70,6 +70,16 @@ fun CoverImage(
             var loaded by remember(request) { mutableStateOf(false) }
             var failed by remember(request) { mutableStateOf(false) }
             if (!loaded && (failed || !(keepPrevious && previousKey != null))) Placeholder(seed)
+            // A big cover with nothing to show meanwhile (just opened, e.g. from a widget): a small copy decodes much
+            // faster (and is often cached by the mini player), so it stands in until the full one is ready.
+            if (!loaded && !failed && keepPrevious && previousKey == null && sizePx > PREVIEW_PX) {
+                AsyncImage(
+                    model = remember(artwork) { ImageRequest.Builder(context).data(artwork).size(PREVIEW_PX).build() },
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             AsyncImage(
                 model = request,
                 contentDescription = null,
@@ -87,6 +97,9 @@ fun CoverImage(
         }
     }
 }
+
+/** Size of the stand-in shown while a big cover decodes; the mini player loads covers at this size too. */
+private const val PREVIEW_PX = 256
 
 /**
  * Decodes [artworks] (e.g. the next and previous songs) at [sizes] ahead of time, so a [CoverImage] with the same
