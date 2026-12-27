@@ -159,7 +159,10 @@
     <string name="icon_hint">Your launcher may take a moment to update, and an icon placed on the home screen may need to be added again.</string>
     <string name="settings_start_page">Open Swan on</string>
     <string name="settings_start_home">Home</string>
-    <string name="settings_start_songs">Songs list</string>
+    <string name="settings_start_songs">Library</string>
+    <string name="settings_start_playlists">Playlists</string>
+    <string name="settings_start_search">Search</string>
+    <string name="settings_start_stats">Stats</string>
     <string name="appearance_accent">Theme color</string>
     <string name="accent_cover">From cover</string>
     <string name="accent_wallpaper">From wallpaper</string>

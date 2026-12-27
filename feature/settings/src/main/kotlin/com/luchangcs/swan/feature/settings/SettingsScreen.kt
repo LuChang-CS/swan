@@ -531,6 +531,9 @@ private fun startPageLabel(p: com.luchangcs.swan.core.data.settings.StartPage) =
     when (p) {
         com.luchangcs.swan.core.data.settings.StartPage.HOME -> R.string.settings_start_home
         com.luchangcs.swan.core.data.settings.StartPage.SONGS -> R.string.settings_start_songs
+        com.luchangcs.swan.core.data.settings.StartPage.PLAYLISTS -> R.string.settings_start_playlists
+        com.luchangcs.swan.core.data.settings.StartPage.SEARCH -> R.string.settings_start_search
+        com.luchangcs.swan.core.data.settings.StartPage.STATS -> R.string.settings_start_stats
     },
 )
 

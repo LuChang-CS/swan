@@ -159,7 +159,10 @@
     <string name="icon_hint">桌面可能需要几秒钟才会更新；如果之前把图标放在了桌面上，可能需要重新放一次。</string>
     <string name="settings_start_page">打开 Swan 时显示</string>
     <string name="settings_start_home">首页</string>
-    <string name="settings_start_songs">歌曲列表</string>
+    <string name="settings_start_songs">曲库</string>
+    <string name="settings_start_playlists">歌单</string>
+    <string name="settings_start_search">搜索</string>
+    <string name="settings_start_stats">统计</string>
     <string name="appearance_accent">主题色</string>
     <string name="accent_cover">封面取色</string>
     <string name="accent_wallpaper">壁纸取色</string>

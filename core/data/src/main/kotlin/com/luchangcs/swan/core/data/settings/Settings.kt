@@ -29,7 +29,8 @@ enum class CornerStyle(val scale: Float) { SMALL(0.5f), MEDIUM(1f), LARGE(1.3f) 
 /** App font: system sans, system serif (Noto Serif CJK on most phones), or a user-imported font file. */
 enum class AppFont { SYSTEM, SERIF, CUSTOM }
 /** Screen shown when Swan opens. */
-enum class StartPage { HOME, SONGS }
+/** Page Swan opens on; [SONGS] is the library tab (name kept for saved settings). */
+enum class StartPage { SONGS, PLAYLISTS, HOME, SEARCH, STATS }
 /** Actions that can sit in a Now Playing button slot (each in at most one slot, except [SPACE]). */
 enum class NpButton {
     LYRICS, DEVICE, SLEEP, QUEUE, SPEED, EQUALIZER, SHARE, AB_REPEAT, ADD_TO_PLAYLIST, INFO, FAVORITE, SHUFFLE, REPEAT, LOOK, SETTINGS,

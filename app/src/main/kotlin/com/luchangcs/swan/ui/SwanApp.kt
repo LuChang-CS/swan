@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.BarChart
@@ -174,7 +177,15 @@ private fun MainScaffold(
 ) {
     val nav = rememberNavController()
     // Read once: changing the setting applies from the next launch instead of rebuilding the graph under the user.
-    val startRoute = rememberSaveable { if (startPage == com.luchangcs.swan.core.data.settings.StartPage.SONGS) Routes.LIBRARY else Routes.HOME }
+    val startRoute = rememberSaveable {
+        when (startPage) {
+            com.luchangcs.swan.core.data.settings.StartPage.SONGS -> Routes.LIBRARY
+            com.luchangcs.swan.core.data.settings.StartPage.PLAYLISTS -> Routes.PLAYLISTS
+            com.luchangcs.swan.core.data.settings.StartPage.SEARCH -> Routes.SEARCH
+            com.luchangcs.swan.core.data.settings.StartPage.STATS -> Routes.STATS
+            com.luchangcs.swan.core.data.settings.StartPage.HOME -> Routes.HOME
+        }
+    }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     // A text field under the player (e.g. search) must not keep the keyboard up over Now Playing.
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -220,7 +231,7 @@ private fun MainScaffold(
         openArtist = { nav.navigate(Routes.collection("artist", it)) },
         openGenre = { id, name -> nav.navigate(Routes.collection("genre", id, title = name)) },
         openFolder = { path -> nav.navigate(Routes.collection("folder", key = path, title = path.substringAfterLast('/'))) },
-        openSearch = { nav.navigateTab(Routes.SEARCH) },
+        openSearch = { nav.selectTab(Routes.SEARCH, startRoute) },
         openSettings = { nav.navigate(Routes.SETTINGS) },
         openPlaylist = { nav.navigate(Routes.playlist(it)) },
         openCollection = { kind -> nav.navigate(Routes.collection(kind)) },
@@ -276,7 +287,7 @@ private fun MainScaffold(
                 else Brush.verticalGradient(listOf(bg, bg)),
             ),
         ) {
-            if (wide && route != Routes.WRAPPED) SideRail(nav, style)
+            if (wide && route != Routes.WRAPPED) SideRail(nav, style, startRoute)
             Scaffold(
                 modifier = Modifier.weight(1f),
                 containerColor = Color.Transparent,
@@ -293,12 +304,25 @@ private fun MainScaffold(
                         ),
                     ) {
                         if (playerState.current != null) MiniPlayer(playerVm, onExpand = { playerOpen = true })
-                        if (!wide) BottomBar(nav, style)
+                        if (!wide) BottomBar(nav, style, startRoute)
                         else Spacer(Modifier.navigationBarsPadding())
                     }
                 },
             ) { padding ->
-                NavHost(nav, startDestination = startRoute) {
+                NavHost(
+                    nav, startDestination = startRoute,
+                    // Quick, light transitions instead of the default 700 ms cross-fade, which felt sluggish.
+                    enterTransition = {
+                        if (isTabSwitch()) fadeIn(tween(TAB_FADE_MS))
+                        else slideInHorizontally(tween(PUSH_MS, easing = FastOutSlowInEasing)) { it / 12 } + fadeIn(tween(PUSH_MS - 60, delayMillis = 60))
+                    },
+                    exitTransition = { fadeOut(tween(if (isTabSwitch()) TAB_FADE_MS else 90)) },
+                    popEnterTransition = { fadeIn(tween(if (isTabSwitch()) TAB_FADE_MS else PUSH_MS - 60)) },
+                    popExitTransition = {
+                        if (isTabSwitch()) fadeOut(tween(TAB_FADE_MS))
+                        else slideOutHorizontally(tween(PUSH_MS - 40, easing = FastOutSlowInEasing)) { it / 12 } + fadeOut(tween(PUSH_MS - 80))
+                    },
+                ) {
                     composable(Routes.HOME) {
                         var homeActions by androidx.compose.runtime.remember { mutableStateOf<com.luchangcs.swan.core.model.Song?>(null) }
                         var homeCollection by androidx.compose.runtime.remember { mutableStateOf<com.luchangcs.swan.feature.library.CollectionTarget?>(null) }
@@ -328,7 +352,8 @@ private fun MainScaffold(
                     }
                     composable(Routes.LIBRARY) { LibraryScreen(libraryVm, libraryNav, padding) }
                     composable(Routes.PLAYLISTS) { com.luchangcs.swan.feature.library.PlaylistsScreen(libraryVm, libraryNav, padding) }
-                    composable(Routes.SEARCH) { SearchScreen(libraryVm, libraryNav, padding) }
+                    // No keyboard popping up when Search is the page Swan opens on.
+                    composable(Routes.SEARCH) { SearchScreen(libraryVm, libraryNav, padding, autoFocus = nav.previousBackStackEntry != null) }
                     composable(Routes.STATS) {
                         StatsScreen(
                             hiltViewModel(), padding, onOpenArtist = openArtistByName,
@@ -497,13 +522,29 @@ private fun NavHostController.openSettings(category: com.luchangcs.swan.feature.
     },
 )
 
-/** Sub-pages (a top list, achievements) keep their tab highlighted. */
-private fun String?.isUnder(tab: String) = this == tab || this?.startsWith("$tab/") == true
+private const val TAB_FADE_MS = 120
+private const val PUSH_MS = 260
 
-/** Tapping the current tab from one of its sub-pages goes back to the tab itself. */
-private fun NavHostController.selectTab(tab: String, current: String?) {
-    if (current != tab && current.isUnder(tab) && popBackStack(tab, inclusive = false)) return
-    navigateTab(tab)
+private val TabRoutes = setOf(Routes.LIBRARY, Routes.PLAYLISTS, Routes.HOME, Routes.SEARCH, Routes.STATS)
+
+private fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.isTabSwitch() =
+    initialState.destination.route in TabRoutes && targetState.destination.route in TabRoutes
+
+/**
+ * The tab the user is in: everything opened from a tab (album pages, settings, a top list) sits above it in the back
+ * stack. The start tab is at the bottom; any other tab is on top of it.
+ */
+private fun NavHostController.section(startRoute: String): String =
+    TabRoutes.firstOrNull { it != startRoute && runCatching { getBackStackEntry(it) }.isSuccess } ?: startRoute
+
+/**
+ * Bottom bar tap. The tab being left first goes back to its own top page, so pages opened from it (settings, an album,
+ * achievements) don't reappear later; its scroll position is kept. Tapping the current tab returns to its top page.
+ */
+private fun NavHostController.selectTab(tab: String, startRoute: String) {
+    val current = section(startRoute)
+    popBackStack(current, inclusive = false)
+    if (tab != current) navigateTab(tab)
 }
 
 private fun NavHostController.navigateTab(route: String) = navigate(route) {
@@ -522,8 +563,9 @@ private val TopLevel = listOf(
 )
 
 @Composable
-private fun SideRail(nav: NavHostController, style: SwanStyle) {
-    val route = nav.currentBackStackEntryAsState().value?.destination?.route
+private fun SideRail(nav: NavHostController, style: SwanStyle, startRoute: String) {
+    val entry by nav.currentBackStackEntryAsState()
+    val section = androidx.compose.runtime.remember(entry) { runCatching { nav.section(startRoute) }.getOrDefault(startRoute) }
     androidx.compose.material3.NavigationRail(
         containerColor = Color.Transparent,
         modifier = Modifier.statusBarsPadding(),
@@ -534,8 +576,8 @@ private fun SideRail(nav: NavHostController, style: SwanStyle) {
         Spacer(Modifier.weight(1f))
         TopLevel.forEach { (r, icon, label) ->
             androidx.compose.material3.NavigationRailItem(
-                selected = route.isUnder(r),
-                onClick = { nav.selectTab(r, route) },
+                selected = r == section,
+                onClick = { nav.selectTab(r, startRoute) },
                 icon = { Icon(icon, null) },
                 label = { Text(stringResource(label)) },
                 colors = if (style == SwanStyle.MINIMAL) {
@@ -552,15 +594,16 @@ private fun SideRail(nav: NavHostController, style: SwanStyle) {
 }
 
 @Composable
-private fun BottomBar(nav: NavHostController, style: SwanStyle) {
+private fun BottomBar(nav: NavHostController, style: SwanStyle, startRoute: String) {
     val entry by nav.currentBackStackEntryAsState()
-    val route = entry?.destination?.route
+    // The tab stays lit on pages opened from it (settings included).
+    val section = androidx.compose.runtime.remember(entry) { runCatching { nav.section(startRoute) }.getOrDefault(startRoute) }
     val items = TopLevel
     NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
         items.forEach { (r, icon, label) ->
             NavigationBarItem(
-                selected = route.isUnder(r),
-                onClick = { nav.selectTab(r, route) },
+                selected = r == section,
+                onClick = { nav.selectTab(r, startRoute) },
                 icon = { Icon(icon, null) },
                 label = { Text(stringResource(label)) },
                 colors = if (style == SwanStyle.MINIMAL) {
