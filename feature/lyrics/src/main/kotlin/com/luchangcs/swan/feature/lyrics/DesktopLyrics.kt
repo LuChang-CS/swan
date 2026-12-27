@@ -1,6 +1,7 @@
 package com.luchangcs.swan.feature.lyrics
 
 import android.content.Context
+import com.luchangcs.swan.core.data.text.inAppLanguage
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.net.Uri
@@ -199,12 +200,12 @@ class DesktopLyricsController @Inject constructor(
         }
         // From the media notification Android doesn't allow opening a screen directly: offer a tappable notice instead.
         val nm = context.getSystemService(android.app.NotificationManager::class.java)
-        nm.createNotificationChannel(android.app.NotificationChannel(HINT_CHANNEL, context.getString(R.string.lyrics_desktop), android.app.NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(android.app.NotificationChannel(HINT_CHANNEL, context.inAppLanguage().getString(R.string.lyrics_desktop), android.app.NotificationManager.IMPORTANCE_DEFAULT))
         val pending = android.app.PendingIntent.getActivity(context, 0, intent, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
         val n = androidx.core.app.NotificationCompat.Builder(context, HINT_CHANNEL)
             .setSmallIcon(com.luchangcs.swan.core.playback.R.drawable.ic_notification_lyrics)
-            .setContentTitle(context.getString(R.string.lyrics_desktop))
-            .setContentText(context.getString(R.string.lyrics_overlay_permission))
+            .setContentTitle(context.inAppLanguage().getString(R.string.lyrics_desktop))
+            .setContentText(context.inAppLanguage().getString(R.string.lyrics_overlay_permission))
             .setContentIntent(pending)
             .setAutoCancel(true)
             .build()

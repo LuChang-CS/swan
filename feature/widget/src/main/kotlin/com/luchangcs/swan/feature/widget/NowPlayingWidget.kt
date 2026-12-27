@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import com.luchangcs.swan.core.data.text.inAppLanguage
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
@@ -178,6 +179,8 @@ internal object WidgetViews {
     }
 
     private fun views(context: Context, d: WidgetData, layout: Layout, smallCover: Bitmap?): RemoteViews = RemoteViews(context.packageName, layout.res).apply {
+        // Text in the language picked in Swan, also when a widget button started the app in the background.
+        val text = context.inAppLanguage()
         val white = android.graphics.Color.WHITE
         setInt(R.id.bg_color, "setColorFilter", d.background.toArgb())
         // Cover: the big widget shows it edge to edge, the others as a rounded tile.
@@ -194,7 +197,7 @@ internal object WidgetViews {
         val open = openPlayer(context)
         setOnClickPendingIntent(if (layout == Layout.COVER) R.id.open_area else R.id.cover_box, open)
         if (layout != Layout.SQUARE) {
-            setTextViewText(R.id.title, d.song?.title ?: context.getString(R.string.widget_nothing))
+            setTextViewText(R.id.title, d.song?.title ?: text.getString(R.string.widget_nothing))
             val sub = listOfNotNull(d.song?.artist?.ifBlank { null }, d.song?.album?.ifBlank { null }?.takeIf { layout == Layout.COVER }).joinToString(" · ")
             setTextViewText(R.id.subtitle, sub)
             setViewVisibility(R.id.subtitle, if (sub.isEmpty()) View.GONE else View.VISIBLE)
@@ -202,7 +205,7 @@ internal object WidgetViews {
         }
         // Play has no backdrop: just a slightly larger icon between previous and next.
         setImageViewResource(R.id.btn_play, if (d.playing) R.drawable.ic_w_pause else R.drawable.ic_w_play)
-        setContentDescription(R.id.btn_play, context.getString(if (d.playing) R.string.widget_pause else R.string.widget_play))
+        setContentDescription(R.id.btn_play, text.getString(if (d.playing) R.string.widget_pause else R.string.widget_play))
         setOnClickPendingIntent(
             R.id.btn_play,
             when {
@@ -216,14 +219,14 @@ internal object WidgetViews {
         setOnClickPendingIntent(R.id.btn_next, action(context, WidgetActionReceiver.NEXT))
         // Labels are set here rather than in the layouts: the launcher would resolve those in the system language,
         // not in the language picked for Swan.
-        setContentDescription(R.id.btn_prev, context.getString(R.string.widget_previous))
-        setContentDescription(R.id.btn_next, context.getString(R.string.widget_next))
+        setContentDescription(R.id.btn_prev, text.getString(R.string.widget_previous))
+        setContentDescription(R.id.btn_next, text.getString(R.string.widget_next))
         if (layout == Layout.CARD || layout == Layout.COVER) {
             setImageViewResource(R.id.btn_fav, if (d.favorite) R.drawable.ic_w_heart else R.drawable.ic_w_heart_border)
             setInt(R.id.btn_fav, "setColorFilter", if (d.favorite) d.accent.toArgb() else white)
             setViewVisibility(R.id.btn_fav, if (d.song != null) View.VISIBLE else View.INVISIBLE)
             setOnClickPendingIntent(R.id.btn_fav, action(context, WidgetActionReceiver.FAVORITE))
-            setContentDescription(R.id.btn_fav, context.getString(if (d.favorite) R.string.widget_unfavorite else R.string.widget_favorite))
+            setContentDescription(R.id.btn_fav, text.getString(if (d.favorite) R.string.widget_unfavorite else R.string.widget_favorite))
         }
         if (layout == Layout.COVER) {
             setTextViewText(R.id.position, if (d.position > 0 && d.queueSize > 1) "${d.position} / ${d.queueSize}" else "")
@@ -233,8 +236,8 @@ internal object WidgetViews {
                 R.id.next_up,
                 when {
                     d.song == null -> ""
-                    next != null -> context.getString(R.string.widget_next_song, next.title)
-                    else -> context.getString(R.string.widget_up_next_empty)
+                    next != null -> text.getString(R.string.widget_next_song, next.title)
+                    else -> text.getString(R.string.widget_up_next_empty)
                 },
             )
             // Always (re)set: RemoteViews updates keep the last tap action otherwise, so "queue ends here" would still skip.
@@ -242,7 +245,7 @@ internal object WidgetViews {
             setInt(R.id.btn_lyrics, "setColorFilter", if (d.desktopLyrics && d.canOverlay) d.accent.toArgb() else white)
             // Without the "display over other apps" permission the button opens that setting instead.
             setOnClickPendingIntent(R.id.btn_lyrics, if (d.canOverlay) action(context, WidgetActionReceiver.DESKTOP_LYRICS) else overlaySettings(context))
-            setContentDescription(R.id.btn_lyrics, context.getString(R.string.widget_desktop_lyrics))
+            setContentDescription(R.id.btn_lyrics, text.getString(R.string.widget_desktop_lyrics))
         }
     }
 

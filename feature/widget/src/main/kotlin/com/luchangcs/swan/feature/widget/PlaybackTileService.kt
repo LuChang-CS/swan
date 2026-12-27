@@ -1,5 +1,6 @@
 package com.luchangcs.swan.feature.widget
 
+import com.luchangcs.swan.core.data.text.inAppLanguage
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -58,8 +59,8 @@ class PlaybackTileService : TileService() {
         val tile = qsTile ?: return
         val state = controller.state.value
         tile.state = if (state.isPlaying) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = state.current?.title ?: getString(R.string.tile_label)
-        tile.subtitle = state.current?.artist?.takeIf { it.isNotBlank() } ?: getString(R.string.tile_idle)
+        tile.label = state.current?.title ?: inAppLanguage().getString(R.string.tile_label)
+        tile.subtitle = state.current?.artist?.takeIf { it.isNotBlank() } ?: inAppLanguage().getString(R.string.tile_idle)
         tile.icon = Icon.createWithResource(this, R.drawable.ic_tile)
         tile.updateTile()
     }

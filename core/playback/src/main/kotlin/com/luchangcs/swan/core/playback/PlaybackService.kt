@@ -2,6 +2,7 @@ package com.luchangcs.swan.core.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import com.luchangcs.swan.core.data.text.inAppLanguage
 import android.os.Bundle
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -229,11 +230,11 @@ class PlaybackService : MediaLibraryService() {
             if (foregroundServiceType != 0 || player.playWhenReady && player.mediaItemCount > 0) return@launch
             val nm = getSystemService(android.app.NotificationManager::class.java)
             nm.createNotificationChannel(
-                android.app.NotificationChannel(IDLE_CHANNEL, getString(R.string.playback_idle_channel), android.app.NotificationManager.IMPORTANCE_MIN),
+                android.app.NotificationChannel(IDLE_CHANNEL, inAppLanguage().getString(R.string.playback_idle_channel), android.app.NotificationManager.IMPORTANCE_MIN),
             )
             val n = androidx.core.app.NotificationCompat.Builder(this@PlaybackService, IDLE_CHANNEL)
                 .setSmallIcon(androidx.media3.session.R.drawable.media3_notification_small_icon)
-                .setContentTitle(getString(R.string.playback_idle_channel))
+                .setContentTitle(inAppLanguage().getString(R.string.playback_idle_channel))
                 .setPriority(androidx.core.app.NotificationCompat.PRIORITY_MIN)
                 .build()
             runCatching {
@@ -610,7 +611,7 @@ class PlaybackService : MediaLibraryService() {
                         androidx.media3.session.CommandButton.Builder(
                             if (fav) androidx.media3.session.CommandButton.ICON_HEART_FILLED else androidx.media3.session.CommandButton.ICON_HEART_UNFILLED,
                         )
-                            .setDisplayName(getString(R.string.playback_favorite))
+                            .setDisplayName(inAppLanguage().getString(R.string.playback_favorite))
                             .setSessionCommand(androidx.media3.session.SessionCommand(ACTION_FAVORITE, Bundle.EMPTY))
                             .build(),
                     )
@@ -618,7 +619,7 @@ class PlaybackService : MediaLibraryService() {
                         add(
                             androidx.media3.session.CommandButton.Builder(androidx.media3.session.CommandButton.ICON_UNDEFINED)
                                 .setCustomIconResId(c.icon)
-                                .setDisplayName(getString(c.label))
+                                .setDisplayName(inAppLanguage().getString(c.label))
                                 .setSessionCommand(androidx.media3.session.SessionCommand(c.action, Bundle.EMPTY))
                                 .build(),
                         )
@@ -721,9 +722,9 @@ class PlaybackService : MediaLibraryService() {
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
             val items: List<MediaItem> = when {
                 parentId == ROOT -> listOf(
-                    folder(SONGS, getString(R.string.playback_browse_songs)),
-                    folder(ALBUMS, getString(R.string.playback_browse_albums)),
-                    folder(ARTISTS, getString(R.string.playback_browse_artists)),
+                    folder(SONGS, inAppLanguage().getString(R.string.playback_browse_songs)),
+                    folder(ALBUMS, inAppLanguage().getString(R.string.playback_browse_albums)),
+                    folder(ARTISTS, inAppLanguage().getString(R.string.playback_browse_artists)),
                 )
                 parentId == SONGS -> library.songs().first().map { MediaItems.fromSong(it.song) }
                 parentId == ALBUMS -> library.albums().first().map { folder("$ALBUM_PREFIX${it.id}", it.title, it.artist) }

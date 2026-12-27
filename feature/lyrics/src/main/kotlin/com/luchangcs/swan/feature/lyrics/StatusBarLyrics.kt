@@ -6,6 +6,7 @@ import android.widget.Toast
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import com.luchangcs.swan.core.data.text.inAppLanguage
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -79,7 +80,7 @@ class StatusBarLyricsController @Inject constructor(
     private fun createChannel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, context.getString(R.string.lyrics_channel), NotificationManager.IMPORTANCE_LOW).apply {
+            NotificationChannel(CHANNEL, context.inAppLanguage().getString(R.string.lyrics_channel), NotificationManager.IMPORTANCE_LOW).apply {
                 setShowBadge(false)
                 setSound(null, null)
                 enableVibration(false)
@@ -105,7 +106,7 @@ class StatusBarLyricsController @Inject constructor(
             .setShowWhen(false)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setContentIntent(open)
-            .addAction(0, context.getString(R.string.lyrics_status_bar_off), turnOffIntent(context))
+            .addAction(0, context.inAppLanguage().getString(R.string.lyrics_status_bar_off), turnOffIntent(context))
             .setRequestPromotedOngoing(true)
             .setShortCriticalText(chip)
         val n = builder.build()
