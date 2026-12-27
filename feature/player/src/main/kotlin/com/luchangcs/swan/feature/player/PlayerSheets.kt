@@ -170,9 +170,14 @@ fun QueueSheet(
                         }
                     }
                     // Swipe left to remove (not the song playing); long-press for more; the handle on the left reorders.
-                    val swipe = androidx.compose.material3.rememberSwipeToDismissBoxState(
-                        positionalThreshold = { it * 0.4f },
-                    )
+                    // Not saveable: "Undo" brings the entry back under the same key, and a restored "dismissed" state
+                    // would remove it again at once.
+                    val swipe = remember {
+                        androidx.compose.material3.SwipeToDismissBoxState(
+                            androidx.compose.material3.SwipeToDismissBoxValue.Settled,
+                            positionalThreshold = { it * 0.4f },
+                        )
+                    }
                     LaunchedEffect(swipe.currentValue) {
                         if (swipe.currentValue == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart) remove()
                     }
