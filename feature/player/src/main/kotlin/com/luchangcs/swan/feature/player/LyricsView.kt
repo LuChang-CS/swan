@@ -29,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -98,7 +100,19 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
     }
     LazyColumn(
         state = listState,
-        modifier = modifier,
+        // Lines fade out at the top and bottom edges instead of being cut off there.
+        modifier = modifier
+            .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
+            .drawWithContent {
+                drawContent()
+                val fade = 28.dp.toPx() / this.size.height
+                drawRect(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to Color.Transparent, fade to Color.Black, (1f - fade * 1.5f) to Color.Black, 1f to Color.Transparent,
+                    ),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+            },
         contentPadding = PaddingValues(top = 24.dp, bottom = 240.dp),
         verticalArrangement = Arrangement.spacedBy((size * 0.6f).dp),
     ) {

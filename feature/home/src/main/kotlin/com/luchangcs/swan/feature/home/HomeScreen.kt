@@ -36,6 +36,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +74,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -92,20 +97,26 @@ class HomeViewModel @Inject constructor(
     val playerState: StateFlow<PlayerState> = player.state
     /** Null until the database first answers, so a full library doesn't flash the "empty" card on start. */
     val songCount: StateFlow<Int?> = library.songCount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    // The sections below the shortcuts appear together once each has loaded (or after a moment), instead of one by
+    // one with everything below jumping down as each arrives.
+    private val loaded = kotlinx.coroutines.flow.MutableStateFlow(emptySet<String>())
+    private fun <T> kotlinx.coroutines.flow.Flow<T>.loadedAs(name: String) = onEach { if (name !in loaded.value) loaded.value = loaded.value + name }
+    val sectionsReady: StateFlow<Boolean> = loaded.map { it.size >= SECTIONS }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     val newAlbums: StateFlow<List<Album>> = library.albums(AlbumSort(AlbumSortField.DATE_ADDED, SortDirection.DESCENDING))
-        .map { it.take(12) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .map { it.take(12) }.loadedAs("albums").stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val topArtists: StateFlow<List<Artist>> = library.artists(sort = ArtistSort(ArtistSortField.SONG_COUNT, SortDirection.DESCENDING))
-        .map { it.filter { a -> a.name != "<unknown>" }.take(12) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    val mostPlayed: StateFlow<List<Song>> = library.mostPlayed(5).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .map { it.filter { a -> a.name != "<unknown>" }.take(12) }.loadedAs("artists").stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val mostPlayed: StateFlow<List<Song>> = library.mostPlayed(5).loadedAs("most").stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val rediscover: StateFlow<List<Song>> = library.neverPlayed().map { it.shuffled(java.util.Random(LocalDate.now().toEpochDay())).take(5) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .loadedAs("rediscover").stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val todayMs: StateFlow<Long> = stats.summary(StatsRange.WEEK).map { s -> s.daily[LocalDate.now()] ?: 0L }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
     val currentId = player.state.map { it.current?.id }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     /** Recently played; artists show the same picture as everywhere else (a picked one, else the list's cover). */
     val recentPlays: StateFlow<List<RecentPlay>> = kotlinx.coroutines.flow.combine(recents.observe(), library.artistCoverLookup) { list, artistCover ->
         list.map { r -> if (r.context.kind == PlayContextKind.ARTIST) artistCover(r.title)?.let { r.copy(cover = it) } ?: r else r }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }.loadedAs("recent").stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun playTapped(songs: List<Song>, index: Int, onReplaced: (com.luchangcs.swan.core.playback.QueueUndo) -> Unit) = player.playTapped(songs, index, onReplaced)
 
@@ -142,6 +153,13 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
     val today by viewModel.todayMs.collectAsStateWithLifecycle()
     val current by viewModel.currentId.collectAsStateWithLifecycle()
     val recent by viewModel.recentPlays.collectAsStateWithLifecycle()
+    val sectionsReady by viewModel.sectionsReady.collectAsStateWithLifecycle()
+    var waitedEnough by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(SECTIONS_WAIT_MS)
+        waitedEnough = true
+    }
+    val showSections = sectionsReady || waitedEnough
     val scan by viewModel.scanState.collectAsStateWithLifecycle()
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
@@ -227,57 +245,59 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
                 ),
             )
         }
-        if (recent.isNotEmpty()) item {
-            SectionTitle(stringResource(R.string.home_recent_plays))
-            // A newly played collection is inserted at the front; keep the row scrolled to it instead of to the old first item.
-            val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
-            androidx.compose.runtime.LaunchedEffect(recent.first().context) { rowState.scrollToItem(0) }
-            LazyRow(state = rowState, contentPadding = PaddingValues(horizontal = 12.dp)) {
-                items(recent, key = { "${it.context.kind}:${it.context.key}" }) { r ->
-                    RecentCard(
-                        r,
-                        onOpen = { nav.openContext(r.context, r.title) },
-                        onLongClick = { nav.collectionMenu(r.context, r.title, r.subtitle, r.cover) },
-                    )
-                }
-            }
-        }
-        if (albums.isNotEmpty()) item {
-            SectionTitle(stringResource(R.string.home_new_albums))
-            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
-                items(albums, key = { it.id }) { a ->
-                    AlbumCard(
-                        a, onClick = { nav.openAlbum(a.id) }, modifier = Modifier.width(150.dp),
-                        onLongClick = { nav.collectionMenu(PlayContext.album(a.id), a.title, a.artist.ifBlank { null }, a.cover) },
-                    )
-                }
-            }
-        }
-        if (artists.isNotEmpty()) item {
-            SectionTitle(stringResource(R.string.home_top_artists))
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                items(artists, key = { it.id }) { a ->
-                    Column(
-                        Modifier.width(84.dp).combinedClickable(
-                            onClick = { nav.openArtist(a.id) },
-                            onLongClick = { nav.collectionMenu(PlayContext.artist(a.id), a.name, null, a.cover) },
-                        ),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        CoverImage(a.cover, a.name, LocalSwanMetrics.current.artistShape, Modifier.size(80.dp))
-                        Spacer(Modifier.height(6.dp))
-                        Text(a.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (showSections) {
+            if (recent.isNotEmpty()) item {
+                SectionTitle(stringResource(R.string.home_recent_plays))
+                // A newly played collection is inserted at the front; keep the row scrolled to it instead of to the old first item.
+                val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
+                androidx.compose.runtime.LaunchedEffect(recent.first().context) { rowState.scrollToItem(0) }
+                LazyRow(state = rowState, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    items(recent, key = { "${it.context.kind}:${it.context.key}" }) { r ->
+                        RecentCard(
+                            r,
+                            onOpen = { nav.openContext(r.context, r.title) },
+                            onLongClick = { nav.collectionMenu(r.context, r.title, r.subtitle, r.cover) },
+                        )
                     }
                 }
             }
-        }
-        if (most.isNotEmpty()) item {
-            SectionTitle(stringResource(R.string.home_most_played))
-            Column { most.forEachIndexed { i, s -> SongRow(s, s.id == current, onClick = { viewModel.playTapped(most, i) { u -> queueReplaced { u.undo() } } }, onMore = { nav.songActions(s) }, trailingEndPadding = false) } }
-        }
-        if (rediscover.isNotEmpty()) item {
-            SectionTitle(stringResource(R.string.home_rediscover))
-            Column { rediscover.forEachIndexed { i, s -> SongRow(s, s.id == current, onClick = { viewModel.playTapped(rediscover, i) { u -> queueReplaced { u.undo() } } }, onMore = { nav.songActions(s) }, trailingEndPadding = false) } }
+            if (albums.isNotEmpty()) item {
+                SectionTitle(stringResource(R.string.home_new_albums))
+                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    items(albums, key = { it.id }) { a ->
+                        AlbumCard(
+                            a, onClick = { nav.openAlbum(a.id) }, modifier = Modifier.width(150.dp),
+                            onLongClick = { nav.collectionMenu(PlayContext.album(a.id), a.title, a.artist.ifBlank { null }, a.cover) },
+                        )
+                    }
+                }
+            }
+            if (artists.isNotEmpty()) item {
+                SectionTitle(stringResource(R.string.home_top_artists))
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    items(artists, key = { it.id }) { a ->
+                        Column(
+                            Modifier.width(84.dp).combinedClickable(
+                                onClick = { nav.openArtist(a.id) },
+                                onLongClick = { nav.collectionMenu(PlayContext.artist(a.id), a.name, null, a.cover) },
+                            ),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            CoverImage(a.cover, a.name, LocalSwanMetrics.current.artistShape, Modifier.size(80.dp))
+                            Spacer(Modifier.height(6.dp))
+                            Text(a.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            if (most.isNotEmpty()) item {
+                SectionTitle(stringResource(R.string.home_most_played))
+                Column { most.forEachIndexed { i, s -> SongRow(s, s.id == current, onClick = { viewModel.playTapped(most, i) { u -> queueReplaced { u.undo() } } }, onMore = { nav.songActions(s) }, trailingEndPadding = false) } }
+            }
+            if (rediscover.isNotEmpty()) item {
+                SectionTitle(stringResource(R.string.home_rediscover))
+                Column { rediscover.forEachIndexed { i, s -> SongRow(s, s.id == current, onClick = { viewModel.playTapped(rediscover, i) { u -> queueReplaced { u.undo() } } }, onMore = { nav.songActions(s) }, trailingEndPadding = false) } }
+            }
         }
     }
 }
@@ -352,3 +372,6 @@ private fun Shortcuts(items: List<Shortcut>) {
         }
     }
 }
+
+private const val SECTIONS = 5
+private const val SECTIONS_WAIT_MS = 2_500L

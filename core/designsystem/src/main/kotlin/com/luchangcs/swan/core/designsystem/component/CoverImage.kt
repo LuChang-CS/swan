@@ -169,7 +169,9 @@ fun rememberCoverColors(artwork: ArtworkRef?, persist: Boolean = false): CoverCo
     val cached = remember(artwork) { artwork?.let { CoverColorsCache.get(context, it) } }
     // Not reset when the artwork changes: the old colors stay until the new ones are ready (no flash of the default
     // theme in between), and a song without artwork keeps them.
-    var latest by remember { mutableStateOf(cached) }
+    // The playing song's colors from last time while the player is still connecting (a cold start), so the app
+    // doesn't start in the default theme and then change color.
+    var latest by remember { mutableStateOf(cached ?: if (persist) CoverColorsCache.lastSaved(context) else null) }
     var latestFor by remember { mutableStateOf(artwork.takeIf { cached != null }) }
     LaunchedEffect(artwork) {
         if (artwork == null) return@LaunchedEffect
@@ -210,6 +212,11 @@ object CoverColorsCache {
             context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString(KEY, null)?.let(::decode)?.let { (a, c) -> memory[a] = c }
         }
         memory[art]
+    }
+
+    /** The colors saved last (the playing song's when Swan was last used). */
+    fun lastSaved(context: android.content.Context): CoverColors? = synchronized(memory) {
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString(KEY, null)?.let(::decode)?.second
     }
 
     fun put(context: android.content.Context, art: ArtworkRef, colors: CoverColors, persist: Boolean) {
