@@ -24,6 +24,9 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - **Follows the device**: new, changed and deleted files are picked up within seconds while Swan is open (or when you
   come back to it), pull down to rescan, and deleted songs leave the play queue. Moved or renamed files are relinked,
   keeping favorites, play counts and playlist entries.
+- **Music folders**: by default all music on the phone that Android has indexed; or list the folders the library
+  should come from. With all files access, files Android skipped there are found too (even in a folder marked
+  `.nomedia`). Excluded folders and a minimum length filter out the rest.
 - Hide single songs (ringtones, voice notes): they leave every list but keep their favorites, playlist places and
   statistics, and come back as they were from Settings.
 - Pull down to rescan and see what changed ("up to date" or what was added); a progress card shows the first scan.
@@ -102,6 +105,7 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - Listening time, plays, streaks, top songs / artists / albums (each with a full top list: Top 10 / 100 / 500 / 1000 or everything), heatmaps and insights ("72% of your listening happens late at night"); tap a summary card for its top list,
   clear this week, month, year or everything.
 - **Year and month in review** as story cards with a shareable summary; 15 achievements.
+- Customize the page: show, hide and reorder its cards.
 - Per-song history: plays, listening time, rank, months, time of day, weekdays, how much is heard and the latest plays.
 
 **Sharing and data**

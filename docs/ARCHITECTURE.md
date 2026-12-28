@@ -97,6 +97,8 @@ flowchart LR
   `Motion`. Now Playing is an overlay above the `NavHost`, not a destination: it slides up over whatever is open.
   Pages opened from Now Playing (album, artist, settings, tag editor) slide in *above* it while it stays open
   underneath; `playerCovered` (Back belongs to the page) and `belowPage` (what is drawn) track that.
+- **Tabs**: switching tabs replaces the tab at the bottom of the back stack (each tab's pages and scroll position are
+  saved and restored), so Back on any tab leaves the app with the system animation.
 - **Back**: the last registered handler wins. Now Playing's handlers are re-registered (keyed by `playerBackOrder`)
   whenever they must come before a page's. The back button arrives as a predictive back without an edge once held
   briefly; it plays the same slide as the back arrow.
