@@ -93,6 +93,11 @@ class LyricsRepository @Inject constructor(
         _edited.tryEmit(songId)
     }
 
+    /** Edited lyrics were replaced wholesale (a restore): open screens load them again. */
+    fun reloadAll() {
+        _version.value++
+    }
+
     /** The song's own lyrics (embedded, or its file) changed outside the lyrics editor, e.g. in the tag editor. */
     fun sourceChanged(songId: Long) {
         _version.value++

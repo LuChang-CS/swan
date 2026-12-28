@@ -64,11 +64,16 @@ data class Backup(
 
 data class BackupSummary(val favorites: Int, val playlists: Int, val events: Int, val unmatched: Int)
 
+/** Restoring now would match nothing: the library is empty or its first scan is still running. */
+class LibraryNotReadyException : IllegalStateException("library not ready")
+
 @Singleton
 class BackupManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val db: SwanDatabase,
     private val settings: SettingsRepository,
+    private val scanner: com.luchangcs.swan.core.data.scan.LibraryScanner,
+    private val lyrics: com.luchangcs.swan.core.data.repository.LyricsRepository,
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val user = db.userDataDao()
@@ -138,7 +143,11 @@ class BackupManager @Inject constructor(
         }
         val backup = parsed ?: error("Not a Swan backup")
         require(backup.format <= FORMAT) { "This backup was made by a newer version of Swan" }
+        // Songs are matched by path or title: with no songs yet, favorites, playlists and statistics would all be lost.
+        if (scanner.state.value is com.luchangcs.swan.core.model.ScanState.Running || library.allSongEntities().isEmpty()) throw LibraryNotReadyException()
         var unmatched = 0
+        var favorites = 0
+        val restoredLyrics = mutableMapOf<Long, String>()
         val oldCovers = coversDir().listFiles()?.toList().orEmpty()
         val newCovers = mutableListOf<File>()
         try {
@@ -149,7 +158,9 @@ class BackupManager @Inject constructor(
                 val byName = songs.groupBy { key(it.title, it.artistText) }.mapValues { it.value.first().id }
                 fun resolve(r: SongRef?): Long? = r?.let { byPath[it.path to it.startMs] ?: byName[key(it.title, it.artist)] }.also { if (r != null && it == null) unmatched++ }
                 user.clearFavorites(); user.clearEvents(); user.clearStats(); user.clearLyricsSettings(); playlists.clearAll()
-                user.insertFavorites(backup.favorites.mapNotNull { f -> resolve(f.song)?.let { FavoriteEntity(it, f.addedAt) } }.distinctBy { it.songId })
+                val favs = backup.favorites.mapNotNull { f -> resolve(f.song)?.let { FavoriteEntity(it, f.addedAt) } }.distinctBy { it.songId }
+                user.insertFavorites(favs)
+                favorites = favs.size
                 backup.playlists.forEach { p ->
                     val coverFile = p.coverEntry?.let { images[it] }?.let { bytes ->
                         "restored-${System.nanoTime()}.jpg".also { File(coversDir(), it).apply { writeBytes(bytes); newCovers += this } }
@@ -168,8 +179,7 @@ class BackupManager @Inject constructor(
                 }
                 user.upsertStatsList(backup.stats.mapNotNull { s -> resolve(s.song)?.let { SongStatsEntity(it, s.playCount, s.skipCount, s.totalPlayedMs, s.firstPlayedAt, s.lastPlayedAt) } })
                 user.upsertLyricsSettingsList(backup.lyricsOffsets.mapNotNull { o -> resolve(o.song)?.let { LyricsSettingsEntity(it, o.offsetMs) } })
-                val dir = userLyricsDir()
-                backup.userLyrics.forEach { l -> resolve(l.song)?.let { File(dir, "$it.lrc").writeText(l.text) } }
+                backup.userLyrics.forEach { l -> resolve(l.song)?.let { restoredLyrics[it] = l.text } }
             }
         } catch (e: Exception) {
             // Nothing was replaced: keep the old covers, drop the ones written for the failed restore.
@@ -177,8 +187,17 @@ class BackupManager @Inject constructor(
             throw e
         }
         oldCovers.forEach { it.delete() }
+        // Lyrics edited in Swan are replaced too, not mixed with the ones of songs the backup doesn't have.
+        val dir = userLyricsDir()
+        dir.listFiles()?.forEach { it.delete() }
+        restoredLyrics.forEach { (id, text) -> runCatching { File(dir, "$id.lrc").writeText(text) } }
+        lyrics.reloadAll()
+        library.invalidateLyricsIndex()
+        val before = settings.currentLibrary()
         settings.importPreferences(backup.preferences)
-        BackupSummary(backup.favorites.size, backup.playlists.size, backup.events.size, unmatched)
+        // Restored separators, folders or hidden songs only apply once the library is read again with them.
+        scanner.scanInBackground(force = settings.currentLibrary() != before)
+        BackupSummary(favorites, backup.playlists.size, backup.events.size, unmatched)
     }
 
     private fun userLyricsDir() = File(context.filesDir, "lyrics").apply { mkdirs() }

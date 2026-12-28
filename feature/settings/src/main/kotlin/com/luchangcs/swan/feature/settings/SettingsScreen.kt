@@ -128,7 +128,10 @@ class SettingsViewModel @Inject constructor(
         backup.runDetached({ app.contentResolver.openInputStream(uri)!!.use { backup.restore(it) } }) { r ->
             val msg = r.fold(
                 { app.getString(R.string.settings_restore_done, it.favorites, it.playlists, it.events, it.unmatched) },
-                { app.getString(R.string.settings_backup_failed, it.message ?: it.javaClass.simpleName) },
+                {
+                    if (it is com.luchangcs.swan.core.data.backup.LibraryNotReadyException) app.getString(R.string.settings_restore_not_ready)
+                    else app.getString(R.string.settings_backup_failed, it.message ?: it.javaClass.simpleName)
+                },
             )
             android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_LONG).show()
         }

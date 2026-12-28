@@ -234,6 +234,7 @@
 在你下载 Swan 的地方（F-Droid 或项目发布页）安装它，然后回到 Swan 即可，不需要其他设置。</string>
     <string name="settings_ok">知道了</string>
     <string name="settings_folder_add">添加文件夹</string>
+    <string name="settings_restore_not_ready">曲库还没准备好。请等扫描完成后再恢复，这样收藏和歌单才能找到对应的歌。</string>
     <string name="settings_folder_unsupported">请选择手机存储或存储卡上的文件夹。</string>
     <string name="settings_excluded_root">不能排除整个存储，已忽略这一项。</string>
     <string name="settings_clear_history">清除听歌记录</string>
