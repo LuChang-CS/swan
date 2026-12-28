@@ -169,10 +169,15 @@ class PlaylistRepository @Inject constructor(
         dao.touch(removed.playlistId, System.currentTimeMillis())
     }
 
-    suspend fun move(id: Long, from: Int, to: Int) = db.withTransaction {
+    /**
+     * Puts [entry] right before / after ([after]) the entry [anchor]. Works with entry ids, not list positions: the
+     * screen leaves out hidden songs, which still hold their places in the playlist.
+     */
+    suspend fun move(id: Long, entry: Long, anchor: Long, after: Boolean) = db.withTransaction {
         val ids = dao.entryIds(id).toMutableList()
-        if (from !in ids.indices || to !in ids.indices) return@withTransaction
-        ids.add(to, ids.removeAt(from))
+        if (entry == anchor || !ids.remove(entry)) return@withTransaction
+        val at = ids.indexOf(anchor).takeIf { it >= 0 } ?: return@withTransaction
+        ids.add(if (after) at + 1 else at, entry)
         ids.forEachIndexed { i, entry -> dao.setPosition(entry, i) }
         dao.touch(id, System.currentTimeMillis())
     }

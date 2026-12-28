@@ -71,6 +71,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -179,8 +182,11 @@ internal fun PlaylistsPage(viewModel: LibraryViewModel, nav: LibraryNav, content
             AutoList("recent", R.string.auto_recently_played, R.string.auto_recently_played_desc, Icons.Rounded.History),
             AutoList("never", R.string.auto_never_played, R.string.auto_never_played_desc, Icons.Rounded.VisibilityOff),
         )
-        items(auto, key = { "auto_${it.kind}" }) { a ->
-            SimpleRow(stringResource(a.title), stringResource(a.subtitle), onClick = { nav.openCollection(a.kind) }, icon = a.icon)
+        // One compact row of tiles, so the user's own playlists start right below instead of a screen further down.
+        item(key = "auto") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                auto.forEach { a -> AutoTile(a, Modifier.weight(1f)) { nav.openCollection(a.kind) } }
+            }
         }
         item(key = "mine_title") { SectionTitle(stringResource(R.string.playlists_mine) + if (playlists.isNotEmpty()) " · ${playlists.size}" else "") }
         if (playlists.isEmpty()) {
@@ -228,6 +234,25 @@ internal fun PlaylistsPage(viewModel: LibraryViewModel, nav: LibraryNav, content
 }
 
 private data class AutoList(val kind: String, val title: Int, val subtitle: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+
+@Composable
+private fun AutoTile(a: AutoList, modifier: Modifier, onClick: () -> Unit) {
+    val description = stringResource(a.subtitle)
+    Column(
+        modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)
+            .semantics { contentDescription = description }.padding(vertical = 8.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(52.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) { Icon(a.icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+        Text(
+            stringResource(a.title), style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+}
 
 @Composable
 internal fun SectionTitle(text: String) {
@@ -286,7 +311,7 @@ class PlaylistViewModel @Inject constructor(
             }
         }
     }
-    fun move(from: Int, to: Int) = viewModelScope.launch { playlistRepository.move(id, from, to) }
+    fun move(entry: Long, anchor: Long, after: Boolean) = viewModelScope.launch { playlistRepository.move(id, entry, anchor, after) }
     fun setCoverSong(songId: Long) = viewModelScope.launch { playlistRepository.setCoverSong(id, songId) }
     fun clearCover() = viewModelScope.launch { playlistRepository.clearCover(id) }
     fun setCoverImage(context: Context, uri: Uri) = viewModelScope.launch {
@@ -416,7 +441,11 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
                                     onDragStopped = {
                                         dragging = false
                                         val to = items.indexOfFirst { it.entryId == entry.entryId }
-                                        if (dragFrom >= 0 && to >= 0 && dragFrom != to) viewModel.move(dragFrom, to)
+                                        if (dragFrom >= 0 && to >= 0 && dragFrom != to) {
+                                            // Moved down: after the song now above it; moved up: before the one below.
+                                            val down = to > dragFrom
+                                            viewModel.move(entry.entryId, items[if (down) to - 1 else to + 1].entryId, after = down)
+                                        }
                                         dragFrom = -1
                                     },
                                 ).padding(12.dp),
