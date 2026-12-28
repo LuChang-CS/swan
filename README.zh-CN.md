@@ -114,6 +114,9 @@ App 图标由代码生成：`python tools/make_icon.py`（需要 Pillow）会重
 
 ## 模块
 
+各部分如何配合（曲库扫描、播放、导航、约定、常见改动该改哪里）见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)（英文）；
+每个模块目录下的 `README.md` 列出了它的主要文件。
+
 | 模块 | 用途 |
 | --- | --- |
 | `app` | 入口、导航、首次引导 |

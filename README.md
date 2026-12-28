@@ -157,6 +157,9 @@ The app icon is generated from code: `python tools/make_icon.py` (needs Pillow) 
 
 ## Project structure
 
+How the pieces fit together (library scanning, playback, navigation, conventions, where to make common changes) is in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); each module has a `README.md` listing its main files.
+
 | Module | Purpose |
 | --- | --- |
 | `app` | Entry point, navigation, onboarding |
