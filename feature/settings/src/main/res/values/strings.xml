@@ -294,6 +294,8 @@ Install it from the same place you got Swan (F-Droid or the project’s releases
     <string name="audio_focus_title">Headphones, Bluetooth &amp; interruptions</string>
     <string name="audio_resume_connect">Play when headphones connect</string>
     <string name="audio_resume_connect_desc">Carry on when wired headphones are plugged in or Bluetooth headphones or a car connect (unplugging always pauses). Swan must still be running in the background.</string>
+    <string name="audio_resume_other_apps">Resume after videos and other players</string>
+    <string name="audio_resume_other_apps_desc">When a video or another player takes over, carry on once it stops (within 10 minutes); off: stay paused</string>
     <string name="audio_resume_interrupt">Resume after interruptions</string>
     <string name="audio_resume_interrupt_desc">Carry on after a call, a voice message or another app’s short sound; when off, stay paused</string>
     <string name="audio_duck">Pause for navigation prompts</string>

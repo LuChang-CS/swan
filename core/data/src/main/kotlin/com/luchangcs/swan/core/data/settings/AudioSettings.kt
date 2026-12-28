@@ -42,6 +42,8 @@ data class AudioSettings(
     val resumeOnConnect: Boolean = false,
     /** Carry on after a call or another app's short interruption. */
     val resumeAfterInterruption: Boolean = true,
+    /** Carry on when another app that took over (a video, another player) stops within a few minutes. */
+    val resumeAfterOtherApps: Boolean = true,
     /** Pause for navigation prompts and other short sounds instead of playing on more quietly. */
     val pauseForShortSounds: Boolean = false,
     /** The two extra media notification buttons, by [NotificationButton] name (names, so an older app reading them can't fail). */

@@ -273,6 +273,7 @@ fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, con
             SettingsGroup(stringResource(R.string.audio_focus_title)) {
             ToggleRow(stringResource(R.string.audio_resume_connect), stringResource(R.string.audio_resume_connect_desc), audio.resumeOnConnect) { v -> viewModel.update { it.copy(resumeOnConnect = v) } }
             ToggleRow(stringResource(R.string.audio_resume_interrupt), stringResource(R.string.audio_resume_interrupt_desc), audio.resumeAfterInterruption) { v -> viewModel.update { it.copy(resumeAfterInterruption = v) } }
+            ToggleRow(stringResource(R.string.audio_resume_other_apps), stringResource(R.string.audio_resume_other_apps_desc), audio.resumeAfterOtherApps) { v -> viewModel.update { it.copy(resumeAfterOtherApps = v) } }
             ToggleRow(stringResource(R.string.audio_duck), stringResource(R.string.audio_duck_desc), audio.pauseForShortSounds) { v -> viewModel.update { it.copy(pauseForShortSounds = v) } }
             }
         }

@@ -103,6 +103,7 @@ private val SearchIndex = listOf(
     SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_fade, R.string.audio_fade_desc),
     SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_skip_silence),
     SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_mono),
+    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_resume_other_apps, R.string.audio_resume_other_apps_desc),
     SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_previous_restarts, R.string.audio_previous_restarts_desc),
     SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_balance),
     SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_long_audio),

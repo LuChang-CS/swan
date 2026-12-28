@@ -8,6 +8,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.media3.common.Player
 import com.luchangcs.swan.core.data.settings.AudioSettings
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +41,13 @@ internal class AudioFocusHandler(
      * player callback is reported only after that callback returns.
      */
     private var focusPausesPending = 0
+
+    /**
+     * Paused because another app started playing for good (a video in the browser, another player). Android never
+     * hands the focus back after that, so Swan watches for the other app to go quiet and carries on then, if that
+     * happens within [OTHER_APP_WINDOW_MS] (Settings › Playback).
+     */
+    private var quietWatch: Runnable? = null
 
     private fun buildRequest(pauseForShortSounds: Boolean) = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(
@@ -81,10 +89,12 @@ internal class AudioFocusHandler(
      */
     fun cancelResume() {
         resumeOnGain = false
+        stopQuietWatch()
     }
 
     fun release() {
         resumeOnGain = false
+        stopQuietWatch()
         request?.let(audioManager::abandonAudioFocusRequest)
         request = null
         held = false
@@ -100,6 +110,7 @@ internal class AudioFocusHandler(
         if (playWhenReady) {
             focusPausesPending = 0
             resumeOnGain = false
+            stopQuietWatch()
             // Play pressed during a call: start once the call is over.
             if (player.playbackState != Player.STATE_IDLE && !acquire()) pauseUntilFocus()
         } else if (focusPausesPending > 0) {
@@ -107,7 +118,42 @@ internal class AudioFocusHandler(
         } else {
             // Paused some other way (e.g. headphones unplugged): stay paused when an interruption ends.
             resumeOnGain = false
+            stopQuietWatch()
         }
+    }
+
+    /** Polls until the other app has been quiet for a moment, then plays; gives up after [OTHER_APP_WINDOW_MS]. */
+    private fun watchForQuiet() {
+        stopQuietWatch()
+        val since = SystemClock.elapsedRealtime()
+        var quietSince = 0L
+        val watch = object : Runnable {
+            override fun run() {
+                val now = SystemClock.elapsedRealtime()
+                if (now - since > OTHER_APP_WINDOW_MS) {
+                    quietWatch = null
+                    return
+                }
+                when {
+                    audioManager.isMusicActive -> quietSince = 0L
+                    quietSince == 0L -> quietSince = now
+                    now - quietSince >= QUIET_MS -> {
+                        quietWatch = null
+                        if (!player.playWhenReady && player.mediaItemCount > 0) player.play()
+                        return
+                    }
+                }
+                handler.postDelayed(this, POLL_MS)
+            }
+        }
+        quietWatch = watch
+        // A moment before the first look: the other app may not have started its sound yet.
+        handler.postDelayed(watch, QUIET_MS)
+    }
+
+    private fun stopQuietWatch() {
+        quietWatch?.let(handler::removeCallbacks)
+        quietWatch = null
     }
 
     private fun pauseUntilFocus() {
@@ -127,6 +173,7 @@ internal class AudioFocusHandler(
         when (change) {
             AudioManager.AUDIOFOCUS_GAIN -> {
                 held = true
+                stopQuietWatch()
                 if (resumeOnGain) {
                     resumeOnGain = false
                     player.play()
@@ -135,7 +182,10 @@ internal class AudioFocusHandler(
             AudioManager.AUDIOFOCUS_LOSS -> {
                 held = false
                 resumeOnGain = false
-                if (player.playWhenReady) pauseForFocus()
+                if (player.playWhenReady) {
+                    pauseForFocus()
+                    if (settings().resumeAfterOtherApps) watchForQuiet()
+                }
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                 held = false
@@ -153,6 +203,13 @@ internal class AudioFocusHandler(
                 }
             }
         }
+    }
+
+    private companion object {
+        const val OTHER_APP_WINDOW_MS = 10 * 60_000L
+        /** Silence this long counts as the other app having stopped (not just a gap between two clips). */
+        const val QUIET_MS = 2_500L
+        const val POLL_MS = 1_000L
     }
 }
 
