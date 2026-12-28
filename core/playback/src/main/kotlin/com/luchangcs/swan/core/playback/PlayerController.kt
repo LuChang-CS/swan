@@ -172,12 +172,16 @@ class PlayerController @Inject constructor(
         val path = m.extras?.getString(MediaItems.EXTRA_PATH).orEmpty()
         // The artwork URI carries the song's own URI (what is played may be a decoder stream instead).
         val uri = m.artworkUri?.getQueryParameter("uri") ?: item.localConfiguration?.uri?.toString().orEmpty()
+        // A CUE track is a slice of the file: without it, lyrics and the waveform would be the whole file's.
+        val clip = item.clippingConfiguration
         return Song(
             id = id, path = path, uri = uri, title = m.title?.toString().orEmpty(),
             artist = m.artist?.toString().orEmpty(), album = m.albumTitle?.toString(), albumId = null,
             albumArtist = m.albumArtist?.toString(), durationMs = m.durationMs ?: 0, trackNumber = m.trackNumber,
             discNumber = m.discNumber, year = m.releaseYear, genre = m.genre?.toString(), format = "", sampleRate = null,
             bitDepth = null, bitrate = null, lossless = false, hasArt = true, addedAt = 0, folder = "", sortBucket = "",
+            startMs = clip.startPositionMs,
+            endMs = clip.endPositionMs.takeIf { it != androidx.media3.common.C.TIME_END_OF_SOURCE },
         )
     }
 

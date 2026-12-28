@@ -57,10 +57,13 @@ internal fun rememberRunningClock(running: Boolean, key: String): androidx.compo
     return t
 }
 
-/** True while [playing] and for [tailMs] after it stops: for visuals that wind down (falling peaks, dying flames). */
+/**
+ * True while [playing] and for [tailMs] after it stops: for visuals that wind down (falling peaks, dying flames). Also
+ * true for a moment when first shown paused, so flames or peaks kept from before burn down instead of hanging.
+ */
 @Composable
 internal fun rememberWindingDown(playing: Boolean, tailMs: Long): Boolean {
-    var tail by remember { mutableStateOf(false) }
+    var tail by remember { mutableStateOf(true) }
     LaunchedEffect(playing) {
         if (playing) {
             tail = true

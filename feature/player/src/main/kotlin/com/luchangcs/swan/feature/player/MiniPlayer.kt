@@ -68,7 +68,7 @@ fun MiniPlayer(
     onLocate: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val position by viewModel.position.collectAsStateWithLifecycle()
+    val position by viewModel.collectPosition()
     val song = state.current ?: return
     val progress = if (state.durationMs > 0) (position.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
     val style = LocalSwanMetrics.current.style

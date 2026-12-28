@@ -130,7 +130,8 @@ class SpectrumAnalyzer @Inject constructor() {
                     starvedFrames > RESUME_FRAMES && w > cursor && !freshFlush -> cursor = w - lag
                     else -> {
                         cursor += (now - lastNanos) / 1e9 * sr
-                        freshFlush = false
+                        // Only once audio after the flush is actually playing (a new song can take a while to start).
+                        if (cursor < w) freshFlush = false
                     }
                 }
                 val starved = !isPlaying || cursor >= w

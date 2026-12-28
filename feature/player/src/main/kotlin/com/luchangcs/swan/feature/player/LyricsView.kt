@@ -61,7 +61,7 @@ fun LyricsView(viewModel: PlayerViewModel, modifier: Modifier = Modifier, onLong
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, modifier: Modifier, onLongPressLine: (Int) -> Unit) {
-    val position by viewModel.position.collectAsStateWithLifecycle()
+    val position by viewModel.collectPosition()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val size = ui.lyricsSize.sp
     val lyrics = state.lyrics

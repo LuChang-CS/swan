@@ -261,7 +261,7 @@ fun NowPlayingScreen(
         Sheet.CUSTOMIZE -> NpCustomizeSheet(viewModel, onDismiss = { sheet = Sheet.NONE }, onEditLayout = { sheet = Sheet.NONE; editing = true })
         Sheet.SHARE -> {
             val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()
-            val position by viewModel.position.collectAsStateWithLifecycle()
+            val position by viewModel.collectPosition()
             val ready = lyricsState as? LyricsState.Ready
             val lines = remember(ready) { ready?.lyrics?.lines?.map { com.luchangcs.swan.core.designsystem.component.ShareLine(it.text, it.translation) } }
             val initial = remember(ready) {

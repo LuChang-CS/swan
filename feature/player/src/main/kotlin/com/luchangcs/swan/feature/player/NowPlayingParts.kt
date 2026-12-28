@@ -383,7 +383,7 @@ internal fun NpIconButton(onClick: () -> Unit, onLongClick: () -> Unit, modifier
 @Composable
 internal fun NpSeek(c: NpCommon) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
-    val position by c.viewModel.position.collectAsStateWithLifecycle()
+    val position by c.viewModel.collectPosition()
     val duration = state.durationMs.coerceAtLeast(1)
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     val real by c.viewModel.waveform.collectAsStateWithLifecycle()
@@ -553,4 +553,14 @@ internal fun ArtistAvatar(cover: com.luchangcs.swan.core.model.ArtworkRef?, name
     com.luchangcs.swan.core.designsystem.component.CoverImage(
         cover, name, com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.artistShape, Modifier.size(28.dp), sizePx = 96,
     )
+}
+
+/**
+ * [PlayerViewModel.position] starting from the player's actual position: the shared state can still hold an old
+ * value (0 on a cold start) for the first frames, which made the time and the seek bar jump once.
+ */
+@Composable
+internal fun PlayerViewModel.collectPosition(): androidx.compose.runtime.State<Long> {
+    val initial = remember { positionNow() }
+    return position.collectAsStateWithLifecycle(initialValue = initial)
 }

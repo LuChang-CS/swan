@@ -61,7 +61,7 @@ import com.luchangcs.swan.core.metadata.lyrics.LrcWriter
 fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val position by viewModel.position.collectAsStateWithLifecycle()
+    val position by viewModel.collectPosition()
     val context = LocalContext.current
     val initial = remember {
         (lyricsState as? LyricsState.Ready)?.source?.lyrics?.let(LrcWriter::toEditable).orEmpty()

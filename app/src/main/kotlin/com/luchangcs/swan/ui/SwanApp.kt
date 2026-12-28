@@ -83,7 +83,7 @@ fun SwanApp(openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) 
     // Created once the settings are loaded, so its own copy of them starts from the user's values.
     val playerVm: PlayerViewModel = hiltViewModel()
     val playerState by playerVm.state.collectAsStateWithLifecycle()
-    val coverColors = rememberCoverColors(playerState.current?.takeIf { it.path.isNotEmpty() }?.artwork)
+    val coverColors = rememberCoverColors(playerState.current?.takeIf { it.path.isNotEmpty() }?.artwork, persist = true)
     val style = when (ui.style) {
         UiStyle.EXPRESSIVE -> SwanStyle.EXPRESSIVE
         UiStyle.MINIMAL -> SwanStyle.MINIMAL

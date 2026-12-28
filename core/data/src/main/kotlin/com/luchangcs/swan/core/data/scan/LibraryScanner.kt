@@ -174,8 +174,9 @@ class LibraryScanner @Inject constructor(
             row.path !in discoveredPaths && row.id !in relinkedIds &&
                 // An SD card or USB drive that isn't plugged in: its songs come back with it.
                 volumeRoot(row.path).let { it == null || it in mounted } &&
-                // Formats only found by walking folders are invisible, not gone, without file access.
-                (allFiles || row.path.substringAfterLast('.').lowercase() !in MediaDiscovery.EXTRA_EXTENSIONS)
+                // Files only found by walking folders (formats MediaStore skips, songs in the user's music folders it
+                // doesn't index) are invisible, not gone, without file access.
+                (allFiles || (row.mediaStoreId != null && row.path.substringAfterLast('.').lowercase() !in MediaDiscovery.EXTRA_EXTENSIONS))
         }
         val total = index.values.sumOf { it.size }
         val hold = !allowRemoval && missing.isNotEmpty() &&

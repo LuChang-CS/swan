@@ -59,6 +59,9 @@ class PlayerViewModel @Inject constructor(
         controller.state.map { it.current?.id }.distinctUntilChanged().map { controller.currentPosition },
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), 0L)
 
+    /** The player's position right now (for a screen's first frame, before [position] has caught up). */
+    fun positionNow(): Long = controller.currentPosition
+
     val sleepTimer: StateFlow<SleepTimer?> = controller.sleepTimer
     val issues = controller.issues
 
