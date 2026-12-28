@@ -72,6 +72,13 @@
     <string name="lyrics_editor_empty">No lyrics yet. Paste them in the Text tab, then sync line by line here.</string>
     <string name="lyrics_editor_hint">Paste lyrics (plain text or LRC)</string>
     <string name="lyrics_editor_note">Edited lyrics are stored in Swan and take priority over files and tags.</string>
+    <string name="lyrics_editor_unsynced_title">Some lines have no time yet</string>
+    <plurals name="lyrics_editor_unsynced">
+        <item quantity="one">%1$d line hasn\'t been stamped. Timed lyrics can\'t keep it: it will be left out.</item>
+        <item quantity="other">%1$d lines haven\'t been stamped. Timed lyrics can\'t keep them: they will be left out.</item>
+    </plurals>
+    <string name="lyrics_editor_save_anyway">Save anyway</string>
+    <string name="lyrics_editor_keep_editing">Keep editing</string>
     <string name="lyrics_editor_menu">Edit lyrics</string>
     <string name="player_look">Now Playing look</string>
     <string name="player_seek_style">Progress bar</string>

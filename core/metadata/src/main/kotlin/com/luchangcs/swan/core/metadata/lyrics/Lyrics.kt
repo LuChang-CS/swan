@@ -66,8 +66,11 @@ data class Lyrics(
         fun LyricsLine.isTitleLine() = startMs < 10_000 && " - " in text &&
             (title != null && text.startsWith(title, ignoreCase = true) || artist != null && text.endsWith(artist, ignoreCase = true) ||
                 lines.getOrNull(1)?.isCredit == true)
-        // Around the lyrics, any short Chinese label with a value ("乐队：…", "古筝编写：…") is a credit too.
-        fun LyricsLine.isEdgeCredit() = isCredit || text.length <= 200 && LABEL.find(text)?.let { !DUET.matches(it.groupValues[1]) } == true
+        // Around the lyrics, any short label with a value ("乐队：…", "古筝编写：…") is a credit too, unless it comes back
+        // in other lines: then it names a singer ("周杰伦：…" on every verse of a duet), and a credit appears only once.
+        fun LyricsLine.label() = if (text.length <= 200) LABEL.find(text)?.groupValues?.get(1) else null
+        val labelCounts = lines.mapNotNull { it.label() }.groupingBy { it }.eachCount()
+        fun LyricsLine.isEdgeCredit() = isCredit || label()?.let { !DUET.matches(it) && (labelCounts[it] ?: 0) < 2 } == true
         val start = lines.withIndex().indexOfFirst { (i, l) -> !l.isEdgeCredit() && !(i == 0 && l.isTitleLine()) }
         if (start < 0) return IntRange.EMPTY
         var end = lines.size

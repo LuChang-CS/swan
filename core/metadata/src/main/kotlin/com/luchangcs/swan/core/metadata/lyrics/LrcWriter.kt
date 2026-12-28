@@ -24,10 +24,31 @@ object LrcWriter {
         listOfNotNull(EditableLine(time, l.text), l.translation?.let { EditableLine(time, it) })
     }
 
-    /** Lines from pasted text: existing timestamps are kept, plain lines start unsynced. */
-    fun fromText(text: String): List<EditableLine> {
-        val parsed = LyricsParser.parse(text)
-        if (parsed.synced) return toEditable(parsed)
-        return text.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { EditableLine(null, it) }
+    /**
+     * Lines from the text tab, in order: a line's timestamps are kept (one line per timestamp), lines without one stay
+     * in place unsynced (parsing it as LRC would drop them), and tags such as `[ti:…]` are skipped. Word timing tags
+     * are removed: the editor times whole lines.
+     */
+    fun fromText(text: String): List<EditableLine> = text.lines().flatMap { raw ->
+        var rest = raw.trim()
+        if (rest.isEmpty() || META_LINE.matches(rest)) return@flatMap emptyList()
+        val times = mutableListOf<Long>()
+        while (true) {
+            val m = TIME_TAG.matchAt(rest, 0) ?: break
+            val frac = m.groupValues[3]
+            times += m.groupValues[1].toLong() * 60_000 + m.groupValues[2].toLong() * 1000 +
+                (if (frac.isEmpty()) 0 else frac.padEnd(3, '0').take(3).toLong())
+            rest = rest.substring(m.range.last + 1)
+        }
+        val line = rest.replace(WORD_TAG, "").trim()
+        when {
+            times.isEmpty() -> listOf(EditableLine(null, line))
+            line.isEmpty() -> emptyList()
+            else -> times.map { EditableLine(it, line) }
+        }
     }
+
+    private val TIME_TAG = Regex("\\[(\\d{1,3}):(\\d{1,2})(?:[.:](\\d{1,3}))?]")
+    private val WORD_TAG = Regex("[<\\[]\\d{1,3}:\\d{1,2}(?:[.:]\\d{1,3})?[>\\]]")
+    private val META_LINE = Regex("^\\[[a-zA-Z#]+:.*]$")
 }

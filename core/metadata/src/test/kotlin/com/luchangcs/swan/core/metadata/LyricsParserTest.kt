@@ -151,6 +151,20 @@ class LyricsParserTest {
     }
 
     @Test
+    fun `singer names before each line are not credits`() {
+        val l = LyricsParser.parse(
+            """
+            [00:01.00]词：某人
+            [00:10.00]周杰伦：窗外的麻雀
+            [00:15.00]费玉清：在电线杆上多嘴
+            [00:20.00]周杰伦：你说这一句
+            [00:25.00]费玉清：很有夏天的感觉
+            """.trimIndent(),
+        )
+        assertThat(l.sungRange()).isEqualTo(1..4)
+    }
+
+    @Test
     fun `leading title line is dropped for live lyrics`() {
         val l = LyricsParser.parse(
             """

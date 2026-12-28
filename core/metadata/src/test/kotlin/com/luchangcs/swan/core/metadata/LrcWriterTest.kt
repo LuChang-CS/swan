@@ -21,4 +21,11 @@ class LrcWriterTest {
         assertThat(LrcWriter.fromText("  a \n\n b ")).containsExactly(EditableLine(null, "a"), EditableLine(null, "b")).inOrder()
         assertThat(LrcWriter.write(listOf(EditableLine(null, "a"), EditableLine(2_000, "b")))).isEqualTo("a\n[00:02.00]b\n")
     }
+
+    @Test fun halfTimedTextKeepsUntimedLinesInPlace() {
+        val text = "[ti:Song]\n[00:01.00]one\ntwo\n[00:03.50][00:10.00]three\n<00:04.00>fo<00:04.50>ur"
+        assertThat(LrcWriter.fromText(text)).containsExactly(
+            EditableLine(1_000, "one"), EditableLine(null, "two"), EditableLine(3_500, "three"), EditableLine(10_000, "three"), EditableLine(null, "four"),
+        ).inOrder()
+    }
 }

@@ -63,8 +63,10 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val position by viewModel.collectPosition()
     val context = LocalContext.current
+    // The lyrics as shown, with the song's offset already applied: saving makes the offset part of the times (it is
+    // reset then), instead of losing it.
     val initial = remember {
-        (lyricsState as? LyricsState.Ready)?.source?.lyrics?.let(LrcWriter::toEditable).orEmpty()
+        (lyricsState as? LyricsState.Ready)?.lyrics?.let(LrcWriter::toEditable).orEmpty()
     }
     var lines by remember { mutableStateOf(initial) }
     var text by remember { mutableStateOf(LrcWriter.write(initial)) }
@@ -73,6 +75,23 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     val listState = rememberLazyListState()
     LaunchedEffect(cursor) { if (lines.isNotEmpty()) listState.animateScrollToItem((cursor - 2).coerceAtLeast(0)) }
     val userEdited = viewModel.hasUserLyrics()
+    var confirmDrop by remember { mutableIntStateOf(0) }
+    val save: (List<EditableLine>) -> Unit = { out ->
+        viewModel.saveLyrics(LrcWriter.write(out.filter { l -> l.timeMs != null || out.all { it.timeMs == null } }))
+        Toast.makeText(context, context.getString(R.string.lyrics_editor_saved), Toast.LENGTH_SHORT).show()
+        onDismiss()
+    }
+    if (confirmDrop > 0) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDrop = 0 },
+            title = { Text(stringResource(R.string.lyrics_editor_unsynced_title)) },
+            text = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.lyrics_editor_unsynced, confirmDrop, confirmDrop)) },
+            confirmButton = {
+                TextButton(onClick = { confirmDrop = 0; save(if (tab == 1) LrcWriter.fromText(text) else lines) }) { Text(stringResource(R.string.lyrics_editor_save_anyway)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDrop = 0 }) { Text(stringResource(R.string.lyrics_editor_keep_editing)) } },
+        )
+    }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val dialogView = androidx.compose.ui.platform.LocalView.current
@@ -93,9 +112,10 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                     if (userEdited) TextButton(onClick = { viewModel.resetLyrics(); onDismiss() }) { Text(stringResource(R.string.lyrics_editor_reset)) }
                     Button(onClick = {
                         val out = if (tab == 1) LrcWriter.fromText(text) else lines
-                        viewModel.saveLyrics(LrcWriter.write(out))
-                        Toast.makeText(context, context.getString(R.string.lyrics_editor_saved), Toast.LENGTH_SHORT).show()
-                        onDismiss()
+                        val unsynced = out.count { it.timeMs == null }
+                        // Timed lyrics can't keep lines without a time: say so instead of dropping them silently.
+                        if (unsynced > 0 && unsynced < out.size) confirmDrop = unsynced
+                        else save(out)
                     }) { Text(stringResource(R.string.lyrics_editor_save)) }
                     Spacer(Modifier.width(8.dp))
                 }
@@ -137,7 +157,7 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                                     l.timeMs == null -> MaterialTheme.colorScheme.outline
                                     else -> MaterialTheme.colorScheme.primary
                                 },
-                                modifier = Modifier.clickable { lines = lines.toMutableList().also { it[i] = l.copy(timeMs = position) } },
+                                modifier = Modifier.clickable { val now = viewModel.positionNow(); lines = lines.toMutableList().also { it[i] = l.copy(timeMs = now) } },
                             )
                             Spacer(Modifier.width(12.dp))
                             Text(l.text, style = MaterialTheme.typography.bodyLarge, color = onRow, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
@@ -157,6 +177,8 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                         Button(
                             onClick = {
                                 if (cursor in lines.indices) {
+                                    // The player's position at the tap, not the last 5-per-second update (up to 0.2 s late).
+                                    val position = viewModel.positionNow()
                                     val l = lines[cursor]
                                     // Translation lines that shared this line's old time follow it.
                                     val updated = lines.toMutableList()
