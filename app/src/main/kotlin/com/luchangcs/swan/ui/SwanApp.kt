@@ -1,6 +1,5 @@
 package com.luchangcs.swan.ui
 
-import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -11,35 +10,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.keyframes
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.animation.scaleOut
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -55,16 +39,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
@@ -94,33 +74,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import androidx.compose.ui.zIndex
 import com.luchangcs.swan.feature.library.open
-
-private object Routes {
-    const val HOME = "home"
-    const val LIBRARY = "library"
-    const val PLAYLISTS = "playlists"
-    const val SEARCH = "search"
-    const val STATS = "stats"
-    const val SETTINGS = "settings"
-    const val LYRICS_SETTINGS = "settings/lyrics"
-    const val AUDIO_SETTINGS = "settings/audio"
-    const val APPEARANCE = "settings/appearance"
-    const val HELP = "settings/help"
-    const val THANKS = "settings/thanks"
-    const val SETTINGS_PAGE = "settings/c/{category}?focus={focus}"
-    const val COLLECTION = "collection/{kind}?id={id}&key={key}&title={title}"
-    const val PLAYLIST = "playlist/{id}"
-    const val WRAPPED = "stats/wrapped/{period}"
-    const val TOP = "stats/top/{kind}?range={range}"
-    const val TAGS = "tags/{id}"
-    const val ACHIEVEMENTS = "stats/achievements"
-
-    fun playlist(id: Long) = "playlist/$id"
-
-    fun collection(kind: String, id: Long? = null, key: String = "", title: String = "") =
-        "collection/$kind?id=${id ?: ""}&key=${Uri.encode(key)}&title=${Uri.encode(title)}"
-}
-
 @Composable
 fun SwanApp(openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) {
     val appVm: AppViewModel = hiltViewModel()
@@ -714,124 +667,8 @@ private fun versionName(): String {
     return runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
 }
 
-/** Opens a settings page; [focus] names a setting there to scroll to and highlight. */
-private fun NavHostController.openSettings(category: com.luchangcs.swan.feature.settings.SettingsCategory, focus: String? = null) = navigate(
-    when (category) {
-        com.luchangcs.swan.feature.settings.SettingsCategory.APPEARANCE -> Routes.APPEARANCE
-        com.luchangcs.swan.feature.settings.SettingsCategory.PLAYBACK -> Routes.AUDIO_SETTINGS
-        com.luchangcs.swan.feature.settings.SettingsCategory.LYRICS -> Routes.LYRICS_SETTINGS
-        else -> "settings/c/${category.name}" + (focus?.let { "?focus=$it" } ?: "")
-    },
-)
-
 /** Scroll distance (px per event) that hides or shows the bottom bar; ignores tiny jitters. */
 private const val NAV_HIDE_SLOP = 4f
-
-private val TabRoutes = setOf(Routes.LIBRARY, Routes.PLAYLISTS, Routes.HOME, Routes.SEARCH, Routes.STATS)
-
-/** The current page is the album / artist page with this id. */
-private fun NavHostController.isShowing(kind: String, id: Long): Boolean {
-    val entry = currentBackStackEntry ?: return false
-    return entry.destination.route == Routes.COLLECTION && entry.arguments?.getString("kind") == kind &&
-        entry.arguments?.getString("id")?.toLongOrNull() == id
-}
-
-/** A back event that doesn't come from a swipe at a screen edge: the back button (or key). */
-private fun Int.isBackButton() = this != androidx.activity.BackEventCompat.EDGE_LEFT && this != androidx.activity.BackEventCompat.EDGE_RIGHT
-
-private fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.isTabSwitch() =
-    initialState.destination.route in TabRoutes && targetState.destination.route in TabRoutes
-
-/**
- * The tab the user is in: everything opened from a tab (album pages, settings, a top list) sits above it in the back
- * stack. The start tab is at the bottom; any other tab is on top of it.
- */
-private fun NavHostController.section(startRoute: String): String =
-    TabRoutes.firstOrNull { it != startRoute && runCatching { getBackStackEntry(it) }.isSuccess } ?: startRoute
-
-/**
- * Bottom bar tap. The tab being left first goes back to its own top page, so pages opened from it (settings, an album,
- * achievements) don't reappear later; its scroll position is kept. Tapping the current tab returns to its top page.
- */
-private fun NavHostController.selectTab(tab: String, startRoute: String) {
-    val current = section(startRoute)
-    popBackStack(current, inclusive = false)
-    if (tab != current) navigateTab(tab)
-}
-
-private fun NavHostController.navigateTab(route: String) = navigate(route) {
-    popUpTo(graph.findStartDestination().id) { saveState = true }
-    launchSingleTop = true
-    restoreState = true
-}
-
-// Home sits in the middle, with the library and playlists on one side and search and stats on the other.
-private val TopLevel = listOf(
-    Triple(Routes.LIBRARY, Icons.Rounded.LibraryMusic, R.string.nav_library),
-    Triple(Routes.PLAYLISTS, Icons.AutoMirrored.Rounded.QueueMusic, R.string.nav_playlists),
-    Triple(Routes.HOME, Icons.Rounded.Home, R.string.nav_home),
-    Triple(Routes.SEARCH, Icons.Rounded.Search, R.string.nav_search),
-    Triple(Routes.STATS, Icons.Rounded.BarChart, R.string.nav_stats),
-)
-
-@Composable
-private fun SideRail(nav: NavHostController, style: SwanStyle, startRoute: String, onSelect: (String) -> Unit) {
-    val entry by nav.currentBackStackEntryAsState()
-    val section = androidx.compose.runtime.remember(entry) { runCatching { nav.section(startRoute) }.getOrDefault(startRoute) }
-    // A landscape phone is too short for the logo and five labelled items: the logo goes, so items aren't squeezed.
-    val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 480
-    androidx.compose.material3.NavigationRail(
-        containerColor = Color.Transparent,
-        modifier = Modifier.statusBarsPadding(),
-        header = if (tall) {
-            { Icon(painterResource(R.drawable.media3_notification_small_icon), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 12.dp).size(28.dp)) }
-        } else null,
-    ) {
-        Spacer(Modifier.weight(1f))
-        TopLevel.forEach { (r, icon, label) ->
-            androidx.compose.material3.NavigationRailItem(
-                selected = r == section,
-                onClick = { onSelect(r) },
-                icon = { Icon(icon, null) },
-                label = { Text(stringResource(label)) },
-                colors = if (style == SwanStyle.MINIMAL) {
-                    androidx.compose.material3.NavigationRailItemDefaults.colors(
-                        indicatorColor = Color.Transparent,
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                    )
-                } else androidx.compose.material3.NavigationRailItemDefaults.colors(),
-            )
-        }
-        Spacer(Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun BottomBar(nav: NavHostController, style: SwanStyle, startRoute: String, onSelect: (String) -> Unit) {
-    val entry by nav.currentBackStackEntryAsState()
-    // The tab stays lit on pages opened from it (settings included).
-    val section = androidx.compose.runtime.remember(entry) { runCatching { nav.section(startRoute) }.getOrDefault(startRoute) }
-    val items = TopLevel
-    // The short (64 dp) bar leaves more room for lists than the classic 80 dp one. Insets are handled by the caller.
-    androidx.compose.material3.ShortNavigationBar(containerColor = Color.Transparent, windowInsets = androidx.compose.foundation.layout.WindowInsets(0)) {
-        items.forEach { (r, icon, label) ->
-            androidx.compose.material3.ShortNavigationBarItem(
-                selected = r == section,
-                onClick = { onSelect(r) },
-                icon = { Icon(icon, null) },
-                label = { Text(stringResource(label)) },
-                colors = if (style == SwanStyle.MINIMAL) {
-                    androidx.compose.material3.ShortNavigationBarItemDefaults.colors(
-                        selectedIndicatorColor = Color.Transparent,
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColorTopIconPosition = MaterialTheme.colorScheme.primary,
-                    )
-                } else androidx.compose.material3.ShortNavigationBarItemDefaults.colors(),
-            )
-        }
-    }
-}
 
 @Composable
 private fun rememberAppFont(font: com.luchangcs.swan.core.data.settings.AppFont, version: Int): androidx.compose.ui.text.font.FontFamily? {
@@ -847,21 +684,3 @@ private fun rememberAppFont(font: com.luchangcs.swan.core.data.settings.AppFont,
         }
     }
 }
-
-/** Draws the app's backdrop behind a page (set by the scaffold). */
-private val LocalPageBackground = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit> { {} }
-
-/** The back stack entry hidden because Now Playing (open over it) is covered by a page opened from it; read while drawing. */
-private val LocalHiddenPage = androidx.compose.runtime.staticCompositionLocalOf<() -> String?> { { null } }
-
-/** A NavHost destination whose page is opaque (the app's backdrop), so sliding pages don't show through each other. */
-private fun androidx.navigation.NavGraphBuilder.page(
-    route: String,
-    arguments: List<androidx.navigation.NamedNavArgument> = emptyList(),
-    content: @Composable androidx.compose.animation.AnimatedContentScope.(androidx.navigation.NavBackStackEntry) -> Unit,
-) = composable(route, arguments) { entry ->
-    val background = LocalPageBackground.current
-    val hidden = LocalHiddenPage.current
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (hidden() == entry.id) 0f else 1f }.drawBehind(background)) { content(entry) }
-}
-
