@@ -17,7 +17,7 @@ import java.io.FileInputStream
 import java.io.IOException
 import java.util.concurrent.Executors
 
-/** Loads notification / lock screen artwork for `swan-art://` URIs from embedded pictures. */
+/** Loads notification / lock screen artwork for Swan's artwork URIs (see [MediaItems.artworkUri]) from embedded pictures. */
 @UnstableApi
 class ArtworkBitmapLoader(private val context: Context) : BitmapLoader {
     private val executor: ListeningExecutorService = MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor())
@@ -28,16 +28,35 @@ class ArtworkBitmapLoader(private val context: Context) : BitmapLoader {
     override fun decodeBitmap(data: ByteArray): ListenableFuture<Bitmap> = executor.submit<Bitmap> { decode(data) }
 
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> {
-        if (uri.scheme != MediaItems.ART_SCHEME) return fallback.loadBitmap(uri)
+        // Our own URIs are read directly (the path rides along), without going through the provider.
+        if (!MediaItems.isArtworkUri(uri)) return fallback.loadBitmap(uri)
         return executor.submit<Bitmap> {
             val path = uri.getQueryParameter("path").orEmpty()
             val contentUri = uri.getQueryParameter("uri")
-            val bytes = readEmbedded(path, contentUri) ?: folderImage(path) ?: throw IOException("no artwork")
+            val bytes = coverBytes(context, path, contentUri, uri.getBooleanQueryParameter("image", false)) ?: throw IOException("no artwork")
             decode(bytes)
         }
     }
 
-    private fun readEmbedded(path: String, contentUri: String?): ByteArray? = runCatching {
+    private fun decode(bytes: ByteArray): Bitmap = decodeScaled(bytes, MAX_SIZE)
+
+    companion object {
+        private const val MAX_SIZE = 720
+
+        /** The picture for a song file (embedded, else cover.jpg next to it), or the image file itself for [isImage]. */
+        fun coverBytes(context: Context, path: String, contentUri: String?, isImage: Boolean = false): ByteArray? =
+            if (isImage) runCatching { File(path).readBytes() }.getOrNull() else readEmbedded(context, path, contentUri) ?: folderImage(path)
+
+        fun decodeScaled(bytes: ByteArray, maxSize: Int): Bitmap {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= maxSize) sample *= 2
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+                ?: throw IOException("cannot decode artwork")
+        }
+
+        private fun readEmbedded(context: Context, path: String, contentUri: String?): ByteArray? = runCatching {
         val file = File(path)
         val meta = if (file.canRead()) {
             TagReader.read(file, readPictures = true)
@@ -51,21 +70,9 @@ class ArtworkBitmapLoader(private val context: Context) : BitmapLoader {
         meta?.frontCover?.data
     }.getOrNull()
 
-    private fun folderImage(path: String): ByteArray? {
-        val dir = File(path).parentFile ?: return null
-        return listOf("cover.jpg", "cover.png", "folder.jpg", "folder.png").map { File(dir, it) }.firstOrNull { it.canRead() }?.readBytes()
-    }
-
-    private fun decode(bytes: ByteArray): Bitmap {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= MAX_SIZE) sample *= 2
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
-            ?: throw IOException("cannot decode artwork")
-    }
-
-    private companion object {
-        const val MAX_SIZE = 720
+        private fun folderImage(path: String): ByteArray? {
+            val dir = File(path).parentFile ?: return null
+            return listOf("cover.jpg", "cover.png", "folder.jpg", "folder.png").map { File(dir, it) }.firstOrNull { it.canRead() }?.readBytes()
+        }
     }
 }

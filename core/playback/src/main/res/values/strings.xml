@@ -13,4 +13,11 @@
     <string name="playback_rewind_10">Back 10 seconds</string>
     <string name="playback_forward_10">Forward 10 seconds</string>
     <string name="playback_unfavorite">Remove from favorites</string>
+    <string name="playback_browse_playlists">Playlists</string>
+    <string name="playback_browse_favorites">Favorites</string>
+    <string name="playback_browse_recent">Recently played</string>
+    <plurals name="playback_browse_song_count">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
 </resources>

@@ -13,4 +13,10 @@
     <string name="playback_rewind_10">后退 10 秒</string>
     <string name="playback_forward_10">快进 10 秒</string>
     <string name="playback_unfavorite">取消收藏</string>
+    <string name="playback_browse_playlists">歌单</string>
+    <string name="playback_browse_favorites">我的收藏</string>
+    <string name="playback_browse_recent">最近播放</string>
+    <plurals name="playback_browse_song_count">
+        <item quantity="other">%d 首</item>
+    </plurals>
 </resources>

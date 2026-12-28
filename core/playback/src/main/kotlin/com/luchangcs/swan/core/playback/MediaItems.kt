@@ -44,13 +44,27 @@ object MediaItems {
         .setExtras(bundleOf(EXTRA_PATH to song.path))
         .build()
 
-    fun artworkUri(songId: Long, path: String, uri: String): Uri = Uri.Builder()
-        .scheme(ART_SCHEME)
-        .authority("song")
+    /**
+     * Artwork for a song: a content URI of [ArtworkProvider], so other apps showing the library (Android Auto, the
+     * car's media centre) can load it too. Swan's own loader reads the file named in the query directly; the provider
+     * ignores those parameters and looks the song up by id, so it can't be used to read arbitrary files.
+     */
+    fun artworkUri(songId: Long, path: String, uri: String, isImage: Boolean = false): Uri = Uri.Builder()
+        .apply { artAuthority?.let { scheme("content").authority(it) } ?: scheme(ART_SCHEME).authority(ART_SCHEME) }
+        .appendPath(if (isImage) "image" else "song")
         .appendPath(songId.toString())
         .appendQueryParameter("path", path)
         .appendQueryParameter("uri", uri)
+        .apply { if (isImage) appendQueryParameter("image", "true") }
         .build()
+
+    /** Playlist artwork (its own picture or a song's) for browsing clients. */
+    fun playlistArtworkUri(playlistId: Long): Uri? = artAuthority?.let { Uri.Builder().scheme("content").authority(it).appendPath("playlist").appendPath(playlistId.toString()).build() }
+
+    fun isArtworkUri(uri: Uri): Boolean = uri.scheme == ART_SCHEME || (artAuthority != null && uri.authority == artAuthority)
+
+    /** Set by [ArtworkProvider] as the process starts (before any media item is built). */
+    @Volatile var artAuthority: String? = null
 
     fun songId(item: MediaItem?): Long? = item?.mediaId?.toLongOrNull()
 

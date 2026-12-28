@@ -23,6 +23,12 @@
             </intent-filter>
         </service>
 
+        <!-- Cover art for Android Auto and other apps that browse the library (they can't read the files). -->
+        <provider
+            android:name=".ArtworkProvider"
+            android:authorities="${applicationId}.art"
+            android:exported="true" />
+
         <!-- Media buttons and the system's "resume" card restart playback when Swan isn't running (Android 11+). -->
         <receiver
             android:name="androidx.media3.session.MediaButtonReceiver"
