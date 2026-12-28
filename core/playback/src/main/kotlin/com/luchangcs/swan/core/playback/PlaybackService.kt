@@ -19,7 +19,6 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.ListenableFuture
 import com.luchangcs.swan.core.data.repository.LibraryRepository
 import com.luchangcs.swan.core.data.repository.StatsRepository
-import com.luchangcs.swan.core.model.ArtistRole
 import com.luchangcs.swan.core.model.Song
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +58,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var decoderPack: com.luchangcs.swan.core.playback.pack.DecoderPack
     @Inject lateinit var scanner: com.luchangcs.swan.core.data.scan.LibraryScanner
     @Inject lateinit var playlistRepository: com.luchangcs.swan.core.data.playlist.PlaylistRepository
+    private val browse by lazy { BrowseTree(library, playlistRepository) }
     // Lazy: shuffle from the notification reorders the queue the same way the app does.
     @Inject lateinit var controller: dagger.Lazy<PlayerController>
 
@@ -757,12 +757,12 @@ class PlaybackService : MediaLibraryService() {
                 putInt(androidx.media3.session.MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, androidx.media3.session.MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
                 putInt(androidx.media3.session.MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, androidx.media3.session.MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
             }
-            return com.google.common.util.concurrent.Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, "Swan"), LibraryParams.Builder().setExtras(extras).build()))
+            return com.google.common.util.concurrent.Futures.immediateFuture(LibraryResult.ofItem(browse.root(), LibraryParams.Builder().setExtras(extras).build()))
         }
 
         override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> =
             scope.future {
-                val song = browsedSongId(mediaId)?.let { library.songsByIds(listOf(it)).firstOrNull() }
+                val song = BrowseTree.songId(mediaId)?.let { library.songsByIds(listOf(it)).firstOrNull() }
                 if (song != null) LibraryResult.ofItem(MediaItems.fromSong(song), null) else LibraryResult.ofError(androidx.media3.session.SessionError.ERROR_BAD_VALUE)
             }
 
@@ -774,30 +774,7 @@ class PlaybackService : MediaLibraryService() {
             pageSize: Int,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
-            val text = inAppLanguage()
-            val items: List<MediaItem> = when {
-                // Up to four tabs in the car: playlists first (favorites, recently played, your own), then the library.
-                parentId == ROOT -> listOf(
-                    folder(PLAYLISTS, text.getString(R.string.playback_browse_playlists)),
-                    folder(ALBUMS, text.getString(R.string.playback_browse_albums), childStyle = androidx.media3.session.MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM),
-                    folder(ARTISTS, text.getString(R.string.playback_browse_artists)),
-                    folder(SONGS, text.getString(R.string.playback_browse_songs)),
-                )
-                parentId == PLAYLISTS -> buildList {
-                    add(folder(FAVORITES, text.getString(R.string.playback_browse_favorites), playable = true))
-                    add(folder(RECENT, text.getString(R.string.playback_browse_recent), playable = true))
-                    playlistRepository.playlists().first().forEach { p ->
-                        add(folder("$PLAYLIST_PREFIX${p.id}", p.name, text.resources.getQuantityString(R.plurals.playback_browse_song_count, p.songCount, p.songCount), MediaItems.playlistArtworkUri(p.id), playable = true))
-                    }
-                }
-                parentId == ALBUMS -> library.albums().first().map { a ->
-                    folder("$ALBUM_PREFIX${a.id}", a.title, a.artist, a.cover?.takeIf { !it.isImage }?.let { MediaItems.artworkUri(it.songId, it.path, it.uri) }, playable = true)
-                }
-                parentId == ARTISTS -> library.artists().first().map { a ->
-                    folder("$ARTIST_PREFIX${a.id}", a.name, text.resources.getQuantityString(R.plurals.playback_browse_song_count, a.songCount, a.songCount), a.cover?.takeIf { !it.isImage }?.let { MediaItems.artworkUri(it.songId, it.path, it.uri) }, playable = true)
-                }
-                else -> browseSongs(parentId).map { browseItem(parentId, it) }
-            }
+            val items = browse.children(parentId, inAppLanguage())
             val from = (page * pageSize).coerceAtMost(items.size)
             val to = (from + pageSize).coerceAtMost(items.size)
             LibraryResult.ofItemList(ImmutableList.copyOf(items.subList(from, to)), params)
@@ -821,7 +798,7 @@ class PlaybackService : MediaLibraryService() {
             pageSize: Int,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
-            val items = library.bestMatch(query, shuffleAll = false).map { browseItem("$SEARCH_PREFIX$query", it) }
+            val items = browse.searchResults(query)
             val from = (page * pageSize).coerceAtMost(items.size)
             LibraryResult.ofItemList(ImmutableList.copyOf(items.subList(from, (from + pageSize).coerceAtMost(items.size))), params)
         }
@@ -838,13 +815,13 @@ class PlaybackService : MediaLibraryService() {
             val voice = mediaItems.singleOrNull()?.takeIf { it.mediaId.isEmpty() && it.localConfiguration == null }?.requestMetadata?.searchQuery
             if (voice != null) return@future library.bestMatch(voice, shuffleAll = true).map(MediaItems::fromSong).toMutableList()
             // A playlist / album / artist tapped as a whole ("play" on a folder) plays all of it.
-            mediaItems.singleOrNull()?.mediaId?.takeIf { it.isPlayableFolder() }?.let { folderId ->
-                return@future browseSongs(folderId).map(MediaItems::fromSong).toMutableList()
+            mediaItems.singleOrNull()?.mediaId?.takeIf { BrowseTree.isPlayableFolder(it) }?.let { folderId ->
+                return@future browse.songs(folderId).map(MediaItems::fromSong).toMutableList()
             }
-            val missing = mediaItems.filter { it.localConfiguration == null }.mapNotNull { browsedSongId(it.mediaId) }
+            val missing = mediaItems.filter { it.localConfiguration == null }.mapNotNull { BrowseTree.songId(it.mediaId) }
             val resolved: Map<Long, Song> = if (missing.isEmpty()) emptyMap() else library.songsByIds(missing).associateBy { it.id }
             mediaItems.map { item ->
-                if (item.localConfiguration != null) item else browsedSongId(item.mediaId)?.let { resolved[it] }?.let(MediaItems::fromSong) ?: item
+                if (item.localConfiguration != null) item else BrowseTree.songId(item.mediaId)?.let { resolved[it] }?.let(MediaItems::fromSong) ?: item
             }.toMutableList()
         }
 
@@ -860,13 +837,13 @@ class PlaybackService : MediaLibraryService() {
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
             val single = mediaItems.singleOrNull()
-            val parent = single?.mediaId?.substringBeforeLast('/', "").orEmpty()
+            val parent = single?.mediaId?.let(BrowseTree::parentOf).orEmpty()
             if (single == null || parent.isEmpty() || single.localConfiguration != null) {
                 return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
             }
             return scope.future {
-                val songs = browseSongs(parent)
-                val id = browsedSongId(single.mediaId)
+                val songs = browse.songs(parent)
+                val id = BrowseTree.songId(single.mediaId)
                 val index = songs.indexOfFirst { it.id == id }
                 if (index < 0) {
                     val song = id?.let { library.songsByIds(listOf(it)).firstOrNull() }
@@ -889,51 +866,6 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private fun folder(
-        id: String,
-        title: String,
-        subtitle: String? = null,
-        artwork: android.net.Uri? = null,
-        playable: Boolean = false,
-        childStyle: Int? = null,
-    ): MediaItem = MediaItem.Builder()
-        .setMediaId(id)
-        .setMediaMetadata(
-            MediaMetadata.Builder().setTitle(title).setSubtitle(subtitle).setArtworkUri(artwork).setIsBrowsable(true).setIsPlayable(playable)
-                .setMediaType(
-                    when {
-                        id.startsWith(ALBUM_PREFIX) -> MediaMetadata.MEDIA_TYPE_ALBUM
-                        id.startsWith(ARTIST_PREFIX) -> MediaMetadata.MEDIA_TYPE_ARTIST
-                        id.startsWith(PLAYLIST_PREFIX) || id == FAVORITES || id == RECENT -> MediaMetadata.MEDIA_TYPE_PLAYLIST
-                        else -> MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
-                    },
-                )
-                .setExtras(Bundle().apply { childStyle?.let { putInt(androidx.media3.session.MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, it) } })
-                .build(),
-        )
-        .build()
-
-    /** The songs listed under a browsing folder (also what plays when one of them is tapped). */
-    private suspend fun browseSongs(parentId: String): List<Song> = when {
-        parentId == SONGS -> library.songs().first().map { it.song }
-        parentId == FAVORITES -> library.favorites().first()
-        parentId == RECENT -> library.recentlyPlayed(100).first()
-        parentId.startsWith(ALBUM_PREFIX) -> parentId.removePrefix(ALBUM_PREFIX).toLongOrNull()?.let { library.albumSongs(it).first() }.orEmpty()
-        parentId.startsWith(ARTIST_PREFIX) -> parentId.removePrefix(ARTIST_PREFIX).toLongOrNull()?.let { library.artistSongs(it, ArtistRole.ARTIST).first() }.orEmpty()
-        parentId.startsWith(PLAYLIST_PREFIX) -> parentId.removePrefix(PLAYLIST_PREFIX).toLongOrNull()?.let { id -> playlistRepository.songs(id).first().map { it.song } }.orEmpty()
-        parentId.startsWith(SEARCH_PREFIX) -> library.bestMatch(parentId.removePrefix(SEARCH_PREFIX), shuffleAll = false)
-        else -> emptyList()
-    }
-
-    /** A song in a browsing list: its id carries the list ("album:12/345"), so tapping it can play the whole list. */
-    private fun browseItem(parentId: String, song: Song): MediaItem = MediaItems.fromSong(song).buildUpon().setMediaId("$parentId/${song.id}").build()
-
-    private fun browsedSongId(mediaId: String): Long? = mediaId.substringAfterLast('/').toLongOrNull()
-
-    // A song inside a list ("album:12/345") isn't the list itself.
-    private fun String.isPlayableFolder(): Boolean =
-        '/' !in this && (this == FAVORITES || this == RECENT || startsWith(ALBUM_PREFIX) || startsWith(ARTIST_PREFIX) || startsWith(PLAYLIST_PREFIX))
-
     companion object {
         const val EXTRA_OPEN_PLAYER = "com.luchangcs.swan.OPEN_PLAYER"
         const val ACTION_FAVORITE = "swan.FAVORITE"
@@ -949,17 +881,6 @@ class PlaybackService : MediaLibraryService() {
         /** Start intent (widget "up next"): play the queue item at [EXTRA_INDEX]. */
         const val ACTION_SKIP_TO = "com.luchangcs.swan.SKIP_TO"
         const val EXTRA_INDEX = "index"
-        private const val ROOT = "root"
-        private const val SONGS = "songs"
-        private const val ALBUMS = "albums"
-        private const val ARTISTS = "artists"
-        private const val ALBUM_PREFIX = "album:"
-        private const val ARTIST_PREFIX = "artist:"
-        private const val PLAYLISTS = "playlists"
-        private const val FAVORITES = "favorites"
-        private const val RECENT = "recent"
-        private const val PLAYLIST_PREFIX = "playlist:"
-        private const val SEARCH_PREFIX = "search:"
         private const val FADE_MS = 15_000L
         private const val MAX_CONSECUTIVE_ERRORS = 5
         private const val FOREGROUND_GRACE_MS = 1_500L
