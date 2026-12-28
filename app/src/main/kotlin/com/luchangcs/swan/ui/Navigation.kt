@@ -27,7 +27,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -90,11 +89,12 @@ internal fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.
     initialState.destination.route in TabRoutes && targetState.destination.route in TabRoutes
 
 /**
- * The tab the user is in: everything opened from a tab (album pages, settings, a top list) sits above it in the back
- * stack. The start tab is at the bottom; any other tab is on top of it.
+ * The tab the user is in: the one at the bottom of the back stack, with everything opened from it (album pages,
+ * settings, a top list) above. Search opened from the library or playlists sits above them; those come first in
+ * [TabRoutes], so they stay the current tab.
  */
 internal fun NavHostController.section(startRoute: String): String =
-    TabRoutes.firstOrNull { it != startRoute && runCatching { getBackStackEntry(it) }.isSuccess } ?: startRoute
+    TabRoutes.firstOrNull { runCatching { getBackStackEntry(it) }.isSuccess } ?: startRoute
 
 /**
  * Bottom bar tap. The tab being left first goes back to its own top page, so pages opened from it (settings, an album,
@@ -107,7 +107,10 @@ internal fun NavHostController.selectTab(tab: String, startRoute: String) {
 }
 
 internal fun NavHostController.navigateTab(route: String) = navigate(route) {
-    popUpTo(graph.findStartDestination().id) { saveState = true }
+    // The tab replaces the one it is switched from at the bottom of the stack: Back on any tab leaves Swan, as on the
+    // start tab (with the system's own animation), instead of going to the start tab first. Each tab's pages and
+    // scroll position are saved and come back with it.
+    popUpTo(graph.id) { saveState = true }
     launchSingleTop = true
     restoreState = true
 }
