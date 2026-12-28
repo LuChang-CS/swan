@@ -333,9 +333,14 @@ internal fun CollectionScaffold(
     val short = com.luchangcs.swan.core.designsystem.component.isShortScreen()
     val metrics = LocalSwanMetrics.current
     val shape = if (circle) metrics.artistShape else RoundedCornerShape(metrics.cardRadius)
-    // Dragging the header itself scrolls too: first folding the cover, then the songs (and the reverse downwards).
+    // Dragging the header itself scrolls too: first folding the cover, then the songs (and the reverse downwards),
+    // flinging on like the list, and bringing back the bottom bar when pulled down.
+    val revealNavBar = com.luchangcs.swan.core.designsystem.component.LocalRevealNavBar.current
+    val fling = androidx.compose.foundation.gestures.ScrollableDefaults.flingBehavior()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val drag = androidx.compose.foundation.gestures.rememberDraggableState { d ->
         val source = androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput
+        if (d > 8f) revealNavBar()
         if (d < 0f) {
             val used = header.connection.onPreScroll(androidx.compose.ui.geometry.Offset(0f, d), source).y
             listState.dispatchRawDelta(-(d - used))
@@ -345,7 +350,21 @@ internal fun CollectionScaffold(
         }
     }
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().draggable(drag, androidx.compose.foundation.gestures.Orientation.Vertical)) {
+        // A header left half-folded settles to folded or unfolded once scrolling stops.
+        LaunchedEffect(listState.isScrollInProgress) { if (!listState.isScrollInProgress) header.settle() }
+        Box(
+            Modifier.fillMaxWidth().draggable(
+                drag, androidx.compose.foundation.gestures.Orientation.Vertical,
+                onDragStopped = { velocity ->
+                    scope.launch {
+                        if (velocity < 0f) header.settle(open = false)
+                        listState.scroll { with(fling) { performFling(-velocity) } }
+                        // Flung down to the top of the songs: the cover comes back.
+                        header.settle(open = if (velocity > 0f && !listState.canScrollBackward) true else null)
+                    }
+                },
+            ),
+        ) {
             // The blurred backdrop fades out to transparent so it blends into whatever page background the style draws.
             CoverImage(
                 cover, title, RoundedCornerShape(0.dp),

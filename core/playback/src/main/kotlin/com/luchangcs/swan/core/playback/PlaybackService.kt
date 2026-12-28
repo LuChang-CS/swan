@@ -790,10 +790,10 @@ class PlaybackService : MediaLibraryService() {
                     }
                 }
                 parentId == ALBUMS -> library.albums().first().map { a ->
-                    folder("$ALBUM_PREFIX${a.id}", a.title, a.artist, a.cover?.let { MediaItems.artworkUri(it.songId, it.path, it.uri, it.isImage) }, playable = true)
+                    folder("$ALBUM_PREFIX${a.id}", a.title, a.artist, a.cover?.takeIf { !it.isImage }?.let { MediaItems.artworkUri(it.songId, it.path, it.uri) }, playable = true)
                 }
                 parentId == ARTISTS -> library.artists().first().map { a ->
-                    folder("$ARTIST_PREFIX${a.id}", a.name, text.resources.getQuantityString(R.plurals.playback_browse_song_count, a.songCount, a.songCount), a.cover?.let { MediaItems.artworkUri(it.songId, it.path, it.uri, it.isImage) }, playable = true)
+                    folder("$ARTIST_PREFIX${a.id}", a.name, text.resources.getQuantityString(R.plurals.playback_browse_song_count, a.songCount, a.songCount), a.cover?.takeIf { !it.isImage }?.let { MediaItems.artworkUri(it.songId, it.path, it.uri) }, playable = true)
                 }
                 else -> browseSongs(parentId).map { browseItem(parentId, it) }
             }
@@ -929,7 +929,9 @@ class PlaybackService : MediaLibraryService() {
 
     private fun browsedSongId(mediaId: String): Long? = mediaId.substringAfterLast('/').toLongOrNull()
 
-    private fun String.isPlayableFolder(): Boolean = this == FAVORITES || this == RECENT || startsWith(ALBUM_PREFIX) || startsWith(ARTIST_PREFIX) || startsWith(PLAYLIST_PREFIX)
+    // A song inside a list ("album:12/345") isn't the list itself.
+    private fun String.isPlayableFolder(): Boolean =
+        '/' !in this && (this == FAVORITES || this == RECENT || startsWith(ALBUM_PREFIX) || startsWith(ARTIST_PREFIX) || startsWith(PLAYLIST_PREFIX))
 
     companion object {
         const val EXTRA_OPEN_PLAYER = "com.luchangcs.swan.OPEN_PLAYER"

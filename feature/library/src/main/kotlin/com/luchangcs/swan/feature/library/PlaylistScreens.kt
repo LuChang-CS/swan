@@ -410,7 +410,9 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
                                 Icons.Rounded.DragHandle, stringResource(R.string.playlist_drag),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.draggableHandle(
-                                    onDragStarted = { dragging = true; dragFrom = index },
+                                    // Positions are read when the drag starts / ends: the handle can outlive an
+                                    // earlier composition, whose index would be out of date after other moves.
+                                    onDragStarted = { dragging = true; dragFrom = items.indexOfFirst { it.entryId == entry.entryId } },
                                     onDragStopped = {
                                         dragging = false
                                         val to = items.indexOfFirst { it.entryId == entry.entryId }

@@ -159,6 +159,8 @@ class LibraryViewModel @Inject constructor(
     private val sortKeys: com.luchangcs.swan.core.data.text.SortKeys,
 ) : SongActionsViewModel(library, player, playlistRepository, lyricsRepository, statsRepository, recents) {
     val songSort = MutableStateFlow(SongSort())
+    /** Folders tab shows every folder in one list instead of the tree; kept while the library page is rebuilt. */
+    val foldersFlat = androidx.compose.runtime.mutableStateOf(false)
     val albumSort = MutableStateFlow(AlbumSort())
     val artistSort = MutableStateFlow(ArtistSort())
     val artistMode = MutableStateFlow(ArtistListMode.ARTISTS)

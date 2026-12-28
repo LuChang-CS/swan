@@ -286,10 +286,19 @@ private fun LocateCurrent(viewModel: LibraryViewModel, active: Boolean, listStat
                 if (i > 0) header?.collapse()
                 // Flashes as the item comes into view (it may only be composed during the scroll).
                 flash?.flash(key)
-                listState.animateScrollToItem(i, -(listState.layoutInfo.viewportSize.height / 3))
+                listState.locate(i)
             }
         }
     }
+}
+
+/**
+ * Scrolls item [i] to a third of the way down. Far away it jumps straight there (an animated scroll over hundreds of
+ * rows goes in two visible steps); nearby it glides.
+ */
+private suspend fun LazyListState.locate(i: Int) {
+    val offset = -(layoutInfo.viewportSize.height / 3)
+    if (kotlin.math.abs(i - firstVisibleItemIndex) > 40) scrollToItem(i, offset) else animateScrollToItem(i, offset)
 }
 
 /**
@@ -845,10 +854,15 @@ private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
     val queueReplaced = com.luchangcs.swan.core.designsystem.component.rememberUndoNotice(androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_queue_replaced))
     val folders by viewModel.folders.collectAsStateWithLifecycle()
     val list = folders ?: return
-    var flat by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var flat by viewModel.foldersFlat
     val tree = remember(list) { FolderTree(list) }
+    val listState = rememberLazyListState()
+    val header = com.luchangcs.swan.core.designsystem.component.LocalCollapsingHeader.current
+    // The playing song to scroll to once its folder's songs have loaded.
+    var pendingLocate by remember { mutableStateOf<Long?>(null) }
     val sort by viewModel.folderSort.collectAsStateWithLifecycle()
     val flatSorted = remember(list, sort) { list.sortedFor(sort, { it.name }, { it.songCount }) }
+    val flatNow by androidx.compose.runtime.rememberUpdatedState(flatSorted)
     val requested by viewModel.folderPath.collectAsStateWithLifecycle()
     // A folder that disappeared (rescan) falls back to the top.
     val current = requested?.takeIf { tree.contains(it) } ?: tree.root
@@ -861,21 +875,39 @@ private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
         viewModel.locateRequests.collect {
             val song = viewModel.currentSong()
             val folder = song?.folder
-            if (folder != null && tree.contains(folder)) {
-                flat = false
-                viewModel.openFolderInTree(folder)
-                locateFlash?.flash(song.id)
-            } else {
-                android.widget.Toast.makeText(context, R.string.library_locate_missing, android.widget.Toast.LENGTH_SHORT).show()
+            when {
+                folder == null || !tree.contains(folder) ->
+                    android.widget.Toast.makeText(context, R.string.library_locate_missing, android.widget.Toast.LENGTH_SHORT).show()
+                // The flat list stays flat: its folder row is the target.
+                flat -> flatNow.indexOfFirst { it.path == folder }.takeIf { it >= 0 }?.let { i ->
+                    header?.collapse()
+                    locateFlash?.flash(folder)
+                    listState.locate(i + 1)
+                }
+                else -> {
+                    viewModel.openFolderInTree(folder)
+                    pendingLocate = song.id
+                }
             }
         }
     }
     val songs by remember(current) { viewModel.folderSongsDirect(current) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    LaunchedEffect(songs, pendingLocate) {
+        val id = pendingLocate ?: return@LaunchedEffect
+        val i = songs.indexOfFirst { it.id == id }
+        if (i < 0) return@LaunchedEffect // still the previous folder's songs
+        pendingLocate = null
+        // Header row, then the subfolders, then the songs.
+        val target = 1 + tree.children(current).size + i
+        if (target > 1) header?.collapse()
+        locateFlash?.flash(id)
+        listState.locate(target)
+    }
     val playing by viewModel.currentSongId.collectAsStateWithLifecycle()
     var actions by remember { mutableStateOf<com.luchangcs.swan.core.model.Song?>(null) }
     val internal = stringResource(R.string.folder_internal)
     fun name(n: String) = if (n == FolderTree.INTERNAL) internal else n
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = 4.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
         item(key = "header") {
             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (!flat) {
@@ -918,7 +950,7 @@ private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
         if (flat) {
             flatSorted.forEach { f ->
                 item(key = f.path) {
-                    SimpleRow(f.name, "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, f.songCount, f.songCount)} · ${f.path}", onClick = { nav.openFolder(f.path) }, icon = Icons.Rounded.Folder, onLongClick = collectionLongPress { f.target() })
+                    SimpleRow(f.name, "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, f.songCount, f.songCount)} · ${f.path}", onClick = { nav.openFolder(f.path) }, modifier = Modifier.locateFlash(f.path, end = 26.dp), icon = Icons.Rounded.Folder, onLongClick = collectionLongPress { f.target() })
                 }
             }
         } else {

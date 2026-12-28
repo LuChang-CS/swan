@@ -142,8 +142,13 @@ fun NowPlayingScreen(
     onOpenAlbum: (Long) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenAudioEffects: () -> Unit = {},
-    /** False while a page opened from Now Playing covers it: Back belongs to that page. */
-    backEnabled: Boolean = true,
+    /**
+     * A page opened from Now Playing is on top of it: Back belongs to that page, and the visuals and the audio
+     * analysis rest until it is uncovered.
+     */
+    covered: Boolean = false,
+    /** Changes when Now Playing's back handlers must register again (to come before others registered meanwhile). */
+    backOrder: Int = 0,
     onEditTags: (Long) -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
@@ -175,13 +180,15 @@ fun NowPlayingScreen(
         } + if (ui.npBackground == NpBackground.BLUR) listOf(200) else emptyList(),
     )
     // Back leaves the inline lyrics view before collapsing the player.
-    BackHandler(enabled = backEnabled && showLyrics && style != NowPlayingStyle.LYRICS) { showLyrics = false }
-    BackHandler(enabled = backEnabled && editing) { editing = false }
+    androidx.compose.runtime.key(backOrder) {
+        BackHandler(enabled = !covered && showLyrics && style != NowPlayingStyle.LYRICS) { showLyrics = false }
+        BackHandler(enabled = !covered && editing) { editing = false }
+    }
     val ab by viewModel.abRepeat.collectAsStateWithLifecycle()
     val colors = LocalCoverColors.current
     val base = colors?.darkDeep ?: Color(0xFF1B1B21)
-    // PCM analysis runs only while something on screen reacts to the music.
-    val analyze = style == NowPlayingStyle.VISUALIZER || (ui.npBackground == NpBackground.FLOW && style != NowPlayingStyle.FULLBLEED)
+    // PCM analysis runs only while something on screen reacts to the music (not while a page covers Now Playing).
+    val analyze = !covered && (style == NowPlayingStyle.VISUALIZER || (ui.npBackground == NpBackground.FLOW && style != NowPlayingStyle.FULLBLEED))
     DisposableEffect(analyze) {
         if (analyze) viewModel.startVisualizer()
         onDispose { if (analyze) viewModel.stopVisualizer() }

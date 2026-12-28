@@ -49,13 +49,12 @@ object MediaItems {
      * car's media centre) can load it too. Swan's own loader reads the file named in the query directly; the provider
      * ignores those parameters and looks the song up by id, so it can't be used to read arbitrary files.
      */
-    fun artworkUri(songId: Long, path: String, uri: String, isImage: Boolean = false): Uri = Uri.Builder()
+    fun artworkUri(songId: Long, path: String, uri: String): Uri = Uri.Builder()
         .apply { artAuthority?.let { scheme("content").authority(it) } ?: scheme(ART_SCHEME).authority(ART_SCHEME) }
-        .appendPath(if (isImage) "image" else "song")
+        .appendPath("song")
         .appendPath(songId.toString())
         .appendQueryParameter("path", path)
         .appendQueryParameter("uri", uri)
-        .apply { if (isImage) appendQueryParameter("image", "true") }
         .build()
 
     /** Playlist artwork (its own picture or a song's) for browsing clients. */

@@ -213,7 +213,13 @@ private fun MainScaffold(
     // Pages opened from Now Playing (album, artist, settings, tag editor…) slide in over it while it stays open
     // underneath; Back slides them away and uncovers it. [returnToPlayerAt] is the page under Now Playing.
     var returnToPlayerAt by rememberSaveable { mutableStateOf<String?>(null) }
+    // Covered: a page is open above Now Playing (Back belongs to it). [belowPage] is the visual side: while set, Now
+    // Playing is drawn under the app and that page (the one under Now Playing) is hidden. It lags behind [playerCovered]
+    // by the page's slide-out, so Back works on Now Playing as soon as the page above starts leaving.
     var playerCovered by rememberSaveable { mutableStateOf(false) }
+    var belowPage by rememberSaveable { mutableStateOf<String?>(null) }
+    // The last registered back handler wins; bumped to register Now Playing's handlers again (see below).
+    var playerBackOrder by androidx.compose.runtime.remember { mutableStateOf(0) }
     LaunchedEffect(openRequest) {
         if (openRequest) {
             openInstantly = true
@@ -221,12 +227,17 @@ private fun MainScaffold(
             // Asked for from a widget while a page covers it: show it on top again.
             playerCovered = false
             returnToPlayerAt = null
+            belowPage = null
             onPlayerOpened()
         }
     }
+    // Recreated (rotation) half-way through uncovering: finish it.
+    LaunchedEffect(Unit) { if (!playerCovered) belowPage = null }
     val playerState by playerVm.state.collectAsStateWithLifecycle()
     fun openFromPlayer(route: String) {
-        returnToPlayerAt = nav.currentBackStackEntry?.id
+        val under = nav.currentBackStackEntry?.id
+        returnToPlayerAt = under
+        belowPage = under
         playerCovered = true
         nav.navigate(route)
     }
@@ -234,15 +245,17 @@ private fun MainScaffold(
         var previous: String? = null
         nav.currentBackStackEntryFlow.collect { entry ->
             val target = returnToPlayerAt
-            if (target != null && entry.id == target && previous != null && previous != target) {
+            // previous == null: the collector started over (rotation) while the page above was being closed.
+            if (target != null && entry.id == target && previous != target && (previous != null || playerCovered)) {
                 if (playerCovered) {
-                    // Back on the page under Now Playing: uncover it once the page above has slid away.
+                    // Back on the page under Now Playing: Back belongs to Now Playing again at once (registered anew,
+                    // so it comes before that page's own handlers); it shows on top once the page above has slid away.
+                    playerCovered = false
+                    returnToPlayerAt = null
+                    playerBackOrder++
                     launch {
                         kotlinx.coroutines.delay(POP_MS + 20L)
-                        if (nav.currentBackStackEntry?.id == target && returnToPlayerAt == target) {
-                            playerCovered = false
-                            returnToPlayerAt = null
-                        }
+                        if (belowPage == target) belowPage = null
                     }
                 } else {
                     playerOpen = true
@@ -252,8 +265,12 @@ private fun MainScaffold(
             previous = entry.id
         }
     }
-    LaunchedEffect(playerOpen) { if (playerOpen && !playerCovered) returnToPlayerAt = null }
-    val playerOnTop = playerOpen && !playerCovered
+    LaunchedEffect(playerOpen) {
+        if (playerOpen && !playerCovered) returnToPlayerAt = null
+        // Closed while still drawn underneath (a quick second Back): nothing is under anything any more.
+        if (!playerOpen) belowPage = null
+    }
+    val playerOnTop = playerOpen && !playerCovered && belowPage == null
     // Floating lyrics step aside over Now Playing, which shows the lyrics itself.
     LaunchedEffect(playerOnTop, playerState.current != null) { playerVm.setPlayerScreenVisible(playerOnTop && playerState.current != null) }
     val libraryVm: LibraryViewModel = hiltViewModel()
@@ -356,23 +373,25 @@ private fun MainScaffold(
         }
         // While a page covers Now Playing, the app's backdrop and bars step aside: Now Playing shows wherever the page
         // isn't (as it slides in and out).
-        Row(Modifier.fillMaxSize().drawBehind { if (!playerCovered) appBackground() }) {
+        val playerBelow = belowPage != null
+        Row(Modifier.fillMaxSize().drawBehind { if (!playerBelow) appBackground() }) {
             // A tab switch passes through the tab's own top page: that must not count as "back from a page opened in Now Playing".
             val selectTab: (String) -> Unit = { r ->
                 returnToPlayerAt = null
-                if (playerCovered) {
+                if (playerCovered || belowPage != null) {
                     playerCovered = false
+                    belowPage = null
                     playerOpen = false
                 }
                 nav.selectTab(r, startRoute)
             }
-            if (wide && route != Routes.WRAPPED && !playerCovered) SideRail(nav, style, startRoute, selectTab)
+            if (wide && route != Routes.WRAPPED && !playerBelow) SideRail(nav, style, startRoute, selectTab)
             Scaffold(
                 modifier = Modifier.weight(1f),
                 containerColor = Color.Transparent,
                 snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
                 bottomBar = {
-                    if (route == Routes.WRAPPED || playerCovered) return@Scaffold
+                    if (route == Routes.WRAPPED || playerBelow) return@Scaffold
                     Column(
                         Modifier.background(
                             when (style) {
@@ -398,7 +417,7 @@ private fun MainScaffold(
                     LocalPageBackground provides appBackground,
                     // The page under Now Playing hides at once (before the new page's slide even starts) and stays
                     // hidden until Now Playing is back on top: what shows around the sliding page is Now Playing.
-                    LocalHiddenPage provides { if (playerCovered) returnToPlayerAt else null },
+                    LocalHiddenPage provides { belowPage },
                     com.luchangcs.swan.core.designsystem.component.LocalRevealNavBar provides { navShown = true },
                 ) {
                 NavHost(
@@ -590,7 +609,6 @@ private fun MainScaffold(
         // player composes before the NavHost, which registers later inside the Scaffold's subcomposition and would
         // take Back away from the player; so the player's handlers register again one frame later.
         val playerOpenAtStart = androidx.compose.runtime.remember { playerOpen }
-        var playerBackOrder by androidx.compose.runtime.remember { mutableStateOf(0) }
         if (playerOpenAtStart) {
             LaunchedEffect(Unit) {
                 androidx.compose.runtime.withFrameNanos { }
@@ -610,16 +628,18 @@ private fun MainScaffold(
             visible = playerShown,
             enter = if (openInstantly) androidx.compose.animation.EnterTransition.None else slideInVertically(tween(380)) { it } + fadeIn(),
             exit = slideOutVertically(tween(320)) { it } + fadeOut(),
-            modifier = Modifier.zIndex(if (playerCovered) -1f else 0f),
+            modifier = Modifier.zIndex(if (playerBelow) -1f else 0f),
         ) {
+            // Keyed: a new key registers the handler again, making it the newest (Now Playing's own state is kept).
             androidx.compose.runtime.key(playerBackOrder) {
-            androidx.activity.compose.PredictiveBackHandler(enabled = playerOpen && !playerCovered) { events ->
-                try {
-                    events.collect { backProgress.snapTo(it.progress) }
-                    playerOpen = false
-                } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-                    scope.launch { backProgress.animateTo(0f) }
-                    throw e
+                androidx.activity.compose.PredictiveBackHandler(enabled = playerOpen && !playerCovered) { events ->
+                    try {
+                        events.collect { backProgress.snapTo(it.progress) }
+                        playerOpen = false
+                    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                        scope.launch { backProgress.animateTo(0f) }
+                        throw e
+                    }
                 }
             }
             Surface(
@@ -651,9 +671,9 @@ private fun MainScaffold(
                     onOpenAudioEffects = { openFromPlayer(Routes.AUDIO_SETTINGS) },
                     onEditTags = { id -> openFromPlayer("tags/$id") },
                     onOpenSettings = { openFromPlayer(Routes.SETTINGS) },
-                    backEnabled = !playerCovered,
+                    covered = playerCovered,
+                    backOrder = playerBackOrder,
                 )
-            }
             }
         }
     }

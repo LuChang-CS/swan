@@ -87,6 +87,22 @@ class CollapsingHeaderState {
         offsetPx = -heightPx
     }
 
+    /**
+     * Glides a half-folded header to whichever end is nearer (or to [open] / folded when given), so it never rests in
+     * between.
+     */
+    suspend fun settle(open: Boolean? = null) {
+        if (heightPx <= 0f) return
+        val from = offsetPx.coerceIn(-heightPx, 0f)
+        val to = when (open) {
+            true -> 0f
+            false -> -heightPx
+            null -> if (-from / heightPx < 0.5f) 0f else -heightPx
+        }
+        if (from == to) return
+        androidx.compose.animation.core.animate(from, to, animationSpec = androidx.compose.animation.core.tween(180)) { v, _ -> offsetPx = v }
+    }
+
     /** Whether the header is (partly) folded away. */
     val collapsed: Boolean get() = offsetPx < 0f
 

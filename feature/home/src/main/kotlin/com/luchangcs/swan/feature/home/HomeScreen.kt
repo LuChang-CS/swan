@@ -164,7 +164,7 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
         item {
             val short = com.luchangcs.swan.core.designsystem.component.isShortScreen()
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = if (short) 0.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+                val greeting: @Composable () -> Unit = {
                     val hour = LocalTime.now().hour
                     Text(
                         stringResource(
@@ -176,7 +176,10 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
                             },
                         ),
                         style = if (short) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall,
+                        maxLines = 1,
                     )
+                }
+                val summary: @Composable (Modifier) -> Unit = { m ->
                     Text(
                         when {
                             today > 60_000 -> stringResource(R.string.home_today, durationText(today))
@@ -186,7 +189,23 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = m,
                     )
+                }
+                // Landscape phones: greeting and summary share one slim row.
+                if (short) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        greeting()
+                        Spacer(Modifier.width(12.dp))
+                        summary(Modifier.weight(1f, fill = false))
+                    }
+                } else {
+                    Column(Modifier.weight(1f)) {
+                        greeting()
+                        summary(Modifier)
+                    }
                 }
                 com.luchangcs.swan.core.designsystem.component.AppOverflowMenu(
                     onRescan = nav.rescan, onAudioEffects = nav.openAudioEffects, onSettings = nav.openSettings, onHelp = nav.openHelp,

@@ -33,7 +33,9 @@ class ArtworkBitmapLoader(private val context: Context) : BitmapLoader {
         return executor.submit<Bitmap> {
             val path = uri.getQueryParameter("path").orEmpty()
             val contentUri = uri.getQueryParameter("uri")
-            val bytes = coverBytes(context, path, contentUri, uri.getBooleanQueryParameter("image", false)) ?: throw IOException("no artwork")
+            // Only a song's own artwork: controllers from other apps can send URIs too, so a path is never read as an
+            // arbitrary image here.
+            val bytes = coverBytes(context, path, contentUri) ?: throw IOException("no artwork")
             decode(bytes)
         }
     }
