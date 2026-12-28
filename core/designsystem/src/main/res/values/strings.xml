@@ -42,8 +42,16 @@
     <string name="ds_recent_plays">Latest plays</string>
     <string name="ds_skipped">skipped</string>
     <string name="ds_completion">%1$d%% heard on average</string>
+    <string name="ds_tag_info">Tags</string>
+    <string name="ds_info_album_artist">Album artist</string>
+    <string name="ds_info_year">Year</string>
+    <string name="ds_info_track">Track</string>
+    <string name="ds_info_disc">Disc</string>
+    <string name="ds_info_genre">Genre</string>
+    <string name="ds_info_added">Added</string>
     <string name="ds_audio_info">Audio</string>
     <string name="ds_info_format">Format</string>
+    <string name="ds_info_lossless">" (lossless)"</string>
     <string name="ds_info_sample_rate">Sample rate</string>
     <string name="ds_info_bit_depth">Bit depth</string>
     <string name="ds_info_bitrate">Bitrate</string>

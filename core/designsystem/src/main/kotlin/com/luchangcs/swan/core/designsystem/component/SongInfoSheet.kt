@@ -66,9 +66,23 @@ fun SongInfoSheet(song: Song, stats: SongPlayStats?, playlists: List<String>? = 
                     )
                 }
             }
+            // The main tags beyond title, artist and album (shown above), so they can be checked without the tag editor.
+            val context = LocalContext.current
+            val tags = listOfNotNull(
+                song.albumArtist?.takeIf { it.isNotBlank() && it != song.artist }?.let { R.string.ds_info_album_artist to it },
+                song.year?.takeIf { it > 0 }?.let { R.string.ds_info_year to it.toString() },
+                song.trackNumber?.takeIf { it > 0 }?.let { R.string.ds_info_track to it.toString() },
+                song.discNumber?.takeIf { it > 0 }?.let { R.string.ds_info_disc to it.toString() },
+                song.genre?.takeIf { it.isNotBlank() }?.let { R.string.ds_info_genre to it },
+                song.addedAt.takeIf { it > 0 }?.let { R.string.ds_info_added to DateUtils.formatDateTime(context, it, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR) },
+            )
+            if (tags.isNotEmpty()) {
+                SectionTitle(stringResource(R.string.ds_tag_info))
+                tags.forEach { (label, value) -> InfoRow(stringResource(label), value) }
+            }
             SectionTitle(stringResource(R.string.ds_audio_info))
             val rows = listOfNotNull(
-                R.string.ds_info_format to song.format + if (song.lossless) " (lossless)" else "",
+                R.string.ds_info_format to song.format + if (song.lossless) stringResource(R.string.ds_info_lossless) else "",
                 song.sampleRate?.let { R.string.ds_info_sample_rate to "%,d Hz".format(it) },
                 song.bitDepth?.let { R.string.ds_info_bit_depth to "$it bit" },
                 song.bitrate?.let { R.string.ds_info_bitrate to "$it kbps" },
@@ -76,12 +90,7 @@ fun SongInfoSheet(song: Song, stats: SongPlayStats?, playlists: List<String>? = 
                 song.takeIf { it.isCueTrack }?.let { R.string.ds_info_cue to "${formatDuration(it.startMs)} – ${it.endMs?.let(::formatDuration) ?: "…"}" },
                 R.string.ds_info_path to song.path,
             )
-            rows.forEach { (label, value) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                    Text(stringResource(label), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(96.dp))
-                    Text(value, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+            rows.forEach { (label, value) -> InfoRow(stringResource(label), value) }
             // In playlists: folded by default (it can be long), one tap shows the names.
             var listsOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
             val count = playlists?.size
@@ -132,7 +141,6 @@ fun SongInfoSheet(song: Song, stats: SongPlayStats?, playlists: List<String>? = 
                     StatTile(stringResource(R.string.ds_label_rank), s.rank?.let { stringResource(R.string.ds_rank_value, it) } ?: "—", Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(10.dp))
-                val context = LocalContext.current
                 val lines = listOfNotNull(
                     s.firstPlayedAt?.let { stringResource(R.string.ds_first_played, DateUtils.formatDateTime(context, it, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR)) },
                     s.lastPlayedAt?.let { stringResource(R.string.ds_last_played, DateUtils.getRelativeTimeSpanString(it).toString()) },
@@ -164,6 +172,18 @@ fun SongInfoSheet(song: Song, stats: SongPlayStats?, playlists: List<String>? = 
             }
 
         }
+    }
+}
+
+/** A label and its value on one baseline (the label used a larger style before and sat lower than the value). */
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+        Text(
+            label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(96.dp).alignByBaseline(),
+        )
+        Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).alignByBaseline())
     }
 }
 

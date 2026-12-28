@@ -42,8 +42,16 @@
     <string name="ds_recent_plays">最近几次</string>
     <string name="ds_skipped">跳过</string>
     <string name="ds_completion">平均听完 %1$d%%</string>
+    <string name="ds_tag_info">标签</string>
+    <string name="ds_info_album_artist">专辑艺术家</string>
+    <string name="ds_info_year">年份</string>
+    <string name="ds_info_track">音轨号</string>
+    <string name="ds_info_disc">碟号</string>
+    <string name="ds_info_genre">流派</string>
+    <string name="ds_info_added">添加时间</string>
     <string name="ds_audio_info">音频</string>
     <string name="ds_info_format">格式</string>
+    <string name="ds_info_lossless">（无损）</string>
     <string name="ds_info_sample_rate">采样率</string>
     <string name="ds_info_bit_depth">位深</string>
     <string name="ds_info_bitrate">码率</string>
