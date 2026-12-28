@@ -7,7 +7,9 @@
     <string name="player_lyrics">Lyrics</string>
     <string name="player_no_lyrics">No lyrics</string>
     <string name="player_no_lyrics_hint">Put a .lrc file with the same name next to the song, or embed lyrics in its tags.</string>
-    <string name="player_lyrics_offset">Lyrics offset: %1$s s</string>
+    <string name="player_lyrics_offset_earlier">Lyrics shown %1$s s earlier</string>
+    <string name="player_lyrics_offset_later">Lyrics shown %1$s s later</string>
+    <string name="player_lyrics_offset_none">Lyrics offset: none</string>
     <string name="player_lyrics_earlier">Earlier</string>
     <string name="player_lyrics_later">Later</string>
     <string name="player_lyrics_reset">Reset</string>

@@ -376,12 +376,21 @@ fun LyricsOffsetSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     val offset = (lyrics as? LyricsState.Ready)?.offsetMs ?: 0L
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.player_lyrics_offset, "%+.1f".format(offset / 1000f)), style = MaterialTheme.typography.titleLarge)
+            // The offset is added to every line's time: negative shows the lyrics earlier, positive later.
+            val seconds = "%.1f".format(kotlin.math.abs(offset) / 1000f)
+            Text(
+                when {
+                    offset < 0 -> stringResource(R.string.player_lyrics_offset_earlier, seconds)
+                    offset > 0 -> stringResource(R.string.player_lyrics_offset_later, seconds)
+                    else -> stringResource(R.string.player_lyrics_offset_none)
+                },
+                style = MaterialTheme.typography.titleLarge,
+            )
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { viewModel.adjustLyricsOffset(500) }) { Text(stringResource(R.string.player_lyrics_earlier) + " 0.5s") }
+                OutlinedButton(onClick = { viewModel.adjustLyricsOffset(-500) }) { Text(stringResource(R.string.player_lyrics_earlier) + " 0.5s") }
                 OutlinedButton(onClick = { viewModel.adjustLyricsOffset(null) }) { Text(stringResource(R.string.player_lyrics_reset)) }
-                OutlinedButton(onClick = { viewModel.adjustLyricsOffset(-500) }) { Text(stringResource(R.string.player_lyrics_later) + " 0.5s") }
+                OutlinedButton(onClick = { viewModel.adjustLyricsOffset(500) }) { Text(stringResource(R.string.player_lyrics_later) + " 0.5s") }
             }
         }
     }

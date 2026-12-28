@@ -7,7 +7,9 @@
     <string name="player_lyrics">歌词</string>
     <string name="player_no_lyrics">暂无歌词</string>
     <string name="player_no_lyrics_hint">把同名的 .lrc 文件放在歌曲旁边，或在标签里内嵌歌词即可显示。</string>
-    <string name="player_lyrics_offset">歌词偏移：%1$s 秒</string>
+    <string name="player_lyrics_offset_earlier">歌词提前 %1$s 秒</string>
+    <string name="player_lyrics_offset_later">歌词延后 %1$s 秒</string>
+    <string name="player_lyrics_offset_none">歌词偏移：无</string>
     <string name="player_lyrics_earlier">提前</string>
     <string name="player_lyrics_later">延后</string>
     <string name="player_lyrics_reset">重置</string>
