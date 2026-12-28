@@ -25,17 +25,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LibraryAdd
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -110,15 +106,6 @@ class HomeViewModel @Inject constructor(
     val recentPlays: StateFlow<List<RecentPlay>> = kotlinx.coroutines.flow.combine(recents.observe(), library.artistCoverLookup) { list, artistCover ->
         list.map { r -> if (r.context.kind == PlayContextKind.ARTIST) artistCover(r.title)?.let { r.copy(cover = it) } ?: r else r }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    fun playContext(context: PlayContext) {
-        viewModelScope.launch {
-            val songs = recents.songs(context)
-            if (songs.isEmpty()) return@launch
-            player.play(songs, 0)
-            recents.note(context)
-        }
-    }
 
     fun playTapped(songs: List<Song>, index: Int, onReplaced: (com.luchangcs.swan.core.playback.QueueUndo) -> Unit) = player.playTapped(songs, index, onReplaced)
 
@@ -250,7 +237,6 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
                     RecentCard(
                         r,
                         onOpen = { nav.openContext(r.context, r.title) },
-                        onPlay = { viewModel.playContext(r.context) },
                         onLongClick = { nav.collectionMenu(r.context, r.title, r.subtitle, r.cover) },
                     )
                 }
@@ -308,25 +294,16 @@ private fun SectionTitle(text: String) {
     Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, bottom = 8.dp))
 }
 
-/** A recently played album / playlist / … : tap opens it, the round button plays it from the start. */
+/** A recently played album / playlist / … : tap opens it, a long press offers play, shuffle and the rest. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun RecentCard(item: RecentPlay, onOpen: () -> Unit, onPlay: () -> Unit, onLongClick: () -> Unit) {
+private fun RecentCard(item: RecentPlay, onOpen: () -> Unit, onLongClick: () -> Unit) {
     val metrics = LocalSwanMetrics.current
     val shape = if (item.context.kind == PlayContextKind.ARTIST) metrics.artistShape else RoundedCornerShape(metrics.cardRadius * 0.6f)
     Column(
         Modifier.width(150.dp).clip(RoundedCornerShape(metrics.cardRadius * 0.6f)).combinedClickable(onClick = onOpen, onLongClick = onLongClick).padding(6.dp),
     ) {
-        Box {
-            CoverImage(item.cover, item.title, shape, Modifier.fillMaxWidth().aspectRatio(1f), sizePx = 420)
-            Box(
-                Modifier.align(Alignment.BottomEnd).padding(6.dp).size(40.dp).clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer).clickable(onClick = onPlay),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.PlayArrow, stringResource(R.string.home_play), tint = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
-        }
+        CoverImage(item.cover, item.title, shape, Modifier.fillMaxWidth().aspectRatio(1f), sizePx = 420)
         Spacer(Modifier.height(8.dp))
         Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val kind = stringResource(
