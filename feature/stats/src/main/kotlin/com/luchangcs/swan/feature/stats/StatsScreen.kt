@@ -22,6 +22,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
@@ -61,6 +67,7 @@ import com.luchangcs.swan.core.data.repository.RankedItem
 import com.luchangcs.swan.core.data.repository.StatsRange
 import com.luchangcs.swan.core.data.repository.StatsRepository
 import com.luchangcs.swan.core.data.repository.StatsSummary
+import com.luchangcs.swan.core.data.settings.StatsModule
 import com.luchangcs.swan.core.designsystem.component.CoverImage
 import com.luchangcs.swan.core.designsystem.component.EmptyState
 import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
@@ -101,7 +108,13 @@ class StatsViewModel @Inject constructor(
     private val player: com.luchangcs.swan.core.playback.PlayerController,
     savedState: androidx.lifecycle.SavedStateHandle,
     private val playlists: com.luchangcs.swan.core.data.playlist.PlaylistRepository,
+    private val settings: com.luchangcs.swan.core.data.settings.SettingsRepository,
 ) : ViewModel() {
+    val ui: StateFlow<com.luchangcs.swan.core.data.settings.UiSettings> = settings.uiState(viewModelScope)
+
+    fun setStatsLayout(order: List<StatsModule>, hidden: Set<StatsModule>) =
+        viewModelScope.launch { settings.updateUi { it.copy(statsOrder = order, statsHidden = hidden) } }
+
     fun songStats(songId: Long) = stats.songStats(songId)
     fun songPlaylists(songId: Long) = playlists.playlistNamesContaining(songId)
 
@@ -155,6 +168,10 @@ fun StatsScreen(
     val songs by viewModel.songIndex.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val artistImage by viewModel.artistImage.collectAsStateWithLifecycle()
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val modules = ui.statsModules.filter { it !in ui.statsHidden }
+    var editing by remember { mutableStateOf(false) }
+    if (editing) StatsLayoutSheet(ui.statsModules, ui.statsHidden, onChange = viewModel::setStatsLayout, onDismiss = { editing = false })
     val style = LocalSwanMetrics.current.style
     fun cover(item: RankedItem): ArtworkRef? = item.songId?.let { songs[it] }?.artwork
     // Tapping a top song shows its own listening history.
@@ -176,7 +193,7 @@ fun StatsScreen(
             Column(Modifier.padding(start = 4.dp, top = if (short) 0.dp else 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.stats_title), style = if (short) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
-                    ClearHistoryMenu(range, onClear = viewModel::clearHistory)
+                    StatsMenu(range, onClear = viewModel::clearHistory, onCustomize = { editing = true })
                 }
                 Spacer(Modifier.height(12.dp))
                 RangeSelector(range) { viewModel.range.value = it }
@@ -185,67 +202,78 @@ fun StatsScreen(
         val s = summary
         if (s == null || s.isEmpty) {
             item { Box(Modifier.height(320.dp)) { EmptyState(Icons.Rounded.BarChart, stringResource(R.string.stats_empty_title), stringResource(R.string.stats_empty_message)) } }
-        } else {
-            item { HeroCard(s, style) }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MiniStat(Icons.Rounded.Headphones, "%,d".format(s.playCount), stringResource(R.string.stats_plays), Color(0xFF3B82F6), style, Modifier.weight(1f)) { onOpenTop(TopKind.SONGS, range) }
-                    MiniStat(Icons.Rounded.LocalFireDepartment, "${s.currentStreakDays}", stringResource(R.string.stats_streak), Color(0xFFF97316), style, Modifier.weight(1f))
-                }
-            }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MiniStat(Icons.Rounded.Album, "${s.distinctSongs}", stringResource(R.string.stats_songs), Color(0xFF10B981), style, Modifier.weight(1f)) { onOpenTop(TopKind.SONGS, range) }
-                    MiniStat(Icons.Rounded.Person, "${s.distinctArtists}", stringResource(R.string.stats_artists), Color(0xFFE5487D), style, Modifier.weight(1f)) { onOpenTop(TopKind.ARTISTS, range) }
-                }
-            }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    WrappedBanner(
-                        stringResource(R.string.stats_wrapped_year, java.time.Year.now().toString()), stringResource(R.string.stats_wrapped_sub),
-                        listOf(Color(0xFF6750F5), Color(0xFFE5487D)), onClick = { onOpenWrapped(com.luchangcs.swan.core.data.repository.WrappedPeriod.YEAR) }, modifier = Modifier.weight(1f),
-                    )
-                    WrappedBanner(
-                        stringResource(R.string.stats_wrapped_month), stringResource(R.string.stats_wrapped_sub),
-                        listOf(Color(0xFF0EA5E9), Color(0xFF10B981)), onClick = { onOpenWrapped(com.luchangcs.swan.core.data.repository.WrappedPeriod.MONTH) }, modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-            if (achievements.isNotEmpty()) item { AchievementsPreview(achievements, style, onOpenAchievements) }
-            item { InsightsCard(s.insights, style) }
-            item { Card(style, stringResource(R.string.stats_calendar), stringResource(R.string.stats_calendar_sub)) { Heatmap(s.daily) } }
-            if (s.topArtists.isNotEmpty()) item {
-                Card(style, stringResource(R.string.stats_top_artists), null, onMore = { onOpenTop(TopKind.ARTISTS, range) }) {
-                    val max = s.topArtists.first().plays.coerceAtLeast(1)
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        s.topArtists.take(5).forEachIndexed { i, a -> RankRow(i + 1, a.title, null, artistImage(a.title) ?: cover(a), a.plays, max, circle = true) { onOpenArtist(a.title) } }
+            if (StatsModule.LIBRARY in modules) item { LibraryCard(profile, style) }
+            return@LazyColumn
+        }
+        // The cards in the order (and selection) the user chose.
+        modules.forEach { module ->
+            when (module) {
+                StatsModule.OVERVIEW -> {
+                    item(key = "overview") { HeroCard(s, style) }
+                    item(key = "overview-plays") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            MiniStat(Icons.Rounded.Headphones, "%,d".format(s.playCount), stringResource(R.string.stats_plays), Color(0xFF3B82F6), style, Modifier.weight(1f)) { onOpenTop(TopKind.SONGS, range) }
+                            MiniStat(Icons.Rounded.LocalFireDepartment, "${s.currentStreakDays}", stringResource(R.string.stats_streak), Color(0xFFF97316), style, Modifier.weight(1f))
+                        }
                     }
-                }
-            }
-            if (s.topSongs.isNotEmpty()) item {
-                Card(style, stringResource(R.string.stats_top_songs), null, onMore = { onOpenTop(TopKind.SONGS, range) }) {
-                    val max = s.topSongs.first().plays.coerceAtLeast(1)
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        s.topSongs.take(5).forEachIndexed { i, t ->
-                            RankRow(i + 1, t.title, t.subtitle, cover(t), t.plays, max, circle = false) { t.songId?.let { songs[it] }?.let { infoFor = it } }
+                    item(key = "overview-counts") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            MiniStat(Icons.Rounded.Album, "${s.distinctSongs}", stringResource(R.string.stats_songs), Color(0xFF10B981), style, Modifier.weight(1f)) { onOpenTop(TopKind.SONGS, range) }
+                            MiniStat(Icons.Rounded.Person, "${s.distinctArtists}", stringResource(R.string.stats_artists), Color(0xFFE5487D), style, Modifier.weight(1f)) { onOpenTop(TopKind.ARTISTS, range) }
                         }
                     }
                 }
-            }
-            if (s.topAlbums.isNotEmpty()) item {
-                Card(style, stringResource(R.string.stats_top_albums), null, onMore = { onOpenTop(TopKind.ALBUMS, range) }) {
-                    val max = s.topAlbums.first().plays.coerceAtLeast(1)
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        s.topAlbums.take(5).forEachIndexed { i, t -> RankRow(i + 1, t.title, t.subtitle, cover(t), t.plays, max, circle = false) { t.songId?.let { songs[it] }?.albumId?.let(onOpenAlbum) } }
+                StatsModule.WRAPPED -> item(key = "wrapped") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        WrappedBanner(
+                            stringResource(R.string.stats_wrapped_year, java.time.Year.now().toString()), stringResource(R.string.stats_wrapped_sub),
+                            listOf(Color(0xFF6750F5), Color(0xFFE5487D)), onClick = { onOpenWrapped(com.luchangcs.swan.core.data.repository.WrappedPeriod.YEAR) }, modifier = Modifier.weight(1f),
+                        )
+                        WrappedBanner(
+                            stringResource(R.string.stats_wrapped_month), stringResource(R.string.stats_wrapped_sub),
+                            listOf(Color(0xFF0EA5E9), Color(0xFF10B981)), onClick = { onOpenWrapped(com.luchangcs.swan.core.data.repository.WrappedPeriod.MONTH) }, modifier = Modifier.weight(1f),
+                        )
                     }
                 }
-            }
-            item {
-                val peak = s.hourly.indices.maxByOrNull { s.hourly[it] } ?: 21
-                Card(style, stringResource(R.string.stats_hours), stringResource(R.string.stats_peak_hour, peak)) { HourBars(s.hourly, peak) }
+                StatsModule.ACHIEVEMENTS -> if (achievements.isNotEmpty()) item(key = "achievements") { AchievementsPreview(achievements, style, onOpenAchievements) }
+                StatsModule.INSIGHTS -> item(key = "insights") { InsightsCard(s.insights, style) }
+                StatsModule.CALENDAR -> item(key = "calendar") { Card(style, stringResource(R.string.stats_calendar), stringResource(R.string.stats_calendar_sub)) { Heatmap(s.daily) } }
+                StatsModule.TOP_ARTISTS -> if (s.topArtists.isNotEmpty()) item(key = "artists") {
+                    Card(style, stringResource(R.string.stats_top_artists), null, onMore = { onOpenTop(TopKind.ARTISTS, range) }) {
+                        val max = s.topArtists.first().plays.coerceAtLeast(1)
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            s.topArtists.take(5).forEachIndexed { i, a -> RankRow(i + 1, a.title, null, artistImage(a.title) ?: cover(a), a.plays, max, circle = true) { onOpenArtist(a.title) } }
+                        }
+                    }
+                }
+                StatsModule.TOP_SONGS -> if (s.topSongs.isNotEmpty()) item(key = "songs") {
+                    Card(style, stringResource(R.string.stats_top_songs), null, onMore = { onOpenTop(TopKind.SONGS, range) }) {
+                        val max = s.topSongs.first().plays.coerceAtLeast(1)
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            s.topSongs.take(5).forEachIndexed { i, t ->
+                                RankRow(i + 1, t.title, t.subtitle, cover(t), t.plays, max, circle = false) { t.songId?.let { songs[it] }?.let { infoFor = it } }
+                            }
+                        }
+                    }
+                }
+                StatsModule.TOP_ALBUMS -> if (s.topAlbums.isNotEmpty()) item(key = "albums") {
+                    Card(style, stringResource(R.string.stats_top_albums), null, onMore = { onOpenTop(TopKind.ALBUMS, range) }) {
+                        val max = s.topAlbums.first().plays.coerceAtLeast(1)
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            s.topAlbums.take(5).forEachIndexed { i, t -> RankRow(i + 1, t.title, t.subtitle, cover(t), t.plays, max, circle = false) { t.songId?.let { songs[it] }?.albumId?.let(onOpenAlbum) } }
+                        }
+                    }
+                }
+                StatsModule.HOURS -> item(key = "hours") {
+                    val peak = s.hourly.indices.maxByOrNull { s.hourly[it] } ?: 21
+                    Card(style, stringResource(R.string.stats_hours), stringResource(R.string.stats_peak_hour, peak)) { HourBars(s.hourly, peak) }
+                }
+                StatsModule.LIBRARY -> item(key = "library") { LibraryCard(profile, style) }
             }
         }
-        item { LibraryCard(profile, style) }
+        if (modules.isEmpty()) item {
+            TextButton(onClick = { editing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.stats_customize)) }
+        }
     }
 }
 
@@ -469,7 +497,7 @@ private fun StackedBar(parts: List<Triple<String, Int, Color>>) {
 
 /** ⋮ menu of the Stats title: forget the listening history of the range on screen, after confirming. */
 @Composable
-private fun ClearHistoryMenu(range: StatsRange, onClear: (StatsRange) -> Unit) {
+private fun StatsMenu(range: StatsRange, onClear: (StatsRange) -> Unit, onCustomize: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     val period = stringResource(
@@ -485,6 +513,11 @@ private fun ClearHistoryMenu(range: StatsRange, onClear: (StatsRange) -> Unit) {
             Icon(Icons.Rounded.MoreVert, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_more))
         }
         com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text(stringResource(R.string.stats_customize)) },
+                leadingIcon = { Icon(Icons.Rounded.Tune, null) },
+                onClick = { menu = false; onCustomize() },
+            )
             androidx.compose.material3.DropdownMenuItem(
                 text = { Text(stringResource(R.string.stats_clear_menu, period)) },
                 leadingIcon = { Icon(Icons.Rounded.DeleteSweep, null) },
@@ -505,4 +538,46 @@ private fun ClearHistoryMenu(range: StatsRange, onClear: (StatsRange) -> Unit) {
             dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm = false }) { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_cancel)) } },
         )
     }
+}
+
+/** Which Stats cards show, and in what order: a switch and up / down buttons per card. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun StatsLayoutSheet(modules: List<StatsModule>, hidden: Set<StatsModule>, onChange: (List<StatsModule>, Set<StatsModule>) -> Unit, onDismiss: () -> Unit) {
+    var order by remember { mutableStateOf(modules) }
+    var off by remember { mutableStateOf(hidden) }
+    fun save() = onChange(order, off)
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
+            Row(Modifier.padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.stats_customize), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                TextButton(onClick = { order = StatsModule.entries; off = emptySet(); save() }) { Text(stringResource(R.string.stats_customize_reset)) }
+            }
+            order.forEachIndexed { i, m ->
+                Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Switch(checked = m !in off, onCheckedChange = { on -> off = if (on) off - m else off + m; save() })
+                    Text(stringResource(statsModuleLabel(m)), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(start = 16.dp))
+                    androidx.compose.material3.IconButton(enabled = i > 0, onClick = { order = order.toMutableList().also { it.add(i - 1, it.removeAt(i)) }; save() }) {
+                        Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.stats_move_up))
+                    }
+                    androidx.compose.material3.IconButton(enabled = i < order.lastIndex, onClick = { order = order.toMutableList().also { it.add(i + 1, it.removeAt(i)) }; save() }) {
+                        Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.stats_move_down))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun statsModuleLabel(m: StatsModule): Int = when (m) {
+    StatsModule.OVERVIEW -> R.string.stats_module_overview
+    StatsModule.WRAPPED -> R.string.stats_module_wrapped
+    StatsModule.ACHIEVEMENTS -> R.string.stats_module_achievements
+    StatsModule.INSIGHTS -> R.string.stats_insights
+    StatsModule.CALENDAR -> R.string.stats_calendar
+    StatsModule.TOP_ARTISTS -> R.string.stats_top_artists
+    StatsModule.TOP_SONGS -> R.string.stats_top_songs
+    StatsModule.TOP_ALBUMS -> R.string.stats_top_albums
+    StatsModule.HOURS -> R.string.stats_hours
+    StatsModule.LIBRARY -> R.string.stats_library
 }

@@ -132,4 +132,11 @@
     <string name="stats_clear_title">Clear the listening history of %1$s?</string>
     <string name="stats_clear_message">Its plays are deleted and taken off the songs\' play counts and listening time. Favorites and playlists stay. This can\'t be undone.</string>
     <string name="stats_clear_confirm">Clear</string>
+    <string name="stats_customize">Customize this page</string>
+    <string name="stats_customize_reset">Reset</string>
+    <string name="stats_move_up">Move up</string>
+    <string name="stats_move_down">Move down</string>
+    <string name="stats_module_overview">Listening time and counts</string>
+    <string name="stats_module_wrapped">Wrapped</string>
+    <string name="stats_module_achievements">Achievements</string>
 </resources>

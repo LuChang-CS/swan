@@ -83,6 +83,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val albumView = stringPreferencesKey("album_view")
         val artistView = stringPreferencesKey("artist_view")
         val tapToPlay = stringPreferencesKey("tap_to_play")
+        val statsOrder = stringPreferencesKey("stats_order")
+        val statsHidden = stringPreferencesKey("stats_hidden")
         val npQualityFields = stringPreferencesKey("np_quality_fields")
         val npShowQuality = booleanPreferencesKey("np_show_quality")
         val startPage = stringPreferencesKey("start_page")
@@ -165,6 +167,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             albumView = p[Keys.albumView]?.let { v -> AlbumView.entries.firstOrNull { it.name == v } } ?: d.albumView,
             artistView = p[Keys.artistView]?.let { v -> ArtistView.entries.firstOrNull { it.name == v } } ?: d.artistView,
             tapToPlay = p[Keys.tapToPlay]?.let { v -> TapToPlay.entries.firstOrNull { it.name == v } } ?: d.tapToPlay,
+            statsOrder = p[Keys.statsOrder]?.split(',')?.mapNotNull { v -> StatsModule.entries.firstOrNull { it.name == v } } ?: d.statsOrder,
+            statsHidden = p[Keys.statsHidden]?.split(',')?.mapNotNull { v -> StatsModule.entries.firstOrNull { it.name == v } }?.toSet() ?: d.statsHidden,
         )
     }.distinctUntilChanged()
 
@@ -240,6 +244,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             p[Keys.albumView] = next.albumView.name
             p[Keys.artistView] = next.artistView.name
             p[Keys.tapToPlay] = next.tapToPlay.name
+            p[Keys.statsOrder] = next.statsOrder.joinToString(",") { it.name }
+            p[Keys.statsHidden] = next.statsHidden.joinToString(",") { it.name }
         }
     }
 

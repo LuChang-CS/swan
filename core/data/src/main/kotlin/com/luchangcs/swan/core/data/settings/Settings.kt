@@ -181,9 +181,18 @@ data class UiSettings(
     val albumView: AlbumView = AlbumView.GRID,
     val artistView: ArtistView = ArtistView.LIST,
     val tapToPlay: TapToPlay = TapToPlay.LIST,
+    /** The Stats page's cards, in the user's order; modules missing from it (added later) follow in default order. */
+    val statsOrder: List<StatsModule> = emptyList(),
+    val statsHidden: Set<StatsModule> = emptySet(),
 ) {
     val npButtons: List<NpButton> get() = npLayout.bottom
+
+    /** Every Stats card in display order, shown or not. */
+    val statsModules: List<StatsModule> get() = statsOrder.distinct() + StatsModule.entries.filter { it !in statsOrder }
 }
+
+/** The cards of the Stats page, in their default order. */
+enum class StatsModule { OVERVIEW, WRAPPED, ACHIEVEMENTS, INSIGHTS, CALENDAR, TOP_ARTISTS, TOP_SONGS, TOP_ALBUMS, HOURS, LIBRARY }
 
 /** Desktop (floating) and status bar lyrics. Colors are ARGB. */
 data class LyricsDisplaySettings(

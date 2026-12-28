@@ -131,4 +131,11 @@
     <string name="stats_clear_title">清除%1$s的听歌记录？</string>
     <string name="stats_clear_message">这段时间的播放记录会被删除，并从歌曲的播放次数和听歌时长里扣除。收藏和歌单不受影响。此操作无法撤销。</string>
     <string name="stats_clear_confirm">清除</string>
+    <string name="stats_customize">自定义页面</string>
+    <string name="stats_customize_reset">恢复默认</string>
+    <string name="stats_move_up">上移</string>
+    <string name="stats_move_down">下移</string>
+    <string name="stats_module_overview">听歌时长与次数</string>
+    <string name="stats_module_wrapped">年度 / 本月回顾</string>
+    <string name="stats_module_achievements">成就</string>
 </resources>
