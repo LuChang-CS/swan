@@ -138,12 +138,14 @@ class LibraryScanner @Inject constructor(
             return ScanState.NoPermission
         }
         val libSettings = settings.currentLibrary()
-        _state.value = ScanState.Running(0, 0, null)
+        // Progress shows only when there is work to show: the first scan, a rebuild, or files that changed. A check
+        // that finds nothing new (every start, a pull to refresh) stays quiet instead of flashing a progress bar.
+        val index = dao.scanIndex().groupBy { it.path }
+        if (force || index.isEmpty()) _state.value = ScanState.Running(0, 0, null)
         val discovered = MediaDiscovery(context).discover(libSettings) ?: return ScanState.Failed("MediaStore unavailable")
         val allFiles = StorageAccess.hasAllFiles()
         // External .cue sheets need file access to the folders (non-media files aren't visible otherwise).
         val cues = if (allFiles) findCueSheets(discovered) else emptyMap()
-        val index = dao.scanIndex().groupBy { it.path }
         val changed = discovered.filter { f ->
             val rows = index[f.path] ?: return@filter true
             val old = rows.first()
@@ -156,6 +158,7 @@ class LibraryScanner @Inject constructor(
                 // Unknown length: retry, a prober (decoder pack) may have been installed since.
                 (old.durationMs <= 0 && probers.isNotEmpty())
         }
+        if (changed.isNotEmpty()) _state.value = ScanState.Running(0, changed.size, null)
         val discoveredPaths = discovered.mapTo(HashSet()) { it.path }
         // Files that moved or were renamed: reuse their rows so favorites, playlists and statistics follow them.
         val relinked = Relinker.match(
