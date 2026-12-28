@@ -107,7 +107,8 @@ internal class Crossfader(
     private suspend fun maybeStart() {
         val cfg = config()
         if (cfg.durationMs <= 0 || !cfg.allowed || !main.isPlaying) return
-        if (main.repeatMode == Player.REPEAT_MODE_ONE || main.playbackParameters.speed != 1f) return
+        // The incoming player plays at normal speed and pitch: a changed one would jump in the middle of the overlap.
+        if (main.repeatMode == Player.REPEAT_MODE_ONE || main.playbackParameters.speed != 1f || main.playbackParameters.pitch != 1f) return
         val duration = main.duration
         if (duration == C.TIME_UNSET || duration < cfg.durationMs * 3) return
         val remaining = duration - main.currentPosition

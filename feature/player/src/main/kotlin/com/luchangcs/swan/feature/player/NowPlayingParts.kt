@@ -519,6 +519,8 @@ internal fun rememberDesktopLyricsToggle(viewModel: PlayerViewModel): DesktopLyr
                 android.widget.Toast.makeText(context, R.string.player_desktop_off, android.widget.Toast.LENGTH_SHORT).show()
             }
             !android.provider.Settings.canDrawOverlays(context) -> {
+                // Switched on now (as in Settings), so they appear as soon as the permission is granted.
+                viewModel.setDesktopLyrics(true)
                 android.widget.Toast.makeText(context, R.string.player_overlay_permission, android.widget.Toast.LENGTH_LONG).show()
                 runCatching {
                     context.startActivity(

@@ -96,6 +96,7 @@
     <string name="playlist_empty_message">在任意歌曲的 ⋮ 菜单里添加，或在专辑 / 歌手页点右上角的 + 整张添加。</string>
     <string name="playlist_imported_missing">已导入 %1$d 首，%2$d 首在曲库中找不到</string>
     <string name="playlist_exported">歌单已导出</string>
+    <string name="playlist_export_failed">无法保存歌单文件。</string>
     <string name="playlist_drag">拖动排序</string>
     <string name="action_add_to_playlist">添加到歌单…</string>
     <string name="action_remove_from_playlist">从歌单中移除</string>

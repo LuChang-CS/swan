@@ -98,6 +98,7 @@
     <string name="playlist_empty_message">Add songs from any song’s ⋮ menu, or the + button on albums and artists.</string>
     <string name="playlist_imported_missing">Imported %1$d songs; %2$d not found in your library</string>
     <string name="playlist_exported">Playlist exported</string>
+    <string name="playlist_export_failed">Couldn\'t save the playlist file.</string>
     <string name="playlist_drag">Drag to reorder</string>
     <string name="action_add_to_playlist">Add to playlist…</string>
     <string name="action_remove_from_playlist">Remove from playlist</string>

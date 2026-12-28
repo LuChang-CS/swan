@@ -109,6 +109,8 @@ fun HelpScreen(
     val focusManager = LocalFocusManager.current
     var open by rememberSaveable { mutableIntStateOf(-1) }
     var query by rememberSaveable { mutableStateOf("") }
+    // Matches the user collapsed while searching; a new search opens every match again.
+    var closed by rememberSaveable(query) { mutableStateOf(listOf<Int>()) }
     val texts = remember(context.resources.configuration) {
         Questions.map { (context.getString(it.q) + "\n" + context.getString(it.a)).lowercase() }
     }
@@ -175,8 +177,12 @@ fun HelpScreen(
         items(shown, key = { it }) { i ->
             val question = Questions[i]
             // While searching every match is open, so the matching words are visible.
-            val expanded = open == i || terms.isNotEmpty()
-            val toggle = { open = if (open == i) -1 else i }
+            val searching = terms.isNotEmpty()
+            val expanded = if (searching) i !in closed else open == i
+            val toggle = {
+                if (searching) closed = if (i in closed) closed - i else closed + i
+                else open = if (open == i) -1 else i
+            }
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)

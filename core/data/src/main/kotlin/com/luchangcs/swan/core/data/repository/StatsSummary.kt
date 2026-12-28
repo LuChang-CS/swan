@@ -131,6 +131,7 @@ object StatsCalculator {
         }
         val counted = events.filter { it.counted }
         val rangeStart = events.minOf { it.startedAt }
+        val rangeEnd = events.maxOf { it.startedAt }
         val firstSeen = HashMap<String, Long>()
         val firstArtist = HashMap<String, Long>()
         all.filter { it.counted }.forEach { e ->
@@ -149,7 +150,8 @@ object StatsCalculator {
             avgActiveDayMs = total / byDay.size.coerceAtLeast(1),
             longestStreak = longestStreak(allDays),
             newSongsShare = if (counted.isEmpty()) 0f else newPlays.toFloat() / counted.size,
-            newArtists = firstArtist.count { it.value >= rangeStart },
+            // First heard within the period (a past year or month must not count artists found after it).
+            newArtists = firstArtist.count { it.value in rangeStart..rangeEnd },
             repeatSong = repeat?.takeIf { it.value.size >= 2 }?.value?.let { l -> RankedItem(songKey(l.first()), l.first().title, l.first().artistText, l.first().songId, l.size, l.sumOf { it.playedMs }) },
             repeatDay = repeat?.takeIf { it.value.size >= 2 }?.key?.second,
             busiestDay = busiest?.key,

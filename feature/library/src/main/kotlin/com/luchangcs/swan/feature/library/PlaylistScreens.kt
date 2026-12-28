@@ -328,11 +328,11 @@ class PlaylistViewModel @Inject constructor(
     suspend fun preview(rules: SmartRules): Int = playlistRepository.preview(rules)
 
     fun export(context: Context, uri: Uri) = viewModelScope.launch {
-        val (_, text) = playlistRepository.exportM3u(id) ?: return@launch
-        val ok = withContext(Dispatchers.IO) {
+        val text = playlistRepository.exportM3u(id)?.second
+        val ok = text != null && withContext(Dispatchers.IO) {
             runCatching { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } != null }.getOrDefault(false)
         }
-        if (ok) Toast.makeText(context, context.getString(R.string.playlist_exported), Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, if (ok) R.string.playlist_exported else R.string.playlist_export_failed, Toast.LENGTH_SHORT).show()
     }
 }
 

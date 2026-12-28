@@ -36,6 +36,7 @@
     <string name="lyrics_toast_unlocked">Floating lyrics unlocked: drag them or use their buttons. Tap again to hide</string>
     <string name="lyrics_toast_hidden">Floating lyrics off</string>
     <string name="lyrics_status_bar_off">Turn off status bar lyrics</string>
+    <string name="lyrics_status_bar_needs_notifications">Status bar lyrics are shown as a notification. Allow notifications for Swan in the system settings to see them.</string>
     <string name="lyrics_status_bar_off_toast">Status bar lyrics are off; turn them back on in Settings → Lyrics</string>
     <string name="lyrics_hide_paused">Hide while paused</string>
     <string name="lyrics_hide_paused_desc">Hidden 3 s after pausing, back when playback continues. Stays while unlocked, so its play button is at hand</string>

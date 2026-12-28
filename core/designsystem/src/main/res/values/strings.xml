@@ -22,6 +22,7 @@
     <string name="ds_share_image">Share image</string>
     <string name="ds_save_image">Save</string>
     <string name="ds_share_file">Share audio file</string>
+    <string name="ds_share_file_cue">Share the album file (all tracks)</string>
     <string name="ds_saved_to_gallery">Saved to Pictures/Swan</string>
     <string name="ds_share_pick_lines">Pick lyrics (up to %1$d)</string>
     <string name="ds_share_no_lyrics">This song has no lyrics</string>

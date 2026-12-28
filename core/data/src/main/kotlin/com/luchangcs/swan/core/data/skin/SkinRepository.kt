@@ -37,8 +37,14 @@ class SkinRepository @Inject constructor(@ApplicationContext private val context
             val parsed = Skin.json.decodeFromString(Skin.serializer(), bytes.decodeToString())
             require(parsed.name.isNotBlank()) { "Skin has no name" }
             // Built-in ids are reserved, and an imported id may contain anything: store under a safe one.
-            val id = "user-" + parsed.id.filter { it.isLetterOrDigit() || it == '-' }.take(40).ifEmpty { System.currentTimeMillis().toString() }
-            val skin = parsed.copy(id = id, name = parsed.name.take(40), nameZh = parsed.nameZh?.take(40), author = parsed.author?.take(60))
+            var id = "user-" + parsed.id.filter { it.isLetterOrDigit() || it == '-' }.take(40).ifEmpty { System.currentTimeMillis().toString() }
+            var skin = parsed.copy(id = id, name = parsed.name.take(40), nameZh = parsed.nameZh?.take(40), author = parsed.author?.take(60))
+            // Another skin under the same id (older exports all used one): keep both instead of replacing it.
+            val existing = File(dir(), "$id.${Skin.EXTENSION}").takeIf { it.exists() }?.let { f -> runCatching { Skin.json.decodeFromString(Skin.serializer(), f.readText()) }.getOrNull() }
+            if (existing != null && existing != skin) {
+                id = "$id-${System.currentTimeMillis()}"
+                skin = skin.copy(id = id)
+            }
             File(dir(), "$id.${Skin.EXTENSION}").writeText(Skin.json.encodeToString(Skin.serializer(), skin))
             version.value++
             skin

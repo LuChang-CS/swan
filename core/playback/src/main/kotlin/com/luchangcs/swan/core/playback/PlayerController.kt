@@ -228,8 +228,18 @@ class PlayerController @Inject constructor(
             return@command
         }
         val undo = if (shared.queueEdited && c.mediaItemCount > 0) snapshot(c) else null
-        if (behavior == com.luchangcs.swan.core.data.settings.TapToPlay.SONG) playNow(c, listOf(song), 0, false)
-        else playNow(c, songs, index, shuffle = shared.shuffled && songs.size > 1)
+        if (behavior == com.luchangcs.swan.core.data.settings.TapToPlay.SONG) {
+            // One song has nothing to shuffle, but the mode stays on for what is played next.
+            val shuffled = shared.shuffled
+            playNow(c, listOf(song), 0, false)
+            if (shuffled) {
+                shared.shuffled = true
+                shared.originalOrder = listOf(song.id)
+                refresh()
+            }
+        } else {
+            playNow(c, songs, index, shuffle = shared.shuffled && songs.size > 1)
+        }
         undo?.let(onReplaced)
     }
 

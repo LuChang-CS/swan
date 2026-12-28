@@ -101,7 +101,11 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun exportSkin(context: android.content.Context, uri: android.net.Uri, icon: String) = viewModelScope.launch {
-        val skin = com.luchangcs.swan.core.data.skin.Skin.from(ui.value, "my-skin", context.getString(R.string.skin_my_skin), icon)
+        // The file name the user chose names the skin; a unique id keeps several exported skins apart when imported.
+        val fileName = runCatching {
+            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }.getOrNull()?.substringBeforeLast('.')?.trim()?.takeIf { it.isNotEmpty() && it != "my-skin" }
+        val skin = com.luchangcs.swan.core.data.skin.Skin.from(ui.value, "skin-${System.currentTimeMillis()}", fileName ?: context.getString(R.string.skin_my_skin), icon)
         val ok = runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { skinRepository.export(it, skin) } }.isSuccess
         android.widget.Toast.makeText(context, if (ok) R.string.skin_exported else R.string.skin_export_failed, android.widget.Toast.LENGTH_SHORT).show()
     }

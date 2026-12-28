@@ -86,6 +86,10 @@ fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit,
     val folderPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let { treePath(it) }?.let(viewModel::addFolder)
     }
+    // Status bar lyrics are a notification: without the permission nothing would ever show.
+    val notificationPermission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) android.widget.Toast.makeText(context, R.string.lyrics_status_bar_needs_notifications, android.widget.Toast.LENGTH_LONG).show()
+    }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
     // The title bar stays put, like on the other settings pages.
     Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -118,7 +122,12 @@ fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit,
         }
         item {
             SettingsGroup(stringResource(R.string.lyrics_group_more)) {
-                Toggle(stringResource(R.string.lyrics_status_bar), stringResource(R.string.lyrics_status_bar_desc), s.statusBarEnabled) { v -> viewModel.update { it.copy(statusBarEnabled = v) } }
+                Toggle(stringResource(R.string.lyrics_status_bar), stringResource(R.string.lyrics_status_bar_desc), s.statusBarEnabled) { v ->
+                    val needsPermission = android.os.Build.VERSION.SDK_INT >= 33 &&
+                        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if (v && needsPermission) runCatching { notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+                    viewModel.update { it.copy(statusBarEnabled = v) }
+                }
                 Toggle(stringResource(R.string.lyrics_car), stringResource(R.string.lyrics_car_desc), s.carLyrics) { v -> viewModel.update { it.copy(carLyrics = v) } }
             }
         }

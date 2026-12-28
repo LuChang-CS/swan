@@ -41,6 +41,13 @@ class StatsInsightsTest {
         assertThat(i.completionRate).isWithin(0.01f).of(0.8f)
     }
 
+    @Test fun newArtistsOfAPastPeriodLeaveOutLaterDiscoveries() {
+        val november = listOf(play(at(2026, 11, 2, 12), 1, "Old"), play(at(2026, 11, 3, 12), 2, "Found in November"))
+        val later = listOf(play(at(2026, 12, 5, 12), 3, "Found in December"))
+        val i = StatsCalculator.insights(november, november + later, emptySet(), zone)
+        assertThat(i.newArtists).isEqualTo(2)
+    }
+
     @Test fun wrappedForAYear() {
         val events = (1..12).map { m -> play(at(2026, m, 3, 23), m.toLong() % 3, ms = m * 60_000L) }
         val w = WrappedCalculator.build(WrappedPeriod.YEAR, "2026", events, events, zone)

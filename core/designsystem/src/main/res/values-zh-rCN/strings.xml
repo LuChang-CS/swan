@@ -22,6 +22,7 @@
     <string name="ds_share_image">分享图片</string>
     <string name="ds_save_image">保存到相册</string>
     <string name="ds_share_file">分享音频文件</string>
+    <string name="ds_share_file_cue">分享整轨文件（含全部曲目）</string>
     <string name="ds_saved_to_gallery">已保存到 图片/Swan</string>
     <string name="ds_share_pick_lines">选择歌词（最多 %1$d 行）</string>
     <string name="ds_share_no_lyrics">这首歌没有歌词</string>

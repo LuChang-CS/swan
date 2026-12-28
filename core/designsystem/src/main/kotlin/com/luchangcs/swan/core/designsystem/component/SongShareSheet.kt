@@ -180,7 +180,8 @@ fun SongShareSheet(
                 ) {
                     Icon(Icons.Rounded.AudioFile, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.ds_share_file))
+                    // A CUE track is a slice of one big file: say that the whole album file is sent.
+                    Text(stringResource(if (song.isCueTrack) R.string.ds_share_file_cue else R.string.ds_share_file))
                 }
             }
             if (style != ShareCardStyle.COVER) {
@@ -355,9 +356,9 @@ fun shareSongFile(context: Context, song: Song, chooserTitle: String): Boolean {
     val send = Intent(Intent.ACTION_SEND)
         .setType(mime)
         .putExtra(Intent.EXTRA_STREAM, uri)
-        .putExtra(Intent.EXTRA_SUBJECT, listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" - "))
+        .putExtra(Intent.EXTRA_SUBJECT, if (song.isCueTrack) File(song.path).name else listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" - "))
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    send.clipData = ClipData.newRawUri(song.title, uri)
+    send.clipData = ClipData.newRawUri(if (song.isCueTrack) File(song.path).name else song.title, uri)
     return runCatching {
         context.startActivity(Intent.createChooser(send, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.isSuccess

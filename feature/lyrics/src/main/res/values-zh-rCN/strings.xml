@@ -36,6 +36,7 @@
     <string name="lyrics_toast_unlocked">桌面歌词已解锁：可以拖动位置、使用按钮。再点一次关闭</string>
     <string name="lyrics_toast_hidden">桌面歌词已关闭</string>
     <string name="lyrics_status_bar_off">关闭状态栏歌词</string>
+    <string name="lyrics_status_bar_needs_notifications">状态栏歌词通过通知显示。请在系统设置里允许 Swan 发送通知，才能看到它。</string>
     <string name="lyrics_status_bar_off_toast">已关闭状态栏歌词，可以在「设置 → 歌词」里重新打开</string>
     <string name="lyrics_hide_paused">暂停时隐藏</string>
     <string name="lyrics_hide_paused_desc">暂停 3 秒后隐藏，继续播放时再出现。解锁时保持显示，方便直接点播放</string>
