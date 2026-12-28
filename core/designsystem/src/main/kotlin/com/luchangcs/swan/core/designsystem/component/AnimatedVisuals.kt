@@ -123,7 +123,7 @@ private class Particle(var x: Float, var y: Float, var vx: Float, var vy: Float,
 /** Particles streaming out of a ring (the cover sits inside); emission rate and speed follow the bass. */
 @Composable
 fun ParticleField(bass: Float, treble: Float, colors: List<Color>, modifier: Modifier = Modifier, innerRatio: Float = 0.3f, playing: Boolean = true) {
-    val particles = remember { ArrayList<Particle>(MAX_PARTICLES) }
+    val particles = rememberVisualState("particles") { ArrayList<Particle>(MAX_PARTICLES) }
     // Paused: the stream slows to a standstill (and picks up again on play) instead of carrying on by itself.
     val motion = androidx.compose.animation.core.animateFloatAsState(if (playing) 1f else 0f, androidx.compose.animation.core.tween(700), label = "particles")
     var frame by remember { mutableLongStateOf(0L) }
@@ -188,7 +188,8 @@ private const val MAX_PARTICLES = 420
 /** Low-pass a jumpy 0..1 value so visuals breathe instead of flicker. */
 @Composable
 fun rememberSmoothed(value: Float, attack: Float = 0.35f, release: Float = 0.06f): Float {
-    var smooth by remember { mutableFloatStateOf(0f) }
+    // Starts at the current value: a visual that appears doesn't swell up from nothing.
+    var smooth by remember { mutableFloatStateOf(value) }
     val target by rememberUpdatedState(value)
     LaunchedEffect(Unit) {
         while (true) {
@@ -242,7 +243,7 @@ half4 main(float2 frag) {
 fun NebulaShader(bass: Float, mid: Float, treble: Float, colors: List<Color>, modifier: Modifier = Modifier, playing: Boolean = true) {
     val shader = remember { RuntimeShader(NEBULA_SRC) }
     val brush = remember(shader) { ShaderBrush(shader) }
-    var time by remember { mutableFloatStateOf(0f) }
+    var time by rememberVisualState("nebula") { mutableFloatStateOf(0f) }
     // Drifts to a stop while paused.
     val motion = androidx.compose.animation.core.animateFloatAsState(if (playing) 1f else 0f, androidx.compose.animation.core.tween(900), label = "nebula")
     LaunchedEffect(Unit) {

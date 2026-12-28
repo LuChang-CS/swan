@@ -37,6 +37,8 @@ class SpectrumAnalyzer @Inject constructor() {
     private val lock = Any()
     @Volatile private var sampleRate = 44_100
     @Volatile private var capturing = false
+    /** When audio last came through while capturing (0 = never). */
+    @Volatile private var lastCaptureNanos = 0L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
@@ -92,6 +94,15 @@ class SpectrumAnalyzer @Inject constructor() {
         var seenFlushes = -1
         var lastNanos = System.nanoTime()
         var starvedFrames = 0
+        // Started while paused (Now Playing opened on a paused song): the ring still holds audio from whenever the
+        // visuals last ran. Begin silent instead of replaying a burst of it; playback picks up as on any resume.
+        if (lastNanos - lastCaptureNanos > IDLE_NANOS) {
+            synchronized(lock) {
+                cursor = written.toDouble()
+                seenFlushes = flushes
+            }
+            starvedFrames = RESUME_FRAMES + 1
+        }
         while (scope.isActive) {
             val now = System.nanoTime()
             val sr = sampleRate
@@ -184,6 +195,7 @@ class SpectrumAnalyzer @Inject constructor() {
         }
 
         private fun capture(buf: ByteBuffer) {
+            lastCaptureNanos = System.nanoTime()
             synchronized(lock) {
                 when (encoding) {
                     C.ENCODING_PCM_16BIT -> {
@@ -212,6 +224,7 @@ class SpectrumAnalyzer @Inject constructor() {
 
     companion object {
         const val BANDS = 48
+        private const val IDLE_NANOS = 400_000_000L
         private const val FFT_SIZE = 2048
         /** About 3 s at 44.1 kHz: room for everything decoded ahead of playback. */
         private const val RING = 1 shl 17

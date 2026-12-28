@@ -22,12 +22,26 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
+ * State a visual keeps while Now Playing is closed (rings in flight, particles, the drift clock…), so a paused visual
+ * reopens exactly as it was left instead of empty or reset. One visual of each kind is on screen at a time.
+ */
+private object VisualMemory {
+    private val states = HashMap<String, Any>()
+
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Any> get(key: String, create: () -> T): T = synchronized(states) { states.getOrPut(key, create) as T }
+}
+
+@Composable
+internal fun <T : Any> rememberVisualState(key: String, create: () -> T): T = remember(key) { VisualMemory.get(key, create) }
+
+/**
  * Seconds that advance only while [running], so a visual comes to rest when playback pauses. Read it inside the draw
- * block: then each frame only redraws, without recomposing.
+ * block: then each frame only redraws, without recomposing. Kept per [key] across Now Playing being reopened.
  */
 @Composable
-private fun rememberRunningClock(running: Boolean): androidx.compose.runtime.State<Float> {
-    val t = remember { mutableFloatStateOf(0f) }
+internal fun rememberRunningClock(running: Boolean, key: String): androidx.compose.runtime.State<Float> {
+    val t = rememberVisualState("clock:$key") { mutableFloatStateOf(0f) }
     val on by rememberUpdatedState(running)
     LaunchedEffect(Unit) {
         var last = 0L
@@ -58,10 +72,10 @@ private fun resample(values: FloatArray, n: Int): FloatArray = FloatArray(n) { i
 @Composable
 fun LedMatrix(values: FloatArray, color: Color, modifier: Modifier = Modifier, topRatio: Float = 0.42f) {
     val columns = 20
-    val peaks = remember { FloatArray(columns) }
-    val holds = remember { LongArray(columns) }
+    val peaks = rememberVisualState("led.peaks") { FloatArray(columns) }
+    val holds = rememberVisualState("led.holds") { LongArray(columns) }
     // Keeps drawing every frame so falling peaks finish their drop when the spectrum stops updating.
-    val tick = rememberRunningClock(true)
+    val tick = rememberRunningClock(true, "led")
     Canvas(modifier) {
         tick.value
         val v = resample(values, columns)
@@ -96,17 +110,25 @@ fun LedMatrix(values: FloatArray, color: Color, modifier: Modifier = Modifier, t
 
 private class Ripple(val born: Float, val strength: Float)
 
+private class RippleMemory {
+    val ripples = ArrayList<Ripple>()
+    val clock = mutableFloatStateOf(0f)
+    var baseline = 0f
+    var lastSpawn = -10f
+}
+
 /** Rings spreading out from the cover on every bass hit, over a soft glow that breathes with the music. */
 @Composable
 fun RippleRings(bass: Float, color: Color, modifier: Modifier = Modifier, innerRatio: Float = 0.25f, playing: Boolean = true) {
-    val ripples = remember { ArrayList<Ripple>() }
-    val clock = remember { mutableFloatStateOf(0f) }
+    val memory = rememberVisualState("ripple") { RippleMemory() }
+    val ripples = memory.ripples
+    val clock = memory.clock
     val bassNow by rememberUpdatedState(bass)
     val playingNow by rememberUpdatedState(playing)
     LaunchedEffect(Unit) {
         var last = 0L
-        var baseline = 0f
-        var lastSpawn = -10f
+        var baseline by memory::baseline
+        var lastSpawn by memory::lastSpawn
         while (true) {
             withFrameNanos { now ->
                 val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.1f)
@@ -158,7 +180,7 @@ private const val LIFE = 1.8f
  */
 @Composable
 fun AuroraWaves(values: FloatArray, colors: List<Color>, modifier: Modifier = Modifier, playing: Boolean = true) {
-    val clock = rememberRunningClock(playing)
+    val clock = rememberRunningClock(playing, "aurora")
     val path = remember { Path() }
     val crest = remember { Path() }
     Canvas(modifier) {
@@ -205,7 +227,7 @@ fun AuroraWaves(values: FloatArray, colors: List<Color>, modifier: Modifier = Mo
  */
 @Composable
 fun BloomPetals(values: FloatArray, color: Color, accent: Color, modifier: Modifier = Modifier, innerRatio: Float = 0.24f, playing: Boolean = true) {
-    val clock = rememberRunningClock(playing)
+    val clock = rememberRunningClock(playing, "bloom")
     val petal = remember { Path() }
     Canvas(modifier) {
         if (values.isEmpty()) return@Canvas
@@ -266,12 +288,12 @@ private val FlameColors = listOf(Color(0xFFFFF6C8), Color(0xFFFFC93C), Color(0xF
 @Composable
 fun FlameBars(values: FloatArray, modifier: Modifier = Modifier, topRatio: Float = 0.43f, playing: Boolean = true) {
     val columns = 22
-    val heat = remember { FloatArray(columns) }
-    val sparks = remember { ArrayList<Spark>() }
-    val lastT = remember { floatArrayOf(0f) }
+    val heat = rememberVisualState("flames.heat") { FloatArray(columns) }
+    val sparks = rememberVisualState("flames.sparks") { ArrayList<Spark>() }
+    val lastT = rememberVisualState("flames.last") { floatArrayOf(0f) }
     val random = remember { kotlin.random.Random(7) }
     // Always ticking, so flames burn down and sparks finish when the music stops.
-    val clock = rememberRunningClock(true)
+    val clock = rememberRunningClock(true, "flames")
     val playingNow by rememberUpdatedState(playing)
     Canvas(modifier) {
         val t = clock.value
@@ -323,10 +345,11 @@ fun FlameBars(values: FloatArray, modifier: Modifier = Modifier, topRatio: Float
 fun MistWaves(values: FloatArray, modifier: Modifier = Modifier, topRatio: Float = 0.43f, playing: Boolean = true) {
     val points = 28
     val depth = 18
-    val history = remember { ArrayList<FloatArray>() }
-    val lastPush = remember { floatArrayOf(0f) }
+    val history = rememberVisualState("mist.history") { ArrayList<FloatArray>() }
+    val lastPush = rememberVisualState("mist.last") { floatArrayOf(0f) }
     val path = remember { Path() }
-    val clock = rememberRunningClock(true)
+    // The mist stops swaying while paused, like the other visuals.
+    val clock = rememberRunningClock(playing, "mist")
     val playingNow by rememberUpdatedState(playing)
     Canvas(modifier) {
         val t = clock.value
@@ -371,7 +394,7 @@ fun MistWaves(values: FloatArray, modifier: Modifier = Modifier, topRatio: Float
  */
 @Composable
 fun KaleidoStrands(values: FloatArray, bass: Float, modifier: Modifier = Modifier, innerRatio: Float = 0.2f, playing: Boolean = true) {
-    val clock = rememberRunningClock(playing)
+    val clock = rememberRunningClock(playing, "kaleido")
     val path = remember { Path() }
     val pulse = rememberSmoothed(bass, attack = 0.5f, release = 0.08f)
     Canvas(modifier) {
