@@ -134,7 +134,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    val ui: StateFlow<UiSettings> = settings.ui.stateIn(viewModelScope, SharingStarted.Eagerly, UiSettings())
+    val ui: StateFlow<UiSettings> = settings.uiState(viewModelScope)
     val library: StateFlow<LibrarySettings> = settings.library.stateIn(viewModelScope, SharingStarted.Eagerly, LibrarySettings())
     val lastScan: StateFlow<Long?> = settings.lastScanAt.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val scanState = scanner.state

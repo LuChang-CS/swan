@@ -62,7 +62,7 @@ class PlayerViewModel @Inject constructor(
     val sleepTimer: StateFlow<SleepTimer?> = controller.sleepTimer
     val issues = controller.issues
 
-    val ui: StateFlow<UiSettings> = settings.ui.stateIn(viewModelScope, SharingStarted.Eagerly, UiSettings())
+    val ui: StateFlow<UiSettings> = settings.uiState(viewModelScope)
 
     /** Artist pictures by name (picked, else the artist list's song cover), for the "which artist" menus. */
     val artistCover: StateFlow<(String) -> com.luchangcs.swan.core.model.ArtworkRef?> = library.artistCoverLookup

@@ -40,6 +40,12 @@ class SpectrumAnalyzer @Inject constructor() {
     /** When audio last came through while capturing (0 = never). */
     @Volatile private var lastCaptureNanos = 0L
 
+    /**
+     * The player is playing. While paused the pipeline still decodes ahead (a restored or newly picked song fills the
+     * device buffer before it starts), and none of that may show as movement until it is actually heard.
+     */
+    @Volatile var playing = false
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
     private var users = 0
@@ -94,6 +100,8 @@ class SpectrumAnalyzer @Inject constructor() {
         var seenFlushes = -1
         var lastNanos = System.nanoTime()
         var starvedFrames = 0
+        // Flushed (seek, new song) and not played since: playback starts from the flush, not [lag] before the newest.
+        var freshFlush = false
         // Started while paused (Now Playing opened on a paused song): the ring still holds audio from whenever the
         // visuals last ran. Begin silent instead of replaying a burst of it; playback picks up as on any resume.
         if (lastNanos - lastCaptureNanos > IDLE_NANOS) {
@@ -107,19 +115,25 @@ class SpectrumAnalyzer @Inject constructor() {
             val now = System.nanoTime()
             val sr = sampleRate
             val lag = sr * LAG_SECONDS
+            val isPlaying = playing
             synchronized(lock) {
                 val w = written
                 when {
                     seenFlushes != flushes -> {
                         // After a seek or a new song, playback restarts with the first samples captured after the flush.
-                        cursor = if (seenFlushes < 0) w - lag else flushedAt.toDouble()
+                        freshFlush = seenFlushes >= 0
+                        cursor = if (freshFlush) flushedAt.toDouble() else w - lag
                         seenFlushes = flushes
                     }
+                    !isPlaying -> Unit
                     // Resuming after a pause: the device still holds about [lag] of earlier audio to play first.
-                    starvedFrames > RESUME_FRAMES && w > cursor -> cursor = w - lag
-                    else -> cursor += (now - lastNanos) / 1e9 * sr
+                    starvedFrames > RESUME_FRAMES && w > cursor && !freshFlush -> cursor = w - lag
+                    else -> {
+                        cursor += (now - lastNanos) / 1e9 * sr
+                        freshFlush = false
+                    }
                 }
-                val starved = cursor >= w
+                val starved = !isPlaying || cursor >= w
                 cursor = cursor.coerceIn((w - RING + FFT_SIZE).toDouble().coerceAtLeast(0.0), w.toDouble())
                 starvedFrames = if (starved) starvedFrames + 1 else 0
                 val end = cursor.toLong()

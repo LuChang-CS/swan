@@ -22,7 +22,7 @@ class AppViewModel @Inject constructor(
     tagEditor: com.luchangcs.swan.core.data.tags.TagEditorRepository,
 ) : ViewModel() {
     /** null until read from disk, so the first frame already uses the user's theme. */
-    val ui: StateFlow<UiSettings?> = settings.ui.map<UiSettings, UiSettings?> { it }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val ui: StateFlow<UiSettings?> = settings.uiLoaded
     val fontVersion: StateFlow<Int> = settings.fontVersion
 
     /** null while loading. */

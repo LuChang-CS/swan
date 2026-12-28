@@ -105,7 +105,7 @@ class PlayerController @Inject constructor(
             val id = MediaItems.songId(item) ?: -1
             QueueEntry(i, id, songCache[id] ?: songFromItem(id, item))
         }
-        val missing = entries.filter { (it.song == null || it.song.path.isEmpty()) && requested.add(it.songId) }.map { it.songId }
+        val missing = entries.filter { songCache[it.songId] == null && requested.add(it.songId) }.map { it.songId }
         if (missing.isNotEmpty()) scope.launch { cache(library.songsByIds(missing)); refresh() }
         val index = c.currentMediaItemIndex
         val currentId = MediaItems.songId(c.currentMediaItem)
@@ -159,10 +159,15 @@ class PlayerController @Inject constructor(
     }
 
     /** Minimal Song built from MediaItem metadata until the full row is loaded from the database. */
+    // Until the library has been read (a cold start): enough from the session to show the song and its cover. The path
+    // and URI travel in the metadata, so the cover is the same picture as once the full song is known.
     private fun songFromItem(id: Long, item: MediaItem): Song? {
         val m = item.mediaMetadata
+        val path = m.extras?.getString(MediaItems.EXTRA_PATH).orEmpty()
+        // The artwork URI carries the song's own URI (what is played may be a decoder stream instead).
+        val uri = m.artworkUri?.getQueryParameter("uri") ?: item.localConfiguration?.uri?.toString().orEmpty()
         return Song(
-            id = id, path = "", uri = item.localConfiguration?.uri?.toString().orEmpty(), title = m.title?.toString().orEmpty(),
+            id = id, path = path, uri = uri, title = m.title?.toString().orEmpty(),
             artist = m.artist?.toString().orEmpty(), album = m.albumTitle?.toString(), albumId = null,
             albumArtist = m.albumArtist?.toString(), durationMs = m.durationMs ?: 0, trackNumber = m.trackNumber,
             discNumber = m.discNumber, year = m.releaseYear, genre = m.genre?.toString(), format = "", sampleRate = null,

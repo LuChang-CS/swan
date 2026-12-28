@@ -123,11 +123,12 @@ private object Routes {
 @Composable
 fun SwanApp(openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) {
     val appVm: AppViewModel = hiltViewModel()
-    val playerVm: PlayerViewModel = hiltViewModel()
     val loadedUi by appVm.ui.collectAsStateWithLifecycle()
     val onboarded by appVm.onboarded.collectAsStateWithLifecycle()
-    val playerState by playerVm.state.collectAsStateWithLifecycle()
     val ui = loadedUi ?: return
+    // Created once the settings are loaded, so its own copy of them starts from the user's values.
+    val playerVm: PlayerViewModel = hiltViewModel()
+    val playerState by playerVm.state.collectAsStateWithLifecycle()
     val coverColors = rememberCoverColors(playerState.current?.takeIf { it.path.isNotEmpty() }?.artwork)
     val style = when (ui.style) {
         UiStyle.EXPRESSIVE -> SwanStyle.EXPRESSIVE

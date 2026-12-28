@@ -13,6 +13,7 @@ class SwanApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         com.luchangcs.swan.core.data.backup.CrashLog.install(this, runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty())
+        com.luchangcs.swan.core.designsystem.component.CoverColorsCache.preload(this)
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)

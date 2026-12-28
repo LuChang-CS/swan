@@ -296,6 +296,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            spectrum.playing = isPlaying
             if (!isPlaying) saveLongAudioPosition()
         }
 

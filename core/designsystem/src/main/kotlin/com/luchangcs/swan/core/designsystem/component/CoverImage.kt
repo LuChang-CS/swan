@@ -161,16 +161,72 @@ fun Color.withMinLuminance(min: Float): Color {
 @Composable
 fun rememberCoverColors(artwork: ArtworkRef?): CoverColors? {
     val context = LocalContext.current
+    // Known colors apply in the same frame as the song (no default theme first, e.g. on a cold start).
+    val cached = remember(artwork) { artwork?.let { CoverColorsCache.get(context, it) } }
     // Not reset when the artwork changes: the old colors stay until the new ones are ready (no flash of the default
     // theme in between), and a song without artwork keeps them.
-    var colors by remember { mutableStateOf<CoverColors?>(null) }
+    var latest by remember { mutableStateOf(cached) }
     LaunchedEffect(artwork) {
         if (artwork == null) return@LaunchedEffect
+        if (cached != null) {
+            latest = cached
+            return@LaunchedEffect
+        }
         val request = ImageRequest.Builder(context).data(artwork).size(160).allowHardware(false).build()
         val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return@LaunchedEffect
-        colors = withContext(Dispatchers.Default) { coverColorsOf(Palette.from(result.image.toBitmap()).maximumColorCount(24).generate()) }
+        val found = withContext(Dispatchers.Default) { coverColorsOf(Palette.from(result.image.toBitmap()).maximumColorCount(24).generate()) }
+        CoverColorsCache.put(context, artwork, found)
+        latest = found
     }
-    return colors
+    return cached ?: latest
+}
+
+/**
+ * Cover colors already worked out, by artwork. The latest one is also saved, so a cold start (e.g. from the widget
+ * straight into Now Playing) draws the playing song's colors from the first frame instead of the default theme.
+ */
+object CoverColorsCache {
+    private const val PREFS = "cover_colors"
+    private const val KEY = "last"
+    private val memory = object : LinkedHashMap<ArtworkRef, CoverColors>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<ArtworkRef, CoverColors>?) = size > 48
+    }
+    private var restored = false
+
+    /** Starts reading the saved colors in the background (call early, e.g. as the app starts). */
+    fun preload(context: android.content.Context) {
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+    }
+
+    fun get(context: android.content.Context, art: ArtworkRef): CoverColors? = synchronized(memory) {
+        if (!restored) {
+            restored = true
+            context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString(KEY, null)?.let(::decode)?.let { (a, c) -> memory[a] = c }
+        }
+        memory[art]
+    }
+
+    fun put(context: android.content.Context, art: ArtworkRef, colors: CoverColors) {
+        synchronized(memory) { memory[art] = colors }
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().putString(KEY, encode(art, colors)).apply()
+    }
+
+    private const val SEP = "\u001F"
+
+    private fun encode(a: ArtworkRef, c: CoverColors): String = listOf(
+        a.songId.toString(), a.path, a.uri, a.isImage.toString(),
+        listOf(c.dominant, c.vibrant, c.darkMuted, c.lightMuted).joinToString(",") { it.toArgb().toString() },
+        c.swatches.joinToString(",") { it.toArgb().toString() }, c.monochrome.toString(),
+    ).joinToString(SEP)
+
+    private fun decode(s: String): Pair<ArtworkRef, CoverColors>? = runCatching {
+        val f = s.split(SEP)
+        val main = f[4].split(",").map { Color(it.toInt()) }
+        ArtworkRef(f[0].toLong(), f[1], f[2], f[3].toBoolean()) to CoverColors(
+            dominant = main[0], vibrant = main[1], darkMuted = main[2], lightMuted = main[3],
+            swatches = f[5].split(",").filter { it.isNotEmpty() }.map { Color(it.toInt()) }, monochrome = f[6].toBoolean(),
+        )
+    }.getOrNull()
 }
 
 /**

@@ -189,7 +189,7 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    val ui: StateFlow<UiSettings> = settings.ui.stateIn(viewModelScope, SharingStarted.Eagerly, UiSettings())
+    val ui: StateFlow<UiSettings> = settings.uiState(viewModelScope)
     fun updateUi(transform: (UiSettings) -> UiSettings) = viewModelScope.launch { settings.updateUi(transform) }
 
     val songs: StateFlow<List<SongItem>?> = sortsLoaded.filter { it }.flatMapLatest { songSort }.flatMapLatest { library.songs(it) }

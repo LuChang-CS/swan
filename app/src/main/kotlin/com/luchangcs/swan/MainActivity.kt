@@ -56,7 +56,7 @@ class MainActivity : AppCompatActivity() {
         content.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 val ready = (appVm.ready && (!waitForPlayer || player.state.value.current != null)) ||
-                    android.os.SystemClock.uptimeMillis() - started > SPLASH_TIMEOUT_MS
+                    android.os.SystemClock.uptimeMillis() - started > if (waitForPlayer) PLAYER_SPLASH_TIMEOUT_MS else SPLASH_TIMEOUT_MS
                 if (ready) content.viewTreeObserver.removeOnPreDrawListener(this)
                 return ready
             }
@@ -134,5 +134,8 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val SPLASH_TIMEOUT_MS = 1_000L
+        // Starting the playback service and reading back the queue takes longer on a cold start; the start page
+        // flashing up before Now Playing looks worse than a longer splash.
+        const val PLAYER_SPLASH_TIMEOUT_MS = 2_500L
     }
 }

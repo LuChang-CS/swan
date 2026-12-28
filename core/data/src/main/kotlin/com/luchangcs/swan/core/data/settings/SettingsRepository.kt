@@ -13,7 +13,13 @@ import com.luchangcs.swan.core.model.PlayContextKind
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -161,6 +167,16 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             tapToPlay = p[Keys.tapToPlay]?.let { v -> TapToPlay.entries.firstOrNull { it.name == v } } ?: d.tapToPlay,
         )
     }.distinctUntilChanged()
+
+    /**
+     * [ui] kept for the whole process, null until first read from disk. Screen models created later start from it
+     * instead of drawing a first frame with the defaults (a cold start straight into Now Playing showed the default
+     * visual for a moment).
+     */
+    val uiLoaded: StateFlow<UiSettings?> = ui.stateIn(CoroutineScope(SupervisorJob() + Dispatchers.Default), SharingStarted.Eagerly, null)
+
+    /** [ui] as a state for [scope], starting from the last known settings. */
+    fun uiState(scope: CoroutineScope): StateFlow<UiSettings> = ui.stateIn(scope, SharingStarted.Eagerly, uiLoaded.value ?: UiSettings())
 
     suspend fun currentLibrary(): LibrarySettings = library.first()
 
