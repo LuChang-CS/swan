@@ -1,11 +1,14 @@
 package com.luchangcs.swan.feature.settings
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.verticalDrag
 import android.content.Intent
 import android.media.audiofx.AudioEffect
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -43,13 +46,10 @@ import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import com.luchangcs.swan.core.designsystem.component.SettingsGroup
 import com.luchangcs.swan.core.designsystem.component.SettingsSlider
@@ -351,13 +351,23 @@ private fun EqCurveEditor(gains: List<Float>, enabled: Boolean, onChange: (Int, 
                             val raw = ((size.height / 2f - y) / half * maxDb).coerceIn(-maxDb, maxDb)
                             return (raw * 2).roundToInt() / 2f
                         }
-                        detectDragGestures(
-                            onDragStart = { o -> active = band(o.x); currentOnChange(active, dbAt(o.y)) },
-                            onDragEnd = { active = -1 },
-                            onDragCancel = { active = -1 },
-                        ) { change, _ ->
-                            if (active >= 0) currentOnChange(active, dbAt(change.position.y))
-                            change.consume()
+                        fun yOf(db: Float) = size.height / 2f - db / maxDb * (size.height / 2f - pad)
+                        val grab = 36.dp.toPx()
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val b = band(down.position.x)
+                            // Only a touch on (or near) a band's point drags it: a swipe elsewhere on the graph scrolls
+                            // the page instead of changing the band it happened to start on.
+                            if (kotlin.math.abs(yOf(currentGains[b]) - down.position.y) > grab) return@awaitEachGesture
+                            val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                                ?: return@awaitEachGesture
+                            active = b
+                            currentOnChange(b, dbAt(start.position.y))
+                            verticalDrag(start.id) { change ->
+                                currentOnChange(b, dbAt(change.position.y))
+                                change.consume()
+                            }
+                            active = -1
                         }
                     }
                     .pointerInput(Unit) {
