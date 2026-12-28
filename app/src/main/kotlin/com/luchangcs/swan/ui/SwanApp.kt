@@ -253,8 +253,15 @@ private fun MainScaffold(
     val tint = LocalCoverColors.current?.vibrant ?: MaterialTheme.colorScheme.primary
     // Tablets, landscape phones and unfolded foldables use a side rail instead of the bottom bar.
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
-    val route = nav.currentBackStackEntryAsState().value?.destination?.route
+    val currentEntry = nav.currentBackStackEntryAsState().value
+    val route = currentEntry?.destination?.route
     val context = LocalContext.current
+    // Back on a tab with nothing above it leaves Swan but keeps it as it was (the Android 12+ behaviour for apps opened
+    // from the launcher). The system finishes the activity instead, because the launcher entry is an icon alias rather
+    // than MainActivity itself, so the next launch started over on the start page.
+    androidx.activity.compose.BackHandler(enabled = currentEntry != null && route in TabRoutes && nav.previousBackStackEntry == null && !playerOpen) {
+        (context as? android.app.Activity)?.moveTaskToBack(true)
+    }
     LaunchedEffect(Unit) {
         // A queue of unplayable files fails in quick succession: fold those into one updating message.
         var toast: android.widget.Toast? = null
