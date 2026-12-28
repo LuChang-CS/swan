@@ -442,18 +442,21 @@ private fun MainScaffold(
                         if (isTabSwitch()) fadeOut(tween(TAB_FADE_MS))
                         else slideOutHorizontally(tween(POP_MS, easing = PageEasing)) { it }
                     },
-                    // Back gesture: the page follows the finger to the right, revealing the one below. Holding the back
-                    // button (no edge) only previews it, a third of the way, like Now Playing's half-closed preview,
-                    // instead of looking closed before you let go. (The library default shrank the page to 70 %.)
-                    predictivePopEnterTransition = {
-                        if (isTabSwitch()) fadeIn(tween(PREDICTIVE_MS, easing = LinearEasing))
-                        else slideInHorizontally(tween(PREDICTIVE_MS, easing = LinearEasing)) { -it / 4 }
+                    // Back gesture: the page follows the finger to the right, revealing the one below. The back button
+                    // also arrives as a "predictive" back once it is held a moment (a slow tap is enough): it plays the
+                    // same slide as the arrow at the top, driven by the system, instead of moving a third of the way and
+                    // vanishing. (The library default shrank the page to 70 %.)
+                    predictivePopEnterTransition = { edge ->
+                        when {
+                            isTabSwitch() -> fadeIn(tween(PREDICTIVE_MS, easing = LinearEasing))
+                            edge.isBackButton() -> slideInHorizontally(tween(POP_MS, easing = PageEasing)) { -it / 4 }
+                            else -> slideInHorizontally(tween(PREDICTIVE_MS, easing = LinearEasing)) { -it / 4 }
+                        }
                     },
                     predictivePopExitTransition = { edge ->
-                        val button = edge != androidx.activity.BackEventCompat.EDGE_LEFT && edge != androidx.activity.BackEventCompat.EDGE_RIGHT
                         when {
                             isTabSwitch() -> fadeOut(tween(PREDICTIVE_MS, easing = LinearEasing))
-                            button -> slideOutHorizontally(tween(PREDICTIVE_MS, easing = LinearEasing)) { it / 3 }
+                            edge.isBackButton() -> slideOutHorizontally(tween(POP_MS, easing = PageEasing)) { it }
                             else -> slideOutHorizontally(tween(PREDICTIVE_MS, easing = LinearEasing)) { it }
                         }
                     },
@@ -737,6 +740,9 @@ private fun NavHostController.isShowing(kind: String, id: Long): Boolean {
     return entry.destination.route == Routes.COLLECTION && entry.arguments?.getString("kind") == kind &&
         entry.arguments?.getString("id")?.toLongOrNull() == id
 }
+
+/** A back event that doesn't come from a swipe at a screen edge: the back button (or key). */
+private fun Int.isBackButton() = this != androidx.activity.BackEventCompat.EDGE_LEFT && this != androidx.activity.BackEventCompat.EDGE_RIGHT
 
 private fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.isTabSwitch() =
     initialState.destination.route in TabRoutes && targetState.destination.route in TabRoutes
