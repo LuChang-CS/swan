@@ -344,4 +344,6 @@
     <string name="notif_btn_repeat">循环模式</string>
     <string name="notif_btn_rewind">后退 10 秒</string>
     <string name="notif_btn_forward">快进 10 秒</string>
+    <string name="help_q_auto">Android Auto 里找不到 Swan？</string>
+    <string name="help_a_auto">Android Auto 默认只显示从 Google Play 安装的应用。在手机上打开 Android Auto 设置，连点「版本」10 次进入开发者模式，再从右上角 ⋮ →「开发者设置」里勾选「未知来源」，之后就能在「自定义启动器」里看到 Swan。车机上 Swan 提供 歌单（收藏、最近播放和你的歌单）、专辑、歌手、歌曲 四个标签，点一首歌会从这里开始播放它所在的列表。手机上装了多个音乐应用时，Android Auto 会继续上次用的那个（可在它的设置里打开「自动开始播放音乐」）。</string>
 </resources>

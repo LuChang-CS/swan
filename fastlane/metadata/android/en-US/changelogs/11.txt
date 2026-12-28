@@ -1,0 +1,1 @@
+Album, artist and playlist pages fold their cover into the title with pinned play buttons; pages opened from Now Playing slide over it; Android Auto playlists tab, cover art and play-the-list; locate lights up the item; playing bars move; paused visualizers stay put; scroll thumbs everywhere; landscape titles on one line; kana sort tags no longer send Chinese songs to #.

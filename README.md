@@ -35,7 +35,10 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - **CUE sheets**: one-file albums (FLAC / APE / WAV … + `.cue`, or a sheet embedded as a `CUESHEET` tag) show up as
   separate, gapless tracks; GBK / Big5 sheets and mismatched `FILE` names (`.wav` vs `.flac`) are handled.
   External `.cue` files need "All files access".
-- The mini player in the library has a locate button that scrolls to the playing song.
+- The mini player in the library has a locate button that scrolls to the playing song and lights it up; the playing
+  song's bars move while it plays.
+- Album, artist and playlist pages fold their big cover up next to the title as you scroll, keeping the play buttons
+  in reach, with a scroll thumb on every list.
 - Removing songs from a playlist or the play queue can be undone from a snackbar. In the queue, swipe a song left to
   remove it, long-press for play next / move to end / go to album or artist, drag the handle to reorder.
 - Playlists have their own tab in the bottom bar (Library · Playlists · Home · Search · Stats), with drag-to-reorder, custom covers (a song's artwork or any picture), **smart playlists** (15 rule types),
@@ -55,8 +58,10 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - Speed and pitch, A-B repeat, sleep timer (with fade and "finish current song"), resume position for long audio.
 - **Headphones and interruptions**: optionally start playing when headphones, a Bluetooth headset or a car connect;
   choose whether playback carries on after a call, and whether navigation prompts pause it or only lower the volume.
-- Android Auto, Bluetooth, notification and lock-screen controls (pick the notification's two extra buttons: favorite,
-  desktop lyrics, shuffle, repeat or ±10 s); optional **car lyrics** (the current line is sent as the
+- **Android Auto** with tabs for playlists (favorites, recently played, your own), albums as a cover grid, artists and
+  songs; tapping a song plays its list from there (apps from outside Google Play need "Unknown sources" in Android
+  Auto's developer settings). Bluetooth, notification and lock-screen controls (pick the notification's two extra
+  buttons: favorite, desktop lyrics, shuffle, repeat or ±10 s); optional **car lyrics** (the current line is sent as the
   title over Bluetooth, so car head units show it); home-screen widgets offered as Bar 4×1, Square 2×2, Card 4×2 and
   Big cover 4×4 (queue position, the next song, desktop lyrics (off / locked / unlocked) and favorite buttons), all freely resizable and kept in
   sync with the app, and a quick-settings tile.
@@ -89,7 +94,9 @@ No ads, no tracking, no network, no Google Play Services.</p>
 - Room for your lists: the same big title on every tab that folds away while scrolling (its buttons move into the tab
   row), all five library sections in one row (in landscape, a column beside the list), a slim bottom bar that tucks away while scrolling (optional), one slide motion for every page and
   predictive back gestures that follow your finger; the mini player shows progress as a ring around play / pause.
-- Tablet, landscape and foldable layouts with a navigation rail and a two-pane player.
+- Pages opened from Now Playing (album, artist, settings) slide in over it, and Back returns to it.
+- Tablet, landscape and foldable layouts with a navigation rail and a two-pane player; on a landscape phone titles
+  shrink to one line.
 
 **Statistics**
 - Listening time, plays, streaks, top songs / artists / albums (each with a full top list: Top 10 / 100 / 500 / 1000 or everything), heatmaps and insights ("72% of your listening happens late at night"); tap a summary card for its top list,
