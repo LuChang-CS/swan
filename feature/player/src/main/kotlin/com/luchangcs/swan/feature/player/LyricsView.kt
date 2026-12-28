@@ -20,6 +20,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -42,7 +46,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.metadata.lyrics.LyricsLine
 import kotlin.math.abs
 
-/** Apple Music style scrolling lyrics: the active line is large and bright, others dim and slightly blurred. */
+/**
+ * Apple Music style scrolling lyrics: the active line is large and bright, others dim and slightly blurred (sharp while
+ * the user scrolls through them).
+ */
 @Composable
 fun LyricsView(viewModel: PlayerViewModel, modifier: Modifier = Modifier, onLongPressLine: (Int) -> Unit = {}) {
     val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()
@@ -73,8 +80,21 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
     val sung = remember(lyrics) { lyrics.sungRange() }
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
-    LaunchedEffect(current, lyrics) {
-        if (current >= 0) listState.animateScrollToItem((current - 1).coerceAtLeast(0), scrollOffset = -80)
+    // Scrolling through the lyrics by hand: every line becomes sharp and readable, and the list stays where the user
+    // put it until a few seconds after the scroll ends, then returns to the current line.
+    val dragged by listState.interactionSource.collectIsDraggedAsState()
+    var browsing by remember { mutableStateOf(false) }
+    LaunchedEffect(dragged) {
+        if (dragged) {
+            browsing = true
+        } else if (browsing) {
+            snapshotFlow { listState.isScrollInProgress }.first { !it }
+            kotlinx.coroutines.delay(BROWSE_HOLD_MS)
+            browsing = false
+        }
+    }
+    LaunchedEffect(current, lyrics, browsing) {
+        if (current >= 0 && !browsing) listState.animateScrollToItem((current - 1).coerceAtLeast(0), scrollOffset = -80)
     }
     LazyColumn(
         state = listState,
@@ -105,7 +125,8 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
                 Modifier
                     .fillMaxWidth()
                     .scale(scale)
-                    .then(if (lyrics.synced && !active && distance > 0) Modifier.blur((distance.coerceAtMost(4) * 0.7f).dp) else Modifier)
+                    // A light blur that grows with the distance from the current line, so it stays readable.
+                    .then(if (lyrics.synced && !active && distance > 0 && !browsing) Modifier.blur((distance.coerceAtMost(3) * 0.4f).dp) else Modifier)
                     .combinedClickable(
                         onClick = { if (lyrics.synced) viewModel.seekTo(line.startMs) },
                         onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressLine(i) },
@@ -116,7 +137,7 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
                     fontSize = size.sp,
                     lineHeight = (size * 1.32f).sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (active || !lyrics.synced) Color.White else Color.White.copy(alpha = 0.35f),
+                    color = if (active || !lyrics.synced) Color.White else Color.White.copy(alpha = if (browsing) 0.7f else 0.4f),
                 )
                 line.translation?.let {
                     Text(it, fontSize = (size * 0.66f).sp, lineHeight = (size * 0.92f).sp, color = Color.White.copy(alpha = if (active) 0.8f else 0.3f), modifier = Modifier.padding(top = 4.dp))
@@ -157,3 +178,5 @@ private fun karaoke(line: LyricsLine, position: Long): AnnotatedString = buildAn
         }
     }
 }
+
+private const val BROWSE_HOLD_MS = 3_000L
