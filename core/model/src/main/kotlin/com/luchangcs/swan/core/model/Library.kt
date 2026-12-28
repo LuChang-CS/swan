@@ -77,9 +77,12 @@ sealed interface ScanState {
      * @param held songs whose files disappeared in such numbers that they were kept until the user confirms
      *   (a folder unplugged, renamed outside Swan, or deleted on purpose).
      */
-    /** [firstScan]: the library was empty before (the first scan isn't "new songs"). */
-    data class Finished(val added: Int, val updated: Int, val removed: Int, val total: Int, val durationMs: Long, val held: Int = 0, val firstScan: Boolean = false) : ScanState
-    data class Failed(val message: String) : ScanState
+    /**
+     * [firstScan]: the library was empty before (the first scan isn't "new songs"). [at]: when it ended, so two scans
+     * that found nothing are still two results (a pull to refresh waits for a new one).
+     */
+    data class Finished(val added: Int, val updated: Int, val removed: Int, val total: Int, val durationMs: Long, val held: Int = 0, val firstScan: Boolean = false, val at: Long = System.nanoTime()) : ScanState
+    data class Failed(val message: String, val at: Long = System.nanoTime()) : ScanState
     /** The library wasn't touched: Swan can't read shared storage (the permission was revoked). */
     data object NoPermission : ScanState
 }

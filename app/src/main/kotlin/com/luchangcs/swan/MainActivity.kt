@@ -70,10 +70,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         watcher.onBackground()
-        // A new launcher icon is switched only once the user has left Swan (not when just the screen turned off), since
-        // the switch closes Swan's task.
+        // A new launcher icon is switched only once the user has left Swan, since the switch closes Swan's task: not
+        // when just the screen turned off, and not under a picker Swan opened (font, skin, backup…), which runs in
+        // Swan's task and would be closed with it, losing its result.
         val interactive = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive
-        if (!isChangingConfigurations && interactive) com.luchangcs.swan.ui.AppIcons.applyPending(this)
+        val swanOnTop = runCatching {
+            getSystemService(android.app.ActivityManager::class.java).appTasks
+                .firstOrNull { it.taskInfo?.taskId == taskId }?.taskInfo?.topActivity?.packageName == packageName
+        }.getOrDefault(false)
+        if (!isChangingConfigurations && interactive && swanOnTop) com.luchangcs.swan.ui.AppIcons.applyPending(this)
         super.onStop()
     }
 

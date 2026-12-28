@@ -154,6 +154,8 @@ private fun MainScaffold(
     // Opened from a widget / the notification: Now Playing is shown straight away, without sliding up over the
     // page the app was left on (or the start page on a cold start).
     var playerOpen by rememberSaveable { mutableStateOf(openPlayerRequests.value) }
+    // Still on the page Swan opened on: no tab has been picked yet.
+    var onStartPage by rememberSaveable { mutableStateOf(true) }
     var openInstantly by androidx.compose.runtime.remember { mutableStateOf(openPlayerRequests.value) }
     // A text field under the player (e.g. search) must not keep the keyboard up over Now Playing.
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -332,6 +334,7 @@ private fun MainScaffold(
         Row(Modifier.fillMaxSize().drawBehind { if (!playerBelow) appBackground() }) {
             // A tab switch passes through the tab's own top page: that must not count as "back from a page opened in Now Playing".
             val selectTab: (String) -> Unit = { r ->
+                onStartPage = false
                 returnToPlayerAt = null
                 if (playerCovered || belowPage != null) {
                     playerCovered = false
@@ -444,8 +447,8 @@ private fun MainScaffold(
                     }
                     page(Routes.LIBRARY) { LibraryScreen(libraryVm, libraryNav, padding) }
                     page(Routes.PLAYLISTS) { com.luchangcs.swan.feature.library.PlaylistsScreen(libraryVm, libraryNav, padding) }
-                    // No keyboard popping up when Search is the page Swan opens on.
-                    page(Routes.SEARCH) { SearchScreen(libraryVm, libraryNav, padding, autoFocus = nav.previousBackStackEntry != null) }
+                    // No keyboard popping up when Search is the page Swan opens on (until another tab was visited).
+                    page(Routes.SEARCH) { SearchScreen(libraryVm, libraryNav, padding, autoFocus = !(onStartPage && startRoute == Routes.SEARCH && nav.previousBackStackEntry == null)) }
                     page(Routes.STATS) {
                         StatsScreen(
                             hiltViewModel(), padding, onOpenArtist = openArtistByName,
