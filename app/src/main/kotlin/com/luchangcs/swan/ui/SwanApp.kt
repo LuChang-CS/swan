@@ -317,11 +317,14 @@ private fun MainScaffold(
             }
         }
     }
+    // Kept as one instance: a new lambda on every recomposition would refresh everything reading the local.
+    val revealNav: () -> Unit = androidx.compose.runtime.remember { { navShown = true } }
     val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
     NewSongsNotice(snackbar, onShow = { nav.navigate(Routes.collection("added")) })
     CompositionLocalProvider(
         com.luchangcs.swan.core.designsystem.component.LocalSnackbarHost provides snackbar,
         com.luchangcs.swan.core.designsystem.component.LocalPlaybackActive provides playerState.isPlaying,
+        com.luchangcs.swan.core.designsystem.component.LocalRevealBottomBar provides revealNav,
     ) {
     Box(Modifier.fillMaxSize()) {
         // Blends into the next song's colors (read while drawing, so the fade doesn't recompose the app).

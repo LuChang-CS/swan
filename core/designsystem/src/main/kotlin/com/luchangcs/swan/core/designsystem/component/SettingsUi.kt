@@ -44,11 +44,11 @@ fun settingsCardColor(): Color {
 /** A titled group of settings on one card. [title] null = untitled (a page with a single group). */
 @Composable
 fun SettingsGroup(title: String?, modifier: Modifier = Modifier, footer: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp).settingFocus(title)) {
         if (title != null) {
             Text(
                 title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 14.dp).settingFocus(title).padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 16.dp, top = 22.dp, bottom = 8.dp),
             )
         } else {
             Spacer(Modifier.height(12.dp))

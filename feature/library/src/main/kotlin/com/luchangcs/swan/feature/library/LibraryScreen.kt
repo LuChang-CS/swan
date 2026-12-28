@@ -88,7 +88,12 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
     )
     val pager = rememberPagerState(initialPage = (initialTab ?: viewModel.selectedTab).coerceIn(0, tabs.lastIndex)) { tabs.size }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(pager.currentPage) { viewModel.selectedTab = pager.currentPage }
+    val revealBottomBar = com.luchangcs.swan.core.designsystem.component.LocalRevealBottomBar.current
+    LaunchedEffect(pager.currentPage) {
+        viewModel.selectedTab = pager.currentPage
+        // The bar may have tucked away on a long list; a short one (folders) couldn't scroll it back.
+        revealBottomBar()
+    }
     val scan by viewModel.scanState.collectAsStateWithLifecycle()
 
     ProvideCollectionMenu(viewModel, nav) {

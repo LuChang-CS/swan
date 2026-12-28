@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 /**
@@ -57,5 +58,7 @@ fun Modifier.settingFocus(key: String?): Modifier {
         focus.value = null
     }
     val color = MaterialTheme.colorScheme.primary
-    return bringIntoViewRequester(requester).drawBehind { drawRect(color.copy(alpha = 0.18f * flash.value)) }
+    return bringIntoViewRequester(requester).drawBehind {
+        drawRoundRect(color.copy(alpha = 0.18f * flash.value), cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()))
+    }
 }
