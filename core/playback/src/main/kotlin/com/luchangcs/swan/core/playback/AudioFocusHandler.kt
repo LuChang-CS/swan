@@ -135,7 +135,7 @@ internal class AudioFocusHandler(
                     return
                 }
                 when {
-                    audioManager.isMusicActive -> quietSince = 0L
+                    otherAppBusy() -> quietSince = 0L
                     quietSince == 0L -> quietSince = now
                     now - quietSince >= QUIET_MS -> {
                         quietWatch = null
@@ -150,6 +150,18 @@ internal class AudioFocusHandler(
         // A moment before the first look: the other app may not have started its sound yet.
         handler.postDelayed(watch, QUIET_MS)
     }
+
+    /**
+     * Something else is still using audio. Music playing is the common case; a call or voice chat (the phone isn't in
+     * normal mode), a recording, or a voice message played through the earpiece don't show up as music.
+     */
+    private fun otherAppBusy(): Boolean =
+        audioManager.isMusicActive ||
+            audioManager.mode != AudioManager.MODE_NORMAL ||
+            runCatching { audioManager.activeRecordingConfigurations.isNotEmpty() }.getOrDefault(false) ||
+            runCatching {
+                audioManager.activePlaybackConfigurations.any { it.audioAttributes.usage == android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION }
+            }.getOrDefault(false)
 
     private fun stopQuietWatch() {
         quietWatch?.let(handler::removeCallbacks)

@@ -45,7 +45,21 @@ object LrcWriter {
      * in place unsynced (parsing it as LRC would drop them), and tags such as `[ti:…]` are skipped. Word timing tags
      * of a line with one timestamp are kept as its words.
      */
-    fun fromText(text: String): List<EditableLine> = text.lines().flatMap { raw ->
+    fun fromText(text: String): List<EditableLine> {
+        // `[offset:+500]` moves every line earlier by that much (as when the file is played); the editor stores the
+        // times as heard.
+        val offset = text.lineSequence().firstNotNullOfOrNull { OFFSET.matchEntire(it.trim())?.groupValues?.get(1)?.toLongOrNull() } ?: 0L
+        val lines = parseLines(text)
+        if (offset == 0L) return lines
+        return lines.map { l ->
+            l.copy(
+                timeMs = l.timeMs?.let { (it - offset).coerceAtLeast(0) },
+                words = l.words.map { w -> w.copy(startMs = (w.startMs - offset).coerceAtLeast(0), endMs = w.endMs?.let { (it - offset).coerceAtLeast(0) }) },
+            )
+        }
+    }
+
+    private fun parseLines(text: String): List<EditableLine> = text.lines().flatMap { raw ->
         var rest = raw.trim()
         if (rest.isEmpty() || META_LINE.matches(rest)) return@flatMap emptyList()
         val times = mutableListOf<Long>()
@@ -67,4 +81,5 @@ object LrcWriter {
     private val TIME_TAG = Regex("\\[(\\d{1,3}):(\\d{1,2})(?:[.:](\\d{1,3}))?]")
     private val WORD_TAG = Regex("[<\\[]\\d{1,3}:\\d{1,2}(?:[.:]\\d{1,3})?[>\\]]")
     private val META_LINE = Regex("^\\[[a-zA-Z#]+:.*]$")
+    private val OFFSET = Regex("^\\[offset:\\s*([+-]?\\d+)\\s*]$", RegexOption.IGNORE_CASE)
 }

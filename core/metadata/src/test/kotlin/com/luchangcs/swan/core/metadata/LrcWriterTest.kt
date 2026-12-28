@@ -33,6 +33,12 @@ class LrcWriterTest {
         assertThat(LyricsParser.parse(text).lines.single().words.map { it.text }).containsExactly("Hel", "lo").inOrder()
     }
 
+    @Test fun pastedOffsetTagShiftsLinesLikePlayback() {
+        val text = "[offset:500]\n[00:10.00]a\n[00:12.00]<00:12.00>b<00:12.40>c"
+        assertThat(LrcWriter.fromText(text).map { it.timeMs }).isEqualTo(LyricsParser.parse(text).lines.map { it.startMs })
+        assertThat(LrcWriter.fromText(text)[1].words.map { it.startMs }).containsExactly(11_500L, 11_900L).inOrder()
+    }
+
     @Test fun halfTimedTextKeepsUntimedLinesInPlace() {
         val text = "[ti:Song]\n[00:01.00]one\ntwo\n[00:03.50][00:10.00]three\n<00:04.00>fo<00:04.50>ur"
         assertThat(LrcWriter.fromText(text)).containsExactly(
