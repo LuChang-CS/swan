@@ -90,7 +90,7 @@ object LyricsParser {
      * `[00:01.00]Hel[00:01.50]lo` form, where it is the first word and starts at the line's own time ([lineStart]).
      * A tag with no text after it ends the word before it.
      */
-    private fun wordTiming(rest: String, lineStart: Long?): Pair<String, List<LyricsWord>> {
+    internal fun wordTiming(rest: String, lineStart: Long?): Pair<String, List<LyricsWord>> {
         val matches = WORD_TAG.findAll(rest).toList()
         if (matches.isEmpty()) return rest.trim() to emptyList()
         val words = mutableListOf<LyricsWord>()

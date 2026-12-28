@@ -157,7 +157,7 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                                     l.timeMs == null -> MaterialTheme.colorScheme.outline
                                     else -> MaterialTheme.colorScheme.primary
                                 },
-                                modifier = Modifier.clickable { val now = viewModel.positionNow(); lines = lines.toMutableList().also { it[i] = l.copy(timeMs = now) } },
+                                modifier = Modifier.clickable { val now = viewModel.positionNow(); lines = lines.toMutableList().also { it[i] = l.at(now) } },
                             )
                             Spacer(Modifier.width(12.dp))
                             Text(l.text, style = MaterialTheme.typography.bodyLarge, color = onRow, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
@@ -182,9 +182,9 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                                     val l = lines[cursor]
                                     // Translation lines that shared this line's old time follow it.
                                     val updated = lines.toMutableList()
-                                    updated[cursor] = l.copy(timeMs = position)
+                                    updated[cursor] = l.at(position)
                                     var j = cursor + 1
-                                    while (j < updated.size && l.timeMs != null && updated[j].timeMs == l.timeMs) { updated[j] = updated[j].copy(timeMs = position); j++ }
+                                    while (j < updated.size && l.timeMs != null && updated[j].timeMs == l.timeMs) { updated[j] = updated[j].at(position); j++ }
                                     lines = updated
                                     cursor = j.coerceAtMost(lines.lastIndex)
                                 }

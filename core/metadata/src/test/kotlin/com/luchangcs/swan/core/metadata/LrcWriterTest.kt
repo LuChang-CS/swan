@@ -22,6 +22,17 @@ class LrcWriterTest {
         assertThat(LrcWriter.write(listOf(EditableLine(null, "a"), EditableLine(2_000, "b")))).isEqualTo("a\n[00:02.00]b\n")
     }
 
+    @Test fun wordTimingSurvivesEditingAndRestamping() {
+        val parsed = LyricsParser.parse("[00:01.00]<00:01.00>Hel<00:01.50>lo<00:02.00>\n[00:05.00]next")
+        val line = LrcWriter.toEditable(parsed).first()
+        assertThat(line.words).hasSize(2)
+        // Stamped half a second later: the words move with the line.
+        val text = LrcWriter.write(listOf(line.at(1_500)))
+        assertThat(text).isEqualTo("[00:01.50]<00:01.50>Hel<00:02.00>lo<00:02.50>\n")
+        assertThat(LrcWriter.fromText(text).single().words.map { it.startMs }).containsExactly(1_500L, 2_000L).inOrder()
+        assertThat(LyricsParser.parse(text).lines.single().words.map { it.text }).containsExactly("Hel", "lo").inOrder()
+    }
+
     @Test fun halfTimedTextKeepsUntimedLinesInPlace() {
         val text = "[ti:Song]\n[00:01.00]one\ntwo\n[00:03.50][00:10.00]three\n<00:04.00>fo<00:04.50>ur"
         assertThat(LrcWriter.fromText(text)).containsExactly(
