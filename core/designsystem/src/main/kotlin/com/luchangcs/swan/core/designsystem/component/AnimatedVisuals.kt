@@ -3,10 +3,6 @@ package com.luchangcs.swan.core.designsystem.component
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -18,6 +14,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import com.luchangcs.swan.core.designsystem.theme.Motion
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -45,7 +43,7 @@ val shadersSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_COD
  * breathing with the bass. Pure Canvas, so it works on every supported Android version.
  */
 @Composable
-fun FlowBackground(colors: CoverColors?, energy: Float, modifier: Modifier = Modifier) {
+fun FlowBackground(colors: CoverColors?, energy: Float, modifier: Modifier = Modifier, playing: Boolean = true) {
     // The cover's own main color sets the tone (light covers give a lighter backdrop than before); the blobs stay below
     // a luminance where white text is still readable, helped by the scrim at the bottom where the controls are.
     // A grey / white / black main color is tinted with the cover's most characteristic color, so covers differ.
@@ -64,13 +62,13 @@ fun FlowBackground(colors: CoverColors?, energy: Float, modifier: Modifier = Mod
         }
     }
     // A new song's colors blend in over a moment instead of switching in one frame (read while drawing only).
-    val baseAnim = androidx.compose.animation.animateColorAsState(base, tween(700), label = "flowBase")
-    val animated = palette.mapIndexed { i, c -> androidx.compose.animation.animateColorAsState(c, tween(700), label = "flow$i") }
-    val t by rememberInfiniteTransition(label = "flow").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(90_000, easing = LinearEasing)), label = "flowT",
-    )
+    val baseAnim = androidx.compose.animation.animateColorAsState(base, tween(Motion.COLOR_BLEND_MS), label = "flowBase")
+    val animated = palette.mapIndexed { i, c -> androidx.compose.animation.animateColorAsState(c, tween(Motion.COLOR_BLEND_MS), label = "flow$i") }
+    // The blobs drift while music plays and rest while paused (a full-screen redraw every frame otherwise).
+    val clock = rememberRunningClock(playing, "flow")
     val pulse = rememberSmoothed(energy)
     Canvas(modifier) {
+        val t = clock.value / FLOW_CYCLE_S % 1f
         drawRect(baseAnim.value)
         val w = size.width
         val h = size.height
@@ -131,8 +129,10 @@ fun ParticleField(bass: Float, treble: Float, colors: List<Color>, modifier: Mod
     val trebleNow by rememberUpdatedState(treble)
     val random = remember { Random(42) }
     var lastNanos by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) {
-        while (true) {
+    // Runs until the stream has come to a standstill after a pause; nothing is drawn anew while it stands still.
+    LaunchedEffect(playing) {
+        lastNanos = 0L
+        while (playing || motion.value > 0f) {
             withFrameNanos { now ->
                 val m = motion.value
                 val dt = (if (lastNanos == 0L) 0.016f else ((now - lastNanos) / 1e9f).coerceAtMost(0.05f)) * m
@@ -184,6 +184,8 @@ fun ParticleField(bass: Float, treble: Float, colors: List<Color>, modifier: Mod
 }
 
 private const val MAX_PARTICLES = 420
+private const val FLOW_CYCLE_S = 90f
+private const val SETTLED = 0.001f
 
 /** Low-pass a jumpy 0..1 value so visuals breathe instead of flicker. */
 @Composable
@@ -193,6 +195,11 @@ fun rememberSmoothed(value: Float, attack: Float = 0.35f, release: Float = 0.06f
     val target by rememberUpdatedState(value)
     LaunchedEffect(Unit) {
         while (true) {
+            // Settled: wait for the value to move instead of asking for every frame.
+            if (kotlin.math.abs(target - smooth) < SETTLED) {
+                smooth = target
+                androidx.compose.runtime.snapshotFlow { target }.first { kotlin.math.abs(it - smooth) >= SETTLED }
+            }
             withFrameNanos {
                 val k = if (target > smooth) attack else release
                 smooth += (target - smooth) * k
@@ -246,9 +253,9 @@ fun NebulaShader(bass: Float, mid: Float, treble: Float, colors: List<Color>, mo
     var time by rememberVisualState("nebula") { mutableFloatStateOf(0f) }
     // Drifts to a stop while paused.
     val motion = androidx.compose.animation.core.animateFloatAsState(if (playing) 1f else 0f, androidx.compose.animation.core.tween(900), label = "nebula")
-    LaunchedEffect(Unit) {
+    LaunchedEffect(playing) {
         var last = withFrameNanos { it }
-        while (true) withFrameNanos {
+        while (playing || motion.value > 0f) withFrameNanos {
             time += (it - last) / 1e9f * motion.value
             last = it
         }

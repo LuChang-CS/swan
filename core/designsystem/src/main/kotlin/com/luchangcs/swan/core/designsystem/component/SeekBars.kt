@@ -1,11 +1,6 @@
 package com.luchangcs.swan.core.designsystem.component
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -14,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -30,10 +26,15 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.luchangcs.swan.core.designsystem.theme.Motion
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 
 enum class SeekStyle { WAVEFORM, CLASSIC, SQUIGGLE, PILL, DOTS, GLOW }
+
+private const val SQUIGGLE_PERIOD_S = 1.6f
+private const val PULSE_PERIOD_S = 1.4f
 
 /**
  * Now Playing progress bar in several looks. All share the same gestures: tap to jump, drag to scrub
@@ -70,12 +71,23 @@ fun StyledSeekBar(
         onSeek(it)
     }
     val shown = (drag ?: pending ?: progress).coerceIn(0f, 1f)
-    val active by animateFloatAsState(if (drag != null) 1f else 0f, tween(180), label = "seekActive")
+    val active by animateFloatAsState(if (drag != null) 1f else 0f, tween(Motion.SHORT_MS), label = "seekActive")
     // Squiggle amplitude eases to flat when paused; the phase keeps the wave travelling.
-    val wave by animateFloatAsState(if (playing && drag == null) 1f else 0f, tween(400), label = "wave")
-    val transition = rememberInfiniteTransition(label = "seek")
-    val phase by transition.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(1_600, easing = LinearEasing)), label = "phase")
-    val pulse by transition.animateFloat(0.6f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse")
+    val wave by animateFloatAsState(if (playing && drag == null) 1f else 0f, tween(Motion.PLAYBACK_STATE_MS), label = "wave")
+    // Seconds driving the travelling squiggle and the pulsing dots / glow. It only ticks while playing in one of those
+    // styles: the other looks (and every look while paused) ask for no frames at all.
+    val time = remember { mutableFloatStateOf(0f) }
+    val animates = playing && (style == SeekStyle.SQUIGGLE || style == SeekStyle.DOTS || style == SeekStyle.GLOW)
+    androidx.compose.runtime.LaunchedEffect(animates) {
+        if (!animates) return@LaunchedEffect
+        var last = 0L
+        while (true) {
+            androidx.compose.runtime.withFrameNanos { now ->
+                if (last != 0L) time.floatValue += ((now - last) / 1e9f).coerceAtMost(0.1f)
+                last = now
+            }
+        }
+    }
 
     val gestures = if (!interactive) Modifier else Modifier
         .pointerInput(Unit) { detectTapGestures { seek((it.x / size.width).coerceIn(0f, 1f)) } }
@@ -87,6 +99,9 @@ fun StyledSeekBar(
             ) { change, _ -> drag = (change.position.x / size.width).coerceIn(0f, 1f) }
         }
     Canvas(modifier.fillMaxWidth().height(height).then(gestures)) {
+        val t = time.floatValue
+        val phase = (t / SQUIGGLE_PERIOD_S % 1f) * 2 * PI.toFloat()
+        val pulse = 0.8f - 0.2f * cos(t / PULSE_PERIOD_S * 2 * PI.toFloat())
         when (style) {
             SeekStyle.WAVEFORM -> drawWaveform(amplitudes, shown, playedColor, remainingColor)
             SeekStyle.CLASSIC -> drawClassic(shown, active, playedColor, remainingColor)

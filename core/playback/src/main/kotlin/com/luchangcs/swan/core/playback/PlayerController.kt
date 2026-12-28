@@ -95,18 +95,24 @@ class PlayerController @Inject constructor(
     }
 
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = refresh()
+        override fun onEvents(player: Player, events: Player.Events) = refresh(queueChanged = events.contains(Player.EVENT_TIMELINE_CHANGED))
     }
 
-    private fun refresh() {
+    /** The queue as last built: most events (play / pause, the next song) leave it as it is. */
+    private var queue: List<QueueEntry> = emptyList()
+
+    private fun refresh(queueChanged: Boolean = true) {
         val c = controller ?: return
-        val entries = (0 until c.mediaItemCount).map { i ->
-            val item = c.getMediaItemAt(i)
-            val id = MediaItems.songId(item) ?: -1
-            QueueEntry(i, id, songCache[id] ?: songFromItem(id, item))
+        if (queueChanged || queue.size != c.mediaItemCount) {
+            queue = (0 until c.mediaItemCount).map { i ->
+                val item = c.getMediaItemAt(i)
+                val id = MediaItems.songId(item) ?: -1
+                QueueEntry(i, id, songCache[id] ?: songFromItem(id, item))
+            }
+            val missing = queue.filter { songCache[it.songId] == null && requested.add(it.songId) }.map { it.songId }
+            if (missing.isNotEmpty()) scope.launch { cache(library.songsByIds(missing)); refresh() }
         }
-        val missing = entries.filter { songCache[it.songId] == null && requested.add(it.songId) }.map { it.songId }
-        if (missing.isNotEmpty()) scope.launch { cache(library.songsByIds(missing)); refresh() }
+        val entries = queue
         val index = c.currentMediaItemIndex
         val currentId = MediaItems.songId(c.currentMediaItem)
         _state.value = PlayerState(
@@ -154,7 +160,7 @@ class PlayerController @Inject constructor(
         // Falls back to the real state if the player never confirms (e.g. playback failed).
         scope.launch {
             delay(EXPECT_MS + 50)
-            refresh()
+            refresh(queueChanged = false)
         }
     }
 

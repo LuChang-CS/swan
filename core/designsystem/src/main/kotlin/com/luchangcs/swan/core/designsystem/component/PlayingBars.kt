@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.luchangcs.swan.core.designsystem.theme.Motion
 import kotlin.math.abs
 import kotlin.math.sin
 
@@ -39,7 +40,7 @@ fun PlayingBars(active: Boolean, color: Color, modifier: Modifier = Modifier) {
         val start = androidx.compose.runtime.withFrameNanos { it }
         while (true) androidx.compose.runtime.withFrameNanos { time.floatValue = offset + (it - start) / 1_000_000_000f }
     }
-    val motion by animateFloatAsState(if (active) 1f else 0f, tween(350), label = "barsMotion")
+    val motion by animateFloatAsState(if (active) 1f else 0f, tween(Motion.PLAYBACK_STATE_MS), label = "barsMotion")
     Canvas(modifier.size(22.dp)) {
         val n = REST.size
         val gap = size.width * 0.12f

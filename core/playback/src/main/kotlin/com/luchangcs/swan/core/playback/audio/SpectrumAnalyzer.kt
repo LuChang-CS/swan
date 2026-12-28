@@ -145,6 +145,18 @@ class SpectrumAnalyzer @Inject constructor() {
             lastNanos = now
             // Nothing new to play (paused or stopped): fall quietly to zero.
             if (starvedFrames > 2) java.util.Arrays.fill(window, 0f)
+            // Already at rest: publish nothing (each new array would redraw the visuals) and look less often.
+            if (starvedFrames > 2 && smooth.all { it < REST } && waveSmooth.all { kotlin.math.abs(it) < REST }) {
+                if (_bands.value.any { it != 0f } || _bass.value != 0f || _wave.value.any { it != 0f }) {
+                    java.util.Arrays.fill(smooth, 0f)
+                    java.util.Arrays.fill(waveSmooth, 0f)
+                    _bands.value = FloatArray(BANDS)
+                    _bass.value = 0f
+                    _wave.value = FloatArray(WAVE_POINTS)
+                }
+                delay(IDLE_FRAME_MS)
+                continue
+            }
             val snippet = scopeSnippet(window)
             for (i in waveSmooth.indices) waveSmooth[i] = waveSmooth[i] * 0.55f + snippet[i] * 0.45f
             _wave.value = waveSmooth.copyOf()
@@ -246,6 +258,8 @@ class SpectrumAnalyzer @Inject constructor() {
         private const val LAG_SECONDS = 0.35
         private const val RESUME_FRAMES = 10
         private const val FRAME_MS = 16L
+        private const val IDLE_FRAME_MS = 50L
+        private const val REST = 0.002f
         const val WAVE_POINTS = 256
         private const val WAVE_STEP = 2
     }

@@ -74,6 +74,7 @@ import com.luchangcs.swan.core.data.settings.UiStyle
 import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
 import com.luchangcs.swan.core.designsystem.component.rememberCoverColors
 import com.luchangcs.swan.core.designsystem.theme.DarkMode
+import com.luchangcs.swan.core.designsystem.theme.Motion
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
 import com.luchangcs.swan.core.designsystem.theme.SwanTheme
 import com.luchangcs.swan.core.model.artwork
@@ -255,7 +256,7 @@ private fun MainScaffold(
                     returnToPlayerAt = null
                     playerBackOrder++
                     launch {
-                        kotlinx.coroutines.delay(POP_MS + 20L)
+                        kotlinx.coroutines.delay(Motion.PAGE_POP_MS + 20L)
                         if (belowPage == target) belowPage = null
                     }
                 } else {
@@ -362,8 +363,8 @@ private fun MainScaffold(
     ) {
     Box(Modifier.fillMaxSize()) {
         // Blends into the next song's colors (read while drawing, so the fade doesn't recompose the app).
-        val bgAnim = androidx.compose.animation.animateColorAsState(bg, tween(600), label = "appBg")
-        val tintAnim = androidx.compose.animation.animateColorAsState(tint, tween(600), label = "appTint")
+        val bgAnim = androidx.compose.animation.animateColorAsState(bg, tween(Motion.COLOR_BLEND_MS), label = "appBg")
+        val tintAnim = androidx.compose.animation.animateColorAsState(tint, tween(Motion.COLOR_BLEND_MS), label = "appTint")
         val vivid = style == SwanStyle.VIVID
         val appBackground: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = androidx.compose.runtime.remember(vivid) {
             {
@@ -406,8 +407,8 @@ private fun MainScaffold(
                         if (!wide) {
                             AnimatedVisibility(
                                 visible = navShown || !hideNavOnScroll,
-                                enter = androidx.compose.animation.expandVertically(tween(200)),
-                                exit = androidx.compose.animation.shrinkVertically(tween(200)),
+                                enter = androidx.compose.animation.expandVertically(tween(Motion.SHORT_MS)),
+                                exit = androidx.compose.animation.shrinkVertically(tween(Motion.SHORT_MS)),
                             ) { BottomBar(nav, style, startRoute, selectTab) }
                         }
                     }
@@ -427,20 +428,20 @@ private fun MainScaffold(
                     // One motion everywhere: a page slides in from the right over the one below (which moves a little
                     // to the left) and slides back out to the right; tabs cross-fade; Now Playing slides up and down.
                     enterTransition = {
-                        if (isTabSwitch()) fadeIn(tween(TAB_FADE_MS))
-                        else slideInHorizontally(tween(PUSH_MS, easing = PageEasing)) { it }
+                        if (isTabSwitch()) fadeIn(tween(Motion.TAB_FADE_MS))
+                        else slideInHorizontally(tween(Motion.PAGE_PUSH_MS, easing = Motion.PageEasing)) { it }
                     },
                     exitTransition = {
-                        if (isTabSwitch()) fadeOut(tween(TAB_FADE_MS))
-                        else slideOutHorizontally(tween(PUSH_MS, easing = PageEasing)) { -it / 4 }
+                        if (isTabSwitch()) fadeOut(tween(Motion.TAB_FADE_MS))
+                        else slideOutHorizontally(tween(Motion.PAGE_PUSH_MS, easing = Motion.PageEasing)) { -it / 4 }
                     },
                     popEnterTransition = {
-                        if (isTabSwitch()) fadeIn(tween(TAB_FADE_MS))
-                        else slideInHorizontally(tween(POP_MS, easing = PageEasing)) { -it / 4 }
+                        if (isTabSwitch()) fadeIn(tween(Motion.TAB_FADE_MS))
+                        else slideInHorizontally(tween(Motion.PAGE_POP_MS, easing = Motion.PageEasing)) { -it / 4 }
                     },
                     popExitTransition = {
-                        if (isTabSwitch()) fadeOut(tween(TAB_FADE_MS))
-                        else slideOutHorizontally(tween(POP_MS, easing = PageEasing)) { it }
+                        if (isTabSwitch()) fadeOut(tween(Motion.TAB_FADE_MS))
+                        else slideOutHorizontally(tween(Motion.PAGE_POP_MS, easing = Motion.PageEasing)) { it }
                     },
                     // Back gesture: the page follows the finger to the right, revealing the one below. The back button
                     // also arrives as a "predictive" back once it is held a moment (a slow tap is enough): it plays the
@@ -448,16 +449,16 @@ private fun MainScaffold(
                     // vanishing. (The library default shrank the page to 70 %.)
                     predictivePopEnterTransition = { edge ->
                         when {
-                            isTabSwitch() -> fadeIn(tween(PREDICTIVE_MS, easing = LinearEasing))
-                            edge.isBackButton() -> slideInHorizontally(tween(POP_MS, easing = PageEasing)) { -it / 4 }
-                            else -> slideInHorizontally(tween(PREDICTIVE_MS, easing = LinearEasing)) { -it / 4 }
+                            isTabSwitch() -> fadeIn(tween(Motion.PREDICTIVE_MS, easing = LinearEasing))
+                            edge.isBackButton() -> slideInHorizontally(tween(Motion.PAGE_POP_MS, easing = Motion.PageEasing)) { -it / 4 }
+                            else -> slideInHorizontally(tween(Motion.PREDICTIVE_MS, easing = LinearEasing)) { -it / 4 }
                         }
                     },
                     predictivePopExitTransition = { edge ->
                         when {
-                            isTabSwitch() -> fadeOut(tween(PREDICTIVE_MS, easing = LinearEasing))
-                            edge.isBackButton() -> slideOutHorizontally(tween(POP_MS, easing = PageEasing)) { it }
-                            else -> slideOutHorizontally(tween(PREDICTIVE_MS, easing = LinearEasing)) { it }
+                            isTabSwitch() -> fadeOut(tween(Motion.PREDICTIVE_MS, easing = LinearEasing))
+                            edge.isBackButton() -> slideOutHorizontally(tween(Motion.PAGE_POP_MS, easing = Motion.PageEasing)) { it }
+                            else -> slideOutHorizontally(tween(Motion.PREDICTIVE_MS, easing = LinearEasing)) { it }
                         }
                     },
                 ) {
@@ -630,8 +631,8 @@ private fun MainScaffold(
         // Covered by a page opened from it, Now Playing sits under the app and leaves Back to that page.
         AnimatedVisibility(
             visible = playerShown,
-            enter = if (openInstantly) androidx.compose.animation.EnterTransition.None else slideInVertically(tween(380)) { it } + fadeIn(),
-            exit = slideOutVertically(tween(320)) { it } + fadeOut(),
+            enter = if (openInstantly) androidx.compose.animation.EnterTransition.None else slideInVertically(tween(Motion.PLAYER_OPEN_MS)) { it } + fadeIn(),
+            exit = slideOutVertically(tween(Motion.PLAYER_CLOSE_MS)) { it } + fadeOut(),
             modifier = Modifier.zIndex(if (playerBelow) -1f else 0f),
         ) {
             // Keyed: a new key registers the handler again, making it the newest (Now Playing's own state is kept).
@@ -723,12 +724,6 @@ private fun NavHostController.openSettings(category: com.luchangcs.swan.feature.
     },
 )
 
-private const val TAB_FADE_MS = 120
-private const val PUSH_MS = 320
-// Closing is a little quicker than opening: the page being uncovered also has to be rebuilt, and a long tail on top
-// of that reads as sluggish.
-private const val POP_MS = 260
-private const val PREDICTIVE_MS = 300
 /** Scroll distance (px per event) that hides or shows the bottom bar; ignores tiny jitters. */
 private const val NAV_HIDE_SLOP = 4f
 
@@ -870,8 +865,3 @@ private fun androidx.navigation.NavGraphBuilder.page(
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (hidden() == entry.id) 0f else 1f }.drawBehind(background)) { content(entry) }
 }
 
-/**
- * Material's "emphasized decelerate": pages start moving at full speed and settle gently, so a tap or a back press
- * gets an immediate response (an ease-in-out curve felt slow at the start).
- */
-private val PageEasing = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)

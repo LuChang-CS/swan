@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -36,23 +37,39 @@ private object VisualMemory {
 internal fun <T : Any> rememberVisualState(key: String, create: () -> T): T = remember(key) { VisualMemory.get(key, create) }
 
 /**
- * Seconds that advance only while [running], so a visual comes to rest when playback pauses. Read it inside the draw
- * block: then each frame only redraws, without recomposing. Kept per [key] across Now Playing being reopened.
+ * Seconds that advance only while [running], so a visual comes to rest when playback pauses (and no frames are asked
+ * for meanwhile). Read it inside the draw block: then each frame only redraws, without recomposing. Kept per [key]
+ * across Now Playing being reopened.
  */
 @Composable
 internal fun rememberRunningClock(running: Boolean, key: String): androidx.compose.runtime.State<Float> {
     val t = rememberVisualState("clock:$key") { mutableFloatStateOf(0f) }
-    val on by rememberUpdatedState(running)
-    LaunchedEffect(Unit) {
+    LaunchedEffect(running) {
+        if (!running) return@LaunchedEffect
         var last = 0L
         while (true) {
             withFrameNanos { now ->
-                if (last != 0L && on) t.floatValue += ((now - last) / 1e9f).coerceAtMost(0.1f)
+                if (last != 0L) t.floatValue += ((now - last) / 1e9f).coerceAtMost(0.1f)
                 last = now
             }
         }
     }
     return t
+}
+
+/** True while [playing] and for [tailMs] after it stops: for visuals that wind down (falling peaks, dying flames). */
+@Composable
+internal fun rememberWindingDown(playing: Boolean, tailMs: Long): Boolean {
+    var tail by remember { mutableStateOf(false) }
+    LaunchedEffect(playing) {
+        if (playing) {
+            tail = true
+        } else if (tail) {
+            kotlinx.coroutines.delay(tailMs)
+            tail = false
+        }
+    }
+    return playing || tail
 }
 
 /** Averages [values] down (or stretches them up) to [n] columns. */
@@ -70,12 +87,12 @@ private fun resample(values: FloatArray, n: Int): FloatArray = FloatArray(n) { i
  * then drop. Drawn below [topRatio] of the height (the cover sits above).
  */
 @Composable
-fun LedMatrix(values: FloatArray, color: Color, modifier: Modifier = Modifier, topRatio: Float = 0.42f) {
+fun LedMatrix(values: FloatArray, color: Color, modifier: Modifier = Modifier, topRatio: Float = 0.42f, playing: Boolean = true) {
     val columns = 20
     val peaks = rememberVisualState("led.peaks") { FloatArray(columns) }
     val holds = rememberVisualState("led.holds") { LongArray(columns) }
-    // Keeps drawing every frame so falling peaks finish their drop when the spectrum stops updating.
-    val tick = rememberRunningClock(true, "led")
+    // Keeps drawing every frame (also for a moment after a pause) so falling peaks finish their drop.
+    val tick = rememberRunningClock(rememberWindingDown(playing, 2_000), "led")
     Canvas(modifier) {
         tick.value
         val v = resample(values, columns)
@@ -125,7 +142,9 @@ fun RippleRings(bass: Float, color: Color, modifier: Modifier = Modifier, innerR
     val clock = memory.clock
     val bassNow by rememberUpdatedState(bass)
     val playingNow by rememberUpdatedState(playing)
-    LaunchedEffect(Unit) {
+    // Rings stand still while paused, so the loop only runs during playback.
+    LaunchedEffect(playing) {
+        if (!playing) return@LaunchedEffect
         var last = 0L
         var baseline by memory::baseline
         var lastSpawn by memory::lastSpawn
@@ -292,8 +311,8 @@ fun FlameBars(values: FloatArray, modifier: Modifier = Modifier, topRatio: Float
     val sparks = rememberVisualState("flames.sparks") { ArrayList<Spark>() }
     val lastT = rememberVisualState("flames.last") { floatArrayOf(0f) }
     val random = remember { kotlin.random.Random(7) }
-    // Always ticking, so flames burn down and sparks finish when the music stops.
-    val clock = rememberRunningClock(true, "flames")
+    // Still ticking for a while after a pause, so flames burn down and sparks finish when the music stops.
+    val clock = rememberRunningClock(rememberWindingDown(playing, 3_000), "flames")
     val playingNow by rememberUpdatedState(playing)
     Canvas(modifier) {
         val t = clock.value

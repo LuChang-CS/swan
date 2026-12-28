@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
+import com.luchangcs.swan.core.designsystem.theme.Motion
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
 import kotlin.math.roundToInt
 
@@ -100,7 +101,7 @@ class CollapsingHeaderState {
             null -> if (-from / heightPx < 0.5f) 0f else -heightPx
         }
         if (from == to) return
-        androidx.compose.animation.core.animate(from, to, animationSpec = androidx.compose.animation.core.tween(180)) { v, _ -> offsetPx = v }
+        androidx.compose.animation.core.animate(from, to, animationSpec = androidx.compose.animation.core.tween(Motion.SHORT_MS)) { v, _ -> offsetPx = v }
     }
 
     /** Whether the header is (partly) folded away. */

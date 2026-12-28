@@ -6,6 +6,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
+import com.luchangcs.swan.core.designsystem.theme.Motion
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
@@ -230,7 +231,7 @@ fun NowPlayingScreen(
             when (ui.npBackground) {
                 NpBackground.FLOW -> {
                     val bass by viewModel.bass.collectAsStateWithLifecycle()
-                    FlowBackground(colors, bass, Modifier.fillMaxSize())
+                    FlowBackground(colors, bass, Modifier.fillMaxSize(), playing = state.isPlaying)
                 }
                 NpBackground.BLUR -> {
                     // Little blur needs a sharper picture underneath, or the pixels show.
@@ -255,7 +256,7 @@ fun NowPlayingScreen(
                 }
                 NpBackground.SOLID -> {
                     // The cover's main color (not its darkest tone), blending into the next song's.
-                    val solid = androidx.compose.animation.animateColorAsState(colors?.dominant?.withMaxLuminance(0.26f) ?: base, tween(700), label = "solidBg")
+                    val solid = androidx.compose.animation.animateColorAsState(colors?.dominant?.withMaxLuminance(0.26f) ?: base, tween(Motion.COLOR_BLEND_MS), label = "solidBg")
                     Box(
                         Modifier.fillMaxSize().drawBehind {
                             drawRect(Brush.verticalGradient(listOf(lerp(solid.value, Color.White, 0.06f), lerp(solid.value, Color.Black, 0.35f))))
@@ -710,7 +711,7 @@ private fun NpSeek(c: NpCommon) {
     // Low placeholder bars rise into the real envelope once it has been computed (cached after the first play).
     val placeholder = remember { FloatArray(com.luchangcs.swan.core.data.repository.WaveformRepository.POINTS) { 0.12f } }
     val mix = remember(c.song.id) { Animatable(0f) }
-    LaunchedEffect(c.song.id, real) { if (real != null) mix.animateTo(1f, tween(700)) }
+    LaunchedEffect(c.song.id, real) { if (real != null) mix.animateTo(1f, tween(Motion.COLOR_BLEND_MS)) }
     val target = real
     val waveform = if (target == null || target.size != placeholder.size) placeholder
     else FloatArray(placeholder.size) { placeholder[it] + (target[it] - placeholder[it]) * mix.value }
@@ -837,7 +838,7 @@ private fun Shell(top: @Composable () -> Unit, content: @Composable androidx.com
 @Composable
 private fun CardLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
-    val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.86f, tween(400), label = "cover")
+    val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.86f, tween(Motion.PLAYBACK_STATE_MS), label = "cover")
     ArtSlot {
         CoverImage(
             c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius),
@@ -989,7 +990,7 @@ private fun VisualizerStage(c: NpCommon, modifier: Modifier) {
         when (vis) {
             VisualizerStyle.RING -> RingSpectrum(bands.copyOfRange(0, bands.size.coerceAtMost(40)), accent, Modifier.fillMaxSize())
             VisualizerStyle.BARS -> ReflectedBars(bands.copyOfRange(0, bands.size.coerceAtMost(32)), accent, Modifier.fillMaxSize(), topRatio = 0.43f)
-            VisualizerStyle.DOTS -> LedMatrix(bands.copyOfRange(0, bands.size.coerceAtMost(40)), accent, Modifier.fillMaxSize(), topRatio = 0.43f)
+            VisualizerStyle.DOTS -> LedMatrix(bands.copyOfRange(0, bands.size.coerceAtMost(40)), accent, Modifier.fillMaxSize(), topRatio = 0.43f, playing = playing)
             VisualizerStyle.RIPPLE -> RippleRings(bass, accent, Modifier.fillMaxSize(), innerRatio = coverSize / 2, playing = playing)
             VisualizerStyle.AURORA -> AuroraWaves(bands, palette, Modifier.fillMaxSize(), playing = playing)
             VisualizerStyle.BLOOM -> BloomPetals(bands, accent, cover?.lightMuted ?: Color.White, Modifier.fillMaxSize(), innerRatio = coverSize / 2 * 0.98f, playing = playing)
@@ -1045,7 +1046,7 @@ private fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlayi
                 NowPlayingStyle.VINYL -> Box(Modifier.size(side)) { Vinyl(c.song, state.isPlaying) }
                 NowPlayingStyle.VISUALIZER -> VisualizerStage(c, Modifier.size(side))
                 else -> {
-                    val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.9f, tween(400), label = "cover")
+                    val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.9f, tween(Motion.PLAYBACK_STATE_MS), label = "cover")
                     CoverImage(
                         c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius),
                         Modifier.size(side).graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }
