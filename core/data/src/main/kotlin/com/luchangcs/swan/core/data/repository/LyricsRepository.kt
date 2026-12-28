@@ -93,6 +93,12 @@ class LyricsRepository @Inject constructor(
         _edited.tryEmit(songId)
     }
 
+    /** The song's own lyrics (embedded, or its file) changed outside the lyrics editor, e.g. in the tag editor. */
+    fun sourceChanged(songId: Long) {
+        _version.value++
+        _edited.tryEmit(songId)
+    }
+
     suspend fun deleteUserLyrics(songId: Long) = withContext(Dispatchers.IO) {
         userFile(songId).delete()
         _version.value++

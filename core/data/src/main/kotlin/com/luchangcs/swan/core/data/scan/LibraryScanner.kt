@@ -257,7 +257,7 @@ class LibraryScanner @Inject constructor(
         settings.setLastScanAt(System.currentTimeMillis())
         val elapsed = System.currentTimeMillis() - started
         Log.i(TAG, "scan: ${discovered.size} files, +$added ~$updated -${removedIds.size} junk $junk held ${held.size} (moved ${relinked.size}) in ${elapsed}ms")
-        return ScanState.Finished(added, updated, removedIds.size, discovered.size, elapsed, held.size, firstScan = index.isEmpty())
+        return ScanState.Finished(added, updated, removedIds.size, discovered.size, elapsed, held.size, firstScan = index.isEmpty(), rebuilt = force)
     }
 
     /**

@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -31,6 +32,7 @@ class LyricsSearch @Inject constructor(
     private val lyrics: LyricsRepository,
     private val library: LibraryRepository,
     private val scanner: LibraryScanner,
+    private val settings: com.luchangcs.swan.core.data.settings.SettingsRepository,
 ) {
     private val dao = db.libraryDao()
     // Indexing is best effort: a song deleted by a concurrent scan (foreign key) must not crash the app.
@@ -42,7 +44,20 @@ class LyricsSearch @Inject constructor(
     fun start() {
         if (started) return
         started = true
-        scope.launch { scanner.state.filter { it is ScanState.Finished }.collect { refresh() } }
+        // The index is stamped with the song files only: lyrics files added or changed next to unchanged songs are
+        // picked up by a rebuild of the library, and everything is read again when the lyrics sources change.
+        scope.launch {
+            scanner.state.filter { it is ScanState.Finished }.collect {
+                if ((it as ScanState.Finished).rebuilt) dao.invalidateLyricsIndex()
+                refresh()
+            }
+        }
+        scope.launch {
+            kotlinx.coroutines.flow.combine(settings.lyricsFolders, settings.lyricsPreference) { a, b -> a to b }.drop(1).collect {
+                dao.invalidateLyricsIndex()
+                refresh()
+            }
+        }
         scope.launch {
             lyrics.edited.collect { id ->
                 val song = library.songsByIds(listOf(id)).firstOrNull() ?: return@collect
@@ -95,7 +110,7 @@ class LyricsSearch @Inject constructor(
         const val TAG = "LyricsSearch"
         const val BATCH = 40
         /** Bump when what gets indexed changes, to rebuild the index. */
-        const val INDEX_VERSION = 3L
+        const val INDEX_VERSION = 4L
         const val MAX_INDEXED_CHARS = 50_000
         /** "此歌曲为没有填词的纯音乐，请您欣赏" and similar lines that lyrics sources put in for instrumentals. */
         val INSTRUMENTAL = Regex("纯音乐.{0,3}请.{0,2}欣赏")

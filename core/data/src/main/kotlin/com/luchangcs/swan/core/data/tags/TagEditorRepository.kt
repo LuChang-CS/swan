@@ -51,6 +51,7 @@ class TagEditorRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val library: LibraryRepository,
     private val scanner: LibraryScanner,
+    private val lyrics: com.luchangcs.swan.core.data.repository.LyricsRepository,
 ) {
     suspend fun load(songId: Long): EditableSong? = withContext(Dispatchers.IO) {
         val song = library.songsByIds(listOf(songId)).firstOrNull() ?: return@withContext null
@@ -90,6 +91,7 @@ class TagEditorRepository @Inject constructor(
         mediaScan(song.path)
         SingletonImageLoader.get(context).memoryCache?.clear()
         scanner.scan(force = false)
+        lyrics.sourceChanged(song.id)
         SaveResult.Success
     }
 

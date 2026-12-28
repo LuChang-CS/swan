@@ -187,6 +187,23 @@ class PlayerController @Inject constructor(
 
     private fun cache(songs: List<Song>) = songs.forEach { songCache[it.id] = it }
 
+    /**
+     * Reloads [ids] after their tags were edited, so Now Playing, the queue, the notification and the car show the new
+     * title, artist and cover. Replacing an item with the same file keeps it playing.
+     */
+    fun songsChanged(ids: Collection<Long>) = scope.launch {
+        val songs = library.songsByIds(ids.toList()).associateBy { it.id }
+        cache(songs.values.toList())
+        val c = controller
+        if (c != null) {
+            for (i in 0 until c.mediaItemCount) {
+                val id = MediaItems.songId(c.getMediaItemAt(i)) ?: continue
+                songs[id]?.let { c.replaceMediaItem(i, MediaItems.fromSong(it)) }
+            }
+        }
+        refresh()
+    }
+
     // ---------- commands ----------
 
     fun play(songs: List<Song>, startIndex: Int = 0, shuffle: Boolean = false) = command { c -> playNow(c, songs, startIndex, shuffle) }

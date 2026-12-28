@@ -105,7 +105,11 @@ data class TagForm(
 }
 
 @HiltViewModel
-class TagEditorViewModel @Inject constructor(private val repository: TagEditorRepository, savedState: SavedStateHandle) : ViewModel() {
+class TagEditorViewModel @Inject constructor(
+    private val repository: TagEditorRepository,
+    private val player: com.luchangcs.swan.core.playback.PlayerController,
+    savedState: SavedStateHandle,
+) : ViewModel() {
     private val songId: Long = savedState.get<String>("id")?.toLongOrNull() ?: -1
     private val _song = MutableStateFlow<EditableSong?>(null)
     val song: StateFlow<EditableSong?> = _song
@@ -174,6 +178,7 @@ class TagEditorViewModel @Inject constructor(private val repository: TagEditorRe
         saving.value = true
         viewModelScope.launch {
             val r = repository.save(s.song, form.value.toEdit(coverEdit))
+            if (r == SaveResult.Success) player.songsChanged(listOf(s.song.id))
             saving.value = false
             onResult(r)
         }

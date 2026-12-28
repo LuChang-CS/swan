@@ -58,6 +58,10 @@ interface LibraryDao {
     @Query("SELECT s.id AS songId, s.modifiedAt + :version AS modifiedAt FROM songs s LEFT JOIN lyrics_index l ON l.songId = s.id WHERE s.hidden = 0 AND (l.songId IS NULL OR l.stamp != s.modifiedAt + :version)")
     suspend fun staleLyrics(version: Long): List<StaleLyricsRow>
 
+    /** Marks every indexed song stale, e.g. after lyrics files may have changed without the songs changing. */
+    @Query("UPDATE lyrics_index SET stamp = -1")
+    suspend fun invalidateLyricsIndex()
+
     @androidx.room.Upsert
     suspend fun upsertLyrics(entries: List<com.luchangcs.swan.core.database.entity.LyricsIndexEntity>)
 
