@@ -122,6 +122,35 @@ class LyricsParserTest {
     }
 
     @Test
+    fun `a speaker marker with the same timestamp is not a translation`() {
+        val l = LyricsParser.parse("[01:18.73]等待也是种信念\n[01:19.71]女：\n[01:19.71]海的爱太深 时间太浅\n[01:25.12]爱你的心 怎能搁浅")
+        assertThat(l.lines.map { it.text }).containsExactly("等待也是种信念", "女：", "海的爱太深 时间太浅", "爱你的心 怎能搁浅").inOrder()
+        assertThat(l.lines.none { it.translation != null }).isTrue()
+        assertThat(l.lines[1].isSpeaker).isTrue()
+        // At 1:20 the sung line is current, not the marker.
+        assertThat(l.lines[l.indexAt(80_000)].text).isEqualTo("海的爱太深 时间太浅")
+        assertThat(l.withoutCredits().lines.map { it.text }).doesNotContain("女：")
+    }
+
+    @Test
+    fun `credits with any short label are recognised around the lyrics`() {
+        val l = LyricsParser.parse(
+            """
+            [00:00.00]世界上的另一个我 - 阿肆/郭采洁
+            [00:01.09]词：阿肆
+            [00:02.41]MIDI程序：韦伟
+            [00:03.27]口哨：王佩君
+            [00:03.47]录音：昊子/ARNY Wu（台湾）
+            [00:04.26]混音棚：大陆桥声音工作室
+            [00:09.57]郭：
+            [00:17.57]上一秒我在台北看烟火
+            """.trimIndent(),
+            )
+        assertThat(l.sungRange().first).isEqualTo(6)
+        assertThat(l.withoutCredits().lines.map { it.text }).containsExactly("上一秒我在台北看烟火")
+    }
+
+    @Test
     fun `leading title line is dropped for live lyrics`() {
         val l = LyricsParser.parse(
             """
@@ -151,7 +180,9 @@ class LyricsParserTest {
             [00:25.00]女：
             """.trimIndent(),
         )
-        assertThat(l.withoutCredits().lines.map { it.text }).containsExactly("男女：昏睡百年", "女：").inOrder()
+        // The trailing "女：" marker stays in the sung range (it isn't a credit) but live lyrics skip markers.
+        assertThat(l.sungRange().last).isEqualTo(l.lines.lastIndex)
+        assertThat(l.withoutCredits().lines.map { it.text }).containsExactly("男女：昏睡百年")
     }
 
     @Test

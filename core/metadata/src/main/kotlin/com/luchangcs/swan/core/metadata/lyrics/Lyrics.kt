@@ -13,7 +13,13 @@ data class LyricsLine(
 ) {
     /** Credit lines such as "作词 : 方文山", "母带处理：…" or "Composer: …" that many LRC sources prepend. */
     val isCredit: Boolean get() = text.length <= 200 && CREDIT.containsMatchIn(text)
+
+    /** A line that only says who sings next ("女：", "郭：", "Jay:"); the sung line follows it. */
+    val isSpeaker: Boolean get() = text.length <= 12 && SPEAKER_LINE.matches(text)
 }
+
+/** "女：", "郭：", "Jay:" alone on a line. */
+internal val SPEAKER_LINE = Regex("""^\s*[^\s:：]{1,8}\s*[:：]\s*$""")
 
 private val CREDIT = Regex(
     """^\s*(""" +
@@ -25,7 +31,8 @@ private val CREDIT = Regex(
     RegexOption.IGNORE_CASE,
 )
 
-private val LABEL = Regex("""^\s*(\p{IsHan}{2,6})\s*[:：]\s*\S""")
+// A short label with a value: "乐队：…", "古筝编写：…", "MIDI程序：…", "录音棚：…".
+private val LABEL = Regex("""^\s*([\p{IsHan}A-Za-z0-9&·]{2,10})\s*[:：]\s*\S""")
 private val DUET = Regex("[男女合唱齐声对白]+")
 
 data class Lyrics(
@@ -68,10 +75,15 @@ data class Lyrics(
         return start until end
     }
 
-    /** Drops leading and trailing credit lines, for places that only show what's being sung (desktop / status bar). */
+    /**
+     * Drops leading and trailing credit lines and the "who sings next" markers, for places that only show what's being
+     * sung (desktop / status bar).
+     */
     fun withoutCredits(): Lyrics {
         val range = sungRange()
-        return if (range == lines.indices) this else copy(lines = if (range.isEmpty()) emptyList() else lines.subList(range.first, range.last + 1))
+        val sung = if (range.isEmpty()) emptyList() else lines.subList(range.first, range.last + 1)
+        val kept = sung.filterNot { it.isSpeaker }
+        return if (kept.size == lines.size) this else copy(lines = kept)
     }
 
     fun shifted(offsetMs: Long): Lyrics = if (offsetMs == 0L) this else copy(

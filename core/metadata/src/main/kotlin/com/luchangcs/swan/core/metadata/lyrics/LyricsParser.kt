@@ -66,8 +66,8 @@ object LyricsParser {
             val r = sorted[i]
             var translation: String? = null
             var j = i + 1
-            if (r.text.isNotEmpty()) {
-                // Same timestamp → the following line is a translation.
+            // Same timestamp → the following line is a translation; but after a "女：" marker it is the line being sung.
+            if (r.text.isNotEmpty() && !SPEAKER_LINE.matches(r.text)) {
                 while (j < sorted.size && sorted[j].time == r.time) {
                     if (translation == null && sorted[j].text.isNotEmpty() && sorted[j].text != r.text) translation = sorted[j].text
                     j++

@@ -117,8 +117,9 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
         verticalArrangement = Arrangement.spacedBy((size * 0.6f).dp),
     ) {
         itemsIndexed(lyrics.lines, key = { i, l -> "$i-${l.startMs}" }) { i, line ->
-            if (i !in sung) {
-                // Credits ("作词：…", "Composer: …") are shown quietly and never become the highlighted line.
+            if (i !in sung || line.isSpeaker) {
+                // Credits ("作词：…", "Composer: …") and "who sings next" markers ("女：") are shown quietly and never
+                // become the highlighted line.
                 Text(
                     line.text,
                     fontSize = (size * 0.6f).sp,
