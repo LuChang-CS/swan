@@ -391,11 +391,11 @@ private fun MainScaffold(
                     // One motion everywhere: a page slides in from the right over the one below (which moves a little
                     // to the left) and slides back out to the right; tabs cross-fade; Now Playing slides up and down.
                     enterTransition = {
-                        if (isTabSwitch()) fadeIn(tween(Motion.TAB_FADE_MS))
+                        if (isTabSwitch(nav)) fadeIn(tween(Motion.TAB_FADE_MS))
                         else slideInHorizontally(tween(Motion.PAGE_PUSH_MS, easing = Motion.PageEasing)) { it }
                     },
                     exitTransition = {
-                        if (isTabSwitch()) fadeOut(tween(Motion.TAB_FADE_MS))
+                        if (isTabSwitch(nav)) fadeOut(tween(Motion.TAB_FADE_MS))
                         else slideOutHorizontally(tween(Motion.PAGE_PUSH_MS, easing = Motion.PageEasing)) { -it / 4 }
                     },
                     popEnterTransition = {

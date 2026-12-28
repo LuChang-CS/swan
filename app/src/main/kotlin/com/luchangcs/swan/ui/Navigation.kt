@@ -89,6 +89,13 @@ internal fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.
     initialState.destination.route in TabRoutes && targetState.destination.route in TabRoutes
 
 /**
+ * A forward move that is really a tab switch: the page left is no longer in the back stack (it was saved with its tab),
+ * also when it or the page shown is one opened from a tab (an album page kept in the library tab).
+ */
+internal fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.isTabSwitch(nav: NavHostController) =
+    isTabSwitch() || nav.currentBackStack.value.none { it.id == initialState.id }
+
+/**
  * The tab the user is in: the one at the bottom of the back stack, with everything opened from it (album pages,
  * settings, a top list) above. Search opened from the library or playlists sits above them; those come first in
  * [TabRoutes], so they stay the current tab.
@@ -97,19 +104,17 @@ internal fun NavHostController.section(startRoute: String): String =
     TabRoutes.firstOrNull { runCatching { getBackStackEntry(it) }.isSuccess } ?: startRoute
 
 /**
- * Bottom bar tap. The tab being left first goes back to its own top page, so pages opened from it (settings, an album,
- * achievements) don't reappear later; its scroll position is kept. Tapping the current tab returns to its top page.
+ * Bottom bar tap. Another tab: switch to it as it was left, with the pages opened from it (an album, settings) and its
+ * scroll position. The current tab: back to its own top page.
  */
 internal fun NavHostController.selectTab(tab: String, startRoute: String) {
     val current = section(startRoute)
-    popBackStack(current, inclusive = false)
-    if (tab != current) navigateTab(tab)
+    if (tab == current) popBackStack(current, inclusive = false) else navigateTab(tab)
 }
 
 internal fun NavHostController.navigateTab(route: String) = navigate(route) {
-    // The tab replaces the one it is switched from at the bottom of the stack: Back on any tab leaves Swan, as on the
-    // start tab (with the system's own animation), instead of going to the start tab first. Each tab's pages and
-    // scroll position are saved and come back with it.
+    // The tab replaces the one it is switched from at the bottom of the stack: Back on any tab leaves Swan instead of
+    // going to the start tab first. The tab left is saved with the pages opened from it, and comes back as it was.
     popUpTo(graph.id) { saveState = true }
     launchSingleTop = true
     restoreState = true
