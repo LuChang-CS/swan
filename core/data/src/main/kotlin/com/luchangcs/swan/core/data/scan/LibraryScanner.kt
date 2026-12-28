@@ -539,7 +539,7 @@ class LibraryScanner @Inject constructor(
     internal companion object {
         const val TAG = "LibraryScanner"
         /** Bump to rebuild existing libraries once after a change to how songs are indexed. */
-        const val INDEX_VERSION = 8
+        const val INDEX_VERSION = 9
         const val BATCH = 50
         const val CUE_MATCH_MS = 50L
         const val MAX_CUE_BYTES = 1_000_000L

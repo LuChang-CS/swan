@@ -26,6 +26,13 @@ class ArtistSplitterTest {
     }
 
     @Test
+    fun `brackets that belong to a name are kept`() {
+        assertThat(splitter.split("Inside Llewyn Davis (Original Soundtrack)")).containsExactly("Inside Llewyn Davis (Original Soundtrack)")
+        assertThat(splitter.split("仙剑奇侠传 (电视原声带) / 胡歌")).containsExactly("仙剑奇侠传 (电视原声带)", "胡歌").inOrder()
+        assertThat(splitter.split("A [feat. B]")).containsExactly("A", "B").inOrder()
+    }
+
+    @Test
     fun `exceptions are kept intact`() {
         assertThat(splitter.split("AC/DC")).containsExactly("AC/DC")
         assertThat(splitter.split("Simon & Garfunkel")).containsExactly("Simon & Garfunkel")

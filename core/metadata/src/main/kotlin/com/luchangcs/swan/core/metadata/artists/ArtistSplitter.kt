@@ -45,7 +45,7 @@ class ArtistSplitter(
         val pieces = splitRegex?.split(work) ?: listOf(work)
         return pieces
             .map { p -> PLACEHOLDER.replace(p) { protected[it.groupValues[1].toInt()] } }
-            .map { it.trim().trim('(', ')', '[', ']', '（', '）', '【', '】').trim() }
+            .map { it.trimUnbalancedBrackets() }
             .filter { it.isNotEmpty() }
             .distinctBy { it.lowercase() }
     }
@@ -56,7 +56,22 @@ class ArtistSplitter(
         return split(m.groupValues[1])
     }
 
+    /**
+     * Drops brackets left over from splitting ("A (feat. B)" → "A", "B)") but keeps balanced ones that belong to the
+     * name ("Inside Llewyn Davis (Original Soundtrack)").
+     */
+    private fun String.trimUnbalancedBrackets(): String {
+        var s = trim()
+        fun opens() = s.count { it in OPENERS }
+        fun closes() = s.count { it in CLOSERS }
+        while (s.isNotEmpty() && s.last() in CLOSERS && closes() > opens()) s = s.dropLast(1).trim()
+        while (s.isNotEmpty() && s.first() in OPENERS && opens() > closes()) s = s.drop(1).trim()
+        return s
+    }
+
     companion object {
+        private const val OPENERS = "([（【"
+        private const val CLOSERS = ")]）】"
         private val PLACEHOLDER = Regex("\u0000(\\d+)\u0000")
         private val FEAT_IN_TITLE = Regex("[(\\[（【]\\s*(?:feat\\.?|ft\\.?|featuring)\\s+([^)\\]）】]+)[)\\]）】]", RegexOption.IGNORE_CASE)
 
