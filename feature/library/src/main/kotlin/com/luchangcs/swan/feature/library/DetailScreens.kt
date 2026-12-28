@@ -231,13 +231,18 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
                     )
                 },
             ) {
-        if (viewModel.kind == "artist" && albums.isNotEmpty()) {
+        // Always the first item, even before the albums have loaded (then empty): albums arriving after the songs would
+        // otherwise be inserted above the first song, and the list keeps that song in view, so the page opened
+        // scrolled past its albums.
+        if (viewModel.kind == "artist") {
             item(key = "albums") {
-                Text(stringResource(R.string.artist_albums), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 4.dp))
-                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    items(albums, key = { it.id }) { a -> AlbumCard(a, onClick = { nav.openAlbum(a.id) }, modifier = Modifier.width(150.dp), onLongClick = collectionLongPress { a.target() }) }
+                if (albums.isNotEmpty()) {
+                    Text(stringResource(R.string.artist_albums), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 4.dp))
+                    LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
+                        items(albums, key = { it.id }) { a -> AlbumCard(a, onClick = { nav.openAlbum(a.id) }, modifier = Modifier.width(150.dp), onLongClick = collectionLongPress { a.target() }) }
+                    }
+                    Text(stringResource(R.string.artist_songs), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp))
                 }
-                Text(stringResource(R.string.artist_songs), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp))
             }
         }
         var lastDisc: Int? = null
