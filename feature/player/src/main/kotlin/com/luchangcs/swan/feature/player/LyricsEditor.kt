@@ -120,6 +120,9 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                 LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     itemsIndexed(lines) { i, l ->
                         val active = i == cursor
+                        // Text on the highlight uses its own "on" color: with a black-and-white cover the highlight is
+                        // dark grey, and the normal text color (black) disappeared on it.
+                        val onRow = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(12.dp))
                                 .background(if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
@@ -129,11 +132,15 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                             Text(
                                 l.timeMs?.let { "[${LrcWriter.timestamp(it)}]" } ?: "[--:--.--]",
                                 style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
-                                color = if (l.timeMs == null) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
+                                color = when {
+                                    active -> onRow.copy(alpha = if (l.timeMs == null) 0.6f else 1f)
+                                    l.timeMs == null -> MaterialTheme.colorScheme.outline
+                                    else -> MaterialTheme.colorScheme.primary
+                                },
                                 modifier = Modifier.clickable { lines = lines.toMutableList().also { it[i] = l.copy(timeMs = position) } },
                             )
                             Spacer(Modifier.width(12.dp))
-                            Text(l.text, style = MaterialTheme.typography.bodyLarge, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                            Text(l.text, style = MaterialTheme.typography.bodyLarge, color = onRow, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
                         }
                     }
                 }
