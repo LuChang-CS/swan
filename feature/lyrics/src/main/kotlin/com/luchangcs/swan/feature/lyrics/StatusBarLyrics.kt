@@ -92,9 +92,7 @@ class StatusBarLyricsController @Inject constructor(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
-        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
-            PendingIntent.getActivity(context, 1, it, PendingIntent.FLAG_IMMUTABLE)
-        }
+        val open = PendingIntent.getActivity(context, 1, com.luchangcs.swan.core.playback.appLaunchIntent(context), PendingIntent.FLAG_IMMUTABLE)
         val builder = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(com.luchangcs.swan.core.playback.R.drawable.ic_notification_lyrics)
             .setContentTitle(line)

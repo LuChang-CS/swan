@@ -151,7 +151,7 @@ class PlaybackService : MediaLibraryService() {
         headsetResume = HeadsetResume(this, player, scope, settings = { audioSettings }, onDisconnected = audioFocus::cancelResume)
         headsetResume.start()
 
-        val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+        val launch = appLaunchIntent(this).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(EXTRA_OPEN_PLAYER, true)
         }
@@ -159,9 +159,7 @@ class PlaybackService : MediaLibraryService() {
             // Cached: the notification is rebuilt on every metadata change (each lyric line with car lyrics on), which
             // would otherwise re-read and decode the embedded cover every time.
             .setBitmapLoader(androidx.media3.session.CacheBitmapLoader(ArtworkBitmapLoader(this)))
-        launch?.let {
-            builder.setSessionActivity(PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-        }
+        builder.setSessionActivity(PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         session = builder.build()
 
         plugins.forEach { it.onServiceStarted(this) }
@@ -432,6 +430,12 @@ class PlaybackService : MediaLibraryService() {
     /** Pause / resume with a short volume ramp (Settings › Audio). */
     private inner class FadingPlayer(private val exo: ExoPlayer) : androidx.media3.common.ForwardingPlayer(exo) {
         private fun fadeMs(): Int = if (audioSettings.fadeOnPause) audioSettings.fadeMs else 0
+
+        // Every "previous" (app, notification, headset, car) comes through here; the user can turn off going back
+        // to the start of the song first.
+        override fun seekToPrevious() {
+            if (audioSettings.previousRestarts || !hasPreviousMediaItem()) super.seekToPrevious() else seekToPreviousMediaItem()
+        }
 
         // ---- car lyrics: report the current lyric line as the title, "Title · Artist" as the artist ----
         private val listeners = java.util.concurrent.CopyOnWriteArraySet<androidx.media3.common.Player.Listener>()

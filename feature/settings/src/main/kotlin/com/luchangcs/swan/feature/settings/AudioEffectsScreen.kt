@@ -258,6 +258,7 @@ fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, con
                 viewModel.update { it.copy(balance = if (abs(v) < 0.04f) 0f else (v * 50).roundToInt() / 50f) }
             }
             }
+            ToggleRow(stringResource(R.string.audio_previous_restarts), stringResource(R.string.audio_previous_restarts_desc), audio.previousRestarts) { v -> viewModel.update { it.copy(previousRestarts = v) } }
             ToggleRow(stringResource(R.string.audio_long_audio), stringResource(R.string.audio_long_audio_desc, audio.longAudioMinutes), audio.resumeLongAudio) { v -> viewModel.update { it.copy(resumeLongAudio = v) } }
             if (audio.resumeLongAudio) {
                 Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

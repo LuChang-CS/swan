@@ -98,6 +98,8 @@
     <string name="audio_mono_desc">合并左右声道，适合只戴一只耳机</string>
     <string name="audio_balance">声道平衡</string>
     <string name="audio_balance_center">居中</string>
+    <string name="audio_previous_restarts">上一首先回到开头</string>
+    <string name="audio_previous_restarts_desc">播放超过 3 秒时，按上一首先从头播放这首歌，再按一次才是上一首。关闭后总是直接切到上一首</string>
     <string name="audio_long_audio">长音频记忆播放位置</string>
     <string name="audio_long_audio_desc">超过 %1$d 分钟的音频下次从上次的位置继续</string>
     <string name="audio_minutes">%1$d 分钟</string>
@@ -159,7 +161,7 @@
     <string name="skin_import_failed">这不是 Swan 皮肤文件</string>
     <string name="skin_delete">删除皮肤</string>
     <string name="icon_title">桌面图标</string>
-    <string name="icon_hint">桌面可能需要几秒钟才会更新；如果之前把图标放在了桌面上，可能需要重新放一次。</string>
+    <string name="icon_hint">离开 Swan 后桌面图标才会更换（马上换会让系统把 Swan 关掉），可能还要等几秒；如果之前把图标放在了桌面上，可能需要重新放一次。</string>
     <string name="settings_start_page">打开 Swan 时显示</string>
     <string name="settings_start_home">首页</string>
     <string name="settings_start_songs">曲库</string>

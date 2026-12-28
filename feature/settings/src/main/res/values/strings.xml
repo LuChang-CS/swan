@@ -98,6 +98,8 @@
     <string name="audio_mono_desc">Mix left and right channels, for one earbud</string>
     <string name="audio_balance">Balance</string>
     <string name="audio_balance_center">Center</string>
+    <string name="audio_previous_restarts">Previous starts the song again first</string>
+    <string name="audio_previous_restarts_desc">More than 3 seconds into a song, previous goes back to its start; press again for the previous song. Off: always the previous song</string>
     <string name="audio_long_audio">Remember position of long tracks</string>
     <string name="audio_long_audio_desc">Tracks longer than %1$d minutes continue where you left off</string>
     <string name="audio_minutes">%1$d min</string>
@@ -159,7 +161,7 @@
     <string name="skin_import_failed">This isn’t a Swan skin file</string>
     <string name="skin_delete">Remove skin</string>
     <string name="icon_title">App icon</string>
-    <string name="icon_hint">Your launcher may take a moment to update, and an icon placed on the home screen may need to be added again.</string>
+    <string name="icon_hint">The home screen icon changes once you leave Swan (switching it at once makes the system close Swan) and may take a moment; an icon placed on the home screen may need to be added again.</string>
     <string name="settings_start_page">Open Swan on</string>
     <string name="settings_start_home">Home</string>
     <string name="settings_start_songs">Library</string>

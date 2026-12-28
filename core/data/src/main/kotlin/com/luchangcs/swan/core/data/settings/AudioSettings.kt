@@ -32,6 +32,8 @@ data class AudioSettings(
     val mono: Boolean = false,
     val balance: Float = 0f,
     val resumeLongAudio: Boolean = true,
+    /** Previous, more than a few seconds into a song, first goes back to its start (the usual player behaviour). */
+    val previousRestarts: Boolean = true,
     val longAudioMinutes: Int = 20,
     /** Overlap between tracks in seconds; 0 = off (gapless). */
     val crossfadeSec: Int = 0,

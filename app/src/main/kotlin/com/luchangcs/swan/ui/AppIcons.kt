@@ -24,7 +24,10 @@ object AppIcons {
 
     private fun component(context: Context, v: Variant) = ComponentName(context.packageName, "com.luchangcs.swan.${v.alias}")
 
-    fun current(context: Context): String {
+    /** The icon the user chose: a pending one if it hasn't been switched yet (see [set]). */
+    fun current(context: Context): String = pending(context) ?: enabled(context)
+
+    private fun enabled(context: Context): String {
         val pm = context.packageManager
         return variants.firstOrNull { v ->
             when (pm.getComponentEnabledSetting(component(context, v))) {
@@ -35,14 +38,33 @@ object AppIcons {
         }?.id ?: "default"
     }
 
-    /** Enables the chosen alias before disabling the others so there's always a launcher entry. */
+    /**
+     * Chooses the launcher icon. It is switched once Swan has gone to the background ([applyPending]): disabling the
+     * alias Swan was opened from makes the system close its task at once, which looks like a crash.
+     */
     fun set(context: Context, id: String) {
+        if (variants.none { it.id == id }) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (enabled(context) == id) prefs.remove(KEY_PENDING) else prefs.putString(KEY_PENDING, id)
+        prefs.apply()
+    }
+
+    /** Switches to a chosen icon, if any. Call when Swan is no longer visible. */
+    fun applyPending(context: Context) {
+        val id = pending(context) ?: return
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_PENDING).apply()
         val target = variants.firstOrNull { it.id == id } ?: return
-        if (current(context) == id) return
+        if (enabled(context) == id) return
         val pm = context.packageManager
+        // The chosen alias first, so there's always a launcher entry.
         pm.setComponentEnabledSetting(component(context, target), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
         variants.filter { it != target }.forEach { v ->
             pm.setComponentEnabledSetting(component(context, v), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
         }
     }
+
+    private fun pending(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_PENDING, null)
+
+    private const val PREFS = "app_icon"
+    private const val KEY_PENDING = "pending"
 }

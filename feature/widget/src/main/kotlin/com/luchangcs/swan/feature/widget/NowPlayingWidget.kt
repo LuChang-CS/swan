@@ -274,7 +274,7 @@ internal object WidgetViews {
     }
 
     private fun openPlayer(context: Context): PendingIntent {
-        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+        val intent = com.luchangcs.swan.core.playback.appLaunchIntent(context)
             .putExtra(PlaybackService.EXTRA_OPEN_PLAYER, true)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         return PendingIntent.getActivity(context, 1, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
