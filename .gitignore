@@ -16,6 +16,8 @@ build/
 *.iml
 .kotlin/
 .vscode/
+# Compile output of the editor's Java / Kotlin language server (copies of the sources)
+bin/
 .DS_Store
 
 # Signing
