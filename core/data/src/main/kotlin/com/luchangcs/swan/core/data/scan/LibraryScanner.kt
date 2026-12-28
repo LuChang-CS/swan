@@ -132,11 +132,14 @@ class LibraryScanner @Inject constructor(
     suspend fun songsLeaving(next: com.luchangcs.swan.core.data.settings.LibrarySettings): Int = withContext(Dispatchers.IO) {
         if (!StorageAccess.hasAudioAccess(context)) return@withContext 0
         val discovery = MediaDiscovery(context)
-        val now = discovery.discover(settings.currentLibrary())?.mapTo(HashSet()) { it.path } ?: return@withContext 0
-        val after = discovery.discover(next)?.mapTo(HashSet()) { it.path } ?: return@withContext 0
+        val rows = dao.scanIndex()
+        val index = rows.groupBy { it.path }
+        val current = settings.currentLibrary()
+        val now = withinMinimum(discovery.discover(current) ?: return@withContext 0, index, current).mapTo(HashSet()) { it.path }
+        val after = withinMinimum(discovery.discover(next) ?: return@withContext 0, index, next).mapTo(HashSet()) { it.path }
         val mounted = mountedRoots()
         val allFiles = StorageAccess.hasAllFiles()
-        dao.scanIndex().distinctBy { it.id }.count { it.path in now && isMissing(it, after, mounted, allFiles) }
+        rows.distinctBy { it.id }.count { it.path in now && isMissing(it, after, mounted, allFiles) }
     }
 
     /** Keeps the [held] songs for now; they are offered again after the next scan if still missing. */
@@ -144,6 +147,17 @@ class LibraryScanner @Inject constructor(
         held = emptyList()
         (_state.value as? ScanState.Finished)?.let { _state.value = it.copy(held = 0) }
     }
+
+    /**
+     * MediaStore doesn't know the length of every format (DSF, TAK…), so those pass discovery's length check; once the
+     * library knows their length, they still have to meet the minimum (as when they were first read).
+     */
+    private fun withinMinimum(discovered: List<DiscoveredFile>, index: Map<String, List<ScanIndexRow>>, s: com.luchangcs.swan.core.data.settings.LibrarySettings) =
+        discovered.filter { f ->
+            if ((f.durationMs ?: 0L) > 0) return@filter true
+            val row = index[f.path]?.singleOrNull()?.takeIf { it.cue == null } ?: return@filter true
+            row.durationMs !in 1 until s.minDurationSec * 1000L
+        }
 
     private fun isMissing(row: ScanIndexRow, discoveredPaths: Set<String>, mounted: Set<String>, allFiles: Boolean): Boolean =
         row.path !in discoveredPaths &&
@@ -164,7 +178,7 @@ class LibraryScanner @Inject constructor(
         // that finds nothing new (every start, a pull to refresh) stays quiet instead of flashing a progress bar.
         val index = dao.scanIndex().groupBy { it.path }
         if (force || index.isEmpty()) _state.value = ScanState.Running(0, 0, null)
-        val discovered = MediaDiscovery(context).discover(libSettings) ?: return ScanState.Failed("MediaStore unavailable")
+        val discovered = withinMinimum(MediaDiscovery(context).discover(libSettings) ?: return ScanState.Failed("MediaStore unavailable"), index, libSettings)
         val allFiles = StorageAccess.hasAllFiles()
         // External .cue sheets need file access to the folders (non-media files aren't visible otherwise).
         val cues = if (allFiles) findCueSheets(discovered) else emptyMap()

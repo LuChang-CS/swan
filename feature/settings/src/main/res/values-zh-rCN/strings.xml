@@ -42,7 +42,7 @@
     <string name="settings_exceptions_desc">例如 AC/DC</string>
     <string name="settings_folders">音乐文件夹</string>
     <string name="settings_folders_all">整个手机（系统找到的所有音乐）</string>
-    <string name="settings_folders_hint">曲库只收录勾选的文件夹里的歌；一个都不勾选时，收录手机里的所有音乐。取消勾选的文件夹会留在列表里，方便以后再用。授予了“所有文件访问权限”时，系统没有收录的文件也会被找到，带有 .nomedia 标记的文件夹也照样扫描。</string>
+    <string name="settings_folders_hint">曲库只收录勾选的文件夹里的歌；一个都不勾选时，收录手机里的所有音乐。取消勾选的文件夹会留在列表里，方便以后再用。授予了「所有文件访问权限」时，系统没有收录的文件也会被找到，带有 .nomedia 标记的文件夹也照样扫描。</string>
     <string name="settings_folders_empty">还没有添加文件夹，曲库收录手机里的所有音乐。</string>
     <string name="settings_excluded_empty">没有排除任何文件夹。</string>
     <string name="settings_folder_remove">从列表中移除</string>
