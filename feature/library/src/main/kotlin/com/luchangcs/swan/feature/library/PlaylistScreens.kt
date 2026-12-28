@@ -29,6 +29,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -184,7 +185,7 @@ internal fun PlaylistsPage(viewModel: LibraryViewModel, nav: LibraryNav, content
         )
         // One compact row of tiles, so the user's own playlists start right below instead of a screen further down.
         item(key = "auto") {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 auto.forEach { a -> AutoTile(a, Modifier.weight(1f)) { nav.openCollection(a.kind) } }
             }
         }
@@ -235,18 +236,25 @@ internal fun PlaylistsPage(viewModel: LibraryViewModel, nav: LibraryNav, content
 
 private data class AutoList(val kind: String, val title: Int, val subtitle: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
+/** Same look as the home screen shortcuts: a tonal block with the icon, the name underneath. */
 @Composable
 private fun AutoTile(a: AutoList, modifier: Modifier, onClick: () -> Unit) {
+    val metrics = com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(metrics.cardRadius * 0.7f)
+    val expressive = metrics.style == com.luchangcs.swan.core.designsystem.theme.SwanStyle.EXPRESSIVE
+    val container = when (metrics.style) {
+        com.luchangcs.swan.core.designsystem.theme.SwanStyle.EXPRESSIVE -> MaterialTheme.colorScheme.secondaryContainer
+        com.luchangcs.swan.core.designsystem.theme.SwanStyle.MINIMAL -> MaterialTheme.colorScheme.surfaceContainer
+        com.luchangcs.swan.core.designsystem.theme.SwanStyle.VIVID -> MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+    }
     val description = stringResource(a.subtitle)
     Column(
-        modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)
-            .semantics { contentDescription = description }.padding(vertical = 8.dp, horizontal = 2.dp),
+        modifier.clip(shape).clickable(onClick = onClick).semantics { contentDescription = description }.padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier.size(52.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.secondaryContainer),
-            contentAlignment = Alignment.Center,
-        ) { Icon(a.icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+        Box(Modifier.fillMaxWidth().height(52.dp).clip(shape).background(container), contentAlignment = Alignment.Center) {
+            Icon(a.icon, null, tint = if (expressive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.primary)
+        }
         Text(
             stringResource(a.title), style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp),

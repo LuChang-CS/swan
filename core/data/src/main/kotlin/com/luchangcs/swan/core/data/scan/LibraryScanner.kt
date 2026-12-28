@@ -126,13 +126,17 @@ class LibraryScanner @Inject constructor(
     }
 
     /**
-     * How many songs now in the library the folder and length filters of [next] would take out; their favorites,
-     * playlist places and play counts go with them, so the user is asked first.
+     * How many songs now in the library a scan with the folder and length filters of [next] would take out; their
+     * favorites, playlist places and play counts go with them, so the user is asked first.
      */
     suspend fun songsLeaving(next: com.luchangcs.swan.core.data.settings.LibrarySettings): Int = withContext(Dispatchers.IO) {
-        dao.scanIndex().distinctBy { it.id }.count { row ->
-            !MediaDiscovery.inFolders(row.path, next) || (row.cue == null && row.durationMs in 1 until next.minDurationSec * 1000L)
-        }
+        if (!StorageAccess.hasAudioAccess(context)) return@withContext 0
+        val discovery = MediaDiscovery(context)
+        val now = discovery.discover(settings.currentLibrary())?.mapTo(HashSet()) { it.path } ?: return@withContext 0
+        val after = discovery.discover(next)?.mapTo(HashSet()) { it.path } ?: return@withContext 0
+        val mounted = mountedRoots()
+        val allFiles = StorageAccess.hasAllFiles()
+        dao.scanIndex().distinctBy { it.id }.count { it.path in now && isMissing(it, after, mounted, allFiles) }
     }
 
     /** Keeps the [held] songs for now; they are offered again after the next scan if still missing. */
@@ -140,6 +144,14 @@ class LibraryScanner @Inject constructor(
         held = emptyList()
         (_state.value as? ScanState.Finished)?.let { _state.value = it.copy(held = 0) }
     }
+
+    private fun isMissing(row: ScanIndexRow, discoveredPaths: Set<String>, mounted: Set<String>, allFiles: Boolean): Boolean =
+        row.path !in discoveredPaths &&
+            // An SD card or USB drive that isn't plugged in: its songs come back with it.
+            volumeRoot(row.path).let { it == null || it in mounted } &&
+            // Files only found by walking folders (formats MediaStore skips, songs in the user's music folders it
+            // doesn't index) are invisible, not gone, without file access.
+            (allFiles || (row.mediaStoreId != null && row.path.substringAfterLast('.').lowercase() !in MediaDiscovery.EXTRA_EXTENSIONS))
 
     private suspend fun doScan(force: Boolean, allowRemoval: Boolean, started: Long): ScanState {
         // Without access MediaStore just looks empty; scanning would delete the whole library with its favorites.
@@ -183,14 +195,7 @@ class LibraryScanner @Inject constructor(
             settings.updateLibrary { it.copy(hiddenFiles = it.hiddenFiles - hiddenMoves.map { m -> m.first }.toSet() + hiddenMoves.map { m -> m.second }) }
         }
         val mounted = mountedRoots()
-        val missing = index.values.flatten().filter { row ->
-            row.path !in discoveredPaths && row.id !in relinkedIds &&
-                // An SD card or USB drive that isn't plugged in: its songs come back with it.
-                volumeRoot(row.path).let { it == null || it in mounted } &&
-                // Files only found by walking folders (formats MediaStore skips, songs in the user's music folders it
-                // doesn't index) are invisible, not gone, without file access.
-                (allFiles || (row.mediaStoreId != null && row.path.substringAfterLast('.').lowercase() !in MediaDiscovery.EXTRA_EXTENSIONS))
-        }
+        val missing = index.values.flatten().filter { row -> row.id !in relinkedIds && isMissing(row, discoveredPaths, mounted, allFiles) }
         val total = index.values.sumOf { it.size }
         val hold = !allowRemoval && missing.isNotEmpty() &&
             (discovered.isEmpty() || missing.size >= MASS_REMOVAL_MIN && missing.size * 4 > total)
