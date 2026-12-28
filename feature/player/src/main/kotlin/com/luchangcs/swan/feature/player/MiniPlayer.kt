@@ -156,23 +156,23 @@ private fun MiniRow(song: Song, playing: Boolean, progress: (() -> Float)?, fg: 
                 )
             }
         }
-        // Button widths follow what each icon really draws (a round target, a 40 dp ring, a narrow skip arrow), so the
-        // gaps between the three look the same.
+        // Locate and next are as wide as each other around the 48 dp play button, so their centres sit the same
+        // distance (46 dp) either side of it.
         androidx.compose.animation.AnimatedVisibility(onLocate != null, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
-            IconButton(onClick = { onLocate?.invoke() }, modifier = Modifier.size(width = 42.dp, height = 48.dp)) {
+            IconButton(onClick = { onLocate?.invoke() }, modifier = Modifier.size(width = SIDE_BUTTON_WIDTH, height = 48.dp)) {
                 Icon(Icons.Rounded.MyLocation, stringResource(R.string.player_locate), tint = fg.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
             }
         }
         IconButton(
             onClick = onToggle,
-            modifier = if (progress == null) Modifier else Modifier.drawBehind {
+            modifier = Modifier.size(48.dp).then(if (progress == null) Modifier else Modifier.drawBehind {
                 val stroke = 2.5.dp.toPx()
                 val d = 40.dp.toPx()
                 val topLeft = Offset((size.width - d) / 2 + stroke / 2, (size.height - d) / 2 + stroke / 2)
                 val arc = Size(d - stroke, d - stroke)
                 drawArc(fg.copy(alpha = 0.22f), 0f, 360f, false, topLeft, arc, style = Stroke(stroke))
                 drawArc(fg, -90f, 360f * progress(), false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
-            },
+            }),
         ) {
             Icon(
                 if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -180,6 +180,8 @@ private fun MiniRow(song: Song, playing: Boolean, progress: (() -> Float)?, fg: 
                 tint = fg, modifier = Modifier.size(if (progress == null) 30.dp else 24.dp),
             )
         }
-        IconButton(onClick = onNext, modifier = Modifier.size(width = 40.dp, height = 48.dp)) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), tint = fg, modifier = Modifier.size(28.dp)) }
+        IconButton(onClick = onNext, modifier = Modifier.size(width = SIDE_BUTTON_WIDTH, height = 48.dp)) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), tint = fg, modifier = Modifier.size(28.dp)) }
     }
 }
+
+private val SIDE_BUTTON_WIDTH = 44.dp
