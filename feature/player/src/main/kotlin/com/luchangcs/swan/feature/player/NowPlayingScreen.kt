@@ -142,6 +142,8 @@ fun NowPlayingScreen(
     onOpenAlbum: (Long) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenAudioEffects: () -> Unit = {},
+    /** False while a page opened from Now Playing covers it: Back belongs to that page. */
+    backEnabled: Boolean = true,
     onEditTags: (Long) -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
@@ -173,8 +175,8 @@ fun NowPlayingScreen(
         } + if (ui.npBackground == NpBackground.BLUR) listOf(200) else emptyList(),
     )
     // Back leaves the inline lyrics view before collapsing the player.
-    BackHandler(enabled = showLyrics && style != NowPlayingStyle.LYRICS) { showLyrics = false }
-    BackHandler(enabled = editing) { editing = false }
+    BackHandler(enabled = backEnabled && showLyrics && style != NowPlayingStyle.LYRICS) { showLyrics = false }
+    BackHandler(enabled = backEnabled && editing) { editing = false }
     val ab by viewModel.abRepeat.collectAsStateWithLifecycle()
     val colors = LocalCoverColors.current
     val base = colors?.darkDeep ?: Color(0xFF1B1B21)

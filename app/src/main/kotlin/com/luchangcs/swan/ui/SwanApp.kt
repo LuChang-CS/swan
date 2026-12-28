@@ -91,6 +91,7 @@ import com.luchangcs.swan.feature.settings.SettingsScreen
 import com.luchangcs.swan.feature.stats.StatsScreen
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import androidx.compose.ui.zIndex
 import com.luchangcs.swan.feature.library.open
 
 private object Routes {
@@ -209,20 +210,24 @@ private fun MainScaffold(
         }
     }
     val openRequest by openPlayerRequests.collectAsState()
+    // Pages opened from Now Playing (album, artist, settings, tag editor…) slide in over it while it stays open
+    // underneath; Back slides them away and uncovers it. [returnToPlayerAt] is the page under Now Playing.
+    var returnToPlayerAt by rememberSaveable { mutableStateOf<String?>(null) }
+    var playerCovered by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(openRequest) {
         if (openRequest) {
             openInstantly = true
             playerOpen = true
+            // Asked for from a widget while a page covers it: show it on top again.
+            playerCovered = false
+            returnToPlayerAt = null
             onPlayerOpened()
         }
     }
     val playerState by playerVm.state.collectAsStateWithLifecycle()
-    // Screens opened from Now Playing (audio effects, settings, tag editor) lead back to it when closed:
-    // remember the screen underneath and reopen the player once the user is back on it.
-    var returnToPlayerAt by rememberSaveable { mutableStateOf<String?>(null) }
     fun openFromPlayer(route: String) {
         returnToPlayerAt = nav.currentBackStackEntry?.id
-        playerOpen = false
+        playerCovered = true
         nav.navigate(route)
     }
     LaunchedEffect(nav) {
@@ -230,15 +235,27 @@ private fun MainScaffold(
         nav.currentBackStackEntryFlow.collect { entry ->
             val target = returnToPlayerAt
             if (target != null && entry.id == target && previous != null && previous != target) {
-                playerOpen = true
-                returnToPlayerAt = null
+                if (playerCovered) {
+                    // Back on the page under Now Playing: uncover it once the page above has slid away.
+                    launch {
+                        kotlinx.coroutines.delay(POP_MS + 20L)
+                        if (nav.currentBackStackEntry?.id == target && returnToPlayerAt == target) {
+                            playerCovered = false
+                            returnToPlayerAt = null
+                        }
+                    }
+                } else {
+                    playerOpen = true
+                    returnToPlayerAt = null
+                }
             }
             previous = entry.id
         }
     }
-    LaunchedEffect(playerOpen) { if (playerOpen) returnToPlayerAt = null }
+    LaunchedEffect(playerOpen) { if (playerOpen && !playerCovered) returnToPlayerAt = null }
+    val playerOnTop = playerOpen && !playerCovered
     // Floating lyrics step aside over Now Playing, which shows the lyrics itself.
-    LaunchedEffect(playerOpen, playerState.current != null) { playerVm.setPlayerScreenVisible(playerOpen && playerState.current != null) }
+    LaunchedEffect(playerOnTop, playerState.current != null) { playerVm.setPlayerScreenVisible(playerOnTop && playerState.current != null) }
     val libraryVm: LibraryViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
     val libraryNav = LibraryNav(
@@ -286,7 +303,7 @@ private fun MainScaffold(
     }
     // System bar icons follow Swan's theme (not the system's), and stay light over the always-dark player.
     val view = androidx.compose.ui.platform.LocalView.current
-    val lightBars = MaterialTheme.colorScheme.surface.luminance() > 0.5f && !(playerOpen && playerState.current != null) && route != Routes.WRAPPED
+    val lightBars = MaterialTheme.colorScheme.surface.luminance() > 0.5f && !(playerOnTop && playerState.current != null) && route != Routes.WRAPPED
     LaunchedEffect(lightBars) {
         val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
         androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
@@ -337,16 +354,25 @@ private fun MainScaffold(
                 else drawRect(b)
             }
         }
-        Row(Modifier.fillMaxSize().drawBehind(appBackground)) {
+        // While a page covers Now Playing, the app's backdrop and bars step aside: Now Playing shows wherever the page
+        // isn't (as it slides in and out).
+        Row(Modifier.fillMaxSize().drawBehind { if (!playerCovered) appBackground() }) {
             // A tab switch passes through the tab's own top page: that must not count as "back from a page opened in Now Playing".
-            val selectTab: (String) -> Unit = { r -> returnToPlayerAt = null; nav.selectTab(r, startRoute) }
-            if (wide && route != Routes.WRAPPED) SideRail(nav, style, startRoute, selectTab)
+            val selectTab: (String) -> Unit = { r ->
+                returnToPlayerAt = null
+                if (playerCovered) {
+                    playerCovered = false
+                    playerOpen = false
+                }
+                nav.selectTab(r, startRoute)
+            }
+            if (wide && route != Routes.WRAPPED && !playerCovered) SideRail(nav, style, startRoute, selectTab)
             Scaffold(
                 modifier = Modifier.weight(1f),
                 containerColor = Color.Transparent,
                 snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
                 bottomBar = {
-                    if (route == Routes.WRAPPED) return@Scaffold
+                    if (route == Routes.WRAPPED || playerCovered) return@Scaffold
                     Column(
                         Modifier.background(
                             when (style) {
@@ -370,6 +396,9 @@ private fun MainScaffold(
                 // Every page draws the app's backdrop itself, so pages can slide over each other without showing through.
                 CompositionLocalProvider(
                     LocalPageBackground provides appBackground,
+                    // The page under Now Playing hides at once (before the new page's slide even starts) and stays
+                    // hidden until Now Playing is back on top: what shows around the sliding page is Now Playing.
+                    LocalHiddenPage provides { if (playerCovered) returnToPlayerAt else null },
                     com.luchangcs.swan.core.designsystem.component.LocalRevealNavBar provides { navShown = true },
                 ) {
                 NavHost(
@@ -576,13 +605,15 @@ private fun MainScaffold(
                 openInstantly = false
             }
         }
+        // Covered by a page opened from it, Now Playing sits under the app and leaves Back to that page.
         AnimatedVisibility(
             visible = playerShown,
             enter = if (openInstantly) androidx.compose.animation.EnterTransition.None else slideInVertically(tween(380)) { it } + fadeIn(),
             exit = slideOutVertically(tween(320)) { it } + fadeOut(),
+            modifier = Modifier.zIndex(if (playerCovered) -1f else 0f),
         ) {
             androidx.compose.runtime.key(playerBackOrder) {
-            androidx.activity.compose.PredictiveBackHandler(enabled = playerOpen) { events ->
+            androidx.activity.compose.PredictiveBackHandler(enabled = playerOpen && !playerCovered) { events ->
                 try {
                     events.collect { backProgress.snapTo(it.progress) }
                     playerOpen = false
@@ -608,25 +639,19 @@ private fun MainScaffold(
                     onCollapse = { playerOpen = false },
                     // Album and artist pages opened from Now Playing lead back to it, like settings do.
                     onOpenAlbum = { id ->
-                        playerOpen = false
-                        if (!nav.isShowing("album", id)) {
-                            returnToPlayerAt = nav.currentBackStackEntry?.id
-                            nav.navigate(Routes.collection("album", id))
-                        }
+                        // Already showing under Now Playing: just reveal it.
+                        if (nav.isShowing("album", id)) playerOpen = false else openFromPlayer(Routes.collection("album", id))
                     },
                     onOpenArtist = { name ->
-                        playerOpen = false
                         scope.launch {
                             val id = libraryVm.artistIdByName(name) ?: return@launch
-                            if (!nav.isShowing("artist", id)) {
-                                returnToPlayerAt = nav.currentBackStackEntry?.id
-                                nav.navigate(Routes.collection("artist", id))
-                            }
+                            if (nav.isShowing("artist", id)) playerOpen = false else openFromPlayer(Routes.collection("artist", id))
                         }
                     },
                     onOpenAudioEffects = { openFromPlayer(Routes.AUDIO_SETTINGS) },
                     onEditTags = { id -> openFromPlayer("tags/$id") },
                     onOpenSettings = { openFromPlayer(Routes.SETTINGS) },
+                    backEnabled = !playerCovered,
                 )
             }
             }
@@ -804,6 +829,9 @@ private fun rememberAppFont(font: com.luchangcs.swan.core.data.settings.AppFont,
 /** Draws the app's backdrop behind a page (set by the scaffold). */
 private val LocalPageBackground = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit> { {} }
 
+/** The back stack entry hidden because Now Playing (open over it) is covered by a page opened from it; read while drawing. */
+private val LocalHiddenPage = androidx.compose.runtime.staticCompositionLocalOf<() -> String?> { { null } }
+
 /** A NavHost destination whose page is opaque (the app's backdrop), so sliding pages don't show through each other. */
 private fun androidx.navigation.NavGraphBuilder.page(
     route: String,
@@ -811,7 +839,8 @@ private fun androidx.navigation.NavGraphBuilder.page(
     content: @Composable androidx.compose.animation.AnimatedContentScope.(androidx.navigation.NavBackStackEntry) -> Unit,
 ) = composable(route, arguments) { entry ->
     val background = LocalPageBackground.current
-    Box(Modifier.fillMaxSize().drawBehind(background)) { content(entry) }
+    val hidden = LocalHiddenPage.current
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (hidden() == entry.id) 0f else 1f }.drawBehind(background)) { content(entry) }
 }
 
 /**
