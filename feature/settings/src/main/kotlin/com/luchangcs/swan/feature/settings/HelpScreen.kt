@@ -176,22 +176,23 @@ fun HelpScreen(
             val question = Questions[i]
             // While searching every match is open, so the matching words are visible.
             val expanded = open == i || terms.isNotEmpty()
+            val toggle = { open = if (open == i) -1 else i }
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    // Size animation outside the click area: the press highlight then covers the whole opened card.
-                    .animateContentSize()
-                    .clickable { open = if (open == i) -1 else i }
-                    .padding(16.dp),
+                    .animateContentSize(),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // The question row is the button: its press highlight has a fixed size, where one over the whole card
+                // (growing as it opens) left the corners of a tall answer uncovered.
+                Row(Modifier.fillMaxWidth().clickable(onClick = toggle).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(question.q), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                     Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (expanded) {
+                if (expanded) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                     Text(
                         stringResource(question.a), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
+                        // Tapping the answer closes it too, without a highlight.
+                        modifier = Modifier.clickable(interactionSource = null, indication = null, onClick = toggle),
                     )
                     if (question.actions.isNotEmpty()) {
                         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
