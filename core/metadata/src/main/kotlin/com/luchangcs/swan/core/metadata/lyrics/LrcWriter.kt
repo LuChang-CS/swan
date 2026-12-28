@@ -34,10 +34,19 @@ object LrcWriter {
         }
     }
 
-    /** Turns parsed lyrics back into editable lines, keeping translations as separate lines with the same time. */
-    fun toEditable(lyrics: Lyrics): List<EditableLine> = lyrics.lines.flatMap { l ->
+    /**
+     * Turns parsed lyrics back into editable lines, keeping translations as separate lines with the same time. A line
+     * that ends well before the next one (an instrumental break) is followed by an empty timed line, as LRC marks it.
+     */
+    fun toEditable(lyrics: Lyrics): List<EditableLine> = lyrics.lines.flatMapIndexed { i, l ->
         val time = if (lyrics.synced) l.startMs else null
-        listOfNotNull(EditableLine(time, l.text, if (time != null) l.words else emptyList()), l.translation?.let { EditableLine(time, it) })
+        val next = lyrics.lines.getOrNull(i + 1)?.startMs
+        val gap = l.endMs?.takeIf { time != null && next != null && next - it >= GAP_MS }
+        listOfNotNull(
+            EditableLine(time, l.text, if (time != null) l.words else emptyList()),
+            l.translation?.let { EditableLine(time, it) },
+            gap?.let { EditableLine(it, "") },
+        )
     }
 
     /**
@@ -73,11 +82,14 @@ object LrcWriter {
         val (line, words) = if (times.size == 1) LyricsParser.wordTiming(rest, times[0]) else rest.replace(WORD_TAG, "").trim() to emptyList()
         when {
             times.isEmpty() -> listOf(EditableLine(null, line))
-            line.isEmpty() -> emptyList()
+            // An empty timed line marks where the previous line ends (a break); keep it.
+            line.isEmpty() -> times.map { EditableLine(it, "") }
             else -> times.map { EditableLine(it, line, words) }
         }
     }
 
+    /** Breaks shorter than this aren't worth an end marker (TTML lines often end a moment before the next). */
+    private const val GAP_MS = 1_000L
     private val TIME_TAG = Regex("\\[(\\d{1,3}):(\\d{1,2})(?:[.:](\\d{1,3}))?]")
     private val WORD_TAG = Regex("[<\\[]\\d{1,3}:\\d{1,2}(?:[.:]\\d{1,3})?[>\\]]")
     private val META_LINE = Regex("^\\[[a-zA-Z#]+:.*]$")

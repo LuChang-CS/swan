@@ -39,6 +39,14 @@ class LrcWriterTest {
         assertThat(LrcWriter.fromText(text)[1].words.map { it.startMs }).containsExactly(11_500L, 11_900L).inOrder()
     }
 
+    @Test fun breakMarkersSurviveTheEditor() {
+        val text = "[00:10.00]a\n[00:20.00]\n[00:50.00]b"
+        val editable = LrcWriter.toEditable(LyricsParser.parse(text))
+        assertThat(editable).containsExactly(EditableLine(10_000, "a"), EditableLine(20_000, ""), EditableLine(50_000, "b")).inOrder()
+        assertThat(LrcWriter.write(editable)).isEqualTo("$text\n")
+        assertThat(LrcWriter.fromText(text)).isEqualTo(editable)
+    }
+
     @Test fun halfTimedTextKeepsUntimedLinesInPlace() {
         val text = "[ti:Song]\n[00:01.00]one\ntwo\n[00:03.50][00:10.00]three\n<00:04.00>fo<00:04.50>ur"
         assertThat(LrcWriter.fromText(text)).containsExactly(

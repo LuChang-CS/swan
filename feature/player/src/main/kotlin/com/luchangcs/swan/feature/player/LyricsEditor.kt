@@ -76,6 +76,20 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     LaunchedEffect(cursor) { if (lines.isNotEmpty()) listState.animateScrollToItem((cursor - 2).coerceAtLeast(0)) }
     val userEdited = viewModel.hasUserLyrics()
     var confirmDrop by remember { mutableIntStateOf(0) }
+    var confirmDiscard by remember { mutableStateOf(false) }
+    // Timing a whole song is a lot of work: closing with changes asks first.
+    val close = {
+        val changed = if (tab == 1) text != LrcWriter.write(initial) else lines != initial
+        if (changed) confirmDiscard = true else onDismiss()
+    }
+    if (confirmDiscard) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text(stringResource(R.string.lyrics_editor_discard_title)) },
+            confirmButton = { TextButton(onClick = { confirmDiscard = false; onDismiss() }) { Text(stringResource(R.string.lyrics_editor_discard)) } },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.lyrics_editor_keep_editing)) } },
+        )
+    }
     val save: (List<EditableLine>) -> Unit = { out ->
         viewModel.saveLyrics(LrcWriter.write(out.filter { l -> l.timeMs != null || out.all { it.timeMs == null } }))
         Toast.makeText(context, context.getString(R.string.lyrics_editor_saved), Toast.LENGTH_SHORT).show()
@@ -93,7 +107,7 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
         )
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val dialogView = androidx.compose.ui.platform.LocalView.current
         val lightBars = MaterialTheme.colorScheme.surface.luminance() > 0.5f
         LaunchedEffect(lightBars) {
@@ -107,7 +121,7 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_close)) }
+                    IconButton(onClick = close) { Icon(Icons.Rounded.Close, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_close)) }
                     Text(stringResource(R.string.lyrics_editor_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     if (userEdited) TextButton(onClick = { viewModel.resetLyrics(); onDismiss() }) { Text(stringResource(R.string.lyrics_editor_reset)) }
                     Button(onClick = {
@@ -120,7 +134,7 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                     Spacer(Modifier.width(8.dp))
                 }
                 SecondaryTabRow(selectedTabIndex = tab) {
-                    Tab(selected = tab == 0, onClick = { if (tab == 1) { lines = LrcWriter.fromText(text); cursor = lines.indexOfFirst { it.timeMs == null }.coerceAtLeast(0) }; tab = 0 }, text = { Text(stringResource(R.string.lyrics_editor_sync)) })
+                    Tab(selected = tab == 0, onClick = { if (tab == 1) { lines = LrcWriter.fromText(text); cursor = cursor.coerceIn(0, lines.lastIndex.coerceAtLeast(0)) }; tab = 0 }, text = { Text(stringResource(R.string.lyrics_editor_sync)) })
                     Tab(selected = tab == 1, onClick = { if (tab == 0) text = LrcWriter.write(lines); tab = 1 }, text = { Text(stringResource(R.string.lyrics_editor_text)) })
                 }
                 if (tab == 1) {
@@ -160,7 +174,11 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                                 modifier = Modifier.clickable { val now = viewModel.positionNow(); lines = lines.toMutableList().also { it[i] = l.at(now) } },
                             )
                             Spacer(Modifier.width(12.dp))
-                            Text(l.text, style = MaterialTheme.typography.bodyLarge, color = onRow, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                            // An empty line marks a break (where the line before it ends).
+                            Text(
+                                l.text.ifEmpty { "♪" }, style = MaterialTheme.typography.bodyLarge,
+                                color = if (l.text.isEmpty()) onRow.copy(alpha = 0.5f) else onRow, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                            )
                         }
                     }
                 }

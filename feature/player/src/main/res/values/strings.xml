@@ -79,6 +79,8 @@
     </plurals>
     <string name="lyrics_editor_save_anyway">Save anyway</string>
     <string name="lyrics_editor_keep_editing">Keep editing</string>
+    <string name="lyrics_editor_discard_title">Discard your changes to the lyrics?</string>
+    <string name="lyrics_editor_discard">Discard</string>
     <string name="lyrics_editor_menu">Edit lyrics</string>
     <string name="player_look">Now Playing look</string>
     <string name="player_seek_style">Progress bar</string>

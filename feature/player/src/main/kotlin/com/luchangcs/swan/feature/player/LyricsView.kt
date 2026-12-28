@@ -75,6 +75,12 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
     val size = ui.lyricsSize.sp
     val lyrics = state.lyrics
     val current = if (lyrics.synced) lyrics.indexAt(position) else -1
+    // In a long instrumental break (the line's end is marked well before the next line) nothing is lit.
+    val inBreak = lyrics.lines.getOrNull(current)?.let { l ->
+        val end = l.endMs
+        val next = lyrics.lines.getOrNull(current + 1)?.startMs
+        end != null && next != null && next - end >= BREAK_MS && position >= end
+    } == true
     val player by viewModel.state.collectAsStateWithLifecycle()
     // Word-timed lines are lit character by character: follow the clock every frame between the 200 ms position updates.
     val wordTimed = lyrics.lines.getOrNull(current)?.words?.isNotEmpty() == true
@@ -133,7 +139,7 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
                 )
                 return@itemsIndexed
             }
-            val active = i == current
+            val active = i == current && !inBreak
             val distance = if (current < 0) 0 else abs(i - current)
             val scale by animateFloatAsState(if (active) 1f else 0.94f, tween(300), label = "lineScale")
             Column(
@@ -195,3 +201,5 @@ private fun karaoke(line: LyricsLine, position: Long): AnnotatedString = buildAn
 }
 
 private const val BROWSE_HOLD_MS = 3_000L
+/** A gap this long between a line's end and the next line is a break, not just a pause between lines. */
+private const val BREAK_MS = 3_000L

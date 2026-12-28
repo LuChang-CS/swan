@@ -375,7 +375,7 @@ fun LyricsOffsetSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
     val offset = (lyrics as? LyricsState.Ready)?.offsetMs ?: 0L
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             // The offset is added to every line's time: negative shows the lyrics earlier, positive later.
             val seconds = "%.1f".format(kotlin.math.abs(offset) / 1000f)
             Text(
