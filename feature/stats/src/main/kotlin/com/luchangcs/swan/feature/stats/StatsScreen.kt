@@ -171,9 +171,11 @@ fun StatsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Column(Modifier.padding(start = 4.dp, top = 12.dp)) {
+            // Landscape phones: a one-line title, so the cards start higher up.
+            val short = com.luchangcs.swan.core.designsystem.component.isShortScreen()
+            Column(Modifier.padding(start = 4.dp, top = if (short) 0.dp else 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.stats_title), style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.stats_title), style = if (short) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
                     ClearHistoryMenu(range, onClear = viewModel::clearHistory)
                 }
                 Spacer(Modifier.height(12.dp))

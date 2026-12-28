@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -41,6 +42,8 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.RingVolume
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.luchangcs.swan.core.designsystem.component.collapsing
 import com.luchangcs.swan.core.designsystem.component.sheetMaxHeight
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -213,17 +216,16 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
         else -> "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, list.size, list.size)} · ${formatDuration(list.sumOf { it.durationMs })}"
     }
     val cover: ArtworkRef? = album?.cover ?: artistImage ?: artistCover ?: when (viewModel.kind) {
-        // Same pick as the artist list (newest song with art), so the header doesn't switch when artistCover arrives.
-        "artist" -> list.filter { it.hasArt }.maxByOrNull { it.id }?.artwork
+        // Same pick as the artist / genre / folder lists (newest song with art), so the page shows the picture the
+        // list did (and the artist header doesn't switch when artistCover arrives).
+        "artist", "genre", "folder" -> list.filter { it.hasArt }.maxByOrNull { it.id }?.artwork
         else -> list.firstOrNull { it.hasArt }?.artwork
     }
     val multiDisc = viewModel.kind == "album" && list.mapNotNull { it.discNumber }.distinct().size > 1
 
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     ProvideCollectionMenu(viewModel, nav) {
-    Box(Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + if (selection.active) SelectionBarSpace else 16.dp)) {
-        item(key = "header") {
-            CollectionHeader(
+    CollectionScaffold(
                 title = headerTitle,
                 subtitle = subtitle,
                 cover = cover,
@@ -231,6 +233,9 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
                 onBack = onBack,
                 onPlay = { viewModel.play(list, 0) },
                 onShuffle = { viewModel.shuffle(list) },
+                listState = listState,
+                listPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + if (selection.active) SelectionBarSpace else 16.dp),
+                scrollerBottom = contentPadding.calculateBottomPadding(),
                 actions = {
                     if (viewModel.kind == "artist" && artistName != null) {
                         IconButton(onClick = { choosingImage = true }) { Icon(Icons.Rounded.AddPhotoAlternate, stringResource(R.string.artist_image_change)) }
@@ -240,8 +245,13 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
                         IconButton(onClick = { addAll = true }) { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.action_add_to_playlist)) }
                     }
                 },
-            )
-        }
+                overlay = {
+                    SelectionBar(
+                        selection, allKeys = remember(list) { list.map { it.id } }, selected = { list.filter { it.id in selection } }, viewModel = viewModel,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = contentPadding.calculateBottomPadding()),
+                    )
+                },
+            ) {
         if (viewModel.kind == "artist" && albums.isNotEmpty()) {
             item(key = "albums") {
                 Text(stringResource(R.string.artist_albums), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 4.dp))
@@ -277,11 +287,6 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
             }
         }
     }
-    SelectionBar(
-        selection, allKeys = remember(list) { list.map { it.id } }, selected = { list.filter { it.id in selection } }, viewModel = viewModel,
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = contentPadding.calculateBottomPadding()),
-    )
-    }
     }
     if (choosingImage) {
         ArtistImageSheet(
@@ -299,8 +304,13 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
     if (addAll) AddToPlaylistFlow(list, viewModel, onDismiss = { addAll = false })
 }
 
+/**
+ * An album / artist / playlist page: a big cover, title and play buttons above its songs. Scrolling into the songs
+ * folds the cover away (it moves up next to the back button, small) while the info line and the play buttons stay
+ * pinned, so only the songs scroll — like the library's own lists. A short (landscape) screen shows only the folded form.
+ */
 @Composable
-internal fun CollectionHeader(
+internal fun CollectionScaffold(
     title: String,
     subtitle: String,
     cover: ArtworkRef?,
@@ -308,52 +318,108 @@ internal fun CollectionHeader(
     onBack: () -> Unit,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    listPadding: PaddingValues,
+    /** Space under the list (mini player, bottom bar) that the scroll thumb keeps clear of. */
+    scrollerBottom: androidx.compose.ui.unit.Dp,
     actions: @Composable () -> Unit = {},
     /** False for an empty collection: the play buttons are shown disabled instead of doing nothing. */
     playable: Boolean = true,
+    overlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
+    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) {
-    Box(Modifier.fillMaxWidth()) {
-        // The blurred backdrop fades out to transparent so it blends into whatever page background the style draws.
-        CoverImage(
-            cover, title, RoundedCornerShape(0.dp),
-            Modifier.matchParentSize()
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(Brush.verticalGradient(0.35f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+    val header = com.luchangcs.swan.core.designsystem.component.rememberCollapsingHeaderState()
+    // A landscape phone has no room for the big cover: the page shows its folded form from the start.
+    val short = com.luchangcs.swan.core.designsystem.component.isShortScreen()
+    val metrics = LocalSwanMetrics.current
+    val shape = if (circle) metrics.artistShape else RoundedCornerShape(metrics.cardRadius)
+    // Dragging the header itself scrolls too: first folding the cover, then the songs (and the reverse downwards).
+    val drag = androidx.compose.foundation.gestures.rememberDraggableState { d ->
+        val source = androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput
+        if (d < 0f) {
+            val used = header.connection.onPreScroll(androidx.compose.ui.geometry.Offset(0f, d), source).y
+            listState.dispatchRawDelta(-(d - used))
+        } else {
+            val scrolled = listState.dispatchRawDelta(-d)
+            header.connection.onPostScroll(androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Offset(0f, d + scrolled), source)
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().draggable(drag, androidx.compose.foundation.gestures.Orientation.Vertical)) {
+            // The blurred backdrop fades out to transparent so it blends into whatever page background the style draws.
+            CoverImage(
+                cover, title, RoundedCornerShape(0.dp),
+                Modifier.matchParentSize()
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(Brush.verticalGradient(0.35f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                    }
+                    .blur(60.dp),
+                sizePx = 200,
+            )
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surface.copy(alpha = 0.3f), Color.Transparent)),
+                ),
+            )
+            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(bottom = if (short) 6.dp else 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth().padding(if (short) 0.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
+                    // The folded cover and title fade in here as the big ones leave.
+                    Row(
+                        Modifier.weight(1f).graphicsLayer { alpha = if (short) 1f else ((header.collapsedFraction - 0.55f) / 0.45f).coerceIn(0f, 1f) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CoverImage(cover, title, if (circle) metrics.artistShape else RoundedCornerShape(metrics.listCoverRadius), Modifier.size(36.dp), sizePx = 128)
+                        Spacer(Modifier.width(10.dp))
+                        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    actions()
                 }
-                .blur(60.dp),
-            sizePx = 200,
-        )
-        Box(
-            Modifier.matchParentSize().background(
-                Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surface.copy(alpha = 0.3f), Color.Transparent)),
-            ),
-        )
-        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
-                Spacer(Modifier.weight(1f))
-                actions()
+                if (!short) Column(
+                    Modifier.collapsing(header).graphicsLayer { alpha = 1f - header.collapsedFraction },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    CoverImage(cover, title, shape, Modifier.size(220.dp), sizePx = 720)
+                    Spacer(Modifier.height(16.dp))
+                    Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+                }
+                val buttons: @Composable () -> Unit = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = onPlay, enabled = playable) {
+                            Icon(Icons.Rounded.PlayArrow, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.library_play_all))
+                        }
+                        FilledTonalButton(onClick = onShuffle, enabled = playable) {
+                            Icon(Icons.Rounded.Shuffle, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.library_shuffle))
+                        }
+                    }
+                }
+                if (short) {
+                    // One line: the info on the left, the buttons on the right.
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        buttons()
+                    }
+                } else {
+                    Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+                    Spacer(Modifier.height(8.dp))
+                    buttons()
+                }
             }
-            val shape = if (circle) LocalSwanMetrics.current.artistShape else RoundedCornerShape(LocalSwanMetrics.current.cardRadius)
-            CoverImage(cover, title, shape, Modifier.size(220.dp), sizePx = 720)
-            Spacer(Modifier.height(16.dp))
-            Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp))
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = onPlay, enabled = playable) {
-                    Icon(Icons.Rounded.PlayArrow, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.library_play_all))
-                }
-                FilledTonalButton(onClick = onShuffle, enabled = playable) {
-                    Icon(Icons.Rounded.Shuffle, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.library_shuffle))
-                }
-            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(Modifier.fillMaxSize().nestedScroll(header.connection), state = listState, contentPadding = listPadding, content = content)
+            val count by remember { androidx.compose.runtime.derivedStateOf { listState.layoutInfo.totalItemsCount } }
+            com.luchangcs.swan.core.designsystem.component.FastScroller(
+                listState, remember(count) { com.luchangcs.swan.core.designsystem.component.IndexSections(List(count) { null }) },
+                showIndexBar = false, modifier = Modifier.padding(top = 4.dp, bottom = scrollerBottom + 8.dp),
+            )
+            overlay()
         }
     }
 }

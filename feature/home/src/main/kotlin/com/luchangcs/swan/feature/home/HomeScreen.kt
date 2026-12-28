@@ -162,7 +162,8 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            val short = com.luchangcs.swan.core.designsystem.component.isShortScreen()
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = if (short) 0.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     val hour = LocalTime.now().hour
                     Text(
@@ -174,7 +175,7 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
                                 else -> R.string.home_night
                             },
                         ),
-                        style = MaterialTheme.typography.displaySmall,
+                        style = if (short) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall,
                     )
                     Text(
                         when {

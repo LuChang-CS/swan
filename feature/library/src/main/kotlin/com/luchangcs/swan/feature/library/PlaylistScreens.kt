@@ -116,17 +116,19 @@ fun PlaylistsScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding
     ProvideCollectionMenu(viewModel, nav) {
         // Same title as the other tabs, folding away while the list scrolls.
         val header = com.luchangcs.swan.core.designsystem.component.rememberCollapsingHeaderState()
+        // On a landscape phone the title is a single slim row that stays, keeping its buttons in reach.
+        val short = com.luchangcs.swan.core.designsystem.component.isShortScreen()
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             com.luchangcs.swan.core.designsystem.component.TabTitle(
                 stringResource(R.string.library_tab_playlists),
-                Modifier.collapsing(header),
+                if (short) Modifier else Modifier.collapsing(header),
             ) {
                 IconButton(onClick = nav.openSearch) { Icon(Icons.Rounded.Search, stringResource(DsR.string.ds_search)) }
                 com.luchangcs.swan.core.designsystem.component.AppOverflowMenu(
                     onRescan = { viewModel.scan() }, onAudioEffects = nav.openAudioEffects, onSettings = nav.openSettings, onHelp = nav.openHelp,
                 )
             }
-            Box(Modifier.weight(1f).nestedScroll(header.connection)) { PlaylistsPage(viewModel, nav, contentPadding) }
+            Box(Modifier.weight(1f).then(if (short) Modifier else Modifier.nestedScroll(header.connection))) { PlaylistsPage(viewModel, nav, contentPadding) }
         }
     }
 }
@@ -342,15 +344,12 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
         if (f >= 0 && t >= 0) items = items.toMutableList().apply { add(t, removeAt(f)) }
     }
 
-    Box(Modifier.fillMaxSize()) {
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + if (selection.active) SelectionBarSpace else 16.dp)) {
-        item(key = "header") {
-            val subtitle = listOfNotNull(
-                if (smart) stringResource(R.string.playlist_smart_label) else null,
-                pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, items.size, items.size),
-                formatDuration(items.sumOf { it.song.durationMs }),
-            ).joinToString(" · ")
-            CollectionHeader(
+    val subtitle = listOfNotNull(
+        if (smart) stringResource(R.string.playlist_smart_label) else null,
+        pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, items.size, items.size),
+        formatDuration(items.sumOf { it.song.durationMs }),
+    ).joinToString(" · ")
+    CollectionScaffold(
                 title = d.playlist.name,
                 subtitle = subtitle,
                 cover = d.playlist.cover ?: plain.firstOrNull { it.hasArt }?.artwork,
@@ -359,6 +358,9 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
                 onPlay = { if (plain.isNotEmpty()) viewModel.play(plain, 0) },
                 onShuffle = { if (plain.isNotEmpty()) viewModel.shuffle(plain) },
                 playable = plain.isNotEmpty(),
+                listState = listState,
+                listPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + if (selection.active) SelectionBarSpace else 16.dp),
+                scrollerBottom = contentPadding.calculateBottomPadding(),
                 actions = {
                     if (!smart) IconButton(onClick = { addingSongs = true }) { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.playlist_add_songs)) }
                     if (items.isNotEmpty()) IconButton(onClick = selection::begin) { Icon(Icons.Rounded.Checklist, stringResource(R.string.select_start)) }
@@ -373,8 +375,14 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
                         }
                     }
                 },
-            )
-        }
+                overlay = {
+                    SelectionBar(
+                        selection, allKeys = remember(items) { items.map { it.entryId } }, selected = { items.filter { it.entryId in selection }.map { it.song } }, viewModel = viewModel,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = contentPadding.calculateBottomPadding()),
+                        onRemove = if (smart) null else ({ viewModel.removeEntries(items.filter { it.entryId in selection }.map { it.entryId }, snackbar, context) }),
+                    )
+                },
+            ) {
         if (songs?.isEmpty() == true) {
             item(key = "empty") {
                 EmptyState(
@@ -416,13 +424,6 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
                 )
             }
         }
-    }
-
-    SelectionBar(
-        selection, allKeys = remember(items) { items.map { it.entryId } }, selected = { items.filter { it.entryId in selection }.map { it.song } }, viewModel = viewModel,
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = contentPadding.calculateBottomPadding()),
-        onRemove = if (smart) null else ({ viewModel.removeEntries(items.filter { it.entryId in selection }.map { it.entryId }, snackbar, context) }),
-    )
     }
 
     actions?.let { entry ->

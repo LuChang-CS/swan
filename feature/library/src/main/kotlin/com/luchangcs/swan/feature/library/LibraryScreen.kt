@@ -806,12 +806,24 @@ private fun GenresPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
         direction = sort.direction,
         shuffleLabel = "${stringResource(R.string.library_tab_genres)} · ${list.size}",
     ) { dismiss -> SortItems(labels, sort.field, sort.direction, dismiss) { f, d -> viewModel.genreSort.value = CollectionSort(f, d) } }
-    LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = genreState, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+    Box(Modifier.weight(1f).fillMaxWidth()) {
+    LazyColumn(Modifier.fillMaxSize(), state = genreState, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
         list.forEach { g ->
             item(key = g.id) {
                 SimpleRow(g.name, pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, g.songCount, g.songCount), onClick = { nav.openGenre(g.id, g.name) }, cover = g.cover, icon = Icons.Rounded.Category, onLongClick = collectionLongPress { g.target() })
             }
         }
+    }
+    // Usually a short list: the thumb (with the letter while sorted by name), no A–Z bar.
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
+    val sections = remember(list, sort) {
+        IndexSections(if (sort.field == CollectionSortField.NAME) list.map { it.sortBucket.ifEmpty { null } } else List(list.size) { null })
+    }
+    FastScroller(
+        genreState, sections, showIndexBar = false, bubbleShape = bubbleShape, bubbleBrush = bubbleBrush,
+        modifier = Modifier.padding(top = 4.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
+    )
     }
     }
 }

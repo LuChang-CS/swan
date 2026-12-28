@@ -31,10 +31,16 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun TabTitle(title: String, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Landscape phones: one slim row, so lists keep the little height there is.
+    val short = isShortScreen()
+    Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = if (short) 0.dp else 12.dp, bottom = if (short) 0.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             title,
-            style = if (LocalSwanMetrics.current.style == SwanStyle.MINIMAL) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
+            style = when {
+                short -> MaterialTheme.typography.headlineSmall
+                LocalSwanMetrics.current.style == SwanStyle.MINIMAL -> MaterialTheme.typography.headlineMedium
+                else -> MaterialTheme.typography.displaySmall
+            },
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
@@ -56,18 +62,18 @@ class CollapsingHeaderState {
     val connection: NestedScrollConnection = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
             if (available.y >= 0f) return Offset.Zero
-            val next = (offsetPx + available.y).coerceIn(-heightPx, 0f)
-            val used = next - offsetPx
+            val current = offsetPx.coerceIn(-heightPx, 0f)
+            val next = (current + available.y).coerceIn(-heightPx, 0f)
             offsetPx = next
-            return Offset(0f, used)
+            return Offset(0f, next - current)
         }
 
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
             if (available.y <= 0f) return Offset.Zero
-            val next = (offsetPx + available.y).coerceIn(-heightPx, 0f)
-            val used = next - offsetPx
+            val current = offsetPx.coerceIn(-heightPx, 0f)
+            val next = (current + available.y).coerceIn(-heightPx, 0f)
             offsetPx = next
-            return Offset(0f, used)
+            return Offset(0f, next - current)
         }
     }
 
@@ -88,11 +94,15 @@ class CollapsingHeaderState {
     val collapsedFraction: Float get() = if (heightPx > 0f) (-offsetPx / heightPx).coerceIn(0f, 1f) else 0f
 }
 
+/** Saved, so coming back to a list that is still scrolled down (from search, an album…) keeps the title folded. */
 @Composable
-// Saved, so coming back to a list that is still scrolled down (from search, an album…) keeps the title folded.
 fun rememberCollapsingHeaderState(): CollapsingHeaderState = androidx.compose.runtime.saveable.rememberSaveable(
     saver = androidx.compose.runtime.saveable.Saver(save = { it.offsetPx }, restore = { CollapsingHeaderState().apply { offsetPx = it } }),
 ) { CollapsingHeaderState() }
+
+/** True on short screens (a phone in landscape), where big titles start folded or shrink to one line. */
+@Composable
+fun isShortScreen(): Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480
 
 /** The collapsing header above the current page, if any. */
 val LocalCollapsingHeader = androidx.compose.runtime.staticCompositionLocalOf<CollapsingHeaderState?> { null }
