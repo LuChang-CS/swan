@@ -40,6 +40,9 @@
     <string name="settings_separators_desc">把「A / B」拆成两位歌手</string>
     <string name="settings_exceptions">不拆分的名字</string>
     <string name="settings_exceptions_desc">例如 AC/DC</string>
+    <string name="settings_folders">音乐文件夹</string>
+    <string name="settings_folders_all">整个手机（系统找到的所有音乐）</string>
+    <string name="settings_folders_hint">留空就用手机里的所有音乐。列出文件夹后，曲库只收录这些文件夹里的歌。授予了“所有文件访问权限”时，系统没有收录的文件也会被找到，列出的文件夹即使带有 .nomedia 标记也照样扫描。</string>
     <string name="settings_excluded">排除的文件夹</string>
     <string name="settings_add">添加</string>
     <string name="settings_all_files">所有文件访问权限</string>
@@ -230,7 +233,7 @@
     <string name="settings_hidden">隐藏的歌曲</string>
     <string name="help_title">帮助与常见问题</string>
     <string name="help_q_missing">为什么有些歌没有出现在曲库里？</string>
-    <string name="help_a_missing">Swan 从系统媒体库读取歌曲。常见原因：文件所在文件夹有 .nomedia 文件；歌曲短于「设置 → 曲库与扫描 → 忽略短于此时长的音频」；所在文件夹被排除了；歌曲被你隐藏了。刚拷进来的歌会在几秒内自动出现，也可以在曲库下拉刷新，或点右上角的 ⋮ →「重新扫描曲库」。</string>
+    <string name="help_a_missing">Swan 默认收录系统媒体库里整个手机的音乐（不只是 Music 文件夹）。常见原因：文件所在文件夹有 .nomedia 文件（可以把这个文件夹加进「音乐文件夹」，需要所有文件访问权限）；设置了「音乐文件夹」而歌不在其中；歌曲短于「设置 → 曲库与扫描 → 忽略短于此时长的音频」；所在文件夹被排除了；歌曲被你隐藏了。刚拷进来的歌会在几秒内自动出现，也可以在曲库下拉刷新，或点右上角的 ⋮ →「重新扫描曲库」。</string>
     <string name="help_q_formats">APE、WMA、DSD 这些格式能播吗？</string>
     <string name="help_a_formats">安卓本身不能解码这些格式。另外安装「Swan 解码扩展包」（Swan Decoder）后就能直接播放，支持 APE、WMA、WavPack、DSF / DFF、TAK、TTA、Musepack、AIFF，拖动、波形、均衡器都可以用。</string>
     <string name="help_q_lyrics">歌词从哪里来？</string>
@@ -269,7 +272,7 @@
     <string name="settings_cat_lyrics">歌词</string>
     <string name="settings_cat_lyrics_items">桌面歌词 · 状态栏歌词 · 车机歌词 · 歌词文件夹</string>
     <string name="settings_cat_library">曲库与扫描</string>
-    <string name="settings_cat_library_items">扫描 · 排除文件夹 · 隐藏的歌曲 · 解码扩展包</string>
+    <string name="settings_cat_library_items">扫描 · 音乐文件夹 · 隐藏的歌曲 · 解码扩展包</string>
     <string name="settings_cat_general">界面与操作</string>
     <string name="settings_cat_general_items">语言 · 启动页 · 点击歌曲时 · 索引条</string>
     <string name="settings_cat_data">数据与备份</string>

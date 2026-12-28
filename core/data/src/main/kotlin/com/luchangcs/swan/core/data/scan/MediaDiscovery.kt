@@ -13,7 +13,7 @@ internal class MediaDiscovery(private val context: Context) {
     fun discover(settings: LibrarySettings): List<DiscoveredFile>? {
         val found = LinkedHashMap<String, DiscoveredFile>()
         (queryMediaStore() ?: return null).forEach { found[it.path] = it }
-        if (StorageAccess.hasAllFiles()) walkExtraFormats(settings).forEach { found.putIfAbsent(it.path, it) }
+        if (StorageAccess.hasAllFiles()) walkFolders(settings).forEach { found.putIfAbsent(it.path, it) }
         return found.values.filter { f -> accept(f, settings) }
     }
 
@@ -64,15 +64,22 @@ internal class MediaDiscovery(private val context: Context) {
         return out
     }
 
-    private fun walkExtraFormats(settings: LibrarySettings): List<DiscoveredFile> {
-        val roots = settings.includedFolders.map(::File).ifEmpty {
-            listOf(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS))
-        }
+    /**
+     * Files MediaStore doesn't list. In the user's own music folders: every playable file it hasn't indexed, also when
+     * the chosen folder itself is marked .nomedia. Otherwise only the formats MediaStore commonly ignores, in Music and
+     * Download. Sub-folders marked .nomedia (app sounds, caches) are skipped either way.
+     */
+    private fun walkFolders(settings: LibrarySettings): List<DiscoveredFile> {
+        val chosen = settings.includedFolders.isNotEmpty()
+        val roots = if (chosen) settings.includedFolders.map(::File)
+        else listOf(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS))
+        // Not .mp4 there: in a folder Android skipped, that is more likely a video than music.
+        val extensions = if (chosen) EXTRA_EXTENSIONS + LibraryScanner.NATIVE_EXTENSIONS - "mp4" + OTHER_EXTENSIONS else EXTRA_EXTENSIONS
         val out = mutableListOf<DiscoveredFile>()
         roots.filter { it.isDirectory }.forEach { root ->
             root.walkTopDown()
-                .onEnter { dir -> !dir.name.startsWith('.') && !File(dir, ".nomedia").exists() }
-                .filter { it.isFile && it.extension.lowercase() in EXTRA_EXTENSIONS }
+                .onEnter { dir -> (chosen && dir == root) || (!dir.name.startsWith('.') && !File(dir, ".nomedia").exists()) }
+                .filter { it.isFile && it.extension.lowercase() in extensions }
                 .forEach { f -> out += DiscoveredFile(f.absolutePath, null, f.length(), f.lastModified(), f.lastModified(), null) }
         }
         return out
@@ -81,5 +88,7 @@ internal class MediaDiscovery(private val context: Context) {
     companion object {
         /** Formats MediaStore commonly does not index as audio. */
         val EXTRA_EXTENSIONS = setOf("ape", "wv", "dsf", "dff", "tta", "tak", "mpc", "wma", "aif", "aiff", "aifc", "mka")
+        /** Other formats Android plays, looked for in the user's own music folders. */
+        private val OTHER_EXTENSIONS = setOf("aac", "mp2")
     }
 }

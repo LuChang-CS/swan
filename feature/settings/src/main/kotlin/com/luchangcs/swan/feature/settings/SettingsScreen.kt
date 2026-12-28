@@ -165,7 +165,7 @@ class SettingsViewModel @Inject constructor(
     fun scan(force: Boolean) = scanner.scanInBackground(force)
 }
 
-private enum class Picker { NONE, BUBBLE, LANGUAGE, MIN_DURATION, SEPARATORS, EXCEPTIONS, EXCLUDED, START_PAGE, HIDDEN, TAP }
+private enum class Picker { NONE, BUBBLE, LANGUAGE, MIN_DURATION, SEPARATORS, EXCEPTIONS, FOLDERS, EXCLUDED, START_PAGE, HIDDEN, TAP }
 
 @Composable
 fun SettingsScreen(
@@ -255,6 +255,11 @@ fun SettingsScreen(
                             }
                         }
                     }
+                    Entry(
+                        stringResource(R.string.settings_folders),
+                        lib.includedFolders.sorted().joinToString { it.removePrefix("/storage/emulated/0") }.ifEmpty { stringResource(R.string.settings_folders_all) },
+                        key = "folders",
+                    ) { picker = Picker.FOLDERS }
                     Entry(stringResource(R.string.settings_excluded), lib.excludedFolders.joinToString().ifEmpty { "—" }, key = "excluded") { picker = Picker.EXCLUDED }
                     Entry(stringResource(R.string.settings_min_duration), stringResource(R.string.settings_seconds, lib.minDurationSec), key = "min_duration") { picker = Picker.MIN_DURATION }
                     Entry(
@@ -351,6 +356,12 @@ fun SettingsScreen(
         }
         Picker.SEPARATORS -> ListEditor(stringResource(R.string.settings_separators), lib.artistSeparators, { picker = Picker.NONE }) { v -> viewModel.updateLibrary { it.copy(artistSeparators = v) } }
         Picker.EXCEPTIONS -> ListEditor(stringResource(R.string.settings_exceptions), lib.artistExceptions, { picker = Picker.NONE }) { v -> viewModel.updateLibrary { it.copy(artistExceptions = v) } }
+        Picker.FOLDERS -> ListEditor(
+            stringResource(R.string.settings_folders), lib.includedFolders.toList(), { picker = Picker.NONE }, pickFolders = true,
+            hint = stringResource(R.string.settings_folders_hint),
+        ) { picked ->
+            viewModel.updateLibrary(rebuild = false, filters = true) { it.copy(includedFolders = picked.map { p -> p.trimEnd('/') }.filter { p -> p.isNotEmpty() }.toSet()) }
+        }
         Picker.EXCLUDED -> ListEditor(stringResource(R.string.settings_excluded), lib.excludedFolders.toList(), { picker = Picker.NONE }, pickFolders = true) { picked ->
             // Excluding a whole storage volume would empty the library in one go.
             val roots = setOf("", "/storage", "/storage/emulated", "/storage/emulated/0", "/sdcard")
@@ -476,7 +487,7 @@ private fun <T> Choice(title: String, options: List<T>, selected: T, label: @Com
 }
 
 @Composable
-private fun ListEditor(title: String, values: List<String>, onDismiss: () -> Unit, pickFolders: Boolean = false, onSave: (List<String>) -> Unit) {
+private fun ListEditor(title: String, values: List<String>, onDismiss: () -> Unit, pickFolders: Boolean = false, hint: String? = null, onSave: (List<String>) -> Unit) {
     var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(values.joinToString("\n")) }
     val context = androidx.compose.ui.platform.LocalContext.current
     // Typing paths by hand is error-prone: pick a folder and add its path.
@@ -490,6 +501,7 @@ private fun ListEditor(title: String, values: List<String>, onDismiss: () -> Uni
         title = { Text(title) },
         text = {
             androidx.compose.foundation.layout.Column {
+                if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 12.dp))
                 OutlinedTextField(
                     value = text, onValueChange = { text = it },
                     modifier = Modifier.fillMaxWidth().height(220.dp),

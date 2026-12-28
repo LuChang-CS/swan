@@ -118,6 +118,7 @@ private val SearchIndex = listOf(
     SearchEntry(SettingsCategory.LIBRARY, "rescan", R.string.settings_rescan),
     SearchEntry(SettingsCategory.LIBRARY, "full_rescan", R.string.settings_full_rescan, R.string.settings_full_rescan_desc),
     SearchEntry(SettingsCategory.LIBRARY, "all_files", R.string.settings_all_files),
+    SearchEntry(SettingsCategory.LIBRARY, "folders", R.string.settings_folders),
     SearchEntry(SettingsCategory.LIBRARY, "excluded", R.string.settings_excluded),
     SearchEntry(SettingsCategory.LIBRARY, "min_duration", R.string.settings_min_duration),
     SearchEntry(SettingsCategory.LIBRARY, "hidden", R.string.settings_hidden),

@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 private enum class HelpAction(val label: Int) {
     RESCAN(R.string.help_go_rescan),
     FULL_RESCAN(R.string.settings_full_rescan),
+    FOLDERS(R.string.settings_folders),
     EXCLUDED(R.string.settings_excluded),
     MIN_DURATION(R.string.settings_min_duration),
     HIDDEN(R.string.settings_hidden),
@@ -76,7 +77,7 @@ private enum class HelpAction(val label: Int) {
 private data class Question(val q: Int, val a: Int, val actions: List<HelpAction> = emptyList())
 
 private val Questions = listOf(
-    Question(R.string.help_q_missing, R.string.help_a_missing, listOf(HelpAction.RESCAN, HelpAction.HIDDEN, HelpAction.EXCLUDED, HelpAction.MIN_DURATION)),
+    Question(R.string.help_q_missing, R.string.help_a_missing, listOf(HelpAction.RESCAN, HelpAction.FOLDERS, HelpAction.HIDDEN, HelpAction.EXCLUDED, HelpAction.MIN_DURATION)),
     Question(R.string.help_q_formats, R.string.help_a_formats, listOf(HelpAction.PACK)),
     Question(R.string.help_q_lyrics, R.string.help_a_lyrics, listOf(HelpAction.LYRICS, HelpAction.ALL_FILES)),
     Question(R.string.help_q_lyrics_search, R.string.help_a_lyrics_search),
@@ -122,6 +123,7 @@ fun HelpScreen(
                 android.widget.Toast.makeText(context, R.string.help_rescanning, android.widget.Toast.LENGTH_SHORT).show()
             }
             HelpAction.FULL_RESCAN -> onOpenSettings(SettingsCategory.LIBRARY, "full_rescan")
+            HelpAction.FOLDERS -> onOpenSettings(SettingsCategory.LIBRARY, "folders")
             HelpAction.EXCLUDED -> onOpenSettings(SettingsCategory.LIBRARY, "excluded")
             HelpAction.MIN_DURATION -> onOpenSettings(SettingsCategory.LIBRARY, "min_duration")
             HelpAction.HIDDEN -> onOpenSettings(SettingsCategory.LIBRARY, "hidden")

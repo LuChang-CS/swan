@@ -40,6 +40,9 @@
     <string name="settings_separators_desc">Split “A / B” into two artists</string>
     <string name="settings_exceptions">Never split</string>
     <string name="settings_exceptions_desc">Names such as AC/DC</string>
+    <string name="settings_folders">Music folders</string>
+    <string name="settings_folders_all">Whole phone (all music Android has found)</string>
+    <string name="settings_folders_hint">Leave empty to use all music on the phone. With folders listed, only songs inside them are in the library. With all files access, files Android hasn\'t indexed in them are found too, even in a listed folder marked .nomedia.</string>
     <string name="settings_excluded">Excluded folders</string>
     <string name="settings_add">Add</string>
     <string name="settings_all_files">All files access</string>
@@ -230,7 +233,7 @@ Install it from the same place you got Swan (F-Droid or the project’s releases
     <string name="settings_hidden">Hidden songs</string>
     <string name="help_title">Help &amp; FAQ</string>
     <string name="help_q_missing">Why are some songs missing from the library?</string>
-    <string name="help_a_missing">Swan reads songs from Android\'s media library. Common reasons: a .nomedia file in the folder; songs shorter than Settings → Library &amp; scanning → Ignore audio shorter than; the folder is excluded; you hid the song. New files appear by themselves within seconds; you can also pull down in the library or use ⋮ → Rescan library.</string>
+    <string name="help_a_missing">By default Swan takes all music in Android\'s media library, on the whole phone (not just the Music folder). Common reasons: a .nomedia file in the folder (add that folder to Music folders, with all files access); Music folders are set and the song isn\'t in one of them; songs shorter than Settings → Library &amp; scanning → Ignore audio shorter than; the folder is excluded; you hid the song. New files appear by themselves within seconds; you can also pull down in the library or use ⋮ → Rescan library.</string>
     <string name="help_q_formats">Can Swan play APE, WMA or DSD?</string>
     <string name="help_a_formats">Android can\'t decode them by itself. Install the Swan Decoder Pack next to Swan and APE, WMA, WavPack, DSF / DFF, TAK, TTA, Musepack and AIFF just play, with seeking, waveform and EQ.</string>
     <string name="help_q_lyrics">Where do lyrics come from?</string>
@@ -270,7 +273,7 @@ Install it from the same place you got Swan (F-Droid or the project’s releases
     <string name="settings_cat_lyrics">Lyrics</string>
     <string name="settings_cat_lyrics_items">Floating lyrics · Status bar · Car lyrics · Lyrics folders</string>
     <string name="settings_cat_library">Library &amp; scanning</string>
-    <string name="settings_cat_library_items">Scan · Excluded folders · Hidden songs · Artist splitting · Decoder pack</string>
+    <string name="settings_cat_library_items">Scan · Music folders · Hidden songs · Artist splitting · Decoder pack</string>
     <string name="settings_cat_general">Interface &amp; behavior</string>
     <string name="settings_cat_general_items">Language · Start page · Tapping a song · Index bar</string>
     <string name="settings_cat_data">Data &amp; backup</string>
