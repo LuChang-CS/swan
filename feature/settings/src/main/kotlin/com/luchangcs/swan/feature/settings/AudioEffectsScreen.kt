@@ -136,7 +136,11 @@ class AudioEffectsViewModel @Inject constructor(
 }
 
 @Composable
-fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, contentPadding: PaddingValues) {
+fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, focus: String? = null) =
+    com.luchangcs.swan.core.designsystem.component.ProvideSettingsFocus(focus) { AudioEffectsContent(viewModel, onBack, contentPadding) }
+
+@Composable
+private fun AudioEffectsContent(viewModel: AudioEffectsViewModel, onBack: () -> Unit, contentPadding: PaddingValues) {
     val audio by viewModel.audio.collectAsStateWithLifecycle()
     val output by viewModel.output.collectAsStateWithLifecycle()
     val eq by viewModel.profile.collectAsStateWithLifecycle()
@@ -151,7 +155,21 @@ fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, con
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back)) }
         Text(stringResource(R.string.audio_title), style = MaterialTheme.typography.headlineSmall)
     }
-    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Which list item holds each searchable setting (by title), so the page can scroll there before it flashes.
+    val groups = listOf(
+        listOf(R.string.audio_per_device),
+        listOf(R.string.audio_eq),
+        listOf(R.string.audio_replaygain),
+        listOf(
+            R.string.audio_playback, R.string.audio_fade, R.string.audio_crossfade, R.string.audio_crossfade_albums, R.string.audio_skip_silence,
+            R.string.audio_mono, R.string.audio_balance, R.string.audio_previous_restarts, R.string.audio_long_audio,
+        ),
+        listOf(R.string.audio_focus_title, R.string.audio_resume_connect, R.string.audio_resume_interrupt, R.string.audio_resume_other_apps, R.string.audio_duck),
+        listOf(R.string.notif_buttons_title),
+    ).map { g -> g.map { stringResource(it) } }
+    com.luchangcs.swan.core.designsystem.component.SettingsFocusScroll(listState) { f -> groups.indexOfFirst { f in it }.takeIf { it >= 0 } }
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
         item { OutputCard(output, audio.perDevice) { v -> viewModel.update { it.copy(perDevice = v) } } }
 
         // ---- equalizer

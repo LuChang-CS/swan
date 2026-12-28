@@ -78,7 +78,7 @@ private val Categories = listOf(
 
 internal fun SettingsCategory.titleRes() = Categories.first { it.category == this }.title
 
-/** One searchable setting: where it lives and the key its page highlights. */
+/** One searchable setting: where it lives and the key its page highlights (null: found by its title). */
 private data class SearchEntry(val category: SettingsCategory, val key: String?, val title: Int, val desc: Int? = null)
 
 private val SearchIndex = listOf(
@@ -112,10 +112,10 @@ private val SearchIndex = listOf(
     SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_resume_interrupt, R.string.audio_resume_interrupt_desc),
     SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_duck, R.string.audio_duck_desc),
     SearchEntry(SettingsCategory.PLAYBACK, null, R.string.notif_buttons_title, R.string.notif_buttons_desc),
-    SearchEntry(SettingsCategory.LYRICS, null, R.string.search_lyrics_desktop),
+    SearchEntry(SettingsCategory.LYRICS, "lyrics_desktop", R.string.search_lyrics_desktop),
     SearchEntry(SettingsCategory.LYRICS, null, R.string.search_lyrics_status),
     SearchEntry(SettingsCategory.LYRICS, null, R.string.search_lyrics_car),
-    SearchEntry(SettingsCategory.LYRICS, null, R.string.search_lyrics_style),
+    SearchEntry(SettingsCategory.LYRICS, "lyrics_style", R.string.search_lyrics_style),
     SearchEntry(SettingsCategory.LYRICS, null, R.string.search_lyrics_folders),
     SearchEntry(SettingsCategory.LIBRARY, "rescan", R.string.settings_rescan),
     SearchEntry(SettingsCategory.LIBRARY, "full_rescan", R.string.settings_full_rescan, R.string.settings_full_rescan_desc),
@@ -191,9 +191,11 @@ internal fun SettingsHome(versionName: String, bottomPadding: androidx.compose.u
         } else {
             items(results, key = { "${it.category}_${it.title}" }) { e ->
                 val info = Categories.first { it.category == e.category }
-                CategoryRow(info.icon, info.color, stringResource(e.title), stringResource(info.title)) {
+                val title = stringResource(e.title)
+                CategoryRow(info.icon, info.color, title, stringResource(info.title)) {
                     focusManager.clearFocus()
-                    onOpen(e.category, e.key)
+                    // Without a key the page finds the setting by its title.
+                    onOpen(e.category, e.key ?: title)
                 }
             }
         }
@@ -218,24 +220,3 @@ private fun CategoryRow(icon: ImageVector, color: Color, title: String, subtitle
     }
 }
 
-/** The setting a search result or help link points at; cleared once it has been shown. */
-internal val LocalSettingsFocus = compositionLocalOf<MutableState<String?>> { mutableStateOf(null) }
-
-/** Scrolls the setting with [key] into view and flashes it when it is the one being looked for. */
-@Composable
-internal fun Modifier.settingFocus(key: String?): Modifier {
-    val focus = LocalSettingsFocus.current
-    if (key == null || focus.value != key) return this
-    val requester = remember { BringIntoViewRequester() }
-    val flash = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        delay(300)
-        requester.bringIntoView()
-        flash.animateTo(1f, tween(250))
-        delay(1_200)
-        flash.animateTo(0f, tween(700))
-        focus.value = null
-    }
-    val color = MaterialTheme.colorScheme.primary
-    return bringIntoViewRequester(requester).drawBehind { drawRect(color.copy(alpha = 0.18f * flash.value)) }
-}

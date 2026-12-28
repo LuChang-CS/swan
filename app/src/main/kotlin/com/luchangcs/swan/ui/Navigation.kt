@@ -69,8 +69,8 @@ internal fun NavHostController.openSettings(category: com.luchangcs.swan.feature
         com.luchangcs.swan.feature.settings.SettingsCategory.APPEARANCE -> Routes.APPEARANCE
         com.luchangcs.swan.feature.settings.SettingsCategory.PLAYBACK -> Routes.AUDIO_SETTINGS
         com.luchangcs.swan.feature.settings.SettingsCategory.LYRICS -> Routes.LYRICS_SETTINGS
-        else -> "settings/c/${category.name}" + (focus?.let { "?focus=$it" } ?: "")
-    },
+        else -> "settings/c/${category.name}"
+    } + (focus?.let { "?focus=${Uri.encode(it)}" } ?: ""),
 )
 
 internal val TabRoutes = setOf(Routes.LIBRARY, Routes.PLAYLISTS, Routes.HOME, Routes.SEARCH, Routes.STATS)

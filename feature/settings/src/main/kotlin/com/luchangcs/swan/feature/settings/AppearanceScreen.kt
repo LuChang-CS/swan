@@ -53,6 +53,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Switch
 import com.luchangcs.swan.core.designsystem.component.SettingsBlock
 import com.luchangcs.swan.core.designsystem.component.SettingsGroup
+import com.luchangcs.swan.core.designsystem.component.settingFocus
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -117,7 +118,8 @@ fun AppearanceScreen(
     icons: List<AppIconOption> = emptyList(),
     currentIcon: String = "default",
     onIcon: (String) -> Unit = {},
-) {
+    focus: String? = null,
+) = com.luchangcs.swan.core.designsystem.component.ProvideSettingsFocus(focus) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { viewModel.importFont(context, it) } }
@@ -129,7 +131,20 @@ fun AppearanceScreen(
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back)) }
         Text(stringResource(R.string.appearance_title), style = MaterialTheme.typography.headlineSmall)
     }
-    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 32.dp)) {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val uiGroup = listOf(R.string.settings_style, R.string.settings_theme, R.string.appearance_accent, R.string.appearance_font, R.string.appearance_corner).map { stringResource(it) }
+    val npGroup = listOf(
+        R.string.appearance_np, R.string.settings_player_style, R.string.settings_np_background, R.string.settings_visualizer,
+        R.string.settings_seek_style, R.string.settings_lyrics_size,
+    ).map { stringResource(it) }
+    com.luchangcs.swan.core.designsystem.component.SettingsFocusScroll(listState) { f ->
+        when (f) {
+            in uiGroup -> 1
+            in npGroup -> 2
+            else -> 0
+        }
+    }
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 32.dp)) {
         item {
             SettingsGroup(stringResource(R.string.appearance_group_skin)) {
                 SkinsSection(viewModel, ui, currentIcon, onIcon)
@@ -433,7 +448,8 @@ private fun SkinsSection(viewModel: SettingsViewModel, ui: UiSettings, currentIc
         uri?.let { viewModel.exportSkin(context, it, currentIcon) }
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-        Text(stringResource(R.string.skin_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, bottom = 10.dp))
+        val skinTitle = stringResource(R.string.skin_title)
+        Text(skinTitle, style = MaterialTheme.typography.titleMedium, modifier = Modifier.settingFocus(skinTitle).padding(start = 16.dp, bottom = 10.dp))
         androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(viewModel.builtInSkins.size) { i ->
                 val skin = viewModel.builtInSkins[i]

@@ -515,7 +515,7 @@ private fun MainScaffold(
                             onOpenThanks = { nav.navigate(Routes.THANKS) },
                         )
                     }
-                    page(Routes.APPEARANCE) {
+                    page(Routes.APPEARANCE + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
                         val context = LocalContext.current
                         var icon by androidx.compose.runtime.remember { mutableStateOf(AppIcons.current(context)) }
                         com.luchangcs.swan.feature.settings.AppearanceScreen(
@@ -523,6 +523,7 @@ private fun MainScaffold(
                             icons = androidx.compose.runtime.remember { AppIcons.options(context) },
                             currentIcon = icon,
                             onIcon = { AppIcons.set(context, it); icon = AppIcons.current(context) },
+                            focus = entry.arguments?.getString("focus"),
                         )
                     }
                     page(Routes.HELP) {
@@ -535,11 +536,11 @@ private fun MainScaffold(
                     page(Routes.THANKS) {
                         com.luchangcs.swan.feature.settings.ThanksScreen(onBack = { nav.popBackStack() }, contentPadding = padding)
                     }
-                    page(Routes.AUDIO_SETTINGS) {
-                        com.luchangcs.swan.feature.settings.AudioEffectsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
+                    page(Routes.AUDIO_SETTINGS + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+                        com.luchangcs.swan.feature.settings.AudioEffectsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"))
                     }
-                    page(Routes.LYRICS_SETTINGS) {
-                        com.luchangcs.swan.feature.lyrics.LyricsSettingsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
+                    page(Routes.LYRICS_SETTINGS + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+                        com.luchangcs.swan.feature.lyrics.LyricsSettingsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"))
                     }
                     page(
                         Routes.COLLECTION,

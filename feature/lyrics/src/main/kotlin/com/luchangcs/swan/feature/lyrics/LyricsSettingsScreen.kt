@@ -5,6 +5,7 @@ import androidx.compose.ui.draw.clip
 import com.luchangcs.swan.core.designsystem.component.SettingsBlock
 import com.luchangcs.swan.core.designsystem.component.SettingsDivider
 import com.luchangcs.swan.core.designsystem.component.SettingsGroup
+import com.luchangcs.swan.core.designsystem.component.settingFocus
 import com.luchangcs.swan.core.designsystem.component.SettingsItem
 import com.luchangcs.swan.core.designsystem.component.SettingsSlider
 import com.luchangcs.swan.core.designsystem.component.SettingsSwitch
@@ -79,7 +80,11 @@ class LyricsSettingsViewModel @Inject constructor(
 private val Swatches = listOf(0xFFFFC857, 0xFFFF5C8A, 0xFF7DD3FC, 0xFF86EFAC, 0xFFC4B5FD, 0xFFFFFFFF, 0xFF111111)
 
 @Composable
-fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues) {
+fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, focus: String? = null) =
+    com.luchangcs.swan.core.designsystem.component.ProvideSettingsFocus(focus) { LyricsSettingsContent(viewModel, onBack, contentPadding) }
+
+@Composable
+private fun LyricsSettingsContent(viewModel: LyricsSettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues) {
     val s by viewModel.state.collectAsStateWithLifecycle()
     val folders by viewModel.folders.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -96,10 +101,23 @@ fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit,
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_back)) }
         Text(stringResource(R.string.lyrics_settings_title), style = MaterialTheme.typography.headlineSmall)
     }
-    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Settings search points here by key ("lyrics_desktop", "lyrics_style") or by a setting's title.
+    val more = listOf(stringResource(R.string.lyrics_status_bar), stringResource(R.string.lyrics_car))
+    val folderTitle = stringResource(R.string.lyrics_folders)
+    com.luchangcs.swan.core.designsystem.component.SettingsFocusScroll(listState) { f ->
+        when (f) {
+            "lyrics_desktop" -> 1
+            "lyrics_style" -> 2
+            in more -> 3
+            folderTitle -> 4
+            else -> null
+        }
+    }
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
         item { Preview(s) }
         item {
-            SettingsGroup(stringResource(R.string.lyrics_desktop)) {
+            SettingsGroup(stringResource(R.string.lyrics_desktop), Modifier.settingFocus("lyrics_desktop")) {
                 Toggle(stringResource(R.string.lyrics_desktop_show), stringResource(R.string.lyrics_desktop_desc), s.desktopEnabled) { v ->
                     if (v && !Settings.canDrawOverlays(context)) viewModel.desktop.requestPermission(context)
                     viewModel.update { it.copy(desktopEnabled = v) }
@@ -109,7 +127,7 @@ fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit,
             }
         }
         item {
-            SettingsGroup(stringResource(R.string.lyrics_group_style)) {
+            SettingsGroup(stringResource(R.string.lyrics_group_style), Modifier.settingFocus("lyrics_style")) {
                 Toggle(stringResource(R.string.lyrics_two_lines), "", s.twoLines) { v -> viewModel.update { it.copy(twoLines = v) } }
                 Toggle(stringResource(R.string.lyrics_translation), "", s.showTranslation) { v -> viewModel.update { it.copy(showTranslation = v) } }
                 Toggle(stringResource(R.string.lyrics_karaoke), "", s.karaoke) { v -> viewModel.update { it.copy(karaoke = v) } }

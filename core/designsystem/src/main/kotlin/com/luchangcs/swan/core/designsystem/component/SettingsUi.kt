@@ -48,7 +48,7 @@ fun SettingsGroup(title: String?, modifier: Modifier = Modifier, footer: String?
         if (title != null) {
             Text(
                 title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, top = 22.dp, bottom = 8.dp),
+                modifier = Modifier.padding(top = 14.dp).settingFocus(title).padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
             )
         } else {
             Spacer(Modifier.height(12.dp))
@@ -87,7 +87,7 @@ fun SettingsItem(
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Row(
-        modifier.fillMaxWidth()
+        modifier.settingFocus(title).fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else 0.45f)
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -127,7 +127,7 @@ fun SettingsBlock(
     enabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.45f).padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(modifier.settingFocus(title).fillMaxWidth().alpha(if (enabled) 1f else 0.45f).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             if (value != null) Text(value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
