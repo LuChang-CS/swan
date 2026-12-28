@@ -152,7 +152,7 @@ class SettingsViewModel @Inject constructor(
 
     /**
      * Library changes that affect parsing trigger a full rebuild; changes to which files count ([filters]: folders,
-     * minimum length) rescan and may remove many songs at once without asking.
+     * minimum length) rescan and may remove many songs at once, so ask with [songsLeaving] first.
      */
     fun updateLibrary(rebuild: Boolean = true, filters: Boolean = false, transform: (LibrarySettings) -> LibrarySettings) = viewModelScope.launch {
         settings.updateLibrary(transform)
@@ -163,6 +163,9 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun scan(force: Boolean) = scanner.scanInBackground(force)
+
+    /** How many songs (with their favorites, playlist places and play counts) a filter change would take out. */
+    suspend fun songsLeaving(transform: (LibrarySettings) -> LibrarySettings): Int = scanner.songsLeaving(transform(settings.currentLibrary()))
 }
 
 private enum class Picker { NONE, BUBBLE, LANGUAGE, MIN_DURATION, SEPARATORS, EXCEPTIONS, FOLDERS, EXCLUDED, START_PAGE, HIDDEN, TAP }
@@ -191,6 +194,14 @@ fun SettingsScreen(
         uri?.let { viewModel.backup(context, it, versionName) }
     }
     var restoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var pendingFilter by remember { mutableStateOf<Pair<(LibrarySettings) -> LibrarySettings, Int>?>(null) }
+    fun changeFilters(transform: (LibrarySettings) -> LibrarySettings) {
+        scope.launch {
+            val leaving = viewModel.songsLeaving(transform)
+            if (leaving == 0) viewModel.updateLibrary(rebuild = false, filters = true, transform = transform) else pendingFilter = transform to leaving
+        }
+    }
     var confirmClearHistory by remember { mutableStateOf(false) }
     if (confirmClearHistory) {
         AlertDialog(
@@ -257,10 +268,10 @@ fun SettingsScreen(
                     }
                     Entry(
                         stringResource(R.string.settings_folders),
-                        lib.includedFolders.sorted().joinToString { it.removePrefix("/storage/emulated/0") }.ifEmpty { stringResource(R.string.settings_folders_all) },
+                        lib.includedFolders.sorted().joinToString { it.substringAfterLast('/') }.ifEmpty { stringResource(R.string.settings_folders_all) },
                         key = "folders",
                     ) { picker = Picker.FOLDERS }
-                    Entry(stringResource(R.string.settings_excluded), lib.excludedFolders.joinToString().ifEmpty { "—" }, key = "excluded") { picker = Picker.EXCLUDED }
+                    Entry(stringResource(R.string.settings_excluded), lib.excludedFolders.sorted().joinToString { it.substringAfterLast('/') }.ifEmpty { "—" }, key = "excluded") { picker = Picker.EXCLUDED }
                     Entry(stringResource(R.string.settings_min_duration), stringResource(R.string.settings_seconds, lib.minDurationSec), key = "min_duration") { picker = Picker.MIN_DURATION }
                     Entry(
                         stringResource(R.string.settings_hidden),
@@ -346,28 +357,50 @@ fun SettingsScreen(
         )
     }
 
+    pendingFilter?.let { (transform, leaving) ->
+        AlertDialog(
+            onDismissRequest = { pendingFilter = null },
+            title = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.settings_filter_title, leaving, leaving)) },
+            text = { Text(stringResource(R.string.settings_filter_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.updateLibrary(rebuild = false, filters = true, transform = transform)
+                    pendingFilter = null
+                }) { Text(stringResource(R.string.settings_filter_apply)) }
+            },
+            dismissButton = { TextButton(onClick = { pendingFilter = null }) { Text(stringResource(R.string.settings_cancel)) } },
+        )
+    }
+
     when (picker) {
         Picker.BUBBLE -> Choice(stringResource(R.string.settings_bubble), ScrollerBubble.entries, ui.scrollerBubble, { bubbleLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(scrollerBubble = v) } }
         Picker.LANGUAGE -> Choice(stringResource(R.string.settings_language), listOf("", "zh-CN", "en"), languageTag, { languageLabel(it) }, { picker = Picker.NONE }) { tag ->
             AppCompatDelegate.setApplicationLocales(if (tag.isEmpty()) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(tag))
         }
         Picker.MIN_DURATION -> Choice(stringResource(R.string.settings_min_duration), listOf(0, 10, 30, 60, 90), lib.minDurationSec, { stringResource(R.string.settings_seconds, it) }, { picker = Picker.NONE }) { v ->
-            viewModel.updateLibrary(rebuild = false, filters = true) { it.copy(minDurationSec = v) }
+            changeFilters { it.copy(minDurationSec = v) }
         }
         Picker.SEPARATORS -> ListEditor(stringResource(R.string.settings_separators), lib.artistSeparators, { picker = Picker.NONE }) { v -> viewModel.updateLibrary { it.copy(artistSeparators = v) } }
         Picker.EXCEPTIONS -> ListEditor(stringResource(R.string.settings_exceptions), lib.artistExceptions, { picker = Picker.NONE }) { v -> viewModel.updateLibrary { it.copy(artistExceptions = v) } }
-        Picker.FOLDERS -> ListEditor(
-            stringResource(R.string.settings_folders), lib.includedFolders.toList(), { picker = Picker.NONE }, pickFolders = true,
-            hint = stringResource(R.string.settings_folders_hint),
-        ) { picked ->
-            viewModel.updateLibrary(rebuild = false, filters = true) { it.copy(includedFolders = picked.map { p -> p.trimEnd('/') }.filter { p -> p.isNotEmpty() }.toSet()) }
+        Picker.FOLDERS -> FolderListDialog(
+            stringResource(R.string.settings_folders), stringResource(R.string.settings_folders_hint), stringResource(R.string.settings_folders_empty),
+            lib.includedFolders, lib.includedFoldersOff, onDismiss = { picker = Picker.NONE },
+        ) { on, off ->
+            if (on != lib.includedFolders) changeFilters { it.copy(includedFolders = on, includedFoldersOff = off) }
+            else viewModel.updateLibrary(rebuild = false) { it.copy(includedFoldersOff = off) }
         }
-        Picker.EXCLUDED -> ListEditor(stringResource(R.string.settings_excluded), lib.excludedFolders.toList(), { picker = Picker.NONE }, pickFolders = true) { picked ->
-            // Excluding a whole storage volume would empty the library in one go.
-            val roots = setOf("", "/storage", "/storage/emulated", "/storage/emulated/0", "/sdcard")
-            val v = picked.filter { p -> p.trimEnd('/') !in roots && !Regex("^/storage/[^/]+$").matches(p.trimEnd('/')) }
-            if (v.size != picked.size) android.widget.Toast.makeText(context, R.string.settings_excluded_root, android.widget.Toast.LENGTH_LONG).show()
-            viewModel.updateLibrary(rebuild = false, filters = true) { it.copy(excludedFolders = v.toSet()) }
+        Picker.EXCLUDED -> FolderListDialog(
+            stringResource(R.string.settings_excluded), null, stringResource(R.string.settings_excluded_empty),
+            lib.excludedFolders, lib.excludedFoldersOff, onDismiss = { picker = Picker.NONE },
+            accept = { p ->
+                // Excluding a whole storage volume would empty the library in one go.
+                val whole = p in setOf("", "/storage", "/storage/emulated", "/storage/emulated/0", "/sdcard") || Regex("^/storage/[^/]+$").matches(p)
+                if (whole) android.widget.Toast.makeText(context, R.string.settings_excluded_root, android.widget.Toast.LENGTH_LONG).show()
+                !whole
+            },
+        ) { on, off ->
+            if (on != lib.excludedFolders) changeFilters { it.copy(excludedFolders = on, excludedFoldersOff = off) }
+            else viewModel.updateLibrary(rebuild = false) { it.copy(excludedFoldersOff = off) }
         }
         Picker.HIDDEN -> {
             val titles by viewModel.hiddenTitles.collectAsStateWithLifecycle()
@@ -487,30 +520,17 @@ private fun <T> Choice(title: String, options: List<T>, selected: T, label: @Com
 }
 
 @Composable
-private fun ListEditor(title: String, values: List<String>, onDismiss: () -> Unit, pickFolders: Boolean = false, hint: String? = null, onSave: (List<String>) -> Unit) {
+private fun ListEditor(title: String, values: List<String>, onDismiss: () -> Unit, onSave: (List<String>) -> Unit) {
     var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(values.joinToString("\n")) }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    // Typing paths by hand is error-prone: pick a folder and add its path.
-    val folderPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
-        val path = uri?.let(::treeUriToPath)
-        if (path != null) text = (text.lines().filter { it.isNotBlank() } + path).distinct().joinToString("\n")
-        else if (uri != null) android.widget.Toast.makeText(context, R.string.settings_folder_unsupported, android.widget.Toast.LENGTH_LONG).show()
-    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            androidx.compose.foundation.layout.Column {
-                if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 12.dp))
-                OutlinedTextField(
-                    value = text, onValueChange = { text = it },
-                    modifier = Modifier.fillMaxWidth().height(220.dp),
-                    supportingText = { Text(stringResource(R.string.settings_edit_hint)) },
-                )
-                if (pickFolders) {
-                    androidx.compose.material3.OutlinedButton(onClick = { runCatching { folderPicker.launch(null) } }) { Text(stringResource(R.string.settings_pick_folder)) }
-                }
-            }
+            OutlinedTextField(
+                value = text, onValueChange = { text = it },
+                modifier = Modifier.fillMaxWidth().height(220.dp),
+                supportingText = { Text(stringResource(R.string.settings_edit_hint)) },
+            )
         },
         confirmButton = {
             TextButton(onClick = {

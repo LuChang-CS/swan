@@ -49,6 +49,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val minDuration = intPreferencesKey("min_duration_sec")
         val excluded = stringSetPreferencesKey("excluded_folders")
         val included = stringSetPreferencesKey("included_folders")
+        val includedOff = stringSetPreferencesKey("included_folders_off")
+        val excludedOff = stringSetPreferencesKey("excluded_folders_off")
         val hidden = stringSetPreferencesKey("hidden_files")
         val style = stringPreferencesKey("ui_style")
         val theme = stringPreferencesKey("theme_mode")
@@ -114,6 +116,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             minDurationSec = p[Keys.minDuration] ?: d.minDurationSec,
             excludedFolders = p[Keys.excluded] ?: d.excludedFolders,
             includedFolders = p[Keys.included] ?: d.includedFolders,
+            includedFoldersOff = p[Keys.includedOff] ?: d.includedFoldersOff,
+            excludedFoldersOff = p[Keys.excludedOff] ?: d.excludedFoldersOff,
             hiddenFiles = p[Keys.hidden] ?: d.hiddenFiles,
         )
     }.distinctUntilChanged()
@@ -194,6 +198,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
                 minDurationSec = p[Keys.minDuration] ?: 30,
                 excludedFolders = p[Keys.excluded] ?: emptySet(),
                 includedFolders = p[Keys.included] ?: emptySet(),
+                includedFoldersOff = p[Keys.includedOff] ?: emptySet(),
+                excludedFoldersOff = p[Keys.excludedOff] ?: emptySet(),
                 hiddenFiles = p[Keys.hidden] ?: emptySet(),
             )
             val next = transform(current)
@@ -205,6 +211,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             p[Keys.excluded] = next.excludedFolders
             p[Keys.hidden] = next.hiddenFiles
             p[Keys.included] = next.includedFolders
+            p[Keys.includedOff] = next.includedFoldersOff
+            p[Keys.excludedOff] = next.excludedFoldersOff
         }
     }
 

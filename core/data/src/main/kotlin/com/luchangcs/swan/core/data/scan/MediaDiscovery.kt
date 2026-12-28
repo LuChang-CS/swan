@@ -18,8 +18,7 @@ internal class MediaDiscovery(private val context: Context) {
     }
 
     private fun accept(f: DiscoveredFile, s: LibrarySettings): Boolean {
-        if (s.excludedFolders.any { f.path.startsWith(it.trimEnd('/') + "/") }) return false
-        if (s.includedFolders.isNotEmpty() && s.includedFolders.none { f.path.startsWith(it.trimEnd('/') + "/") }) return false
+        if (!inFolders(f.path, s)) return false
         val d = f.durationMs
         return d == null || d <= 0 || d >= s.minDurationSec * 1000L
     }
@@ -86,6 +85,12 @@ internal class MediaDiscovery(private val context: Context) {
     }
 
     companion object {
+        /** [path] is in the music folders (if any are set) and not in an excluded one. */
+        fun inFolders(path: String, s: LibrarySettings): Boolean {
+            if (s.excludedFolders.any { path.startsWith(it.trimEnd('/') + "/") }) return false
+            return s.includedFolders.isEmpty() || s.includedFolders.any { path.startsWith(it.trimEnd('/') + "/") }
+        }
+
         /** Formats MediaStore commonly does not index as audio. */
         val EXTRA_EXTENSIONS = setOf("ape", "wv", "dsf", "dff", "tta", "tak", "mpc", "wma", "aif", "aiff", "aifc", "mka")
         /** Other formats Android plays, looked for in the user's own music folders. */

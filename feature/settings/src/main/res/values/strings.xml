@@ -42,7 +42,17 @@
     <string name="settings_exceptions_desc">Names such as AC/DC</string>
     <string name="settings_folders">Music folders</string>
     <string name="settings_folders_all">Whole phone (all music Android has found)</string>
-    <string name="settings_folders_hint">Leave empty to use all music on the phone. With folders listed, only songs inside them are in the library. With all files access, files Android hasn\'t indexed in them are found too, even in a listed folder marked .nomedia.</string>
+    <string name="settings_folders_hint">Only songs in the checked folders are in the library; with none checked, all music on the phone is. Unchecked folders stay listed for later. With all files access, files Android hasn\'t indexed are found too, even in a folder marked .nomedia.</string>
+    <string name="settings_folders_empty">No folders yet, so all music on the phone is in the library.</string>
+    <string name="settings_excluded_empty">No folders are excluded.</string>
+    <string name="settings_folder_remove">Remove from list</string>
+    <string name="settings_storage_internal">Phone storage</string>
+    <plurals name="settings_filter_title">
+        <item quantity="one">Take %d song out of the library?</item>
+        <item quantity="other">Take %d songs out of the library?</item>
+    </plurals>
+    <string name="settings_filter_body">Their favorites, places in playlists and play counts go with them and don\'t come back if you change this again later. The files themselves stay on the phone.</string>
+    <string name="settings_filter_apply">Take out</string>
     <string name="settings_excluded">Excluded folders</string>
     <string name="settings_add">Add</string>
     <string name="settings_all_files">All files access</string>
@@ -224,7 +234,7 @@
 
 Install it from the same place you got Swan (F-Droid or the project’s releases page), then come back: nothing else to set up.</string>
     <string name="settings_ok">OK</string>
-    <string name="settings_pick_folder">Choose a folder…</string>
+    <string name="settings_folder_add">Add folder</string>
     <string name="settings_folder_unsupported">Choose a folder on this device\'s storage or a memory card.</string>
     <string name="settings_excluded_root">A whole storage volume can\'t be excluded; it was left out.</string>
     <string name="settings_clear_history">Clear listening history</string>

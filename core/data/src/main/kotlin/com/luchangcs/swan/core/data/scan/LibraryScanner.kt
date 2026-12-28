@@ -125,6 +125,16 @@ class LibraryScanner @Inject constructor(
         }
     }
 
+    /**
+     * How many songs now in the library the folder and length filters of [next] would take out; their favorites,
+     * playlist places and play counts go with them, so the user is asked first.
+     */
+    suspend fun songsLeaving(next: com.luchangcs.swan.core.data.settings.LibrarySettings): Int = withContext(Dispatchers.IO) {
+        dao.scanIndex().distinctBy { it.id }.count { row ->
+            !MediaDiscovery.inFolders(row.path, next) || (row.cue == null && row.durationMs in 1 until next.minDurationSec * 1000L)
+        }
+    }
+
     /** Keeps the [held] songs for now; they are offered again after the next scan if still missing. */
     fun keepHeld() {
         held = emptyList()
