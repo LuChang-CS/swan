@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -155,7 +154,7 @@ fun SongRow(
             when {
                 selected != null -> androidx.compose.material3.Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(horizontal = 12.dp))
                 trailing != null -> trailing()
-                playing -> Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp).size(22.dp))
+                playing -> PlayingBars(LocalPlaybackActive.current, MaterialTheme.colorScheme.primary, Modifier.padding(horizontal = 13.dp).size(20.dp))
                 style == SwanStyle.MINIMAL -> Text(
                     formatDuration(song.durationMs),
                     style = MaterialTheme.typography.labelMedium,

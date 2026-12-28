@@ -30,7 +30,9 @@ class FolderTree(folders: List<Folder>) {
                 parent = parentOf(child)
             }
         }
-        root = skipChain(commonAncestor(direct.keys))
+        // With a single folder the page starts one level up, so the Folders tab still shows that folder instead of
+        // jumping straight into its songs.
+        root = commonAncestor(direct.keys).let { if (direct.size == 1) it else skipChain(it) }
     }
 
     /** Folder directly at [path] (its own songs), if any. */

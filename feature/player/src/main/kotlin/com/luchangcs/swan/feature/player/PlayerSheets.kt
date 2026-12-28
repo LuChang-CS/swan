@@ -32,7 +32,6 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Speaker
@@ -250,7 +249,7 @@ fun QueueSheet(
                             Text(song?.artist.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (current) {
-                            Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp))
+                            com.luchangcs.swan.core.designsystem.component.PlayingBars(state.isPlaying, MaterialTheme.colorScheme.primary, Modifier.padding(horizontal = 14.dp).size(20.dp))
                         } else if (song != null) {
                             Text(
                                 formatDuration(song.durationMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

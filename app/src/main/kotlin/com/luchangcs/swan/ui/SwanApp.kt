@@ -321,7 +321,10 @@ private fun MainScaffold(
     }
     val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
     NewSongsNotice(snackbar, onShow = { nav.navigate(Routes.collection("added")) })
-    CompositionLocalProvider(com.luchangcs.swan.core.designsystem.component.LocalSnackbarHost provides snackbar) {
+    CompositionLocalProvider(
+        com.luchangcs.swan.core.designsystem.component.LocalSnackbarHost provides snackbar,
+        com.luchangcs.swan.core.designsystem.component.LocalPlaybackActive provides playerState.isPlaying,
+    ) {
     Box(Modifier.fillMaxSize()) {
         // Blends into the next song's colors (read while drawing, so the fade doesn't recompose the app).
         val bgAnim = androidx.compose.animation.animateColorAsState(bg, tween(600), label = "appBg")
@@ -384,11 +387,11 @@ private fun MainScaffold(
                     },
                     popEnterTransition = {
                         if (isTabSwitch()) fadeIn(tween(TAB_FADE_MS))
-                        else slideInHorizontally(tween(PUSH_MS, easing = PageEasing)) { -it / 4 }
+                        else slideInHorizontally(tween(POP_MS, easing = PageEasing)) { -it / 4 }
                     },
                     popExitTransition = {
                         if (isTabSwitch()) fadeOut(tween(TAB_FADE_MS))
-                        else slideOutHorizontally(tween(PUSH_MS, easing = PageEasing)) { it }
+                        else slideOutHorizontally(tween(POP_MS, easing = PageEasing)) { it }
                     },
                     // Back gesture: the page follows the finger to the right, revealing the one below. Holding the back
                     // button (no edge) only previews it, a third of the way, like Now Playing's half-closed preview,
@@ -673,6 +676,9 @@ private fun NavHostController.openSettings(category: com.luchangcs.swan.feature.
 
 private const val TAB_FADE_MS = 120
 private const val PUSH_MS = 320
+// Closing is a little quicker than opening: the page being uncovered also has to be rebuilt, and a long tail on top
+// of that reads as sluggish.
+private const val POP_MS = 260
 private const val PREDICTIVE_MS = 300
 /** Scroll distance (px per event) that hides or shows the bottom bar; ignores tiny jitters. */
 private const val NAV_HIDE_SLOP = 4f

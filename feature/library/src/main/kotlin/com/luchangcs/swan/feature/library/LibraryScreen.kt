@@ -88,6 +88,7 @@ import com.luchangcs.swan.core.designsystem.component.EmptyState
 import com.luchangcs.swan.core.designsystem.component.FastScroller
 import com.luchangcs.swan.core.designsystem.component.IndexHeader
 import com.luchangcs.swan.core.designsystem.component.IndexSections
+import com.luchangcs.swan.core.designsystem.component.locateFlash
 import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
 import com.luchangcs.swan.core.designsystem.component.SimpleRow
 import com.luchangcs.swan.core.designsystem.component.SongRow
@@ -143,6 +144,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
         )
     }
     val select: (Int) -> Unit = { scope.launch { pager.animateScrollToPage(it) } }
+    val locateFlash = remember { com.luchangcs.swan.core.designsystem.component.LocateFlash() }
     Row(Modifier.fillMaxSize().statusBarsPadding()) {
     if (wide) LibrarySideRail(stringResource(R.string.library_title), tabs.map { stringResource(it) }, pager, contentPadding.calculateBottomPadding(), actions, select)
     Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -186,8 +188,11 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
             },
             modifier = Modifier.weight(1f),
         ) {
-        HorizontalPager(pager, modifier = Modifier.fillMaxSize().then(if (wide) Modifier else Modifier.nestedScroll(header.connection)), beyondViewportPageCount = 1) { page ->
-            androidx.compose.runtime.CompositionLocalProvider(com.luchangcs.swan.core.designsystem.component.LocalCollapsingHeader provides header.takeUnless { wide }) {
+        HorizontalPager(pager, modifier = Modifier.fillMaxSize().then(if (wide) Modifier else Modifier.nestedScroll(header.connection)), beyondViewportPageCount = 0) { page ->
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.luchangcs.swan.core.designsystem.component.LocalCollapsingHeader provides header.takeUnless { wide },
+                com.luchangcs.swan.core.designsystem.component.LocalLocateFlash provides locateFlash,
+            ) {
             when (page) {
                 0 -> SongsPage(viewModel, nav, contentPadding, active = pager.currentPage == page)
                 1 -> AlbumsPage(viewModel, nav, contentPadding, active = pager.currentPage == page)
@@ -264,7 +269,8 @@ private fun LibrarySideRail(
  * the playing song (a third of the way down, so it's easy to spot), or says it isn't in this list.
  */
 @Composable
-private fun LocateCurrent(viewModel: LibraryViewModel, active: Boolean, listState: LazyListState, indexOf: (com.luchangcs.swan.core.model.Song) -> Int?) {
+private fun LocateCurrent(viewModel: LibraryViewModel, active: Boolean, listState: LazyListState, indexOf: (com.luchangcs.swan.core.model.Song) -> Pair<Int, Any>?) {
+    val flash = com.luchangcs.swan.core.designsystem.component.LocalLocateFlash.current
     val header = com.luchangcs.swan.core.designsystem.component.LocalCollapsingHeader.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val find by androidx.compose.runtime.rememberUpdatedState(indexOf)
@@ -272,11 +278,14 @@ private fun LocateCurrent(viewModel: LibraryViewModel, active: Boolean, listStat
         if (!active) return@LaunchedEffect
         viewModel.locateRequests.collect {
             val song = viewModel.currentSong() ?: return@collect
-            val i = find(song)
-            if (i == null) {
+            val target = find(song)
+            if (target == null) {
                 android.widget.Toast.makeText(context, R.string.library_locate_missing, android.widget.Toast.LENGTH_SHORT).show()
             } else {
+                val (i, key) = target
                 if (i > 0) header?.collapse()
+                // Flashes as the item comes into view (it may only be composed during the scroll).
+                flash?.flash(key)
                 listState.animateScrollToItem(i, -(listState.layoutInfo.viewportSize.height / 3))
             }
         }
@@ -415,7 +424,7 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
     }
     val listState = rememberLazyListState()
     ScrollToTopOnSort(sort, list, listState)
-    LocateCurrent(viewModel, active, listState) { song -> rows.indexOfFirst { it is Int && list[it].song.id == song.id }.takeIf { it >= 0 } }
+    LocateCurrent(viewModel, active, listState) { song -> rows.indexOfFirst { it is Int && list[it].song.id == song.id }.takeIf { it >= 0 }?.let { it to song.id } }
     val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
     // The toolbar stays put above the list, so sorting is reachable from anywhere in it.
     Column(Modifier.fillMaxSize()) {
@@ -451,6 +460,7 @@ private fun SongsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPaddi
                     val item = list[i]
                     item(key = item.song.id) {
                         SongRow(
+                            modifier = Modifier.locateFlash(item.song.id),
                             song = item.song,
                             playing = item.song.id == current,
                             favorite = item.favorite,
@@ -601,7 +611,7 @@ private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
     ScrollToTopOnSort(sort, list, listState)
     LocateCurrent(viewModel, active, listState) { song ->
         val id = song.albumId ?: return@LocateCurrent null
-        (if (ui.albumView == AlbumView.LIST) list.indexOfFirst { it.id == id } else rows.indexOfFirst { row -> row.any { it.id == id } }).takeIf { it >= 0 }
+        (if (ui.albumView == AlbumView.LIST) list.indexOfFirst { it.id == id } else rows.indexOfFirst { row -> row.any { it.id == id } }).takeIf { it >= 0 }?.let { it to id }
     }
     val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
     val labels = listOf(
@@ -630,8 +640,9 @@ private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
                 list.forEach { album ->
                     item(key = album.id) {
                         SimpleRow(
-                            album.title,
-                            listOfNotNull(album.artist.ifBlank { null }?.let { com.luchangcs.swan.core.designsystem.component.artistDisplayName(it) }, album.year?.toString(), pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, album.songCount, album.songCount)).joinToString(" · "),
+                            modifier = Modifier.locateFlash(album.id, end = 26.dp),
+                            title = album.title,
+                            subtitle = listOfNotNull(album.artist.ifBlank { null }?.let { com.luchangcs.swan.core.designsystem.component.artistDisplayName(it) }, album.year?.toString(), pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, album.songCount, album.songCount)).joinToString(" · "),
                             onClick = { nav.openAlbum(album.id) }, cover = album.cover, icon = Icons.Rounded.Album, onLongClick = collectionLongPress { album.target() },
                         )
                     }
@@ -639,7 +650,7 @@ private fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
             } else rows.forEach { row ->
                 item(key = "row_${row.first().id}") {
                     Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = if (ui.showIndexBar && grouped) 26.dp else 10.dp)) {
-                        row.forEach { album -> AlbumCard(album, onClick = { nav.openAlbum(album.id) }, modifier = Modifier.weight(1f), onLongClick = collectionLongPress { album.target() }) }
+                        row.forEach { album -> AlbumCard(album, onClick = { nav.openAlbum(album.id) }, modifier = Modifier.weight(1f).locateFlash(album.id, start = 0.dp, end = 0.dp), onLongClick = collectionLongPress { album.target() }) }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
@@ -681,7 +692,7 @@ private fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
             else -> song.artist.split(" / ")
         }.map { it.trim().lowercase() }.toSet()
         val i = list.indexOfFirst { it.name.lowercase() in names }
-        if (i < 0) null else if (ui.artistView == ArtistView.GRID) i / artistColumns else i
+        if (i < 0) null else (if (ui.artistView == ArtistView.GRID) i / artistColumns else i) to list[i].id
     }
     val (bubbleShape, bubbleBrush) = bubbleFor(ui.scrollerBubble)
     val sortLabels = listOf(
@@ -769,7 +780,7 @@ private fun LazyListScope.artistItems(
                     row.forEach { artist ->
                         ArtistCard(
                             artist, pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, artist.songCount, artist.songCount),
-                            onClick = { open(artist) }, modifier = Modifier.weight(1f), onLongClick = collectionLongPress { artist.target() },
+                            onClick = { open(artist) }, modifier = Modifier.weight(1f).locateFlash(artist.id, start = 0.dp, end = 0.dp), onLongClick = collectionLongPress { artist.target() },
                         )
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -782,6 +793,7 @@ private fun LazyListScope.artistItems(
         item(key = artist.id) {
             ArtistRow(
                 artist,
+                modifier = Modifier.locateFlash(artist.id, end = 26.dp),
                 subtitle = "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_albums, artist.albumCount, artist.albumCount)} · ${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, artist.songCount, artist.songCount)}",
                 onClick = { if (role == com.luchangcs.swan.core.model.ArtistRole.ARTIST) nav.openArtist(artist.id) else nav.openArtistAs(artist.id, role) },
                 onLongClick = collectionLongPress { artist.target() },
@@ -798,7 +810,7 @@ private fun GenresPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
     val labels = listOf(CollectionSortField.NAME to R.string.library_sort_name, CollectionSortField.SONG_COUNT to R.string.library_sort_song_count)
     val genreState = rememberLazyListState()
     ScrollToTopOnSort(sort, list, genreState)
-    LocateCurrent(viewModel, active, genreState) { song -> song.genre?.let { g -> list.indexOfFirst { it.name.equals(g, ignoreCase = true) }.takeIf { it >= 0 } } }
+    LocateCurrent(viewModel, active, genreState) { song -> song.genre?.let { g -> list.indexOfFirst { it.name.equals(g, ignoreCase = true) }.takeIf { it >= 0 }?.let { it to list[it].id } } }
     Column(Modifier.fillMaxSize()) {
     ListToolbar(
         list.size, onShuffle = null,
@@ -810,7 +822,7 @@ private fun GenresPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPadd
     LazyColumn(Modifier.fillMaxSize(), state = genreState, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
         list.forEach { g ->
             item(key = g.id) {
-                SimpleRow(g.name, pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, g.songCount, g.songCount), onClick = { nav.openGenre(g.id, g.name) }, cover = g.cover, icon = Icons.Rounded.Category, onLongClick = collectionLongPress { g.target() })
+                SimpleRow(g.name, pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, g.songCount, g.songCount), onClick = { nav.openGenre(g.id, g.name) }, modifier = Modifier.locateFlash(g.id, end = 26.dp), cover = g.cover, icon = Icons.Rounded.Category, onLongClick = collectionLongPress { g.target() })
             }
         }
     }
@@ -841,15 +853,18 @@ private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
     // A folder that disappeared (rescan) falls back to the top.
     val current = requested?.takeIf { tree.contains(it) } ?: tree.root
     androidx.activity.compose.BackHandler(enabled = active && !flat && current != tree.root) { viewModel.openFolderInTree(tree.parent(current)) }
-    // Locate: open the playing song's folder in the tree.
+    // Locate: open the playing song's folder in the tree (the song lights up there).
     val context = androidx.compose.ui.platform.LocalContext.current
+    val locateFlash = com.luchangcs.swan.core.designsystem.component.LocalLocateFlash.current
     LaunchedEffect(active, tree) {
         if (!active) return@LaunchedEffect
         viewModel.locateRequests.collect {
-            val folder = viewModel.currentSong()?.folder
+            val song = viewModel.currentSong()
+            val folder = song?.folder
             if (folder != null && tree.contains(folder)) {
                 flat = false
                 viewModel.openFolderInTree(folder)
+                locateFlash?.flash(song.id)
             } else {
                 android.widget.Toast.makeText(context, R.string.library_locate_missing, android.widget.Toast.LENGTH_SHORT).show()
             }
@@ -924,6 +939,7 @@ private fun FoldersPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
                         playing = song.id == playing,
                         onClick = { viewModel.playTapped(songs, i) { u -> queueReplaced { u.undo() } } },
                         onMore = { actions = song },
+                        modifier = Modifier.locateFlash(song.id),
                     )
                 }
             }

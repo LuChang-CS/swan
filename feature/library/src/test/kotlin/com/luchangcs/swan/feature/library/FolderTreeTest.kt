@@ -44,4 +44,10 @@ class FolderTreeTest {
         assertThat(volumes.map { it.name }).containsExactly(FolderTree.INTERNAL, "1A2B-3C4D").inOrder()
         assertThat(two.children("/storage/1A2B-3C4D").map { it.path }).containsExactly("/storage/1A2B-3C4D/Music")
     }
+
+    @Test fun aSingleFolderIsShownAsAnEntry() {
+        val one = FolderTree(listOf(f("/storage/emulated/0/Music", 12)))
+        assertThat(one.root).isEqualTo("/storage/emulated/0")
+        assertThat(one.children(one.root).map { it.path }).containsExactly("/storage/emulated/0/Music")
+    }
 }

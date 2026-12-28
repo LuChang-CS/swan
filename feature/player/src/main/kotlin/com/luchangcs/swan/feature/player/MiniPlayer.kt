@@ -156,8 +156,10 @@ private fun MiniRow(song: Song, playing: Boolean, progress: (() -> Float)?, fg: 
                 )
             }
         }
+        // Button widths follow what each icon really draws (a round target, a 40 dp ring, a narrow skip arrow), so the
+        // gaps between the three look the same.
         androidx.compose.animation.AnimatedVisibility(onLocate != null, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
-            IconButton(onClick = { onLocate?.invoke() }) {
+            IconButton(onClick = { onLocate?.invoke() }, modifier = Modifier.size(width = 42.dp, height = 48.dp)) {
                 Icon(Icons.Rounded.MyLocation, stringResource(R.string.player_locate), tint = fg.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
             }
         }
@@ -178,6 +180,6 @@ private fun MiniRow(song: Song, playing: Boolean, progress: (() -> Float)?, fg: 
                 tint = fg, modifier = Modifier.size(if (progress == null) 30.dp else 24.dp),
             )
         }
-        IconButton(onClick = onNext) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), tint = fg, modifier = Modifier.size(28.dp)) }
+        IconButton(onClick = onNext, modifier = Modifier.size(width = 40.dp, height = 48.dp)) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), tint = fg, modifier = Modifier.size(28.dp)) }
     }
 }
