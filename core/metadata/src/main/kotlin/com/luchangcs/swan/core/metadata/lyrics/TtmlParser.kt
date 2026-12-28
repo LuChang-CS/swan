@@ -15,15 +15,22 @@ internal object TtmlParser {
             val body = m.groupValues[2]
             var translation: String? = null
             val words = mutableListOf<LyricsWord>()
-            SPAN.findAll(body).forEach { s ->
+            val spans = SPAN.findAll(body).toList()
+            spans.forEachIndexed { i, s ->
                 val a = attrs(s.groupValues[1])
                 val content = unescape(TAG.replace(s.groupValues[2], ""))
                 when {
                     a["ttm:role"] == "x-translation" -> translation = content.trim()
                     a["ttm:role"] == "x-roman" -> {}
-                    a["begin"] != null -> words += LyricsWord(time(a["begin"]!!) ?: begin, a["end"]?.let(::time), content)
+                    a["begin"] != null -> {
+                        // The space between word spans belongs to the word, so the words add up to the line text.
+                        val gap = TAG.replace(body.substring(s.range.last + 1, spans.getOrNull(i + 1)?.range?.first ?: body.length), "")
+                        val spaced = gap.isNotEmpty() && gap.isBlank() && content.isNotEmpty() && !content.last().isWhitespace()
+                        words += LyricsWord(time(a["begin"]!!) ?: begin, a["end"]?.let(::time), if (spaced) "$content " else content)
+                    }
                 }
             }
+            words.lastOrNull()?.let { last -> words[words.lastIndex] = last.copy(text = last.text.trimEnd()) }
             val withoutSpecial = SPAN.replace(body) { s -> if (attrs(s.groupValues[1])["ttm:role"] != null) "" else s.value }
             val text = unescape(TAG.replace(withoutSpecial, "")).replace(Regex("\\s+"), " ").trim()
             LyricsLine(begin, end, text, translation, words)

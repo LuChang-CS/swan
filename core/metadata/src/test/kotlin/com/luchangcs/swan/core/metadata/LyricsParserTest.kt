@@ -87,6 +87,15 @@ class LyricsParserTest {
     }
 
     @Test
+    fun `ttml word spans keep the spaces between words`() {
+        val xml = """<tt><body><div><p begin="1s" end="3s"><span begin="1s" end="1.5s">Hello</span> <span begin="1.5s" end="2s">big</span>
+            <span begin="2s" end="3s">world</span></p></div></body></tt>"""
+        val line = LyricsParser.parse(xml).lines.single()
+        assertThat(line.text).isEqualTo("Hello big world")
+        assertThat(line.words.joinToString("") { it.text }).isEqualTo(line.text)
+    }
+
+    @Test
     fun `plain text lyrics are unsynced`() {
         val l = LyricsParser.parse("line one\nline two\n")
         assertThat(l.synced).isFalse()
