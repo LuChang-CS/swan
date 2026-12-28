@@ -332,7 +332,7 @@ Install it from the same place you got Swan (F-Droid or the project’s releases
     <string name="audio_eq_enable">Use the equalizer</string>
     <string name="settings_thanks_desc">Kotlin, Jetpack Compose, Media3, Coil, FFmpeg…</string>
     <string name="help_q_sorting">How are titles sorted?</string>
-    <string name="help_a_sorting">Chinese titles are sorted by pinyin and mixed with Latin ones (阿杜 next to Adele). Within the same syllable the tone decides, like in a dictionary (风 fēng before 凤 fèng), and titles starting with the same character stay together. Titles starting with kana or Hangul, digits or symbols are listed under # at the end; Japanese titles starting with kanji are read as Chinese characters. A sort tag in the file (TITLESORT, ARTISTSORT…) always wins.</string>
+    <string name="help_a_sorting">Chinese titles are sorted by pinyin and mixed with Latin ones (阿杜 next to Adele). Within the same syllable the tone decides, like in a dictionary (风 fēng before 凤 fèng), and titles starting with the same character stay together. Titles starting with kana or Hangul, digits or symbols are listed under # at the end; Japanese titles starting with kanji are read as Chinese characters. A sort tag in the file (TITLESORT, ARTISTSORT…) wins, except a kana reading written for a Chinese or Latin title (some taggers add one), which would put it under #.</string>
     <string name="appearance_blur">Blur</string>
     <string name="notif_buttons_title">Notification buttons</string>
     <string name="notif_buttons_desc">Besides previous, play and next, the media notification and lock screen show two buttons of your choice</string>

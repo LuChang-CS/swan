@@ -108,6 +108,15 @@ class SortKeyGeneratorTest {
     }
 
     @Test
+    fun `a kana reading in the sort tag of a Chinese title is ignored`() {
+        val info = generator.generate("桃花诺", sortTag = "モモカ诺 (《ジョウコジョウカ》电视剧ヘンオマガリ)")
+        assertThat(info.bucket).isEqualTo("T")
+        assertThat(info.key).isEqualTo(generator.generate("桃花诺").key)
+        // A Japanese title keeps its own kana reading.
+        assertThat(generator.generate("さくら", sortTag = "サクラ").bucket).isEqualTo(SortInfo.OTHER_BUCKET)
+    }
+
+    @Test
     fun `sort tag wins over the displayed text`() {
         val info = generator.generate("周杰伦", TextKind.NAME, sortTag = "Jay Chou")
         assertThat(info.bucket).isEqualTo("J")

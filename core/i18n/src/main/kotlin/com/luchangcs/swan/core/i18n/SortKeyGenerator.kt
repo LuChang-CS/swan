@@ -60,7 +60,9 @@ class SortKeyGenerator(
     private val options: SortOptions = SortOptions(),
 ) {
     fun generate(text: String, kind: TextKind = TextKind.TITLE, sortTag: String? = null): SortInfo {
-        val source = sortTag?.takeIf { it.isNotBlank() } ?: text
+        // A kana / Hangul reading for a Chinese or Latin title (some taggers write Japanese readings for every song)
+        // would file it under '#': such a tag is ignored and the title read as usual.
+        val source = sortTag?.takeIf { it.isNotBlank() && !(firstScript(it) in FOREIGN_SOUND_SCRIPTS && firstScript(text) !in FOREIGN_SOUND_SCRIPTS) } ?: text
         val normalized = Normalizer.normalize(source, Normalizer.Form.NFKC).trim()
         val tokens = tokenize(stripArticle(normalized), kind)
         val romanized = tokens.joinToString(" ") { it.text }
@@ -68,8 +70,7 @@ class SortKeyGenerator(
         val first = romanized.firstOrNull()
         // Kana and Hangul at the start go to '#': their sound has to be known to look them up under a letter, which
         // is a lot to ask of most Chinese readers. (Kanji are read as Chinese characters, like other Han text.)
-        val firstScript = stripArticle(normalized).codePoints().filter { Character.isLetterOrDigit(it) }.findFirst()
-            .let { if (it.isPresent) Character.UnicodeScript.of(it.asInt) else null }
+        val firstScript = firstScript(stripArticle(normalized))
         val isLetter = first != null && first in 'a'..'z' && firstScript !in FOREIGN_SOUND_SCRIPTS
         val bucket = if (isLetter) first.uppercaseChar().toString() else SortInfo.OTHER_BUCKET
         val body = tokens.joinToString(" ") { t ->
@@ -86,6 +87,10 @@ class SortKeyGenerator(
         }
         return SortInfo(key = key, bucket = bucket, romanized = romanized, initials = initials)
     }
+
+    /** Script of the first letter or digit of [text], or null when it has none. */
+    private fun firstScript(text: String): Character.UnicodeScript? =
+        text.codePoints().filter { Character.isLetterOrDigit(it) }.findFirst().let { if (it.isPresent) Character.UnicodeScript.of(it.asInt) else null }
 
     private fun stripArticle(text: String): String {
         if (options.ignoredArticles.isEmpty()) return text
