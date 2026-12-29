@@ -228,12 +228,15 @@ class LibraryScanner @Inject constructor(
         var junk = 0
         changed.chunked(BATCH).forEach { batch ->
             val parsed = coroutineScope {
-                batch.map { f -> async(Dispatchers.IO.limitedParallelism(4)) { f to readTags(f) } }.awaitAll()
+                batch.map { f ->
+                    async(Dispatchers.IO.limitedParallelism(4)) { val meta = readTags(f); Triple(f, meta, probeUnknownLength(f, meta)) }
+                }.awaitAll()
             }
             db.withTransaction {
-                for ((file, meta) in parsed) {
+                for ((file, meta, probed) in parsed) {
                     val rows = relinked[file.path] ?: index[file.path].orEmpty()
-                    if (isJunk(file, meta, libSettings.minDurationSec)) {
+                    probed?.let { writer.probedLengths[file.path] = it }
+                    if (isJunk(file, meta, probed, libSettings.minDurationSec)) {
                         rows.map { it.id }.takeIf { it.isNotEmpty() }?.let { dao.deleteSongs(it) }
                         junk++
                         continue
@@ -383,9 +386,9 @@ class LibraryScanner @Inject constructor(
      * Files that aren't songs: empty, or in a format Swan reads itself but with no audio found (a renamed text file,
      * a broken download), and songs shorter than the minimum once their real length is known.
      */
-    private fun isJunk(file: DiscoveredFile, meta: AudioMetadata?, minDurationSec: Int): Boolean {
+    private fun isJunk(file: DiscoveredFile, meta: AudioMetadata?, probed: ProbedAudio?, minDurationSec: Int): Boolean {
         if (file.size == 0L) return true
-        val parsed = meta?.audio?.durationMs ?: 0L
+        val parsed = meta?.audio?.durationMs?.takeIf { it > 0 } ?: probed?.durationMs ?: 0L
         val known = file.durationMs ?: 0L
         if (meta?.cueSheet == null && known <= 0 && parsed in 1 until minDurationSec * 1000L) return true
         return parsed <= 0 && known <= 0 && file.path.substringAfterLast('.').lowercase() in NATIVE_EXTENSIONS
@@ -417,6 +420,12 @@ class LibraryScanner @Inject constructor(
         return out
     }
 
+    /** Formats like WMA, TAK or DSD where neither our reader nor MediaStore has a length: ask the decoder pack, if installed. */
+    private fun probeUnknownLength(file: DiscoveredFile, meta: AudioMetadata?): ProbedAudio? {
+        if (probers.isEmpty() || meta?.cueSheet != null || (meta?.audio?.durationMs ?: 0L) > 0 || (file.durationMs ?: 0L) > 0) return null
+        return probers.firstNotNullOfOrNull { runCatching { it.probe(file.path) }.getOrNull() }
+    }
+
     private fun readTags(file: DiscoveredFile): AudioMetadata? = runCatching {
         val f = File(file.path)
         if (f.canRead()) {
@@ -439,6 +448,8 @@ class LibraryScanner @Inject constructor(
         private val genreIds = HashMap<String, Long>()
         /** Existing rows whose sort data this scan already rewrote. */
         private val resorted = HashSet<String>()
+        /** Lengths the decoder pack found for this scan's files (asked once, before deciding whether they are songs). */
+        val probedLengths = HashMap<String, ProbedAudio>()
 
         suspend fun preload() {
             dao.allArtists().forEach { artistIds[it.nameKey] = it.id }
@@ -451,7 +462,11 @@ class LibraryScanner @Inject constructor(
             val m = s.meta
             val a = m.audio
             // Formats like WMA, TAK or DSD where our reader has no duration: ask the decoder pack, if installed.
-            val probed = if (cue == null && (a?.durationMs ?: 0L) <= 0 && (s.file.durationMs ?: 0L) <= 0) probers.firstNotNullOfOrNull { runCatching { it.probe(s.file.path) }.getOrNull() } else null
+            val probed = if (cue == null && (a?.durationMs ?: 0L) <= 0 && (s.file.durationMs ?: 0L) <= 0) {
+                probedLengths[s.file.path] ?: probers.firstNotNullOfOrNull { runCatching { it.probe(s.file.path) }.getOrNull() }
+            } else {
+                null
+            }
             val previous = existingId?.let { dao.songEntity(it) }
             val entity = SongEntity(
                 id = existingId ?: 0,
