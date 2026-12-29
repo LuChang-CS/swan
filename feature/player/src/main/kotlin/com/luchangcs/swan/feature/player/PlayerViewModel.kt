@@ -202,20 +202,19 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch { playlistRepository.create(name, ids); onDone(ids.size) }
     }
 
-    fun saveLyrics(text: String) {
-        val id = libraryId ?: return
+    /** Saves lyrics edited for [id] (the song the editor was opened for, which may no longer be the one playing). */
+    fun saveLyrics(id: Long, text: String) {
         viewModelScope.launch {
             lyricsRepository.saveUserLyrics(id, text)
             lyricsRepository.setOffset(id, 0)
         }
     }
 
-    fun resetLyrics() {
-        val id = libraryId ?: return
+    fun resetLyrics(id: Long) {
         viewModelScope.launch { lyricsRepository.deleteUserLyrics(id) }
     }
 
-    fun hasUserLyrics(): Boolean = state.value.current?.id?.let(lyricsRepository::hasUserLyrics) ?: false
+    fun hasUserLyrics(id: Long): Boolean = lyricsRepository.hasUserLyrics(id)
 
     fun adjustLyricsOffset(deltaMs: Long?) {
         val id = libraryId ?: return

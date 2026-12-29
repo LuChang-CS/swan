@@ -74,7 +74,11 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     var cursor by remember { mutableIntStateOf(initial.indexOfFirst { it.timeMs == null }.coerceAtLeast(0)) }
     val listState = rememberLazyListState()
     LaunchedEffect(cursor) { if (lines.isNotEmpty()) listState.animateScrollToItem((cursor - 2).coerceAtLeast(0)) }
-    val userEdited = viewModel.hasUserLyrics()
+    // The song the editor was opened for: playback may move on to the next song before Save is tapped.
+    val songId = remember { state.current?.id?.takeIf { it > 0 } }
+    val songTitle = remember { state.current?.title.orEmpty() }
+    val sameSong = state.current?.id == songId
+    val userEdited = songId != null && viewModel.hasUserLyrics(songId)
     var confirmDrop by remember { mutableIntStateOf(0) }
     var confirmDiscard by remember { mutableStateOf(false) }
     // Timing a whole song is a lot of work: closing with changes asks first.
@@ -91,7 +95,7 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
         )
     }
     val save: (List<EditableLine>) -> Unit = { out ->
-        viewModel.saveLyrics(LrcWriter.write(out.filter { l -> l.timeMs != null || out.all { it.timeMs == null } }))
+        if (songId != null) viewModel.saveLyrics(songId, LrcWriter.write(out.filter { l -> l.timeMs != null || out.all { it.timeMs == null } }))
         Toast.makeText(context, context.getString(R.string.lyrics_editor_saved), Toast.LENGTH_SHORT).show()
         onDismiss()
     }
@@ -123,7 +127,7 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = close) { Icon(Icons.Rounded.Close, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_close)) }
                     Text(stringResource(R.string.lyrics_editor_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    if (userEdited) TextButton(onClick = { viewModel.resetLyrics(); onDismiss() }) { Text(stringResource(R.string.lyrics_editor_reset)) }
+                    if (userEdited) TextButton(onClick = { viewModel.resetLyrics(songId!!); onDismiss() }) { Text(stringResource(R.string.lyrics_editor_reset)) }
                     Button(onClick = {
                         val out = if (tab == 1) LrcWriter.fromText(text) else lines
                         val unsynced = out.count { it.timeMs == null }
@@ -171,7 +175,7 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                                     l.timeMs == null -> MaterialTheme.colorScheme.outline
                                     else -> MaterialTheme.colorScheme.primary
                                 },
-                                modifier = Modifier.clickable { val now = viewModel.positionNow(); lines = lines.toMutableList().also { it[i] = l.at(now) } },
+                                modifier = Modifier.clickable(enabled = sameSong) { val now = viewModel.positionNow(); lines = lines.toMutableList().also { it[i] = l.at(now) } },
                             )
                             Spacer(Modifier.width(12.dp))
                             // An empty line marks a break (where the line before it ends).
@@ -188,7 +192,9 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                         TextButton(onClick = { viewModel.seekTo((position - 3_000).coerceAtLeast(0)) }) { Text(stringResource(R.string.lyrics_editor_back3)) }
                         IconButton(onClick = viewModel::togglePlay) { Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_pause).takeIf { state.isPlaying } ?: androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_play)) }
                     }
-                    Text(stringResource(R.string.lyrics_editor_tap), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Stamps would take another song's times: pause stamping and say where saving goes.
+                    if (sameSong) Text(stringResource(R.string.lyrics_editor_tap), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else Text(stringResource(R.string.lyrics_editor_song_changed, songTitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         FilledTonalButton(onClick = { cursor = (cursor - 1).coerceAtLeast(0) }) { Text(stringResource(R.string.lyrics_editor_prev)) }
@@ -207,6 +213,7 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                                     cursor = j.coerceAtMost(lines.lastIndex)
                                 }
                             },
+                            enabled = sameSong,
                             modifier = Modifier.weight(1f).height(56.dp),
                         ) { Text(stringResource(R.string.lyrics_editor_stamp), style = MaterialTheme.typography.titleMedium) }
                     }
