@@ -25,8 +25,9 @@ No ads, no tracking, no network, no Google Play Services.</p>
   come back to it), pull down to rescan, and deleted songs leave the play queue. Moved or renamed files are relinked,
   keeping favorites, play counts and playlist entries.
 - **Music folders**: by default all music on the phone that Android has indexed; or list the folders the library
-  should come from. With all files access, files Android skipped there are found too (even in a folder marked
-  `.nomedia`). Excluded folders and a minimum length filter out the rest.
+  should come from (a checkable list: unchecked folders stay for later). With all files access, files Android skipped
+  there are found too (even in a folder marked `.nomedia`). Excluded folders and a minimum length filter out the rest;
+  Swan says how many songs a change would take out before doing it.
 - Hide single songs (ringtones, voice notes): they leave every list but keep their favorites, playlist places and
   statistics, and come back as they were from Settings.
 - Pull down to rescan and see what changed ("up to date" or what was added); a progress card shows the first scan.
@@ -60,7 +61,8 @@ No ads, no tracking, no network, no Google Play Services.</p>
   balance, mono, soft limiter. Works the same on every phone; system equalizers can still attach.
 - Speed and pitch, A-B repeat, sleep timer (with fade and "finish current song"), resume position for long audio.
 - **Headphones and interruptions**: optionally start playing when headphones, a Bluetooth headset or a car connect;
-  choose whether playback carries on after a call, and whether navigation prompts pause it or only lower the volume.
+  choose whether playback carries on after a call or after a video or another player stops, and whether navigation
+  prompts pause it or only lower the volume.
 - **Android Auto** with tabs for playlists (favorites, recently played, your own), albums as a cover grid, artists and
   songs; tapping a song plays its list from there (apps from outside Google Play need "Unknown sources" in Android
   Auto's developer settings). Bluetooth, notification and lock-screen controls (pick the notification's two extra
@@ -74,7 +76,8 @@ No ads, no tracking, no network, no Google Play Services.</p>
   files, embedded tags or your own folders. When a song has both, the richer one wins (timing, word timing,
   translation), or always prefer the file or the embedded lyrics.
 - Scrolling karaoke lyrics that light word-timed lines character by character, offset adjustment, a
-  **tap-to-sync lyrics editor**.
+  **tap-to-sync lyrics editor** (keeps unsynced lines and word timing). Credit lines ("Lyrics by", "混音") and duet
+  markers ("女：") are shown quietly.
 - **Desktop lyrics** (floating, lockable, word highlighting, translation; hidden while paused if you like, also shown
   on Swan's own pages; the notification button shows off / locked / unlocked) and **status bar lyrics**
   (Android 16 live-update chip, Flyme, and lyric-module broadcasts), which can be turned off from their notification.
