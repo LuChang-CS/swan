@@ -64,7 +64,12 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
     // The field keeps its own cursor (at the end when coming back), and follows the query when it changes elsewhere
     // (a recent search picked, cleared).
     var field by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(query, androidx.compose.ui.text.TextRange(query.length))) }
-    LaunchedEffect(query) { if (query != field.text) field = androidx.compose.ui.text.input.TextFieldValue(query, androidx.compose.ui.text.TextRange(query.length)) }
+    // Compared with the latest query, not the collected one: while typing fast the collected value can lag a letter
+    // behind, and putting it back into the field dropped the letter just typed.
+    LaunchedEffect(query) {
+        val latest = viewModel.query.value
+        if (latest != field.text) field = androidx.compose.ui.text.input.TextFieldValue(latest, androidx.compose.ui.text.TextRange(latest.length))
+    }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var actions by remember { mutableStateOf<Song?>(null) }
     val focus = remember { FocusRequester() }
