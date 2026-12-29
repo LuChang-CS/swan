@@ -307,9 +307,11 @@ class PlaybackService : MediaLibraryService() {
             val title = player.currentMediaItem?.mediaMetadata?.title?.toString().orEmpty()
             val needsPack = generateSequence<Throwable>(error) { it.cause }.any { it is com.luchangcs.swan.core.playback.pack.PackMissingException }
             shared.report(PlaybackIssue(title, if (needsPack) PlaybackIssue.Kind.NEEDS_DECODER_PACK else PlaybackIssue.Kind.FAILED))
-            // Skip the broken song, but don't spin through a whole queue of unplayable files.
+            // Skip the broken song, but don't spin through a whole queue of unplayable files, and never come back round
+            // to one that already failed (with repeat all, a one-song queue would fail again and again).
             // playWhenReady survives the error, so this keeps playing only if the user was playing (not after a restore).
-            if (++consecutiveErrors <= MAX_CONSECUTIVE_ERRORS && player.hasNextMediaItem()) {
+            val tries = minOf(MAX_CONSECUTIVE_ERRORS, player.mediaItemCount - 1)
+            if (++consecutiveErrors <= tries && player.hasNextMediaItem()) {
                 player.seekToNextMediaItem()
                 player.prepare()
             }

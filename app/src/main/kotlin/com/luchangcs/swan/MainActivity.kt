@@ -90,7 +90,7 @@ class MainActivity : AppCompatActivity() {
     private fun handleIntent(intent: Intent?) {
         intent ?: return
         if (intent.getBooleanExtra(PlaybackService.EXTRA_OPEN_PLAYER, false)) openPlayer.value = true
-        if (intent.action == Intent.ACTION_VIEW) intent.data?.let(::openExternal)
+        if (intent.action == Intent.ACTION_VIEW) intent.data?.let { openExternal(it, intent.type) }
         if (intent.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) playFromSearch(intent.getStringExtra(android.app.SearchManager.QUERY).orEmpty())
     }
 
@@ -103,21 +103,24 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** "Open with Swan" from a file manager: play the library song if known, else the raw URI. */
-    private fun openExternal(uri: Uri) {
+    private fun openExternal(uri: Uri, intentType: String?) {
         lifecycleScope.launch {
             val path = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { resolvePath(uri) }
             val song = path?.let { library.songByPath(it) }
             if (song != null) {
                 player.play(listOf(song))
             } else {
+                // Not scanned yet (just downloaded, say): play the file itself. Its name and type tell whether it
+                // needs the decoder pack.
                 val name = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { displayName(uri) }
-                player.playUri(uri.toString(), name ?: uri.lastPathSegment ?: "")
+                val type = runCatching { contentResolver.getType(uri) }.getOrNull() ?: intentType
+                player.playUri(uri.toString(), name ?: path?.substringAfterLast('/') ?: uri.lastPathSegment.orEmpty(), type)
             }
             openPlayer.value = true
         }
     }
 
-    /** File name without extension, e.g. for content:// URIs whose last segment is just an id. */
+    /** File name with its extension, e.g. for content:// URIs whose last segment is just an id. */
     private fun displayName(uri: Uri): String? = when (uri.scheme) {
         "content" -> runCatching {
             contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
@@ -125,7 +128,7 @@ class MainActivity : AppCompatActivity() {
             }
         }.getOrNull()
         else -> uri.lastPathSegment
-    }?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+    }?.takeIf { it.isNotBlank() }
 
     private fun resolvePath(uri: Uri): String? = when (uri.scheme) {
         "file" -> uri.path

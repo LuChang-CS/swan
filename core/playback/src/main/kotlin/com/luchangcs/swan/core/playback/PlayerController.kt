@@ -287,18 +287,28 @@ class PlayerController @Inject constructor(
 
     fun shuffleAll(songs: List<Song>) = play(songs, startIndex = -1, shuffle = true)
 
-    /** Plays a file that is not in the library (e.g. opened from a file manager). */
-    fun playUri(uri: String, title: String) = command { c ->
+    /**
+     * Plays a file that is not in the library (e.g. opened from a browser's downloads before Swan has scanned it).
+     * [fileName] (with its extension) and [mimeType] tell formats that only the decoder pack can play, which go
+     * through it like library songs do.
+     */
+    fun playUri(uri: String, fileName: String, mimeType: String? = null) = command { c ->
         shared.shuffled = false
+        val name = fileName.substringAfterLast('/')
+        val extension = name.substringAfterLast('.', "").lowercase().ifEmpty { mimeType?.let(::extensionForMime).orEmpty() }
+        val viaPack = extension in com.luchangcs.swan.decoder.api.DecoderContract.PACK_EXTENSIONS
         val item = MediaItem.Builder()
             .setMediaId("uri:$uri")
-            .setUri(uri)
-            .setMediaMetadata(androidx.media3.common.MediaMetadata.Builder().setTitle(title.substringAfterLast('/')).build())
+            .setUri(if (viaPack) com.luchangcs.swan.core.playback.pack.DecoderPack.wrap(uri) else android.net.Uri.parse(uri))
+            .setMediaMetadata(androidx.media3.common.MediaMetadata.Builder().setTitle(name.substringBeforeLast('.').ifBlank { name }).build())
             .build()
         c.setMediaItem(item)
         c.prepare()
         c.play()
     }
+
+    private fun extensionForMime(mime: String): String? =
+        android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: PACK_MIME_TYPES[mime.lowercase()]
 
     fun playNext(songs: List<Song>) = command { c ->
         if (songs.isEmpty()) return@command
@@ -502,6 +512,15 @@ class PlayerController @Inject constructor(
 
     private companion object {
         const val EXPECT_MS = 1_500L
+        /** MIME types some apps give the decoder pack's formats, which Android's own table doesn't know. */
+        val PACK_MIME_TYPES = mapOf(
+            "audio/ape" to "ape", "audio/x-ape" to "ape", "audio/x-monkeys-audio" to "ape",
+            "audio/x-ms-wma" to "wma", "audio/wma" to "wma",
+            "audio/wavpack" to "wv", "audio/x-wavpack" to "wv",
+            "audio/dsf" to "dsf", "audio/x-dsf" to "dsf", "audio/dff" to "dff", "audio/x-dff" to "dff",
+            "audio/x-tak" to "tak", "audio/x-tta" to "tta", "audio/x-musepack" to "mpc",
+            "audio/aiff" to "aiff", "audio/x-aiff" to "aiff",
+        )
         const val RESTORE_WAIT_MS = 3_000L
     }
 }
