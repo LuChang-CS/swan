@@ -1,9 +1,15 @@
 package com.luchangcs.swan.decoder
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Build
 import android.os.Bundle
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.method.LinkMovementMethod
+import android.text.style.URLSpan
 import android.view.WindowInsets
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -29,6 +35,29 @@ class InfoActivity : Activity() {
                 textSize = 16f
                 setPadding(0, pad, 0, 0)
                 text = getString(R.string.info_text, formats, version)
+            })
+            addView(TextView(context).apply {
+                val sourceLabel = SpannableString(getString(R.string.ffmpeg_source))
+                sourceLabel.setSpan(
+                    URLSpan(getString(R.string.ffmpeg_source_url)),
+                    0,
+                    sourceLabel.length,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+                text = sourceLabel
+                movementMethod = LinkMovementMethod.getInstance()
+                setPadding(0, pad, 0, pad)
+            })
+            addView(Button(context).apply {
+                setText(R.string.ffmpeg_license)
+                setOnClickListener {
+                    val license = resources.openRawResource(R.raw.ffmpeg_lgpl).bufferedReader().use { it.readText() }
+                    AlertDialog.Builder(this@InfoActivity)
+                        .setTitle(R.string.ffmpeg_license)
+                        .setMessage(getString(R.string.ffmpeg_copyright) + "\n\n" + license)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
             })
         }
         val scroll = ScrollView(this).apply { addView(column) }

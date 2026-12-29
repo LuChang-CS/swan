@@ -35,12 +35,11 @@ Every release must be signed with the same key, or Android refuses to install it
 
    Install it over the previous release on a phone (`adb install -r …`) to check that the upgrade works and the data
    stays.
-4. **Commit and tag**:
+4. **Commit and tag**. Include new changelog files and any decoder changes in the release commit.
 
    ```bash
-   git commit -am "Release <versionName>"
    git tag v<versionName>
-   git push origin main --tags
+   git push origin main refs/tags/v<versionName>
    ```
 
 5. **Publish on GitHub**, either in the browser or with the [GitHub CLI](https://cli.github.com/).
@@ -50,19 +49,35 @@ Every release must be signed with the same key, or Android refuses to install it
    - CLI:
 
      ```bash
-     gh release create v<versionName> dist/Swan-<versionName>.apk \
+     gh release create v<versionName> dist/Swan-<versionName>.apk --draft --verify-tag \
        --title "Swan <versionName>" \
-       --notes-file fastlane/metadata/android/en-US/changelogs/<versionCode>.txt
+       --notes-file /path/to/release-notes.md
      ```
 
-   The README's download link points at `releases/latest`, so it always offers the newest APK.
+   Include both languages and the SHA-256 checksums in the notes. Verify the draft and its attachments
+   before publishing. The README links to the latest published release.
 
 ## The decoder pack
 
-`extension/decoder` is a separate app with its own version (`extension/decoder/build.gradle.kts`). When it changes,
-raise its version, build it with `./gradlew :extension:decoder:assembleRelease` (same signing key), and attach
-`Swan-Decoder-<version>.apk` to that release. Mention in the notes which release has the latest decoder pack, or
-attach it to every release so users find both in one place.
+`extension/decoder` is an optional app with its own version in `extension/decoder/build.gradle.kts`.
+When releasing a new decoder build, update its version as needed and set `ffmpeg_source_url` in
+`extension/decoder/src/main/res/values/strings.xml` to the matching source asset on the release that will host it.
+
+1. Build FFmpeg for all three ABIs before running `bash gradlew :extension:decoder:assembleRelease`.
+   Use the [decoder build instructions](../extension/decoder/README.md#building). On Windows, WSL can
+   run both commands with the Linux NDK. Pass `-Pswan.signing=/absolute/path/to/keystore.properties`
+   to Gradle if the signing configuration lives outside its default location.
+2. Put the signed APK in `dist/Swan-Decoder-<decoderVersion>.apk`. Check its signature, verify that the
+   decoder can play a format such as APE from Swan, and check the in-app FFmpeg license and source link.
+3. Create `Swan-Decoder-<decoderVersion>-source.tar.gz` for the published APK. Include the complete
+   FFmpeg source used in the build (including any changes and its notices), the Swan source at the
+   release commit, and the scripts and instructions needed to rebuild and relink. Include the FFmpeg
+   version, NDK version, ABIs, and the Swan commit in the bundle. Verify that the supplied sources and
+   scripts can rebuild a decoder using a local debug key.
+4. Attach the decoder APK and its matching source bundle to the same draft as the main APK. In the
+   notes, mark the decoder as optional, credit FFmpeg under LGPL 2.1 or later, and include the source
+   link and both APK hashes. If a later Swan release reuses an unchanged decoder, it can link to the
+   published decoder release where the APK and corresponding source bundle are already available.
 
 ## Optional: build releases on GitHub Actions
 
@@ -102,8 +117,8 @@ jobs:
           files: Swan-*.apk
 ```
 
-The workflow hasn't been run yet: check the first run's log (the Android SDK must offer the `compileSdk` the
-project uses) before relying on it.
+The example builds the main APK. Check the first run's log and confirm the runner has the required Android SDK
+before relying on it. Use the decoder steps above when distributing a decoder build.
 
 ## F-Droid
 

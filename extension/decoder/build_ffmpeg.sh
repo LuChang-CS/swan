@@ -8,6 +8,10 @@ set -euo pipefail
 
 FFMPEG_SRC=$(cd "$1" && pwd)
 NDK=$(cd "$2" && pwd)
+if [ ! -f "$FFMPEG_SRC/RELEASE" ] || [ "$(cat "$FFMPEG_SRC/RELEASE")" != "7.1.1" ]; then
+  echo "Expected FFmpeg 7.1.1 source (see extension/decoder/README.md)" >&2
+  exit 1
+fi
 shift 2
 ABIS=("$@")
 [ ${#ABIS[@]} -eq 0 ] && ABIS=(arm64-v8a armeabi-v7a x86_64)
@@ -48,6 +52,7 @@ for ABI in "${ABIS[@]}"; do
       --ar="$TOOLCHAIN/bin/llvm-ar" --nm="$TOOLCHAIN/bin/llvm-nm" --ranlib="$TOOLCHAIN/bin/llvm-ranlib" \
       --strip="$TOOLCHAIN/bin/llvm-strip" --sysroot="$TOOLCHAIN/sysroot" \
       --enable-static --disable-shared --enable-pic \
+      --disable-gpl --disable-nonfree --disable-version3 \
       --disable-programs --disable-doc --disable-debug --disable-autodetect --disable-network \
       --disable-everything --disable-avdevice --disable-avfilter --disable-swscale \
       --enable-avformat --enable-avcodec --enable-swresample \

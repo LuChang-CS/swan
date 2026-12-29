@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">天歌解码扩展包</string>
-    <string name="info_text">解码扩展包已安装。\n\n天歌现在可以播放：%1$s。\n\n不需要任何设置，直接打开天歌即可。\n\n本扩展包包含 FFmpeg %2$s（LGPL 2.1 或更高版本），使用未修改的源代码构建，只启用了音频解码功能。源代码见天歌（Swan）项目。</string>
+    <string name="info_text">解码扩展包已安装。\n\n天歌现在可以播放：%1$s。\n\n不需要任何设置，直接打开天歌即可。\n\n本扩展包使用 FFmpeg %2$s，适用 GNU 宽通用公共许可证 2.1 或更高版本。</string>
+    <string name="ffmpeg_source">下载 FFmpeg 源码和重建说明</string>
+    <string name="ffmpeg_license">FFmpeg 许可证</string>
+    <string name="ffmpeg_copyright">FFmpeg 的版权归其贡献者所有。各文件的版权声明见对应源码。</string>
 </resources>

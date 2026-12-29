@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Swan Decoder Pack</string>
-    <string name="info_text">The decoder pack is installed.\n\nSwan now plays: %1$s.\n\nThere is nothing to set up: just open Swan. You can hide this app from your launcher.\n\nThis pack includes FFmpeg %2$s (LGPL 2.1 or later), built from unmodified source with only audio decoders enabled. Source code: see the Swan project.</string>
+    <string name="info_text">The decoder pack is installed.\n\nSwan now plays: %1$s.\n\nThere is nothing to set up: just open Swan. You can hide this app from your launcher.\n\nThis pack uses FFmpeg %2$s under the GNU Lesser General Public License version 2.1 or later.</string>
+    <string name="ffmpeg_source">Download FFmpeg source and rebuild instructions</string>
+    <string name="ffmpeg_license">FFmpeg license</string>
+    <string name="ffmpeg_copyright">FFmpeg is copyright its contributors. See the corresponding source for individual copyright notices.</string>
+    <string name="ffmpeg_source_url" translatable="false">https://github.com/LuChang-CS/swan/releases/download/v0.13.1/Swan-Decoder-0.1.0-source.tar.gz</string>
 </resources>
