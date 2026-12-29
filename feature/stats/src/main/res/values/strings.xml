@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Signature on the shareable review card. -->
+    <string name="wrapped_brand">Swan</string>
     <string name="stats_title">Statistics</string>
     <string name="stats_week">Week</string>
     <string name="stats_month">Month</string>

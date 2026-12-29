@@ -336,7 +336,7 @@ fun SettingsScreen(
                     SettingsGroup(null) {
                     Entry(stringResource(R.string.help_title), stringResource(R.string.settings_help_desc), key = "help") { onOpenHelp() }
                     Entry(stringResource(R.string.settings_thanks), stringResource(R.string.settings_thanks_desc), key = "thanks") { onOpenThanks() }
-                    Entry("Swan", stringResource(R.string.settings_version, versionName) + " · " + stringResource(R.string.settings_license), key = "version", onClick = null)
+                    Entry(stringResource(R.string.settings_app_name), stringResource(R.string.settings_version, versionName) + " · " + stringResource(R.string.settings_license), key = "version", onClick = null)
                     }
 
                 }

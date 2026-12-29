@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">天歌音乐播放器</string>
+    <string name="launcher_name">天歌</string>
     <string name="nav_home">首页</string>
     <string name="nav_library">曲库</string>
     <string name="nav_search">搜索</string>
@@ -10,18 +12,18 @@
     <string name="icon_forest">森林</string>
     <string name="icon_night">夜空</string>
     <string name="icon_sakura">樱花</string>
-    <string name="playback_needs_pack">《%1$s》需要安装「Swan 解码扩展包」才能播放（设置 › 解码扩展包），已跳过</string>
+    <string name="playback_needs_pack">《%1$s》需要安装「天歌解码扩展包」才能播放（设置 › 解码扩展包），已跳过</string>
     <string name="playback_failed">无法播放《%1$s》，已跳过</string>
     <plurals name="playback_needs_pack_many">
-        <item quantity="other">%d 首歌需要安装「Swan 解码扩展包」才能播放（设置 › 解码扩展包），已跳过</item>
+        <item quantity="other">%d 首歌需要安装「天歌解码扩展包」才能播放（设置 › 解码扩展包），已跳过</item>
     </plurals>
     <plurals name="playback_failed_many">
         <item quantity="other">%d 首歌无法播放，已跳过</item>
     </plurals>
-    <string name="onboarding_title">欢迎使用 Swan</string>
+    <string name="onboarding_title">欢迎使用天歌</string>
     <string name="onboarding_subtitle">好看又注重隐私的本地音乐播放器。无广告、无追踪，完全离线可用。</string>
     <string name="onboarding_audio">访问你的音乐</string>
-    <string name="guard_permission_title">Swan 读不到你的音乐了</string>
+    <string name="guard_permission_title">天歌读不到你的音乐了</string>
     <string name="guard_permission_text">读取音乐的权限被关闭了（系统可能会自动收回长期没打开的 App 的权限）。曲库、收藏和歌单都还在，重新授权后就能继续听。</string>
     <string name="guard_permission_grant">重新授权</string>
     <string name="guard_later">稍后</string>

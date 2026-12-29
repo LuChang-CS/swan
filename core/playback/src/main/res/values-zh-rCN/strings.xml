@@ -4,7 +4,7 @@
     <string name="playback_browse_albums">专辑</string>
     <string name="playback_browse_artists">歌手</string>
     <string name="playback_favorite">收藏</string>
-    <string name="playback_idle_channel">Swan 播放器</string>
+    <string name="playback_idle_channel">天歌播放器</string>
     <string name="playback_shuffle_on">随机播放：开</string>
     <string name="playback_shuffle_off">随机播放：关</string>
     <string name="playback_repeat_off">循环：关</string>

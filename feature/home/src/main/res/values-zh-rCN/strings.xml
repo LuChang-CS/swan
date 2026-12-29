@@ -23,6 +23,6 @@
         <item quantity="other">曲库共 %d 首歌</item>
     </plurals>
     <string name="home_empty_title">还没有音乐</string>
-    <string name="home_empty_message">Swan 会在这台设备的存储里查找音乐。刚拷进了新歌？再扫描一次。</string>
+    <string name="home_empty_message">天歌会在这台设备的存储里查找音乐。刚拷进了新歌？再扫描一次。</string>
     <string name="home_empty_scan">扫描曲库</string>
 </resources>

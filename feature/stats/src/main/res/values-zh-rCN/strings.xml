@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Signature on the shareable review card. -->
+    <string name="wrapped_brand">天歌</string>
     <string name="stats_title">统计</string>
     <string name="stats_week">本周</string>
     <string name="stats_month">本月</string>

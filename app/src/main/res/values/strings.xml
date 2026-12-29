@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Swan</string>
+    <!-- The full name shows when installing and in system settings; the launcher, recents and the app use the short
+         name (Chinese: 天歌). -->
+    <string name="app_name">Swan Music Player</string>
+    <string name="launcher_name">Swan</string>
     <string name="nav_home">Home</string>
     <string name="nav_library">Library</string>
     <string name="nav_search">Search</string>

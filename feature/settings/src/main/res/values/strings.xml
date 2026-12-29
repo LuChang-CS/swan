@@ -236,6 +236,7 @@
 Install it from the same place you got Swan (F-Droid or the project’s releases page), then come back: nothing else to set up.</string>
     <string name="settings_ok">OK</string>
     <string name="settings_folder_add">Add folder</string>
+    <string name="settings_app_name">Swan</string>
     <string name="search_lyrics_folders_desc">Folders searched for .lrc lyrics files</string>
     <string name="settings_restore_not_ready">Your library isn\'t ready yet. Wait for the scan to finish, then restore, so favorites and playlists can find their songs.</string>
     <string name="settings_folder_unsupported">Choose a folder on this device\'s storage or a memory card.</string>

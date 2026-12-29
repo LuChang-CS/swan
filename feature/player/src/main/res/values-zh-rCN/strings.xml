@@ -70,7 +70,7 @@
     <string name="lyrics_editor_reset">恢复原歌词</string>
     <string name="lyrics_editor_empty">还没有歌词。先在「文本」里粘贴歌词，再回到这里逐句打点。</string>
     <string name="lyrics_editor_hint">粘贴歌词（纯文本或 LRC）</string>
-    <string name="lyrics_editor_note">编辑后的歌词保存在 Swan 内，优先于歌词文件和标签。</string>
+    <string name="lyrics_editor_note">编辑后的歌词保存在天歌内，优先于歌词文件和标签。</string>
     <string name="lyrics_editor_unsynced_title">还有歌词没打点</string>
     <plurals name="lyrics_editor_unsynced">
         <item quantity="other">有 %1$d 句还没有打上时间。带时间的歌词放不下没有时间的句子，保存后这些句子会被去掉。</item>
@@ -141,7 +141,7 @@
     <string name="player_desktop_lyrics">桌面歌词</string>
     <string name="player_desktop_on">桌面歌词已开启，离开播放页后显示</string>
     <string name="player_desktop_off">桌面歌词已关闭</string>
-    <string name="player_overlay_permission">请允许 Swan「显示在其他应用的上层」，才能显示桌面歌词</string>
+    <string name="player_overlay_permission">请允许天歌「显示在其他应用的上层」，才能显示桌面歌词</string>
     <string name="vis_dots">LED 点阵</string>
     <string name="vis_ripple">涟漪</string>
     <string name="vis_aurora">极光</string>

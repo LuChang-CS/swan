@@ -335,7 +335,7 @@ private fun BoxScope.SummaryPage(w: Wrapped, title: String, cover: ArtworkRef?, 
                 CoverImage(cover, title, RoundedCornerShape(16.dp), Modifier.size(96.dp), sizePx = 400)
                 Spacer(Modifier.width(16.dp))
                 Column {
-                    Text("Swan", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.8f))
+                    Text(stringResource(R.string.wrapped_brand), style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.8f))
                     Text(title, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }

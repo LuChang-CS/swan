@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="lyrics_desktop">桌面歌词</string>
-    <string name="lyrics_desktop_desc">悬浮在其他应用上方显示歌词；打开 Swan 时自动隐藏</string>
+    <string name="lyrics_desktop_desc">悬浮在其他应用上方显示歌词；打开天歌时自动隐藏</string>
     <string name="lyrics_status_bar">状态栏歌词</string>
     <string name="lyrics_status_bar_desc">Android 16+ 实时动态胶囊、魅族 Flyme，以及 Lyricon / SuperLyric 等模块</string>
     <string name="lyrics_overlay_permission">请允许「显示在其他应用的上层」以显示桌面歌词</string>
@@ -36,12 +36,12 @@
     <string name="lyrics_toast_unlocked">桌面歌词已解锁：可以拖动位置、使用按钮。再点一次关闭</string>
     <string name="lyrics_toast_hidden">桌面歌词已关闭</string>
     <string name="lyrics_status_bar_off">关闭状态栏歌词</string>
-    <string name="lyrics_status_bar_needs_notifications">状态栏歌词通过通知显示。请先允许 Swan 发送通知，再打开它。</string>
+    <string name="lyrics_status_bar_needs_notifications">状态栏歌词通过通知显示。请先允许天歌发送通知，再打开它。</string>
     <string name="lyrics_status_bar_off_toast">已关闭状态栏歌词，可以在「设置 → 歌词」里重新打开</string>
     <string name="lyrics_hide_paused">暂停时隐藏</string>
     <string name="lyrics_hide_paused_desc">暂停 3 秒后隐藏，继续播放时再出现。解锁时保持显示，方便直接点播放</string>
     <string name="lyrics_source_title">同时有歌词文件和内嵌歌词时</string>
-    <string name="lyrics_source_desc">你在 Swan 里编辑过的歌词始终优先。</string>
+    <string name="lyrics_source_desc">你在天歌里编辑过的歌词始终优先。</string>
     <string name="lyrics_source_auto">自动：用更完整的那份（带时间轴、逐字、有翻译），一样时用歌词文件</string>
     <string name="lyrics_source_file">.lrc / .ttml 文件优先</string>
     <string name="lyrics_source_embedded">内嵌歌词优先</string>

@@ -27,7 +27,7 @@
     <string name="ds_share_pick_lines">选择歌词（最多 %1$d 行）</string>
     <string name="ds_share_no_lyrics">这首歌没有歌词</string>
     <string name="ds_share_failed">无法分享</string>
-    <string name="ds_share_listening">正在用 Swan 听</string>
+    <string name="ds_share_listening">正在用天歌听</string>
     <string name="ds_song_info">歌曲信息</string>
     <string name="ds_play_stats">播放统计</string>
     <string name="ds_not_played">还没有完整播放过</string>
