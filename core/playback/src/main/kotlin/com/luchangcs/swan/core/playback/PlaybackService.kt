@@ -535,11 +535,17 @@ class PlaybackService : MediaLibraryService() {
             }
         }
 
+        /**
+         * Paced by the clock, not by a number of steps: the main thread is shared with the UI, and when it is busy each
+         * step's delay runs long, which stretched a 300 ms fade to two seconds of music played after "pause".
+         */
         private suspend fun ramp(from: Float, to: Float, ms: Int) {
-            val steps = (ms / 15).coerceAtLeast(1)
-            for (i in 1..steps) {
-                exo.volume = from + (to - from) * i / steps
-                delay(ms.toLong() / steps)
+            val start = android.os.SystemClock.elapsedRealtime()
+            while (true) {
+                val t = ((android.os.SystemClock.elapsedRealtime() - start).toFloat() / ms).coerceIn(0f, 1f)
+                exo.volume = from + (to - from) * t
+                if (t >= 1f) return
+                delay(RAMP_STEP_MS)
             }
         }
     }
@@ -872,6 +878,7 @@ class PlaybackService : MediaLibraryService() {
 
     companion object {
         const val EXTRA_OPEN_PLAYER = "com.luchangcs.swan.OPEN_PLAYER"
+        private const val RAMP_STEP_MS = 15L
         const val ACTION_FAVORITE = "swan.FAVORITE"
         private const val ACTION_SHUFFLE = "swan.SHUFFLE"
         private const val ACTION_REPEAT = "swan.REPEAT"

@@ -399,7 +399,7 @@ fun SettingsScreen(
             else viewModel.updateLibrary(rebuild = false) { it.copy(includedFoldersOff = off) }
         }
         Picker.EXCLUDED -> FolderListDialog(
-            stringResource(R.string.settings_excluded), null, stringResource(R.string.settings_excluded_empty),
+            stringResource(R.string.settings_excluded), stringResource(R.string.settings_excluded_hint), stringResource(R.string.settings_excluded_empty),
             lib.excludedFolders, lib.excludedFoldersOff, onDismiss = { picker = Picker.NONE },
             accept = { p ->
                 // Excluding a whole storage volume would empty the library in one go.

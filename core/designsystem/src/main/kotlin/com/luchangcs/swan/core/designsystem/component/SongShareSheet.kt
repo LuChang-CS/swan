@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -195,7 +196,8 @@ fun SongShareSheet(
                 usableLines.forEach { (i, line) ->
                     val checked = i in selection
                     Row(
-                        Modifier.fillMaxWidth().clickable {
+                        // Toggleable (not just clickable) so screen readers announce each line as checked or not.
+                        Modifier.fillMaxWidth().toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Checkbox) {
                             selection = when {
                                 checked -> selection - i
                                 style == ShareCardStyle.POLAROID -> setOf(i)

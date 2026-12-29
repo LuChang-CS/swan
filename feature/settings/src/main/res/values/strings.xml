@@ -45,6 +45,7 @@
     <string name="settings_folders_hint">Only songs in the checked folders are in the library; with none checked, all music on the phone is. Unchecked folders stay listed for later. With all files access, files Android hasn\'t indexed are found too, even in a folder marked .nomedia.</string>
     <string name="settings_folders_empty">No folders yet, so all music on the phone is in the library.</string>
     <string name="settings_excluded_empty">No folders are excluded.</string>
+    <string name="settings_excluded_hint">Songs in the checked folders and their subfolders stay out of the library. Unchecked folders stay listed for later.</string>
     <string name="settings_folder_remove">Remove from list</string>
     <string name="settings_storage_internal">Phone storage</string>
     <plurals name="settings_filter_title">
