@@ -1,1 +1,1 @@
-Beautiful offline music player: pinyin sorting, lyrics, EQ, stats, visualizers
+Local music player with karaoke lyrics, equalizer, stats and pinyin sorting

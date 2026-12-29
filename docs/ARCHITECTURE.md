@@ -1,6 +1,7 @@
 # Swan architecture
 
-This is a map of the code for people who want to change it. Each module also has a short `README.md` with its
+This is a map of the code for people who want to change it. The app is called Swan (Swan Music Player) in English
+and 天歌 (天歌音乐播放器) in Chinese. Each module also has a short `README.md` with its
 main files. User-facing behaviour is described in the [README](../README.md).
 
 ## Modules
@@ -97,8 +98,9 @@ flowchart LR
   `Motion`. Now Playing is an overlay above the `NavHost`, not a destination: it slides up over whatever is open.
   Pages opened from Now Playing (album, artist, settings, tag editor) slide in *above* it while it stays open
   underneath; `playerCovered` (Back belongs to the page) and `belowPage` (what is drawn) track that.
-- **Tabs**: switching tabs replaces the tab at the bottom of the back stack (each tab's pages and scroll position are
-  saved and restored), so Back on any tab leaves the app with the system animation.
+- **Tabs**: switching tabs replaces the tab at the bottom of the back stack and restores that tab's pages and scroll
+  position (`navigateTab`); tapping the current tab again returns to its root (`selectTab`). Back on a tab's root
+  moves the app to the background with the system animation.
 - **Back**: the last registered handler wins. Now Playing's handlers are re-registered (keyed by `playerBackOrder`)
   whenever they must come before a page's. The back button arrives as a predictive back without an edge once held
   briefly; it plays the same slide as the back arrow.
@@ -116,11 +118,16 @@ flowchart LR
   `values-zh-rCN/strings.xml` (Simplified Chinese). Add both.
 - **Comments** explain *why* (the problem a line avoids), not what the code says.
 - **Settings**: a field in `UiSettings` / `LibrarySettings` / `AudioSettings`, its key in `SettingsRepository`, a row
-  in the settings screen with a `key`, and a `SearchEntry` in `SettingsHome` so settings search finds it.
+  in its settings page, and a `SearchEntry` in `SettingsHome` so settings search finds it. A search result opens the
+  page and flashes the row: rows built from `SettingsItem` / `SettingsSwitch` / `SettingsBlock` / `SettingsGroup`
+  are found by their title (`settingFocus` in `core:designsystem`); give the entry a `key` only when the title on the
+  page differs. Pages built as a lazy list also map titles to items in `SettingsFocusScroll`.
+- **Names**: user-facing text says "Swan" in English and "天歌" in Chinese (no space next to Chinese text); the long
+  names are only the installer label (`app_name`) and store listings.
 - **Performance**: read fast-changing state (positions, clocks, spectrum) inside draw lambdas, not in composition;
   don't run frame loops while nothing moves.
 - **Commits**: small and verified; the version and changelog (`fastlane/metadata/android/*/changelogs`) change with
-  each release.
+  each release ([RELEASING.md](RELEASING.md)).
 
 ## Common changes
 
@@ -141,4 +148,5 @@ flowchart LR
 ./gradlew :app:assembleRelease      # release build (signed if keystore.properties is found)
 ```
 
-`baselineprofile` generates the startup baseline profile on a device or emulator.
+`baselineprofile` generates the startup baseline profile on a device or emulator. Publishing a version is described
+in [RELEASING.md](RELEASING.md).

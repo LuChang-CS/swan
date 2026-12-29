@@ -1,4 +1,4 @@
-# Swan Decoder Pack
+# Swan Decoder Pack (天歌解码扩展包)
 
 An optional companion app that lets Swan play formats Android can't decode on its own:
 APE, WMA, WavPack, DSD (DSF / DFF), TAK, TTA, Musepack and AIFF.

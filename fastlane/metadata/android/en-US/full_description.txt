@@ -1,47 +1,15 @@
-<p>Swan is a beautiful, privacy-first local music player. No ads, no tracking, no network access.</p>
+<p>Swan is a local music player for Android with karaoke lyrics, a per-device equalizer, listening statistics and first-class Chinese support.</p>
 
-<p><b>Library</b></p>
 <ul>
-<li>Pinyin sorting that mixes naturally with Latin titles, an A–Z fast scroller and index bar, search by pinyin or initials</li>
-<li>Multiple artists per song with configurable separators and feat. detection</li>
-<li>Albums, artists, album artists, composers, genres, folders and years</li>
-<li>CUE sheets: single-file albums (FLAC / APE / WAV + .cue, or an embedded CUESHEET) become separate gapless tracks</li>
-<li>Moved or renamed files are found again on the next scan; favorites and play counts are kept</li>
-<li>Multi-select songs to play, queue or add to a playlist; long-press menus for albums, artists and playlists</li>
-<li>Search by a line of lyrics</li>
-<li>Playlists with custom covers, smart playlists, automatic playlists, M3U import and export, save the queue as a playlist</li>
-<li>FLAC and MP3 tag editor that keeps your audio byte-identical</li>
+<li><b>Your library, organized</b>: songs, albums, artists, album artists, composers, genres, years and a folder tree. Multi-artist tags, CUE sheets split into gapless tracks, and moved or renamed files keep their favorites and play counts.</li>
+<li><b>Lyrics</b>: LRC, word-by-word LRC, TTML and bilingual lyrics from files or tags; a scrolling karaoke view, offset adjustment, a tap-to-sync editor, floating desktop lyrics, status bar lyrics and lyrics on the car display; search songs by a line of lyrics.</li>
+<li><b>Sound</b>: gapless playback, crossfade, a 10-band equalizer remembered per output device, ReplayGain, speed and pitch, sleep timer, A-B repeat.</li>
+<li><b>Make it yours</b>: six skins and shareable skin files, five Now Playing layouts with an editable button row, twelve visualizers, a real waveform seek bar, colors from the cover.</li>
+<li><b>Playlists</b>: smart and automatic playlists, custom covers, M3U import and export, multi-select.</li>
+<li><b>Statistics</b>: listening time, top songs, artists and albums, heatmaps, streaks, a year and month in review.</li>
+<li><b>Chinese done right</b>: pinyin sorting mixed with Latin titles, an A–Z fast scroller, search by pinyin or initials.</li>
+<li><b>Everywhere</b>: widgets from 4×1 to a 4×4 cover, Android Auto, Bluetooth and lock-screen controls, tablet and foldable layouts.</li>
+<li><b>Your data</b>: FLAC and MP3 tag editor, backup and restore of favorites, playlists, history and settings.</li>
 </ul>
 
-<p><b>Playback</b></p>
-<ul>
-<li>Gapless playback and optional crossfade</li>
-<li>10-band equalizer remembered per output device, ReplayGain, balance, mono</li>
-<li>Speed and pitch, A-B repeat, sleep timer, resume position for audiobooks</li>
-<li>Car lyrics: the current line shows on your car's Bluetooth display</li>
-<li>Widgets up to a full-cover 4×4, quick settings tile, Android Auto, Bluetooth and lock screen controls</li>
-</ul>
-
-<p><b>Lyrics</b></p>
-<ul>
-<li>Synced, word-by-word and bilingual lyrics from .lrc files, tags or your own folders</li>
-<li>Floating desktop lyrics and status bar lyrics</li>
-<li>Built-in lyrics editor</li>
-</ul>
-
-<p><b>Look and feel</b></p>
-<ul>
-<li>Three styles, light / dark / black themes, colors from the cover, the wallpaper or your choice, custom fonts</li>
-<li>Skins: six built-in looks plus shareable .swanskin files; five launcher icons</li>
-<li>Five Now Playing layouts, flowing background, real waveform seek bar</li>
-<li>Visualizers without microphone permission: spectrum ring, bars, oscilloscope, particles, shader nebula</li>
-<li>Tablet, landscape and foldable layouts</li>
-</ul>
-
-<p><b>Statistics</b></p>
-<ul>
-<li>Listening time, top songs and artists, heatmaps, insights</li>
-<li>Year and month in review with shareable cards, achievements</li>
-</ul>
-
-<p>Share cover and lyrics cards, back up and restore your data, and switch between English and Chinese inside the app.</p>
+<p>APE, WMA, WavPack, DSD, TAK, TTA, Musepack and AIFF play with the optional Swan Decoder Pack (FFmpeg).</p>
