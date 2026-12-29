@@ -93,7 +93,11 @@ private fun LyricsSettingsContent(viewModel: LyricsSettingsViewModel, onBack: ()
     }
     // Status bar lyrics are a notification: without the permission nothing would ever show.
     val notificationPermission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) android.widget.Toast.makeText(context, R.string.lyrics_status_bar_needs_notifications, android.widget.Toast.LENGTH_LONG).show()
+        if (!granted) {
+            // Nothing could show without it: leave the switch off rather than on and silent.
+            viewModel.update { it.copy(statusBarEnabled = false) }
+            android.widget.Toast.makeText(context, R.string.lyrics_status_bar_needs_notifications, android.widget.Toast.LENGTH_LONG).show()
+        }
     }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
     // The title bar stays put, like on the other settings pages.
