@@ -21,6 +21,22 @@ internal class MetadataBuilder {
 
     fun has(key: String) = fields.containsKey(normalizeKey(key))
 
+    /**
+     * Takes what this tag doesn't have from [other], a tag in the same file that counts for less. Values are not
+     * combined: a file tagged twice by different programs would otherwise list each artist twice wherever the two
+     * spell it slightly differently ("G.E.M.邓紫棋" / "G.E.M. 邓紫棋").
+     */
+    fun fillFrom(other: MetadataBuilder): MetadataBuilder {
+        other.fields.forEach { (key, values) ->
+            val taken = fields.containsKey(key) || SAME_FIELD[key]?.any { fields.containsKey(it) } == true
+            if (!taken) fields[key] = values.toMutableList()
+        }
+        if (pictures.isEmpty()) pictures += other.pictures
+        hasPicture = hasPicture || other.hasPicture
+        if (audio == null) audio = other.audio
+        return this
+    }
+
     private fun first(vararg keys: String): String? = keys.firstNotNullOfOrNull { fields[it]?.firstOrNull() }
 
     private fun all(vararg keys: String): List<String> = keys.flatMap { fields[it].orEmpty() }.distinct()
@@ -73,6 +89,9 @@ internal class MetadataBuilder {
 
     companion object {
         private val NUMBER = Regex("[-+]?\\d+(\\.\\d+)?")
+
+        /** Keys holding the same thing: a tag with one of them has that field. */
+        private val SAME_FIELD = mapOf("ARTIST" to listOf("ARTISTS"), "ARTISTS" to listOf("ARTIST"))
 
         private val ALIASES = mapOf(
             "ALBUM ARTIST" to "ALBUMARTIST", "ALBUM_ARTIST" to "ALBUMARTIST", "ENSEMBLE" to "ALBUMARTIST",

@@ -135,6 +135,54 @@ class TagReaderTest {
         assertThat(a.bitrate).isEqualTo(1411)
     }
 
+    /** An APEv2 tag (items + footer, no header) with UTF-8 text items. */
+    private fun apeTag(vararg items: Pair<String, String>): ByteArray {
+        val body = bytes(*items.map { (k, v) -> v.toByteArray().let { bytes(Fixtures.le32(it.size.toLong()), Fixtures.le32(0), Fixtures.ascii(k), byteArrayOf(0), it) } }.toTypedArray())
+        return bytes(body, Fixtures.ascii("APETAGEX"), Fixtures.le32(2000), Fixtures.le32(body.size + 32L), Fixtures.le32(items.size.toLong()), Fixtures.le32(0), ByteArray(8))
+    }
+
+    @Test
+    fun `an mp3 tagged twice takes its tags from the id3v2 tag, not both`() {
+        // Seen in the wild: one artist, spelled with and without a space by the two taggers.
+        val m = read(
+            bytes(
+                id3(3, textFrame(3, "TIT2", 1, "多远都要在一起"), textFrame(3, "TPE1", 1, "G.E.M.邓紫棋")),
+                Fixtures.mp3Frames(10, withXing = false),
+                apeTag("Artist" to "G.E.M. 邓紫棋", "Title" to "多远都要在一起", "Album" to "新的心跳"),
+            ),
+        )
+        assertThat(m.artists).containsExactly("G.E.M.邓紫棋")
+        assertThat(m.title).isEqualTo("多远都要在一起")
+        // What the main tag lacks still comes from the other one.
+        assertThat(m.album).isEqualTo("新的心跳")
+    }
+
+    @Test
+    fun `a flac file with an id3v2 tag in front takes its tags from the vorbis comments`() {
+        val m = read(
+            bytes(
+                id3(3, textFrame(3, "TPE1", 1, "G.E.M. 邓紫棋"), textFrame(3, "TALB", 1, "新的心跳")),
+                Fixtures.flac(listOf("TITLE=多远都要在一起", "ARTIST=G.E.M.邓紫棋")),
+            ),
+        )
+        assertThat(m.artists).containsExactly("G.E.M.邓紫棋")
+        assertThat(m.album).isEqualTo("新的心跳")
+        assertThat(m.audio!!.format).isEqualTo(AudioFormat.FLAC)
+    }
+
+    @Test
+    fun `an id3v1 tag only fills what the ape tag lacks`() {
+        val v1 = ByteArray(128)
+        Fixtures.ascii("TAG").copyInto(v1)
+        "Old Song".toByteArray().copyInto(v1, 3)
+        "Someone Els".toByteArray().copyInto(v1, 33)
+        "Old Album".toByteArray().copyInto(v1, 63)
+        val m = read(bytes(Fixtures.mp3Frames(10, withXing = false), apeTag("Artist" to "Someone Else", "Title" to "New Song"), v1))
+        assertThat(m.artists).containsExactly("Someone Else")
+        assertThat(m.title).isEqualTo("New Song")
+        assertThat(m.album).isEqualTo("Old Album")
+    }
+
     @Test
     fun `garbage does not crash`() {
         val m = read(ByteArray(5000) { (it * 31).toByte() })
