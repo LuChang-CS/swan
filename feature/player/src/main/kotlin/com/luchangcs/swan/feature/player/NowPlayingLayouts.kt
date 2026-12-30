@@ -101,12 +101,14 @@ internal fun CardLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
     val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.86f, tween(Motion.PLAYBACK_STATE_MS), label = "cover")
     ArtSlot {
-        CoverImage(
-            c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius),
-            Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)
-                .graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }.shadow(24.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius)),
-            sizePx = 1080, keepPrevious = true,
-        )
+        SongSwap(c.song, c.skipDirection) { s ->
+            CoverImage(
+                s.artwork, s.album ?: s.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius),
+                Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)
+                    .graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }.shadow(24.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius)),
+                sizePx = 1080, keepPrevious = true,
+            )
+        }
     }
     NpInfo(c)
     NpSeek(c)
@@ -127,7 +129,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.ArtSlot(content: @Co
 @Composable
 internal fun VinylLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
-    ArtSlot { Vinyl(c.song, state.isPlaying) }
+    ArtSlot { Vinyl(c.song, state.isPlaying, c.skipDirection) }
     NpInfo(c)
     NpSeek(c)
     NpControls(c)
@@ -136,7 +138,7 @@ internal fun VinylLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) 
 }
 
 @Composable
-internal fun Vinyl(song: Song, playing: Boolean) {
+internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1) {
     val spin = remember { Animatable(0f) }
     LaunchedEffect(playing) {
         while (playing && isActive) {
@@ -144,26 +146,39 @@ internal fun Vinyl(song: Song, playing: Boolean) {
             spin.snapTo(spin.value % 360f)
         }
     }
-    val armAngle = animateFloatAsState(if (playing) 0f else -22f, tween(600), label = "arm")
+    // The arm lifts off while one record is swapped for the next, then sets down again.
+    val key = songKey(song)
+    var shownKey by remember { mutableStateOf(key) }
+    var swapping by remember { mutableStateOf(false) }
+    LaunchedEffect(key) {
+        if (key == shownKey) return@LaunchedEffect
+        shownKey = key
+        swapping = true
+        kotlinx.coroutines.delay(SWAP_MS.toLong())
+        swapping = false
+    }
+    val armAngle = animateFloatAsState(if (playing && !swapping) 0f else -22f, tween(if (swapping) 300 else 600), label = "arm")
     BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
         val d = maxWidth * 0.9f
-        // Rotated in the layer: spinning must not recompose the record 60 times a second.
-        Box(Modifier.align(Alignment.Center).size(d).graphicsLayer { rotationZ = spin.value }, contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize().shadow(30.dp, CircleShape)) {
-                drawCircle(Brush.radialGradient(listOf(Color(0xFF2A2A2E), Color(0xFF0B0B0D))))
-                val r = size.minDimension / 2
-                var rr = r * 0.97f
-                while (rr > r * 0.42f) {
-                    drawCircle(Color.White.copy(alpha = 0.035f), radius = rr, style = Stroke(width = 1f))
-                    rr -= r * 0.022f
+        SongSwap(song, direction, Modifier.align(Alignment.Center), shift = 0.45f, enterScale = 0.85f, exitScale = 0.85f) { s ->
+            // Rotated in the layer: spinning must not recompose the record 60 times a second.
+            Box(Modifier.size(d).graphicsLayer { rotationZ = spin.value }, contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize().shadow(30.dp, CircleShape)) {
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFF2A2A2E), Color(0xFF0B0B0D))))
+                    val r = size.minDimension / 2
+                    var rr = r * 0.97f
+                    while (rr > r * 0.42f) {
+                        drawCircle(Color.White.copy(alpha = 0.035f), radius = rr, style = Stroke(width = 1f))
+                        rr -= r * 0.022f
+                    }
+                    drawArc(
+                        Brush.sweepGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.10f), Color.Transparent, Color.White.copy(alpha = 0.08f), Color.Transparent)),
+                        0f, 360f, true,
+                    )
                 }
-                drawArc(
-                    Brush.sweepGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.10f), Color.Transparent, Color.White.copy(alpha = 0.08f), Color.Transparent)),
-                    0f, 360f, true,
-                )
+                CoverImage(s.artwork, s.album ?: s.title, CircleShape, Modifier.size(d * 0.62f), sizePx = 800, keepPrevious = true)
+                Box(Modifier.size(12.dp).clip(CircleShape).background(Color(0xFF111111)))
             }
-            CoverImage(song.artwork, song.album ?: song.title, CircleShape, Modifier.size(d * 0.62f), sizePx = 800, keepPrevious = true)
-            Box(Modifier.size(12.dp).clip(CircleShape).background(Color(0xFF111111)))
         }
         Canvas(Modifier.align(Alignment.TopEnd).offset(x = (-8).dp).size(width = 90.dp, height = 200.dp).graphicsLayer { rotationZ = armAngle.value }) {
             val pivot = Offset(size.width * 0.72f, size.height * 0.08f)
@@ -185,7 +200,10 @@ internal fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Col
     val fadeFrom = 0.7f - 0.25f * (colors?.bottomEdge?.luminance() ?: 0f)
     Box(Modifier.fillMaxSize().background(page)) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.86f)) {
-            CoverImage(c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize(), sizePx = 1080, keepPrevious = true)
+            // The new cover fades in over the old one, settling from slightly larger.
+            SongSwap(c.song, c.skipDirection, Modifier.fillMaxSize(), shift = 0f, enterScale = 1.06f, keepExiting = true) { s ->
+                CoverImage(s.artwork, s.album ?: s.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize(), sizePx = 1080, keepPrevious = true)
+            }
             val light = colors?.brightness ?: 0f
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f + 0.35f * light), 0.25f to Color.Black.copy(alpha = 0.25f * light), fadeFrom to Color.Transparent, 1f to page)))
         }
@@ -273,16 +291,21 @@ internal fun VisualizerStage(c: NpCommon, modifier: Modifier) {
                 NebulaShader(bass, mid, treble, neb, Modifier.fillMaxSize(), playing = playing)
             }
         }
+        // Only the cover changes with the song; the effect around it carries on.
         if (!coverOnTop) {
-            CoverImage(
-                c.song.artwork, c.song.album ?: c.song.title, CircleShape,
-                Modifier.size(d * coverSize).scale(1f + bass * 0.06f).shadow(20.dp, CircleShape), sizePx = 800, keepPrevious = true,
-            )
+            SongSwap(c.song, c.skipDirection, shift = 0.15f, enterScale = 0.7f, exitScale = 0.7f) { s ->
+                CoverImage(
+                    s.artwork, s.album ?: s.title, CircleShape,
+                    Modifier.size(d * coverSize).scale(1f + bass * 0.06f).shadow(20.dp, CircleShape), sizePx = 800, keepPrevious = true,
+                )
+            }
         } else {
-            CoverImage(
-                c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius * 0.72f),
-                Modifier.align(Alignment.TopCenter).padding(top = d * 0.04f).size(d * 0.34f).scale(1f + bass * 0.05f).shadow(16.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius * 0.72f)), sizePx = 600, keepPrevious = true,
-            )
+            SongSwap(c.song, c.skipDirection, Modifier.align(Alignment.TopCenter).padding(top = d * 0.04f), shift = 0.3f) { s ->
+                CoverImage(
+                    s.artwork, s.album ?: s.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius * 0.72f),
+                    Modifier.size(d * 0.34f).scale(1f + bass * 0.05f).shadow(16.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius * 0.72f)), sizePx = 600, keepPrevious = true,
+                )
+            }
         }
         // Top left corner: the one spot no effect draws into (spectrum styles fill the bottom, round ones the middle).
         androidx.compose.animation.AnimatedVisibility(labelShown, Modifier.align(Alignment.TopStart).padding(8.dp), enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
@@ -309,16 +332,18 @@ internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlay
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight) * 0.9f
             when (style) {
-                NowPlayingStyle.VINYL -> Box(Modifier.size(side)) { Vinyl(c.song, state.isPlaying) }
+                NowPlayingStyle.VINYL -> Box(Modifier.size(side)) { Vinyl(c.song, state.isPlaying, c.skipDirection) }
                 NowPlayingStyle.VISUALIZER -> VisualizerStage(c, Modifier.size(side))
                 else -> {
                     val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.9f, tween(Motion.PLAYBACK_STATE_MS), label = "cover")
-                    CoverImage(
-                        c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius),
-                        Modifier.size(side).graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }
-                            .shadow(24.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius)).clickable(onClick = c.onLyrics),
-                        sizePx = 1080, keepPrevious = true,
-                    )
+                    SongSwap(c.song, c.skipDirection) { s ->
+                        CoverImage(
+                            s.artwork, s.album ?: s.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius),
+                            Modifier.size(side).graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }
+                                .shadow(24.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius)).clickable(onClick = c.onLyrics),
+                            sizePx = 1080, keepPrevious = true,
+                        )
+                    }
                 }
             }
         }
@@ -345,12 +370,14 @@ internal fun LyricsLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top)
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
         CoverImage(c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(LocalSwanMetrics.current.listCoverRadius), Modifier.size(56.dp).clickable(onClick = c.onLyrics), keepPrevious = true)
         Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(c.song.title, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))
-            Text(
-                c.song.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
-                style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+        SongSwap(c.song, c.skipDirection, Modifier.weight(1f), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = Alignment.CenterStart) { s ->
+            Column(Modifier.fillMaxWidth()) {
+                Text(s.title, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))
+                Text(
+                    s.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
+                    style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         // Floating lyrics belong with the lyrics: switch them here (unless the page already has that button).
         val layout by c.viewModel.ui.collectAsStateWithLifecycle()

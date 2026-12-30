@@ -79,6 +79,7 @@ fun NowPlayingScreen(
     var editing by rememberSaveable { mutableStateOf(false) }
     var pickSlot by remember { mutableStateOf<NpLayout.Slot?>(null) }
     val style = ui.nowPlayingStyle
+    val skipDirection = rememberSkipDirection(song, state.currentIndex, state.queue.size)
     // The neighbours' covers are decoded in advance, so skipping shows the new cover with the new title.
     val neighbours = remember(state.currentIndex, state.queue) {
         listOf(state.currentIndex + 1, state.currentIndex - 1).mapNotNull { state.queue.getOrNull(it)?.song?.takeIf { s -> s.hasArt }?.artwork }
@@ -220,6 +221,7 @@ fun NowPlayingScreen(
             onEditLayout = { sheet = Sheet.NONE; editing = true },
             onOpenSettings = onOpenSettings,
             onOpenArtist = onOpenArtist,
+            skipDirection = skipDirection,
         )
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             // Landscape phones, tablets and unfolded foldables get a two-pane player.
@@ -318,4 +320,6 @@ internal class NpCommon(
     val onEditLayout: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onOpenArtist: (String) -> Unit = {},
+    /** Which way the last skip went (1 next, -1 previous), for the change of song. */
+    val skipDirection: Int = 1,
 )

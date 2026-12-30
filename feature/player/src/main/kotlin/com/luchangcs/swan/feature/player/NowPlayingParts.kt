@@ -338,31 +338,33 @@ internal fun NpTopBar(
 @Composable
 internal fun NpInfo(c: NpCommon) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).combinedClickable(onClick = {}, onLongClick = c.onCustomize, indication = null, interactionSource = null)) {
-            // Long titles scroll instead of being cut off.
-            Text(c.song.title, style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))
-            Spacer(Modifier.height(2.dp))
-            // Tap the artist to open their page; with several artists, pick one.
-            val artists = remember(c.song.artist) { c.song.artist.split(" / ").map { it.trim() }.filter { it.isNotEmpty() && it != "<unknown>" } }
-            var pick by remember { mutableStateOf(false) }
-            Box {
-                Text(
-                    c.song.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
-                    style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).combinedClickable(
-                        enabled = artists.isNotEmpty() && !c.editing,
-                        onClick = { if (artists.size == 1) c.onOpenArtist(artists[0]) else pick = true },
-                        onLongClick = c.onCustomize,
-                    ),
-                )
-                com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
-                    val artistCover by c.viewModel.artistCover.collectAsStateWithLifecycle()
-                    artists.forEach { name ->
-                        androidx.compose.material3.DropdownMenuItem(
-                            text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            leadingIcon = { ArtistAvatar(artistCover(name), name) },
-                            onClick = { pick = false; c.onOpenArtist(name) },
-                        )
+        SongSwap(c.song, c.skipDirection, Modifier.weight(1f), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = Alignment.CenterStart) { song ->
+            Column(Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = c.onCustomize, indication = null, interactionSource = null)) {
+                // Long titles scroll instead of being cut off.
+                Text(song.title, style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))
+                Spacer(Modifier.height(2.dp))
+                // Tap the artist to open their page; with several artists, pick one.
+                val artists = remember(song.artist) { song.artist.split(" / ").map { it.trim() }.filter { it.isNotEmpty() && it != "<unknown>" } }
+                var pick by remember { mutableStateOf(false) }
+                Box {
+                    Text(
+                        song.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
+                        style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).combinedClickable(
+                            enabled = artists.isNotEmpty() && !c.editing,
+                            onClick = { if (artists.size == 1) c.onOpenArtist(artists[0]) else pick = true },
+                            onLongClick = c.onCustomize,
+                        ),
+                    )
+                    com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
+                        val artistCover by c.viewModel.artistCover.collectAsStateWithLifecycle()
+                        artists.forEach { name ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                leadingIcon = { ArtistAvatar(artistCover(name), name) },
+                                onClick = { pick = false; c.onOpenArtist(name) },
+                            )
+                        }
                     }
                 }
             }
