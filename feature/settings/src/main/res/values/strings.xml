@@ -151,6 +151,10 @@
     <string name="settings_lyrics_small">Small</string>
     <string name="settings_lyrics_medium">Medium</string>
     <string name="settings_lyrics_large">Large</string>
+    <string name="settings_lyrics_align">Now Playing lyrics alignment</string>
+    <string name="settings_lyrics_align_start">Left</string>
+    <string name="settings_lyrics_align_center">Center</string>
+    <string name="settings_lyrics_align_end">Right</string>
     <string name="settings_np_background">Now Playing background</string>
     <string name="settings_visualizer">Visualizer style</string>
     <string name="settings_bg_flow">Flowing colors</string>

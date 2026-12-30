@@ -43,7 +43,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.luchangcs.swan.core.data.settings.LyricsAlign
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -85,6 +88,7 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
     val position by viewModel.collectPosition()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val size = ui.lyricsSize.sp
+    val align = rememberLyricsAlign(ui.lyricsAlign)
     val lyrics = state.lyrics
     val current = if (lyrics.synced) lyrics.indexAt(position) else -1
     // In a long instrumental break (the line's end is marked well before the next line) nothing is lit.
@@ -144,6 +148,7 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
                     lineHeight = (size * 0.85f).sp,
                     fontWeight = FontWeight.Medium,
                     color = Color.White.copy(alpha = 0.45f),
+                    textAlign = align.text,
                     modifier = Modifier.fillMaxWidth().combinedClickable(
                         onClick = { viewModel.seekTo(line.startMs) },
                         onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressLine(i) },
@@ -157,13 +162,15 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .scale(scale)
+                    // Lines shrink towards the side they are aligned to, so their edge stays in line with the current one.
+                    .graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = align.origin }
                     // A light blur that grows with the distance from the current line, so it stays readable.
                     .then(if (lyrics.synced && !active && distance > 0 && !browsing) Modifier.blur((distance.coerceAtMost(3) * 0.4f).dp) else Modifier)
                     .combinedClickable(
                         onClick = { if (lyrics.synced) viewModel.seekTo(line.startMs) },
                         onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressLine(i) },
                     ),
+                horizontalAlignment = align.horizontal,
             ) {
                 Text(
                     text = if (active && line.words.isNotEmpty()) karaoke(line, wordPosition) else AnnotatedString(line.text),
@@ -171,9 +178,13 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
                     lineHeight = (size * 1.32f).sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (active || !lyrics.synced) Color.White else Color.White.copy(alpha = if (browsing) 0.7f else 0.4f),
+                    textAlign = align.text,
                 )
                 line.translation?.let {
-                    Text(it, fontSize = (size * 0.66f).sp, lineHeight = (size * 0.92f).sp, color = Color.White.copy(alpha = if (active) 0.8f else 0.3f), modifier = Modifier.padding(top = 4.dp))
+                    Text(
+                        it, fontSize = (size * 0.66f).sp, lineHeight = (size * 0.92f).sp, color = Color.White.copy(alpha = if (active) 0.8f else 0.3f),
+                        textAlign = align.text, modifier = Modifier.padding(top = 4.dp),
+                    )
                 }
             }
         }
@@ -266,3 +277,19 @@ private const val BROWSE_HOLD_MS = 3_000L
 private const val LINE_MS = 320
 /** A gap this long between a line's end and the next line is a break, not just a pause between lines. */
 private const val BREAK_MS = 3_000L
+
+/** [LyricsAlign] as text alignment, column alignment and the point lines scale around. */
+internal class LyricsAlignment(val text: TextAlign, val horizontal: Alignment.Horizontal, val box: Alignment, val origin: TransformOrigin)
+
+@Composable
+internal fun rememberLyricsAlign(align: LyricsAlign): LyricsAlignment {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return remember(align, rtl) {
+        val startX = if (rtl) 1f else 0f
+        when (align) {
+            LyricsAlign.START -> LyricsAlignment(TextAlign.Start, Alignment.Start, Alignment.CenterStart, TransformOrigin(startX, 0.5f))
+            LyricsAlign.CENTER -> LyricsAlignment(TextAlign.Center, Alignment.CenterHorizontally, Alignment.Center, TransformOrigin(0.5f, 0.5f))
+            LyricsAlign.END -> LyricsAlignment(TextAlign.End, Alignment.End, Alignment.CenterEnd, TransformOrigin(1f - startX, 0.5f))
+        }
+    }
+}

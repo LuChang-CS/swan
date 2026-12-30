@@ -22,6 +22,7 @@ Every field except `id` and `name` is optional. A skin only changes what it ment
   "seekBar": "SQUIGGLE",
   "visualizer": "PARTICLES",
   "lyricsSize": "MEDIUM",
+  "lyricsAlign": "START",
   "icon": "default"
 }
 ```
@@ -38,6 +39,7 @@ Every field except `id` and `name` is optional. A skin only changes what it ment
 | `seekBar` | `WAVEFORM`, `CLASSIC`, `SQUIGGLE`, `PILL`, `DOTS`, `GLOW` |
 | `visualizer` | `RING`, `BARS`, `SCOPE`, `PARTICLES`, `NEBULA` (Nebula needs Android 13+) |
 | `lyricsSize` | `SMALL`, `MEDIUM`, `LARGE` |
+| `lyricsAlign` | `START`, `CENTER`, `END` (lyrics on Now Playing; start and end follow the reading direction) |
 | `icon` | `default`, `sunset`, `forest`, `night`, `sakura` (launcher icon) |
 
 Files are limited to 64 KB. Built-in skins live in `core/data/.../skin/Skin.kt` (`Skin.BUILT_IN`).

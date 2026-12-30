@@ -94,6 +94,7 @@ private val SearchIndex = listOf(
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_visualizer),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_seek_style),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_lyrics_size),
+    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_lyrics_align),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.appearance_np),
     SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_eq),
     SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_per_device),

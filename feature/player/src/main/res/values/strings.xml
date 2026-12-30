@@ -89,6 +89,10 @@
     <string name="player_lyrics_small">Small</string>
     <string name="player_lyrics_medium">Medium</string>
     <string name="player_lyrics_large">Large</string>
+    <string name="player_lyrics_align">Lyrics alignment</string>
+    <string name="player_lyrics_align_start">Left</string>
+    <string name="player_lyrics_align_center">Center</string>
+    <string name="player_lyrics_align_end">Right</string>
     <string name="seek_waveform">Waveform</string>
     <string name="seek_classic">Classic</string>
     <string name="seek_squiggle">Squiggle (moves while playing)</string>

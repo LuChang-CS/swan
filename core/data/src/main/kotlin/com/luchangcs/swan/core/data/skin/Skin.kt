@@ -2,6 +2,7 @@ package com.luchangcs.swan.core.data.skin
 
 import com.luchangcs.swan.core.data.settings.AppFont
 import com.luchangcs.swan.core.data.settings.CornerStyle
+import com.luchangcs.swan.core.data.settings.LyricsAlign
 import com.luchangcs.swan.core.data.settings.LyricsSize
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
 import com.luchangcs.swan.core.data.settings.NpBackground
@@ -46,6 +47,8 @@ data class Skin(
     val visualizer: String? = null,
     /** SMALL, MEDIUM or LARGE. */
     val lyricsSize: String? = null,
+    /** START, CENTER or END. */
+    val lyricsAlign: String? = null,
     /** Launcher icon: default, sunset, forest, night or sakura. */
     val icon: String? = null,
 ) {
@@ -72,6 +75,7 @@ data class Skin(
         enumOf<SeekBarStyle>(seekBar)?.let { out = out.copy(seekBarStyle = it) }
         enumOf<VisualizerStyle>(visualizer)?.let { out = out.copy(visualizerStyle = it) }
         enumOf<LyricsSize>(lyricsSize)?.let { out = out.copy(lyricsSize = it) }
+        enumOf<LyricsAlign>(lyricsAlign)?.let { out = out.copy(lyricsAlign = it) }
         return out
     }
 
@@ -102,6 +106,7 @@ data class Skin(
             seekBar = ui.seekBarStyle.name,
             visualizer = ui.visualizerStyle.name,
             lyricsSize = ui.lyricsSize.name,
+            lyricsAlign = ui.lyricsAlign.name,
             icon = icon,
         )
 

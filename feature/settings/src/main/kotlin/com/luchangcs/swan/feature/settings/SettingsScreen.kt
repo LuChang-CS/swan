@@ -443,6 +443,15 @@ internal fun seekLabel(s: com.luchangcs.swan.core.data.settings.SeekBarStyle) = 
 )
 
 @Composable
+internal fun lyricsAlignLabel(a: com.luchangcs.swan.core.data.settings.LyricsAlign) = stringResource(
+    when (a) {
+        com.luchangcs.swan.core.data.settings.LyricsAlign.START -> R.string.settings_lyrics_align_start
+        com.luchangcs.swan.core.data.settings.LyricsAlign.CENTER -> R.string.settings_lyrics_align_center
+        com.luchangcs.swan.core.data.settings.LyricsAlign.END -> R.string.settings_lyrics_align_end
+    },
+)
+
+@Composable
 internal fun lyricsSizeLabel(s: com.luchangcs.swan.core.data.settings.LyricsSize) = stringResource(
     when (s) {
         com.luchangcs.swan.core.data.settings.LyricsSize.SMALL -> R.string.settings_lyrics_small

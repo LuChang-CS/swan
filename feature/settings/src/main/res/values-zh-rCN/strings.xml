@@ -150,6 +150,10 @@
     <string name="settings_lyrics_small">小</string>
     <string name="settings_lyrics_medium">中</string>
     <string name="settings_lyrics_large">大</string>
+    <string name="settings_lyrics_align">播放页歌词对齐</string>
+    <string name="settings_lyrics_align_start">靠左</string>
+    <string name="settings_lyrics_align_center">居中</string>
+    <string name="settings_lyrics_align_end">靠右</string>
     <string name="settings_np_background">播放页背景</string>
     <string name="settings_visualizer">可视化样式</string>
     <string name="settings_bg_flow">流光</string>

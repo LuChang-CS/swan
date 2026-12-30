@@ -81,6 +81,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.data.settings.AppFont
 import com.luchangcs.swan.core.data.settings.CornerStyle
 import com.luchangcs.swan.core.data.settings.CustomFont
+import com.luchangcs.swan.core.data.settings.LyricsAlign
 import com.luchangcs.swan.core.data.settings.LyricsSize
 import com.luchangcs.swan.core.data.settings.MAX_NP_BUTTONS
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
@@ -135,7 +136,7 @@ fun AppearanceScreen(
     val uiGroup = listOf(R.string.settings_style, R.string.settings_theme, R.string.appearance_accent, R.string.appearance_font, R.string.appearance_corner).map { stringResource(it) }
     val npGroup = listOf(
         R.string.appearance_np, R.string.settings_player_style, R.string.settings_np_background, R.string.settings_visualizer,
-        R.string.settings_seek_style, R.string.settings_lyrics_size,
+        R.string.settings_seek_style, R.string.settings_lyrics_size, R.string.settings_lyrics_align,
     ).map { stringResource(it) }
     com.luchangcs.swan.core.designsystem.component.SettingsFocusScroll(listState) { f ->
         when (f) {
@@ -262,6 +263,9 @@ fun AppearanceScreen(
             }
             Section(stringResource(R.string.settings_lyrics_size)) {
                 Chips(LyricsSize.entries, ui.lyricsSize, { lyricsSizeLabel(it) }) { v -> update { it.copy(lyricsSize = v) } }
+            }
+            Section(stringResource(R.string.settings_lyrics_align)) {
+                Chips(LyricsAlign.entries, ui.lyricsAlign, { lyricsAlignLabel(it) }) { v -> update { it.copy(lyricsAlign = v) } }
             }
             NpButtonsSection(ui.npLayout) { layout -> update { it.copy(npLayout = layout) } }
             }

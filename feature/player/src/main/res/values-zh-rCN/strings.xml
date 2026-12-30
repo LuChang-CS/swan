@@ -87,6 +87,10 @@
     <string name="player_lyrics_small">小</string>
     <string name="player_lyrics_medium">中</string>
     <string name="player_lyrics_large">大</string>
+    <string name="player_lyrics_align">歌词对齐</string>
+    <string name="player_lyrics_align_start">靠左</string>
+    <string name="player_lyrics_align_center">居中</string>
+    <string name="player_lyrics_align_end">靠右</string>
     <string name="seek_waveform">波形</string>
     <string name="seek_classic">经典</string>
     <string name="seek_squiggle">波浪线（播放时流动）</string>

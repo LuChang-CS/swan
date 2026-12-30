@@ -146,6 +146,9 @@ enum class ArtistView { LIST, GRID }
 /** Now Playing lyrics size in sp. */
 enum class LyricsSize(val sp: Int) { SMALL(18), MEDIUM(22), LARGE(26) }
 
+/** How the lyrics on Now Playing line up (start and end follow the reading direction). */
+enum class LyricsAlign { START, CENTER, END }
+
 data class UiSettings(
     val style: UiStyle = UiStyle.VIVID,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -159,6 +162,7 @@ data class UiSettings(
     val scrollerBubble: ScrollerBubble = ScrollerBubble.FOLLOW_STYLE,
     val seekBarStyle: SeekBarStyle = SeekBarStyle.SQUIGGLE,
     val lyricsSize: LyricsSize = LyricsSize.MEDIUM,
+    val lyricsAlign: LyricsAlign = LyricsAlign.START,
     val visualizerStyle: VisualizerStyle = VisualizerStyle.RING,
     val npBackground: NpBackground = NpBackground.FLOW,
     /** Blur radius (dp) of the blurred-cover backdrop; 0 shows the cover sharp. */
