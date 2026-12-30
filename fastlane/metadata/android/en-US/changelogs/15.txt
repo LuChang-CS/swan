@@ -1,0 +1,5 @@
+- Switch audio devices and adjust media volume in Swan.
+- Now Playing shows the current lyric and animates track changes.
+- Backdrops follow the cover's dominant colors, and the full-cover layout blends into its bottom edge.
+- Files opened from other apps show tags and cover art. Decoder Pack formats play from Open with.
+- Fixed duplicate artists from overlapping tags and repeated playback errors on a bad file.
