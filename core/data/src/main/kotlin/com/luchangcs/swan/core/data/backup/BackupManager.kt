@@ -147,10 +147,12 @@ class BackupManager @Inject constructor(
         if (scanner.state.value is com.luchangcs.swan.core.model.ScanState.Running || library.allSongEntities().isEmpty()) throw LibraryNotReadyException()
         var unmatched = 0
         var favorites = 0
-        val restoredLyrics = mutableMapOf<Long, String>()
         val oldCovers = coversDir().listFiles()?.toList().orEmpty()
         val newCovers = mutableListOf<File>()
+        // Lyrics edited in Swan are replaced too, not mixed with the ones of songs the backup doesn't have.
+        val userLyrics = StagedFolder(userLyricsDir())
         try {
+            userLyrics.begin()
             db.withTransaction {
                 // Read inside the transaction so a concurrent scan can't remove songs we're about to reference.
                 val songs = library.allSongEntities()
@@ -179,18 +181,18 @@ class BackupManager @Inject constructor(
                 }
                 user.upsertStatsList(backup.stats.mapNotNull { s -> resolve(s.song)?.let { SongStatsEntity(it, s.playCount, s.skipCount, s.totalPlayedMs, s.firstPlayedAt, s.lastPlayedAt) } })
                 user.upsertLyricsSettingsList(backup.lyricsOffsets.mapNotNull { o -> resolve(o.song)?.let { LyricsSettingsEntity(it, o.offsetMs) } })
-                backup.userLyrics.forEach { l -> resolve(l.song)?.let { restoredLyrics[it] = l.text } }
+                // Written before the rest commits, like the covers: if one can't be written (a full disk), the restore
+                // fails as a whole and the user is told, instead of losing their lyrics behind a success message.
+                backup.userLyrics.forEach { l -> resolve(l.song)?.let { userLyrics.write("$it.lrc", l.text) } }
             }
         } catch (e: Exception) {
-            // Nothing was replaced: keep the old covers, drop the ones written for the failed restore.
+            // Nothing was replaced: keep the old covers and lyrics, drop the ones written for the failed restore.
             newCovers.forEach { it.delete() }
+            userLyrics.discard()
             throw e
         }
         oldCovers.forEach { it.delete() }
-        // Lyrics edited in Swan are replaced too, not mixed with the ones of songs the backup doesn't have.
-        val dir = userLyricsDir()
-        dir.listFiles()?.forEach { it.delete() }
-        restoredLyrics.forEach { (id, text) -> runCatching { File(dir, "$id.lrc").writeText(text) } }
+        userLyrics.commit()
         lyrics.reloadAll()
         library.invalidateLyricsIndex()
         val before = settings.currentLibrary()
