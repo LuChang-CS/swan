@@ -172,6 +172,8 @@ data class UiSettings(
     /** Now Playing buttons (long-press one there to edit the layout). */
     val npLayout: NpLayout = NpLayout(),
     val npShowQuality: Boolean = true,
+    /** The line being sung, under the title on the layouts other than the lyrics one. */
+    val npLyricLine: Boolean = true,
     val npQualityFields: Set<QualityField> = DefaultQualityFields,
     /** Play / pause drawn on a filled shape instead of as a plain icon. */
     val npPlayButtonFilled: Boolean = false,

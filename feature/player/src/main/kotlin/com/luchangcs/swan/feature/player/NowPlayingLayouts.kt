@@ -111,6 +111,7 @@ internal fun CardLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
         }
     }
     NpInfo(c)
+    NpLyricLine(c)
     NpSeek(c)
     NpControls(c)
     Spacer(Modifier.height(20.dp))
@@ -131,6 +132,7 @@ internal fun VinylLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) 
     val state by c.viewModel.state.collectAsStateWithLifecycle()
     ArtSlot { Vinyl(c.song, state.isPlaying, c.skipDirection) }
     NpInfo(c)
+    NpLyricLine(c)
     NpSeek(c)
     NpControls(c)
     Spacer(Modifier.height(20.dp))
@@ -211,6 +213,7 @@ internal fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Col
             Spacer(Modifier.weight(1f))
             // Same title and artist as the other layouts (tap the artist, long titles scroll).
             NpInfo(c)
+            NpLyricLine(c)
             NpSeek(c)
             NpControls(c)
             Spacer(Modifier.height(16.dp))
@@ -226,6 +229,7 @@ internal fun VisualizerLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(
     val accent = LocalCoverColors.current?.vibrant ?: Color(0xFFB9A8FF)
     ArtSlot { VisualizerStage(c, Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) }
     NpInfo(c)
+    NpLyricLine(c)
     // The small spectrum above the seek bar is part of this layout, whatever effect the big visual shows.
     SpectrumBars(bands, accent, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
     NpSeek(c)
@@ -356,6 +360,7 @@ internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlay
             } else {
                 Spacer(Modifier.weight(1f))
                 NpInfo(c)
+                NpLyricLine(c)
             }
             NpSeek(c)
             NpControls(c)

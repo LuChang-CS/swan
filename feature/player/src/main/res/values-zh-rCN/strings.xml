@@ -132,6 +132,7 @@
     <string name="np_slot_bottom">底部第 %1$d 个</string>
     <string name="np_slot_bottom_new">底部新位置</string>
     <string name="np_show_quality">显示音质信息</string>
+    <string name="np_lyric_line">显示单句歌词</string>
     <string name="np_customize_reset">恢复默认</string>
     <string name="np_btn_output">输出设备</string>
     <string name="np_btn_ab">A-B 循环</string>

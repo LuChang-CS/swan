@@ -550,15 +550,22 @@ fun NpCustomizeSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onEditLa
                 androidx.compose.material3.Switch(checked = ui.npShowQuality, onCheckedChange = { v -> viewModel.updateUi { it.copy(npShowQuality = v) } })
             }
             Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { viewModel.updateUi { it.copy(npLyricLine = !it.npLyricLine) } }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.np_lyric_line), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                androidx.compose.material3.Switch(checked = ui.npLyricLine, onCheckedChange = { v -> viewModel.updateUi { it.copy(npLyricLine = v) } })
+            }
+            Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { viewModel.updateUi { it.copy(npPlayButtonFilled = !it.npPlayButtonFilled) } }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(R.string.np_play_filled), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 androidx.compose.material3.Switch(checked = ui.npPlayButtonFilled, onCheckedChange = { v -> viewModel.updateUi { it.copy(npPlayButtonFilled = v) } })
             }
-            if (ui.npLayout != com.luchangcs.swan.core.data.settings.NpLayout() || !ui.npShowQuality || ui.npPlayButtonFilled) {
+            if (ui.npLayout != com.luchangcs.swan.core.data.settings.NpLayout() || !ui.npShowQuality || !ui.npLyricLine || ui.npPlayButtonFilled) {
                 androidx.compose.material3.TextButton(
-                    onClick = { viewModel.updateUi { it.copy(npLayout = com.luchangcs.swan.core.data.settings.NpLayout(), npShowQuality = true, npPlayButtonFilled = false) } },
+                    onClick = { viewModel.updateUi { it.copy(npLayout = com.luchangcs.swan.core.data.settings.NpLayout(), npShowQuality = true, npLyricLine = true, npPlayButtonFilled = false) } },
                     modifier = Modifier.padding(top = 4.dp),
                 ) { Text(stringResource(R.string.np_customize_reset)) }
             }

@@ -1,6 +1,18 @@
 package com.luchangcs.swan.feature.player
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -168,6 +180,55 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
     }
 }
 
+/**
+ * The line being sung, on one line under the title (on the layouts other than the lyrics one). It moves up as the
+ * next line starts, lights word-timed lines word by word, and opens the full lyrics when tapped. It keeps its space
+ * when there's nothing to sing (no or unsynced lyrics, an intro or a break), so the page doesn't shift between songs.
+ */
+@Composable
+internal fun NpLyricLine(c: NpCommon) {
+    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
+    if (!ui.npLyricLine) return
+    val lyricsState by c.viewModel.lyrics.collectAsStateWithLifecycle()
+    // Credits and "who sings next" markers never take the line.
+    val lyrics = remember(lyricsState) { (lyricsState as? LyricsState.Ready)?.lyrics?.takeIf { it.synced }?.withoutCredits() }
+    val position by c.viewModel.collectPosition()
+    val index = lyrics?.indexAt(position) ?: -1
+    val line = lyrics?.lines?.getOrNull(index)?.takeIf { l ->
+        val end = l.endMs
+        val next = lyrics.lines.getOrNull(index + 1)?.startMs
+        l.text.isNotBlank() && !(end != null && next != null && next - end >= BREAK_MS && position >= end)
+    }
+    val player by c.viewModel.state.collectAsStateWithLifecycle()
+    val wordPosition = smoothPosition(position, line?.words?.isNotEmpty() == true && player.isPlaying, player.speed)
+    Box(
+        Modifier.fillMaxWidth().padding(top = 8.dp).height(26.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+            .combinedClickable(enabled = !c.editing, onClick = c.onLyrics, onLongClick = c.onCustomize),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        AnimatedContent(
+            targetState = Triple(songKey(c.song), index, line),
+            transitionSpec = {
+                (slideInVertically(tween(LINE_MS)) { it } + fadeIn(tween(LINE_MS))) togetherWith
+                    (slideOutVertically(tween(LINE_MS)) { -it } + fadeOut(tween(LINE_MS / 2)))
+            },
+            label = "lyricLine",
+        ) { (_, _, l) ->
+            if (l != null) {
+                BasicText(
+                    if (l.words.isNotEmpty()) karaoke(l, wordPosition) else AnnotatedString(l.text),
+                    style = TextStyle(color = Color.White.copy(alpha = 0.92f), fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    // Long lines shrink a little before they are cut short.
+                    autoSize = TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = 16.sp, stepSize = 0.5.sp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
 /** [position] advanced every frame while [running], so per-word highlighting moves smoothly. */
 @Composable
 private fun smoothPosition(position: Long, running: Boolean, speed: Float): Long {
@@ -201,5 +262,7 @@ private fun karaoke(line: LyricsLine, position: Long): AnnotatedString = buildAn
 }
 
 private const val BROWSE_HOLD_MS = 3_000L
+/** The single lyric line moving on to the next. */
+private const val LINE_MS = 320
 /** A gap this long between a line's end and the next line is a break, not just a pause between lines. */
 private const val BREAK_MS = 3_000L
