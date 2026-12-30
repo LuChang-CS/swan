@@ -196,9 +196,11 @@ class LibraryScanner @Inject constructor(
         }
         if (changed.isNotEmpty()) _state.value = ScanState.Running(0, changed.size, null)
         val discoveredPaths = discovered.mapTo(HashSet()) { it.path }
-        // Files that moved or were renamed: reuse their rows so favorites, playlists and statistics follow them.
+        val mounted = mountedRoots()
+        // Files that moved or were renamed: reuse their rows so favorites, playlists and statistics follow them. Only
+        // files that are really gone can have moved: songs on a card that isn't plugged in keep their rows for when it is.
         val relinked = Relinker.match(
-            removed = index.filterKeys { it !in discoveredPaths },
+            removed = index.filterValues { rows -> isMissing(rows.first(), discoveredPaths, mounted, allFiles) },
             added = discovered.filter { it.path !in index },
         )
         val relinkedIds = relinked.values.flatten().mapTo(HashSet()) { it.id }
@@ -208,7 +210,6 @@ class LibraryScanner @Inject constructor(
         if (hiddenMoves.isNotEmpty()) {
             settings.updateLibrary { it.copy(hiddenFiles = it.hiddenFiles - hiddenMoves.map { m -> m.first }.toSet() + hiddenMoves.map { m -> m.second }) }
         }
-        val mounted = mountedRoots()
         val missing = index.values.flatten().filter { row -> row.id !in relinkedIds && isMissing(row, discoveredPaths, mounted, allFiles) }
         val total = index.values.sumOf { it.size }
         val hold = !allowRemoval && missing.isNotEmpty() &&
