@@ -684,7 +684,7 @@ internal fun qualityText(song: com.luchangcs.swan.core.model.Song, fields: Set<c
 @Composable
 internal fun QualitySheet(viewModel: PlayerViewModel, song: com.luchangcs.swan.core.model.Song, onDismiss: () -> Unit) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    val output = rememberOutputDevice().name
+    val output = rememberOutputDevice(viewModel).name
     val fields = listOf(
         com.luchangcs.swan.core.data.settings.QualityField.FORMAT to R.string.np_quality_format,
         com.luchangcs.swan.core.data.settings.QualityField.BIT_DEPTH to R.string.np_quality_bit_depth,

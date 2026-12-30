@@ -53,6 +53,13 @@ internal class Crossfader(
     private var monitor: Job? = null
     private var ownSeek = false
 
+    /** Kept the same as the main player's so the overlap plays on the same device. */
+    var preferredAudioDevice: android.media.AudioDeviceInfo? = null
+        set(value) {
+            field = value
+            incoming?.setPreferredAudioDevice(value)
+        }
+
     fun start() {
         main.addListener(this)
         monitor = scope.launch { watch() }
@@ -82,7 +89,10 @@ internal class Crossfader(
             // Audio focus stays with the main player; this one only lives for a few seconds at a time.
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
             .build()
-            .also { incoming = it }
+            .also {
+                it.setPreferredAudioDevice(preferredAudioDevice)
+                incoming = it
+            }
     }
 
     private suspend fun watch() {

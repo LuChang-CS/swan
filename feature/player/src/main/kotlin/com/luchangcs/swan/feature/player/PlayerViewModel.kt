@@ -42,6 +42,7 @@ class PlayerViewModel @Inject constructor(
     private val playlistRepository: com.luchangcs.swan.core.data.playlist.PlaylistRepository,
     private val waveforms: com.luchangcs.swan.core.data.repository.WaveformRepository,
     private val stats: com.luchangcs.swan.core.data.repository.StatsRepository,
+    private val outputs: com.luchangcs.swan.core.playback.AudioOutputTracker,
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
 ) : ViewModel() {
     fun songStats(songId: Long) = stats.songStats(songId)
@@ -63,6 +64,12 @@ class PlayerViewModel @Inject constructor(
     fun positionNow(): Long = controller.currentPosition
 
     val sleepTimer: StateFlow<SleepTimer?> = controller.sleepTimer
+
+    /** The device Swan plays on, and the ones it could play on instead (the output sheet). */
+    val output: StateFlow<com.luchangcs.swan.core.playback.AudioOutput> = outputs.output
+    val outputChoices: StateFlow<List<com.luchangcs.swan.core.playback.OutputChoice>> = outputs.choices
+    fun selectOutput(device: android.media.AudioDeviceInfo) = outputs.select(device)
+    fun refreshOutputs() = outputs.refresh()
     val issues = controller.issues
 
     val ui: StateFlow<UiSettings> = settings.uiState(viewModelScope)

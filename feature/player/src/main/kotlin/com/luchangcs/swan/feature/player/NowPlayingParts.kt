@@ -167,8 +167,8 @@ internal fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modi
         NpButton.LYRICS -> button(com.luchangcs.swan.core.designsystem.component.SwanIcons.Lyrics, stringResource(R.string.player_lyrics), if (lyricsActive) Color.White else dim, c.onLyrics)
         // An icon like the other buttons (headphones, Bluetooth, USB or speaker); the name can go in the audio info line.
         NpButton.DEVICE -> {
-            val device = rememberOutputDevice()
-            button(device.icon, stringResource(R.string.np_btn_output) + " · " + device.name, dim) { showOutputSwitcher(context) }
+            val device = rememberOutputDevice(c.viewModel)
+            button(device.icon, stringResource(R.string.np_btn_output) + " · " + device.name, dim) { c.onSheet(Sheet.OUTPUT) }
         }
         NpButton.SLEEP -> button(Icons.Rounded.Timer, stringResource(R.string.player_sleep_timer), if (sleep != null) on else dim, c.onSleep)
         NpButton.QUEUE -> button(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.player_queue), dim, c.onQueue)
@@ -410,7 +410,7 @@ internal fun NpSeek(c: NpCommon) {
             Text(formatDuration(position), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
             Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                 if (ui.npShowQuality) {
-                    val output = if (QualityField.OUTPUT in ui.npQualityFields) rememberOutputDevice().name else null
+                    val output = if (QualityField.OUTPUT in ui.npQualityFields) rememberOutputDevice(c.viewModel).name else null
                     Text(
                         qualityText(c.song, ui.npQualityFields, output).ifEmpty { " " }, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.55f),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,

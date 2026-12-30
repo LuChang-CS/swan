@@ -165,4 +165,9 @@
     <string name="player_a11y_repeat_off">Repeat (off)</string>
     <string name="player_a11y_repeat_all">Repeat (all)</string>
     <string name="player_a11y_repeat_one">Repeat (one song)</string>
+    <string name="output_volume">Volume</string>
+    <string name="output_only_swan">Changes where Swan plays; other apps keep their output.</string>
+    <string name="output_connect_hint">Connected headphones and speakers show up here.</string>
+    <string name="output_system_panel">System output panel</string>
+    <string name="output_system_panel_desc">For the whole phone, pairing and casting</string>
 </resources>

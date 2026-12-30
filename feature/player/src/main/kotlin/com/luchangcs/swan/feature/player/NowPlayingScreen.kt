@@ -44,7 +44,7 @@ import com.luchangcs.swan.core.designsystem.component.withMaxLuminance
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
 
-internal enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_TO_PLAYLIST, LYRICS_EDITOR, LOOK, SHARE, CUSTOMIZE, QUALITY }
+internal enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_TO_PLAYLIST, LYRICS_EDITOR, LOOK, SHARE, CUSTOMIZE, QUALITY, OUTPUT }
 
 /** Full-screen immersive player with five layouts. */
 @Composable
@@ -258,6 +258,7 @@ fun NowPlayingScreen(
         Sheet.LYRICS_EDITOR -> LyricsEditorDialog(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.LOOK -> LookSheet(viewModel, onDismiss = { sheet = Sheet.NONE }, onCustomize = { sheet = Sheet.CUSTOMIZE })
         Sheet.QUALITY -> QualitySheet(viewModel, song, onDismiss = { sheet = Sheet.NONE })
+        Sheet.OUTPUT -> OutputSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.CUSTOMIZE -> NpCustomizeSheet(viewModel, onDismiss = { sheet = Sheet.NONE }, onEditLayout = { sheet = Sheet.NONE; editing = true })
         Sheet.SHARE -> {
             val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()

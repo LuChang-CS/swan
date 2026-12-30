@@ -163,4 +163,9 @@
     <string name="player_a11y_repeat_off">循环（关闭）</string>
     <string name="player_a11y_repeat_all">循环（列表循环）</string>
     <string name="player_a11y_repeat_one">循环（单曲循环）</string>
+    <string name="output_volume">音量</string>
+    <string name="output_only_swan">这里只切换天歌的播放设备，其他应用不受影响。</string>
+    <string name="output_connect_hint">连上的耳机和音箱会显示在这里。</string>
+    <string name="output_system_panel">系统输出面板</string>
+    <string name="output_system_panel_desc">整部手机的输出、配对和投放</string>
 </resources>

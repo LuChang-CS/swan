@@ -168,6 +168,13 @@ class PlaybackService : MediaLibraryService() {
         scope.launch { savePositionPeriodically() }
         scope.launch { shared.sleepTimer.collect { scheduleSleep(it) } }
         scope.launch { applyAudioSettings() }
+        // The output picked in Swan's output sheet (null follows the system).
+        scope.launch {
+            outputs.selected.collect {
+                player.setPreferredAudioDevice(it)
+                crossfader.preferredAudioDevice = it
+            }
+        }
         scope.launch { runAbRepeat() }
         scope.launch { trackLongAudio() }
         scope.launch { scanner.removed.collect(::dropRemovedSongs) }
