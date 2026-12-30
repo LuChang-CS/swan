@@ -139,6 +139,9 @@ internal fun VinylLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) 
     NpBottomRow(c)
 }
 
+/** The width of the record's square that the arm is drawn for (a phone held upright). */
+private val VINYL_REFERENCE_WIDTH = 360.dp
+
 @Composable
 internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1) {
     val spin = remember { Animatable(0f) }
@@ -162,10 +165,13 @@ internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1) {
     val armAngle = animateFloatAsState(if (playing && !swapping) 0f else -22f, tween(if (swapping) 300 else 600), label = "arm")
     BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
         val d = maxWidth * 0.9f
+        // The arm, the shadow and the spindle are drawn for a record about the width of a phone; a smaller one (beside
+        // the lyrics, in split screen) gets a smaller arm instead of one that covers half of it.
+        val k = (maxWidth / VINYL_REFERENCE_WIDTH).coerceIn(0.35f, 1.4f)
         SongSwap(song, direction, Modifier.align(Alignment.Center), shift = 0.45f, enterScale = 0.85f, exitScale = 0.85f) { s ->
             // Rotated in the layer: spinning must not recompose the record 60 times a second.
             Box(Modifier.size(d).graphicsLayer { rotationZ = spin.value }, contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize().shadow(30.dp, CircleShape)) {
+                Canvas(Modifier.fillMaxSize().shadow(30.dp * k, CircleShape)) {
                     drawCircle(Brush.radialGradient(listOf(Color(0xFF2A2A2E), Color(0xFF0B0B0D))))
                     val r = size.minDimension / 2
                     var rr = r * 0.97f
@@ -179,16 +185,17 @@ internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1) {
                     )
                 }
                 CoverImage(s.artwork, s.album ?: s.title, CircleShape, Modifier.size(d * 0.62f), sizePx = 800, keepPrevious = true)
-                Box(Modifier.size(12.dp).clip(CircleShape).background(Color(0xFF111111)))
+                Box(Modifier.size(12.dp * k).clip(CircleShape).background(Color(0xFF111111)))
             }
         }
-        Canvas(Modifier.align(Alignment.TopEnd).offset(x = (-8).dp).size(width = 90.dp, height = 200.dp).graphicsLayer { rotationZ = armAngle.value }) {
+        Canvas(Modifier.align(Alignment.TopEnd).offset(x = (-8).dp * k).size(width = 90.dp * k, height = 200.dp * k).graphicsLayer { rotationZ = armAngle.value }) {
             val pivot = Offset(size.width * 0.72f, size.height * 0.08f)
             val tip = Offset(size.width * 0.18f, size.height * 0.9f)
-            drawLine(Color(0xFFDADADF), pivot, tip, strokeWidth = 7.dp.toPx(), cap = StrokeCap.Round)
-            drawCircle(Color(0xFFEDEDF2), radius = 16.dp.toPx(), center = pivot)
-            drawCircle(Color(0xFF9A9AA2), radius = 7.dp.toPx(), center = pivot)
-            drawRoundRect(Color(0xFFBDBDC4), topLeft = Offset(tip.x - 12.dp.toPx(), tip.y - 6.dp.toPx()), size = Size(24.dp.toPx(), 26.dp.toPx()), cornerRadius = CornerRadius(4.dp.toPx()))
+            val u = k.dp.toPx()
+            drawLine(Color(0xFFDADADF), pivot, tip, strokeWidth = 7 * u, cap = StrokeCap.Round)
+            drawCircle(Color(0xFFEDEDF2), radius = 16 * u, center = pivot)
+            drawCircle(Color(0xFF9A9AA2), radius = 7 * u, center = pivot)
+            drawRoundRect(Color(0xFFBDBDC4), topLeft = Offset(tip.x - 12 * u, tip.y - 6 * u), size = Size(24 * u, 26 * u), cornerRadius = CornerRadius(4 * u))
         }
     }
 }
