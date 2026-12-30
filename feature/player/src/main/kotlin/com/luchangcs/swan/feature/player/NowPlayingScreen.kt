@@ -73,12 +73,14 @@ fun NowPlayingScreen(
         return
     }
     var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
-    var showLyrics by rememberSaveable { mutableStateOf(false) }
     var shareLine by rememberSaveable { mutableStateOf(-1) }
     // Layout editing: slots get dashed frames; tapping one picks its button.
     var editing by rememberSaveable { mutableStateOf(false) }
     var pickSlot by remember { mutableStateOf<NpLayout.Slot?>(null) }
     val style = ui.nowPlayingStyle
+    // The lyrics button flips the lyrics from what the style shows by default (none, or the lyrics for the lyrics
+    // style and on large screens); choosing another style starts again from its default.
+    var lyricsFlipped by rememberSaveable(style) { mutableStateOf(false) }
     val skipDirection = rememberSkipDirection(song, state.currentIndex, state.queue.size)
     // The neighbours' covers are decoded in advance, so skipping shows the new cover with the new title.
     val neighbours = remember(state.currentIndex, state.queue) {
@@ -94,7 +96,8 @@ fun NowPlayingScreen(
     )
     // Back leaves the inline lyrics view before collapsing the player.
     androidx.compose.runtime.key(backOrder) {
-        BackHandler(enabled = !covered && showLyrics && style != NowPlayingStyle.LYRICS) { showLyrics = false }
+        // Back returns from the lyrics (or, on the lyrics style, from the cover) to what the style shows.
+        BackHandler(enabled = !covered && lyricsFlipped) { lyricsFlipped = false }
         BackHandler(enabled = !covered && editing) { editing = false }
     }
     val ab by viewModel.abRepeat.collectAsStateWithLifecycle()
@@ -213,7 +216,7 @@ fun NowPlayingScreen(
             song = song,
             onQueue = { sheet = Sheet.QUEUE },
             onSleep = { sheet = Sheet.SLEEP },
-            onLyrics = { showLyrics = !showLyrics },
+            onLyrics = { lyricsFlipped = !lyricsFlipped },
             onShareLine = { i -> shareLine = i; sheet = Sheet.SHARE },
             onSheet = { s -> if (s == Sheet.SHARE) shareLine = -1; sheet = s },
             onAudioEffects = onOpenAudioEffects,
@@ -229,15 +232,19 @@ fun NowPlayingScreen(
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             // Landscape phones, tablets and unfolded foldables get a two-pane player.
             if (maxWidth > maxHeight && maxWidth >= 560.dp) {
-                // The buttons are rearranged with the art and the bottom row on screen.
-                val lyrics = !editing && (showLyrics || style == NowPlayingStyle.LYRICS || maxWidth >= 1000.dp)
-                WideLayout(common, topBar, style, lyrics, compact = maxHeight < 600.dp, base = base)
+                val compact = maxHeight < 600.dp
+                // Large screens have room for the lyrics beside the art, so they show them unless turned off.
+                val lyricsByDefault = style == NowPlayingStyle.LYRICS || (maxWidth >= 1000.dp && !compact)
+                // The buttons are rearranged with every slot on screen.
+                val lyrics = !editing && lyricsByDefault != lyricsFlipped
+                WideLayout(common, topBar, style, lyrics, compact, base)
             } else {
                 // Tall tablets: keep the phone layout but don't stretch it edge to edge.
                 Box(Modifier.widthIn(max = 600.dp).fillMaxHeight()) {
                     when {
-                        showLyrics && style != NowPlayingStyle.LYRICS -> LyricsLayout(common, topBar)
-                        style == NowPlayingStyle.CARD -> CardLayout(common, topBar)
+                        (style == NowPlayingStyle.LYRICS) != lyricsFlipped -> LyricsLayout(common, topBar)
+                        // The lyrics style with its lyrics turned off shows the cover.
+                        style == NowPlayingStyle.LYRICS || style == NowPlayingStyle.CARD -> CardLayout(common, topBar)
                         style == NowPlayingStyle.VINYL -> VinylLayout(common, topBar)
                         style == NowPlayingStyle.FULLBLEED -> FullBleedLayout(common, topBar, base)
                         style == NowPlayingStyle.VISUALIZER -> VisualizerLayout(common, topBar)
