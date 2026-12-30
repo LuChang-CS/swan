@@ -18,6 +18,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -239,6 +240,74 @@ internal fun NpLyricLine(c: NpCommon) {
         }
     }
 }
+
+/**
+ * A few lines of the lyrics around the one being sung, for the wide layout without the full lyrics: the line before
+ * (dim), the line being sung (bright, word by word) and the next one (dim), as many as fit in its height, aligned as
+ * the lyrics are. They move up as the song goes on; tapping them opens the full lyrics. Nothing shows without synced
+ * lyrics, or with the line being sung turned off.
+ */
+@Composable
+internal fun NpLyricLines(c: NpCommon, modifier: Modifier = Modifier) {
+    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
+    val lyricsState by c.viewModel.lyrics.collectAsStateWithLifecycle()
+    val lyrics = remember(lyricsState) { (lyricsState as? LyricsState.Ready)?.lyrics?.takeIf { it.synced }?.withoutCredits() }
+    BoxWithConstraints(modifier) {
+        val count = (maxHeight / LINES_ROW).toInt().coerceAtMost(3)
+        if (!ui.npLyricLine || lyrics == null || lyrics.lines.isEmpty() || count < 1) return@BoxWithConstraints
+        val position by c.viewModel.collectPosition()
+        val index = lyrics.indexAt(position)
+        val inBreak = lyrics.lines.getOrNull(index)?.let { l ->
+            val end = l.endMs
+            val next = lyrics.lines.getOrNull(index + 1)?.startMs
+            end != null && next != null && next - end >= BREAK_MS && position >= end
+        } == true
+        val player by c.viewModel.state.collectAsStateWithLifecycle()
+        val wordTimed = lyrics.lines.getOrNull(index)?.words?.isNotEmpty() == true
+        val wordPosition = smoothPosition(position, wordTimed && player.isPlaying && !inBreak, player.speed)
+        val align = rememberLyricsAlign(ui.lyricsAlign)
+        AnimatedContent(
+            targetState = songKey(c.song) to index,
+            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .combinedClickable(enabled = !c.editing, onClick = c.onLyrics, onLongClick = c.onCustomize),
+            transitionSpec = {
+                (slideInVertically(tween(LINE_MS)) { it / count } + fadeIn(tween(LINE_MS))) togetherWith
+                    (slideOutVertically(tween(LINE_MS)) { -it / count } + fadeOut(tween(LINE_MS / 2)))
+            },
+            label = "lyricLines",
+        ) { (_, i) ->
+            // With three lines the one being sung is in the middle; with fewer, the coming line matters more.
+            val first = if (count >= 3) i - 1 else i
+            Column(Modifier.fillMaxWidth()) {
+                for (k in 0 until count) {
+                    val at = first + k
+                    val line = lyrics.lines.getOrNull(at)
+                    val active = at == i && !inBreak
+                    Box(Modifier.fillMaxWidth().height(LINES_ROW), contentAlignment = align.box) {
+                        if (line != null && line.text.isNotBlank()) {
+                            BasicText(
+                                if (active && line.words.isNotEmpty()) karaoke(line, wordPosition) else AnnotatedString(line.text),
+                                style = TextStyle(
+                                    color = Color.White.copy(alpha = if (active) 0.95f else 0.45f),
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = if (active) 18.sp else 15.sp,
+                                    textAlign = align.text,
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                autoSize = if (active) TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 18.sp, stepSize = 0.5.sp) else null,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The height of one line in [NpLyricLines]. */
+private val LINES_ROW = 34.dp
 
 /** [position] advanced every frame while [running], so per-word highlighting moves smoothly. */
 @Composable
