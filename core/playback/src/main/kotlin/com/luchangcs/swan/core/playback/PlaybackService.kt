@@ -34,7 +34,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 
 /**
@@ -260,7 +259,9 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
-        runBlocking { saveQueue() }
+        // Taken while the player still has the queue, and written in the background: leaving isn't held up by a slow
+        // disk, and a failed write can't skip the cleanup below.
+        snapshotQueue()?.let { queue -> persistScope.launch { writeQueue(queue) } }
         saveLongAudioPosition()
         sendBroadcast(
             Intent(android.media.audiofx.AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
@@ -337,20 +338,34 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private suspend fun saveQueue() {
-        if (!restored) return
+        snapshotQueue()?.let { writeQueue(it) }
+    }
+
+    /** The queue as it is now (read on the main thread, where the player lives); null until it has been restored. */
+    private fun snapshotQueue(): SavedQueue? {
+        if (!restored) return null
         val ids = (0 until player.mediaItemCount).mapNotNull { MediaItems.songId(player.getMediaItemAt(it)) }
-        queueStore.save(
-            SavedQueue(
-                songIds = ids,
-                originalOrder = if (shared.shuffled) shared.originalOrder else emptyList(),
-                index = player.currentMediaItemIndex.coerceAtLeast(0),
-                positionMs = player.currentPosition.coerceAtLeast(0),
-                repeatMode = player.repeatMode,
-                shuffled = shared.shuffled,
-                speed = player.playbackParameters.speed,
-                pitch = player.playbackParameters.pitch,
-            ),
+        return SavedQueue(
+            songIds = ids,
+            originalOrder = if (shared.shuffled) shared.originalOrder else emptyList(),
+            index = player.currentMediaItemIndex.coerceAtLeast(0),
+            positionMs = player.currentPosition.coerceAtLeast(0),
+            repeatMode = player.repeatMode,
+            shuffled = shared.shuffled,
+            speed = player.playbackParameters.speed,
+            pitch = player.playbackParameters.pitch,
         )
+    }
+
+    /** A save that fails (a full disk) is tried again with the next change; it never stops playback. */
+    private suspend fun writeQueue(queue: SavedQueue) {
+        try {
+            queueStore.save(queue)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("PlaybackService", "saving the queue failed", e)
+        }
     }
 
     private suspend fun savePositionPeriodically() {
