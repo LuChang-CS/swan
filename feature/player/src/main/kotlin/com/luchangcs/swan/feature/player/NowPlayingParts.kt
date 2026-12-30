@@ -226,47 +226,19 @@ internal fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modi
 
 @Composable
 internal fun NpTopBar(
-    viewModel: PlayerViewModel,
-    onQueue: () -> Unit,
-    onSleep: () -> Unit,
     album: String?,
     queuePosition: String?,
     onCollapse: () -> Unit,
-    onInfo: () -> Unit,
-    onSpeed: () -> Unit,
-    onLyricsOffset: (() -> Unit)?,
-    onEditLyrics: (() -> Unit)?,
-    onLook: () -> Unit,
-    onShare: () -> Unit,
-    onAddToPlaylist: (() -> Unit)?,
-    onAudioEffects: () -> Unit,
-    onEditTags: (() -> Unit)?,
     ab: com.luchangcs.swan.core.playback.AbRepeat?,
     onAb: () -> Unit,
     onAbClear: () -> Unit,
     onAlbum: (() -> Unit)?,
-    onArtist: (() -> Unit)?,
+    more: @Composable () -> Unit,
 ) {
-    var menu by remember { mutableStateOf(false) }
-    val sleep by viewModel.sleepTimer.collectAsStateWithLifecycle()
-    val desktop = rememberDesktopLyricsToggle(viewModel)
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onCollapse) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.player_close), tint = Color.White, modifier = Modifier.size(32.dp)) }
+        NpCollapseButton(onCollapse)
         if (ab != null) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Row(
-                    Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.18f)).clickable(onClick = onAb).padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "A ${formatDuration(ab.startMs)} → B ${ab.endMs?.let { formatDuration(it) } ?: "…"}",
-                        style = MaterialTheme.typography.labelLarge, color = Color.White,
-                    )
-                    IconButton(onClick = onAbClear, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Rounded.Close, stringResource(R.string.player_ab_clear), tint = Color.White, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { AbRepeatChip(ab, onAb, onAbClear) }
         } else {
             // The album (tap to open it) and where this song is in the queue.
             Column(
@@ -287,50 +259,97 @@ internal fun NpTopBar(
                 }
             }
         }
-        Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.player_more), tint = Color.White) }
-            // Every action is here, grouped (playback, lyrics, this song), whatever the buttons on the page are set to.
-            com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.player_look)) }, onClick = { menu = false; onLook() })
-                com.luchangcs.swan.core.designsystem.component.MenuDivider()
-                DropdownMenuItem(text = { Text(stringResource(R.string.player_queue)) }, onClick = { menu = false; onQueue() })
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.player_sleep_timer)) },
-                    trailingIcon = sleep?.let { t -> { SleepRemaining(t) } },
-                    onClick = { menu = false; onSleep() },
-                )
-                DropdownMenuItem(text = { Text(stringResource(R.string.player_speed)) }, onClick = { menu = false; onSpeed() })
-                DropdownMenuItem(text = { Text(stringResource(R.string.player_audio_effects)) }, onClick = { menu = false; onAudioEffects() })
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            stringResource(
-                                when {
-                                    ab == null -> R.string.player_ab_set_a
-                                    ab.endMs == null -> R.string.player_ab_set_b
-                                    else -> R.string.player_ab_clear
-                                },
-                            ),
-                        )
-                    },
-                    onClick = { menu = false; onAb() },
-                )
-                com.luchangcs.swan.core.designsystem.component.MenuDivider()
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.player_desktop_lyrics)) },
-                    trailingIcon = { androidx.compose.material3.Switch(checked = desktop.on, onCheckedChange = null, modifier = Modifier.scale(0.8f)) },
-                    onClick = { menu = false; desktop.toggle() },
-                )
-                onLyricsOffset?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_lyrics_offset_menu)) }, onClick = { menu = false; it() }) }
-                onEditLyrics?.let { DropdownMenuItem(text = { Text(stringResource(R.string.lyrics_editor_menu)) }, onClick = { menu = false; it() }) }
-                com.luchangcs.swan.core.designsystem.component.MenuDivider()
-                onAddToPlaylist?.let { DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist)) }, onClick = { menu = false; it() }) }
-                DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_share)) }, onClick = { menu = false; onShare() })
-                DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_song_info)) }, onClick = { menu = false; onInfo() })
-                onEditTags?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_edit_tags)) }, onClick = { menu = false; it() }) }
-                onAlbum?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_go_album)) }, onClick = { menu = false; it() }) }
-                onArtist?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_go_artist)) }, onClick = { menu = false; it() }) }
-            }
+        more()
+    }
+}
+
+@Composable
+internal fun NpCollapseButton(onCollapse: () -> Unit) {
+    IconButton(onClick = onCollapse) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.player_close), tint = Color.White, modifier = Modifier.size(32.dp)) }
+}
+
+/** The A-B loop being set or played: tap moves it on (set B, clear), × clears it. */
+@Composable
+internal fun AbRepeatChip(ab: com.luchangcs.swan.core.playback.AbRepeat, onAb: () -> Unit, onAbClear: () -> Unit) {
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.18f)).clickable(onClick = onAb).padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "A ${formatDuration(ab.startMs)} → B ${ab.endMs?.let { formatDuration(it) } ?: "…"}",
+            style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1,
+        )
+        IconButton(onClick = onAbClear, modifier = Modifier.size(32.dp)) {
+            Icon(Icons.Rounded.Close, stringResource(R.string.player_ab_clear), tint = Color.White, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+/** The ⋮ menu of Now Playing: every action, grouped (playback, lyrics, this song), whatever buttons the page shows. */
+@Composable
+internal fun NpMoreMenu(
+    viewModel: PlayerViewModel,
+    onQueue: () -> Unit,
+    onSleep: () -> Unit,
+    onInfo: () -> Unit,
+    onSpeed: () -> Unit,
+    onLyricsOffset: (() -> Unit)?,
+    onEditLyrics: (() -> Unit)?,
+    onLook: () -> Unit,
+    onShare: () -> Unit,
+    onAddToPlaylist: (() -> Unit)?,
+    onAudioEffects: () -> Unit,
+    onEditTags: (() -> Unit)?,
+    ab: com.luchangcs.swan.core.playback.AbRepeat?,
+    onAb: () -> Unit,
+    onAlbum: (() -> Unit)?,
+    onArtist: (() -> Unit)?,
+) {
+    var menu by remember { mutableStateOf(false) }
+    val sleep by viewModel.sleepTimer.collectAsStateWithLifecycle()
+    val desktop = rememberDesktopLyricsToggle(viewModel)
+    Box {
+        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.player_more), tint = Color.White) }
+        com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.player_look)) }, onClick = { menu = false; onLook() })
+            com.luchangcs.swan.core.designsystem.component.MenuDivider()
+            DropdownMenuItem(text = { Text(stringResource(R.string.player_queue)) }, onClick = { menu = false; onQueue() })
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.player_sleep_timer)) },
+                trailingIcon = sleep?.let { t -> { SleepRemaining(t) } },
+                onClick = { menu = false; onSleep() },
+            )
+            DropdownMenuItem(text = { Text(stringResource(R.string.player_speed)) }, onClick = { menu = false; onSpeed() })
+            DropdownMenuItem(text = { Text(stringResource(R.string.player_audio_effects)) }, onClick = { menu = false; onAudioEffects() })
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(
+                            when {
+                                ab == null -> R.string.player_ab_set_a
+                                ab.endMs == null -> R.string.player_ab_set_b
+                                else -> R.string.player_ab_clear
+                            },
+                        ),
+                    )
+                },
+                onClick = { menu = false; onAb() },
+            )
+            com.luchangcs.swan.core.designsystem.component.MenuDivider()
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.player_desktop_lyrics)) },
+                trailingIcon = { androidx.compose.material3.Switch(checked = desktop.on, onCheckedChange = null, modifier = Modifier.scale(0.8f)) },
+                onClick = { menu = false; desktop.toggle() },
+            )
+            onLyricsOffset?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_lyrics_offset_menu)) }, onClick = { menu = false; it() }) }
+            onEditLyrics?.let { DropdownMenuItem(text = { Text(stringResource(R.string.lyrics_editor_menu)) }, onClick = { menu = false; it() }) }
+            com.luchangcs.swan.core.designsystem.component.MenuDivider()
+            onAddToPlaylist?.let { DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist)) }, onClick = { menu = false; it() }) }
+            DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_share)) }, onClick = { menu = false; onShare() })
+            DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_song_info)) }, onClick = { menu = false; onInfo() })
+            onEditTags?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_edit_tags)) }, onClick = { menu = false; it() }) }
+            onAlbum?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_go_album)) }, onClick = { menu = false; it() }) }
+            onArtist?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_go_artist)) }, onClick = { menu = false; it() }) }
         }
     }
 }
@@ -343,33 +362,38 @@ internal fun NpInfo(c: NpCommon) {
                 // Long titles scroll instead of being cut off.
                 Text(song.title, style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))
                 Spacer(Modifier.height(2.dp))
-                // Tap the artist to open their page; with several artists, pick one.
-                val artists = remember(song.artist) { song.artist.split(" / ").map { it.trim() }.filter { it.isNotEmpty() && it != "<unknown>" } }
-                var pick by remember { mutableStateOf(false) }
-                Box {
-                    Text(
-                        song.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
-                        style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).combinedClickable(
-                            enabled = artists.isNotEmpty() && !c.editing,
-                            onClick = { if (artists.size == 1) c.onOpenArtist(artists[0]) else pick = true },
-                            onLongClick = c.onCustomize,
-                        ),
-                    )
-                    com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
-                        val artistCover by c.viewModel.artistCover.collectAsStateWithLifecycle()
-                        artists.forEach { name ->
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                leadingIcon = { ArtistAvatar(artistCover(name), name) },
-                                onClick = { pick = false; c.onOpenArtist(name) },
-                            )
-                        }
-                    }
-                }
+                NpArtist(c, song, MaterialTheme.typography.titleMedium)
             }
         }
         NpSlotView(c, NpLayout.Slot.Title, iconSize = 28.dp)
+    }
+}
+
+/** The song's artist: tap to open their page; with several artists, pick one. */
+@Composable
+internal fun NpArtist(c: NpCommon, song: com.luchangcs.swan.core.model.Song, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier) {
+    val artists = remember(song.artist) { song.artist.split(" / ").map { it.trim() }.filter { it.isNotEmpty() && it != "<unknown>" } }
+    var pick by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Text(
+            song.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
+            style = style, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.clip(RoundedCornerShape(6.dp)).combinedClickable(
+                enabled = artists.isNotEmpty() && !c.editing,
+                onClick = { if (artists.size == 1) c.onOpenArtist(artists[0]) else pick = true },
+                onLongClick = c.onCustomize,
+            ),
+        )
+        com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
+            val artistCover by c.viewModel.artistCover.collectAsStateWithLifecycle()
+            artists.forEach { name ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingIcon = { ArtistAvatar(artistCover(name), name) },
+                    onClick = { pick = false; c.onOpenArtist(name) },
+                )
+            }
+        }
     }
 }
 
@@ -382,8 +406,9 @@ internal fun NpIconButton(onClick: () -> Unit, onLongClick: () -> Unit, modifier
     ) { content() }
 }
 
+/** [compact]: a thinner bar closer to what is above it, for short screens (a phone on its side with lyrics shown). */
 @Composable
-internal fun NpSeek(c: NpCommon) {
+internal fun NpSeek(c: NpCommon, modifier: Modifier = Modifier, compact: Boolean = false) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
     val position by c.viewModel.collectPosition()
     val duration = state.durationMs.coerceAtLeast(1)
@@ -397,14 +422,14 @@ internal fun NpSeek(c: NpCommon) {
     val waveform = if (target == null || target.size != placeholder.size) placeholder
     else FloatArray(placeholder.size) { placeholder[it] + (target[it] - placeholder[it]) * mix.value }
     val accent = LocalCoverColors.current?.vibrant
-    Column(Modifier.padding(top = 16.dp)) {
+    Column(modifier.padding(top = if (compact) 4.dp else 16.dp)) {
         StyledSeekBar(
             style = runCatching { SeekStyle.valueOf(ui.seekBarStyle.name) }.getOrDefault(SeekStyle.WAVEFORM),
             amplitudes = waveform,
             progress = (position.toFloat() / duration).coerceIn(0f, 1f),
             onSeek = { c.viewModel.seekTo((it * duration).toLong()) },
             playing = state.isPlaying,
-            height = 40.dp,
+            height = if (compact) 32.dp else 40.dp,
             playedColor = if (ui.seekBarStyle == com.luchangcs.swan.core.data.settings.SeekBarStyle.GLOW && accent != null) lerp(accent, Color.White, 0.35f) else Color.White,
             remainingColor = Color.White.copy(alpha = 0.28f),
         )
@@ -427,26 +452,34 @@ internal fun NpSeek(c: NpCommon) {
     }
 }
 
+/** Previous, play / pause, next and the two side slots. [compact]: smaller, for short screens. */
 @Composable
-internal fun NpControls(c: NpCommon) {
+internal fun NpControls(c: NpCommon, modifier: Modifier = Modifier, compact: Boolean = false) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
     // Read in the layer (not during composition), so the animation doesn't recompose the controls every frame.
     val playScale = animateFloatAsState(if (state.isPlaying) 1f else 0.92f, label = "playScale")
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     val sides = c.editing || ui.npLayout.left != null || ui.npLayout.right != null
+    val skip = if (compact) 48.dp else 56.dp
+    val skipIcon = if (compact) 34.dp else 44.dp
+    val filled = ui.npPlayButtonFilled
+    val play = when {
+        !filled -> skip
+        compact -> 60.dp
+        else -> 80.dp
+    }
     Row(
-        Modifier.fillMaxWidth().padding(top = 14.dp),
-        horizontalArrangement = if (sides) Arrangement.SpaceBetween else Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
+        modifier.fillMaxWidth().padding(top = if (compact) 4.dp else 14.dp),
+        horizontalArrangement = if (sides) Arrangement.SpaceBetween else Arrangement.spacedBy(if (compact) 20.dp else 28.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (sides) NpSlotView(c, NpLayout.Slot.Left, keepSpace = true)
-        IconButton(onClick = c.viewModel::previous, modifier = Modifier.size(56.dp)) {
-            Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_previous), tint = Color.White, modifier = Modifier.size(44.dp))
+        IconButton(onClick = c.viewModel::previous, modifier = Modifier.size(skip)) {
+            Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_previous), tint = Color.White, modifier = Modifier.size(skipIcon))
         }
-        val filled = ui.npPlayButtonFilled
         Box(
-            Modifier.size(if (filled) 80.dp else 56.dp).graphicsLayer { if (filled) { scaleX = playScale.value; scaleY = playScale.value } }
-                .clip(if (filled) RoundedCornerShape(if (state.isPlaying) 28.dp else 40.dp) else CircleShape)
+            Modifier.size(play).graphicsLayer { if (filled) { scaleX = playScale.value; scaleY = playScale.value } }
+                .clip(if (filled) RoundedCornerShape(if (state.isPlaying) play * 0.35f else play / 2) else CircleShape)
                 .then(if (filled) Modifier.background(Color.White) else Modifier)
                 .combinedClickable(onClick = c.viewModel::togglePlay, onLongClick = c.onCustomize),
             contentAlignment = Alignment.Center,
@@ -455,11 +488,11 @@ internal fun NpControls(c: NpCommon) {
                 if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
                 // Without a backdrop, play / pause matches previous and next instead of towering over them.
-                tint = if (filled) Color.Black else Color.White, modifier = Modifier.size(44.dp),
+                tint = if (filled) Color.Black else Color.White, modifier = Modifier.size(skipIcon),
             )
         }
-        IconButton(onClick = c.viewModel::next, modifier = Modifier.size(56.dp)) {
-            Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), tint = Color.White, modifier = Modifier.size(44.dp))
+        IconButton(onClick = c.viewModel::next, modifier = Modifier.size(skip)) {
+            Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), tint = Color.White, modifier = Modifier.size(skipIcon))
         }
         if (sides) NpSlotView(c, NpLayout.Slot.Right, keepSpace = true)
     }

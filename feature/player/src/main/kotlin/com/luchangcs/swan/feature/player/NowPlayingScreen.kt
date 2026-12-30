@@ -177,17 +177,14 @@ fun NowPlayingScreen(
                 }
             }
         }
-        val topBar: @Composable () -> Unit = {
-          if (editing) {
-            NpEditBar(onReset = { viewModel.updateUi { it.copy(npLayout = NpLayout()) } }, onDone = { editing = false })
-          } else {
-            NpTopBar(
+        val album = song.album?.takeIf { it.isNotBlank() }
+        val queuePosition = state.queue.size.takeIf { it > 1 }?.let { "${state.currentIndex + 1} / $it" }
+        val onAlbum = song.albumId?.let { id -> { onOpenAlbum(id) } }
+        val more: @Composable () -> Unit = {
+            NpMoreMenu(
                 viewModel = viewModel,
                 onQueue = { sheet = Sheet.QUEUE },
                 onSleep = { sheet = Sheet.SLEEP },
-                album = song.album?.takeIf { it.isNotBlank() },
-                queuePosition = state.queue.size.takeIf { it > 1 }?.let { "${state.currentIndex + 1} / $it" },
-                onCollapse = onCollapse,
                 onInfo = { sheet = Sheet.INFO },
                 onSpeed = { sheet = Sheet.SPEED },
                 // A file opened from outside the library has no library entry for these to attach to.
@@ -200,11 +197,16 @@ fun NowPlayingScreen(
                 onEditTags = song.path.takeIf { it.isNotEmpty() }?.let { { onEditTags(song.id) } },
                 ab = ab,
                 onAb = viewModel::cycleAbRepeat,
-                onAbClear = viewModel::clearAbRepeat,
-                onAlbum = song.albumId?.let { id -> { onOpenAlbum(id) } },
+                onAlbum = onAlbum,
                 onArtist = song.artist.takeIf { it.isNotBlank() }?.let { a -> { onOpenArtist(a.substringBefore(" / ")) } },
             )
-          }
+        }
+        val topBar: @Composable () -> Unit = {
+            if (editing) {
+                NpEditBar(onReset = { viewModel.updateUi { it.copy(npLayout = NpLayout()) } }, onDone = { editing = false })
+            } else {
+                NpTopBar(album, queuePosition, onCollapse, ab, viewModel::cycleAbRepeat, viewModel::clearAbRepeat, onAlbum, more)
+            }
         }
         val common = NpCommon(
             viewModel = viewModel,
@@ -222,11 +224,14 @@ fun NowPlayingScreen(
             onOpenSettings = onOpenSettings,
             onOpenArtist = onOpenArtist,
             skipDirection = skipDirection,
+            header = NpHeader(album, queuePosition, onCollapse, onAlbum, more),
         )
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             // Landscape phones, tablets and unfolded foldables get a two-pane player.
             if (maxWidth > maxHeight && maxWidth >= 560.dp) {
-                WideLayout(common, topBar, style, showLyrics || style == NowPlayingStyle.LYRICS || maxWidth >= 1000.dp)
+                // The buttons are rearranged with the art and the bottom row on screen.
+                val lyrics = !editing && (showLyrics || style == NowPlayingStyle.LYRICS || maxWidth >= 1000.dp)
+                WideLayout(common, topBar, style, lyrics, compact = maxHeight < 600.dp, base = base)
             } else {
                 // Tall tablets: keep the phone layout but don't stretch it edge to edge.
                 Box(Modifier.widthIn(max = 600.dp).fillMaxHeight()) {
@@ -322,4 +327,15 @@ internal class NpCommon(
     val onOpenArtist: (String) -> Unit = {},
     /** Which way the last skip went (1 next, -1 previous), for the change of song. */
     val skipDirection: Int = 1,
+    /** What the top bar shows, for layouts that place it themselves (the wide layout's header). */
+    val header: NpHeader? = null,
+)
+
+/** The top bar's content: the album, where the song is in the queue, and its buttons. */
+internal class NpHeader(
+    val album: String?,
+    val queuePosition: String?,
+    val onCollapse: () -> Unit,
+    val onAlbum: (() -> Unit)?,
+    val more: @Composable () -> Unit,
 )

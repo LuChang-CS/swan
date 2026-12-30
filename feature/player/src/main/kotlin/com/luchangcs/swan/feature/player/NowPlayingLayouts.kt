@@ -1,5 +1,9 @@
 package com.luchangcs.swan.feature.player
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -16,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +50,7 @@ import androidx.compose.material.icons.rounded.Subtitles
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.data.settings.NpLayout
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -336,50 +342,224 @@ internal fun FloatArray.avg(from: Int, to: Int): Float {
     return sum / (end - from)
 }
 
+/**
+ * Two panes side by side: landscape phones, tablets and unfolded foldables.
+ *
+ * Without lyrics: the art on the left, the title and every control on the right, as on a phone held upright.
+ * With [lyrics]: the lyrics take the right side under a header that runs the full width (title, artist, album, the
+ * queue position and the bottom row's buttons), and the art stays on the left, above the seek bar and the playback
+ * controls, so the record or the visualizer keep playing beside the words. [compact]: a short screen (a phone on its
+ * side), where the art and the controls are made smaller to fit.
+ *
+ * The art, the seek bar, the controls and the title move to their new places when the lyrics open or close.
+ */
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
-internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlayingStyle, lyricsPane: Boolean) {
-    val state by c.viewModel.state.collectAsStateWithLifecycle()
-    Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlayingStyle, lyrics: Boolean, compact: Boolean, base: Color) {
+    val fullCover = style == NowPlayingStyle.FULLBLEED
+    // The full-cover style has no backdrop: its page continues the cover's right edge, with or without the lyrics
+    // (drawn under both, so it doesn't flicker while they swap).
+    val colors = LocalCoverColors.current
+    val page by androidx.compose.animation.animateColorAsState(colors?.rightDeep ?: base, tween(Motion.COLOR_BLEND_MS), label = "wideCoverPage")
+    androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize().then(if (fullCover) Modifier.background(page) else Modifier)) {
+        AnimatedContent(
+            lyrics, Modifier.fillMaxSize(),
+            transitionSpec = { fadeIn(tween(WIDE_SWAP_MS, delayMillis = WIDE_SWAP_MS / 4)) togetherWith fadeOut(tween(WIDE_SWAP_MS / 2)) },
+            label = "wideLyrics",
+        ) { open ->
+            val motion = WideMotion(this@SharedTransitionLayout, this@AnimatedContent)
+            when {
+                open -> WideLyrics(c, style, compact, motion)
+                fullCover -> WideFullCover(c, top, motion, page)
+                else -> WideArtMode(c, top, style, motion)
+            }
+        }
+    }
+}
+
+private const val WIDE_SWAP_MS = 420
+
+/** About the height of the title, the artist and the line being sung under them. */
+private val INFO_AND_LINE_HEIGHT = 96.dp
+
+/** Moves an element to its place in the other arrangement of the wide layout instead of fading it out and in. */
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+internal class WideMotion(
+    private val shared: androidx.compose.animation.SharedTransitionScope,
+    private val visibility: androidx.compose.animation.AnimatedVisibilityScope,
+) {
+    /** The same thing in both places (the art), at another size. */
+    @Composable
+    fun Modifier.movingElement(key: String): Modifier = with(shared) {
+        this@movingElement.sharedElement(rememberSharedContentState(key), visibility, boundsTransform = { _, _ -> tween(WIDE_SWAP_MS) })
+    }
+
+    /** A different look of the same thing (the seek bar, the controls): its bounds move, the looks cross-fade. */
+    @Composable
+    fun Modifier.movingBounds(key: String): Modifier = with(shared) {
+        this@movingBounds.sharedBounds(rememberSharedContentState(key), visibility, boundsTransform = { _, _ -> tween(WIDE_SWAP_MS) })
+    }
+}
+
+/** Without lyrics: the art on the left, the title and the controls on the right. */
+@Composable
+private fun WideArtMode(c: NpCommon, top: @Composable () -> Unit, style: NowPlayingStyle, motion: WideMotion) {
+    Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().displayCutoutPadding().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight) * 0.9f
-            when (style) {
-                NowPlayingStyle.VINYL -> Box(Modifier.size(side)) { Vinyl(c.song, state.isPlaying, c.skipDirection) }
-                NowPlayingStyle.VISUALIZER -> VisualizerStage(c, Modifier.size(side))
-                else -> {
-                    val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.9f, tween(Motion.PLAYBACK_STATE_MS), label = "cover")
-                    SongSwap(c.song, c.skipDirection) { s ->
-                        CoverImage(
-                            s.artwork, s.album ?: s.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius),
-                            Modifier.size(side).graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }
-                                .shadow(24.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius)).clickable(onClick = c.onLyrics),
-                            sizePx = 1080, keepPrevious = true,
-                        )
-                    }
+            WideArt(c, style, minOf(maxWidth, maxHeight) * 0.9f, motion)
+        }
+        Spacer(Modifier.width(32.dp))
+        WideControls(c, top, motion, Modifier.weight(1f).fillMaxHeight())
+    }
+}
+
+/** The right side without lyrics: top bar, title (and the line being sung, if it fits), seek bar and buttons. */
+@Composable
+private fun WideControls(c: NpCommon, top: @Composable () -> Unit, motion: WideMotion, modifier: Modifier) {
+    Column(modifier) {
+        top()
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
+            val room = maxHeight
+            Column {
+                NpInfo(c)
+                if (room >= INFO_AND_LINE_HEIGHT) NpLyricLine(c)
+            }
+        }
+        NpSeek(c, with(motion) { Modifier.movingBounds("seek") })
+        NpControls(c, with(motion) { Modifier.movingBounds("controls") })
+        Spacer(Modifier.height(4.dp))
+        NpBottomRow(c)
+    }
+}
+
+/** The art of the wide layout: the cover, the record or the visualizer, [side] wide; tapping the cover shows the lyrics. */
+@Composable
+private fun WideArt(c: NpCommon, style: NowPlayingStyle, side: androidx.compose.ui.unit.Dp, motion: WideMotion) {
+    val state by c.viewModel.state.collectAsStateWithLifecycle()
+    Box(with(motion) { Modifier.movingElement("art") }.size(side), contentAlignment = Alignment.Center) {
+        when (style) {
+            NowPlayingStyle.VINYL -> Vinyl(c.song, state.isPlaying, c.skipDirection)
+            NowPlayingStyle.VISUALIZER -> VisualizerStage(c, Modifier.fillMaxSize())
+            else -> {
+                val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.9f, tween(Motion.PLAYBACK_STATE_MS), label = "cover")
+                SongSwap(c.song, c.skipDirection, Modifier.fillMaxSize()) { s ->
+                    CoverImage(
+                        s.artwork, s.album ?: s.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius),
+                        Modifier.fillMaxSize().graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }
+                            .shadow(24.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius)).clickable(onClick = c.onLyrics),
+                        sizePx = 1080, keepPrevious = true,
+                    )
                 }
             }
         }
-        Spacer(Modifier.width(32.dp))
-        Column(Modifier.weight(1f).fillMaxHeight()) {
-            top()
-            if (lyricsPane) {
-                NpInfo(c)
-                LyricsView(c.viewModel, Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp), onLongPressLine = c.onShareLine)
-            } else {
-                Spacer(Modifier.weight(1f))
-                NpInfo(c)
-                NpLyricLine(c)
+    }
+}
+
+/**
+ * The full-cover style on its side: the cover fills the screen's height on the left, edge to edge, and runs on into
+ * a page of the color along its right edge, where the title and the controls are.
+ */
+@Composable
+private fun WideFullCover(c: NpCommon, top: @Composable () -> Unit, motion: WideMotion, page: Color) {
+    val colors = LocalCoverColors.current
+    val light = colors?.brightness ?: 0f
+    // A light edge fades into the (dark) page over a longer stretch, so the change of brightness stays gradual.
+    val fadeFrom = 0.65f - 0.2f * ((colors?.rightEdge ?: colors?.bottomEdge)?.luminance() ?: 0f)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val coverWidth = maxHeight
+        Box(Modifier.fillMaxHeight().width(coverWidth)) {
+            SongSwap(c.song, c.skipDirection, Modifier.fillMaxSize(), shift = 0f, enterScale = 1.06f, keepExiting = true) { s ->
+                CoverImage(s.artwork, s.album ?: s.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize().clickable(onClick = c.onLyrics), sizePx = 1080, keepPrevious = true)
             }
-            NpSeek(c)
-            NpControls(c)
-            Spacer(Modifier.height(4.dp))
-            NpBottomRow(c, lyricsActive = lyricsPane)
+            // The status bar stays readable over a light cover, and the cover's right side fades into the page.
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.25f + 0.3f * light), 0.2f to Color.Transparent)))
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(fadeFrom to Color.Transparent, 1f to page)))
         }
+        Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().displayCutoutPadding().padding(end = 24.dp)) {
+            // The controls start where the cover has faded, or earlier if that leaves them too little room.
+            Spacer(Modifier.width(minOf(coverWidth, this@BoxWithConstraints.maxWidth - WIDE_CONTROLS_MIN_WIDTH).coerceAtLeast(0.dp)))
+            WideControls(c, top, motion, Modifier.weight(1f).fillMaxHeight())
+        }
+    }
+}
+
+private val WIDE_CONTROLS_MIN_WIDTH = 360.dp
+
+/** With lyrics: a header across the whole width, then the art with the seek bar and the controls on the left and the lyrics on the right. */
+@Composable
+private fun WideLyrics(c: NpCommon, style: NowPlayingStyle, compact: Boolean, motion: WideMotion) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().displayCutoutPadding().padding(horizontal = 24.dp)) {
+        // Above the lyrics: lines scrolled past the top would otherwise cover its buttons for TalkBack.
+        Box(Modifier.zIndex(1f)) { WideHeader(c, motion) }
+        Row(Modifier.weight(1f).fillMaxWidth()) {
+            Column(Modifier.weight(0.45f).fillMaxHeight().padding(bottom = if (compact) 4.dp else 12.dp)) {
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    // The full-cover style shows its cover like the card style here: the screen is the lyrics'.
+                    WideArt(c, if (style == NowPlayingStyle.FULLBLEED) NowPlayingStyle.CARD else style, minOf(maxWidth, maxHeight) * 0.94f, motion)
+                }
+                NpSeek(c, with(motion) { Modifier.movingBounds("seek") }, compact)
+                NpControls(c, with(motion) { Modifier.movingBounds("controls") }, compact)
+            }
+            Spacer(Modifier.width(24.dp))
+            LyricsView(c.viewModel, Modifier.weight(0.55f).fillMaxHeight(), onLongPressLine = c.onShareLine)
+        }
+    }
+}
+
+/**
+ * The wide layout's header while the lyrics are shown: collapse, the title over "artist · album" and the queue
+ * position, then the bottom row's buttons (in the user's order; spaces left out), the title button and the menu.
+ */
+@Composable
+private fun WideHeader(c: NpCommon, motion: WideMotion) {
+    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
+    val ab by c.viewModel.abRepeat.collectAsStateWithLifecycle()
+    val header = c.header
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        header?.let { NpCollapseButton(it.onCollapse) }
+        Column(Modifier.weight(1f).padding(start = 4.dp)) {
+            SongSwap(c.song, c.skipDirection, Modifier.fillMaxWidth(), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = Alignment.CenterStart) { s ->
+                Text(s.title, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val small = MaterialTheme.typography.bodySmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp))
+                // The names give way (they are cut short) before the queue position does.
+                NpArtist(c, c.song, small, Modifier.weight(1f, fill = false))
+                header?.album?.let { album ->
+                    Text(" · ", style = small, color = Color.White.copy(alpha = 0.5f))
+                    Text(
+                        album, style = small, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false).clip(RoundedCornerShape(6.dp))
+                            .then(header.onAlbum?.let { Modifier.clickable(onClick = it) } ?: Modifier),
+                    )
+                }
+                header?.queuePosition?.let { position ->
+                    Text(
+                        position, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1,
+                        modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f))
+                            .clickable(onClick = c.onQueue).padding(horizontal = 8.dp, vertical = 1.dp),
+                    )
+                }
+            }
+        }
+        ab?.let { Box(Modifier.padding(horizontal = 4.dp)) { AbRepeatChip(it, c.viewModel::cycleAbRepeat, c.viewModel::clearAbRepeat) } }
+        ui.npLayout.bottom.filter { it != NpButton.SPACE }.forEach { b -> NpAction(c, b, compact = true, lyricsActive = true) }
+        // Floating lyrics belong with the lyrics: switch them here too (unless the page already has that button).
+        if (ui.npLayout.slotOf(NpButton.DESKTOP_LYRICS) == null) {
+            val desktop = rememberDesktopLyricsToggle(c.viewModel)
+            IconButton(onClick = desktop.toggle) {
+                Icon(Icons.Rounded.Subtitles, stringResource(R.string.player_desktop_lyrics), tint = if (desktop.on) Color(0xFFFFC857) else Color.White.copy(alpha = 0.8f))
+            }
+        }
+        NpSlotView(c, NpLayout.Slot.Title, lyricsActive = true)
+        header?.more?.invoke()
     }
 }
 
 @Composable
 internal fun LyricsLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
+    // Above the lyrics: lines scrolled past the top would otherwise cover its buttons for TalkBack.
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.zIndex(1f).padding(vertical = 8.dp)) {
         CoverImage(c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(LocalSwanMetrics.current.listCoverRadius), Modifier.size(56.dp).clickable(onClick = c.onLyrics), keepPrevious = true)
         Spacer(Modifier.width(14.dp))
         SongSwap(c.song, c.skipDirection, Modifier.weight(1f), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = Alignment.CenterStart) { s ->

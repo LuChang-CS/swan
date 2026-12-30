@@ -61,6 +61,27 @@ class CoverColorsTest {
         assertTrue(c.monochrome)
     }
 
+    @Test
+    fun `the page beside a cover on its side is a dark, calm version of the cover's right edge`() {
+        // A vivid blue edge: the page stays blue, but dark and quiet (a pure blue barely registers as "light").
+        val blue = coverColorsOf(cover(0xFF1030E0 to 1f)).rightDeep
+        assertHue(blue, 200f..250f)
+        assertTrue("lightness of $blue", lab(blue)[0] <= 24.5)
+        assertTrue("chroma of $blue", kotlin.math.hypot(lab(blue)[1], lab(blue)[2]) <= 24.5)
+        // A white edge gives a near-black page, not a dull grey.
+        val white = coverColorsOf(cover(0xFFF4F4F4 to 1f)).rightDeep
+        assertTrue("lightness of $white", lab(white)[0] <= 14.5)
+    }
+
+    @Test
+    fun `the right edge takes the color covering most of it, not their average`() {
+        // Bands across the whole width: the right strip is mostly red with some white and gold.
+        val edge = coverColorsOf(cover(0xFFC81E1E to 0.7f, 0xFFF0F0F0 to 0.15f, 0xFFE0B030 to 0.15f)).rightEdge!!
+        assertTrue("edge $edge", isRed(edge))
+    }
+
+    private fun lab(c: Color) = DoubleArray(3).also { ColorUtils.colorToLAB(c.toArgb(), it) }
+
     /** A 160 px cover made of horizontal bands of [parts] (color to share of the picture). */
     private fun cover(vararg parts: Pair<Long, Float>): Bitmap {
         val size = 160

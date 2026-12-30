@@ -22,9 +22,10 @@ import kotlin.math.min
  */
 fun coverColorsOf(bitmap: Bitmap): CoverColors {
     val bottom = bottomEdgeOf(bitmap)
+    val right = rightEdgeOf(bitmap)
     val palette = Palette.from(bitmap).maximumColorCount(PALETTE_COLORS).generate()
     val areas = areasOf(Palette.from(bitmap).maximumColorCount(PALETTE_COLORS).clearFilters().generate().swatches)
-    if (areas.isEmpty()) return CoverColors(DEFAULT, DEFAULT, Color(0xFF1B1B21), Color(0xFFF2EEFA), bottomEdge = bottom)
+    if (areas.isEmpty()) return CoverColors(DEFAULT, DEFAULT, Color(0xFF1B1B21), Color(0xFFF2EEFA), bottomEdge = bottom, rightEdge = right)
     val monochrome = areas.filter { it.colorful }.sumOf { it.share.toDouble() } < MONOCHROME_SHARE
     val families = familiesOf(areas, monochrome)
     // The main color is a color whenever the cover has one: a red face on black is a red cover (the black still
@@ -43,6 +44,7 @@ fun coverColorsOf(bitmap: Bitmap): CoverColors {
         monochrome = monochrome,
         bottomEdge = bottom,
         luminance = areas.sumOf { it.share * ColorUtils.calculateLuminance(it.rgb) }.toFloat(),
+        rightEdge = right,
     )
 }
 
@@ -217,8 +219,26 @@ internal fun bottomEdgeOf(bitmap: Bitmap): Color {
     val x0 = (w * 0.07f).toInt()
     val width = (w - 2 * x0).coerceAtLeast(1)
     val rows = (h / 8).coerceAtLeast(1)
-    val pixels = IntArray(width * rows)
-    bitmap.getPixels(pixels, 0, width, x0, h - rows, width, rows)
+    return averageOf(bitmap, x0, h - rows, width, rows)
+}
+
+/**
+ * The main color of the right eighth of [bitmap], where a cover shown full height on the left meets the page: the
+ * color that takes up most of that strip rather than its average, which for a busy edge (red, white and gold) is a
+ * muddy color found nowhere on the cover.
+ */
+internal fun rightEdgeOf(bitmap: Bitmap): Color {
+    val columns = (bitmap.width / 8).coerceAtLeast(1)
+    val strip = Bitmap.createBitmap(bitmap, bitmap.width - columns, 0, columns, bitmap.height)
+    val main = Palette.from(strip).maximumColorCount(EDGE_COLORS).clearFilters().generate().dominantSwatch?.rgb
+    return main?.let { Color(it) } ?: averageOf(bitmap, bitmap.width - columns, 0, columns, bitmap.height)
+}
+
+private const val EDGE_COLORS = 8
+
+private fun averageOf(bitmap: Bitmap, x0: Int, y0: Int, width: Int, height: Int): Color {
+    val pixels = IntArray(width * height)
+    bitmap.getPixels(pixels, 0, width, x0, y0, width, height)
     var r = 0L
     var g = 0L
     var b = 0L

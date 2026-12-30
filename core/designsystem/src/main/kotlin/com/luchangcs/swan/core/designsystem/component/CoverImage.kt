@@ -138,6 +138,8 @@ data class CoverColors(
     val bottomEdge: Color? = null,
     /** Average luminance of the whole cover, white border and all (0–1). */
     val luminance: Float? = null,
+    /** Average color along the right edge of the cover, where it meets the page in the landscape full-cover layout. */
+    val rightEdge: Color? = null,
 ) {
     /** [vibrant], darkened if needed so white text on it stays readable (light covers give pale "vibrant" colors). */
     val vibrantDeep: Color get() = vibrant.withMaxLuminance(WHITE_TEXT_MAX_LUMINANCE)
@@ -155,6 +157,43 @@ data class CoverColors(
      * on into the page (a light cover with a small dark red figure no longer ends in a red block).
      */
     val bottomDeep: Color get() = (bottomEdge ?: darkMuted).withMaxLuminance(FULL_COVER_MAX_LUMINANCE)
+    /**
+     * The page right of a full-screen cover on a phone on its side: the color along the cover's right edge, made dark
+     * and calm. The page is most of the screen there, so it is darker and less saturated than [bottomDeep], and a white
+     * or grey edge gives a near-black page instead of a dull grey.
+     */
+    val rightDeep: Color get() = (rightEdge ?: bottomEdge ?: darkMuted).asWidePage()
+}
+
+/** CIELAB lightness and chroma limits for [asWidePage]; a grey or white edge goes darker still. */
+private const val WIDE_PAGE_MAX_LIGHTNESS = 24.0
+private const val WIDE_PAGE_NEUTRAL_MAX_LIGHTNESS = 14.0
+private const val WIDE_PAGE_MAX_CHROMA = 24.0
+
+/** Below this saturation (HSV) an edge counts as grey or white. */
+private const val WIDE_PAGE_NEUTRAL_SATURATION = 0.22f
+
+/**
+ * This color as a large dark page: darkened towards black (keeping its hue), then greyed until its chroma is modest.
+ * Lightness is measured in CIELAB rather than luminance, which lets a saturated blue stay bright.
+ */
+internal fun Color.asWidePage(): Color {
+    val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(toArgb(), it) }
+    val maxLightness = if (hsv[1] < WIDE_PAGE_NEUTRAL_SATURATION) WIDE_PAGE_NEUTRAL_MAX_LIGHTNESS else WIDE_PAGE_MAX_LIGHTNESS
+    val lab = DoubleArray(3)
+    var c = this
+    for (i in 0 until 48) {
+        androidx.core.graphics.ColorUtils.colorToLAB(c.toArgb(), lab)
+        if (lab[0] <= maxLightness) break
+        c = androidx.compose.ui.graphics.lerp(c, Color.Black, 0.07f)
+    }
+    for (i in 0 until 32) {
+        androidx.core.graphics.ColorUtils.colorToLAB(c.toArgb(), lab)
+        if (kotlin.math.hypot(lab[1], lab[2]) <= WIDE_PAGE_MAX_CHROMA) break
+        val grey = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue
+        c = androidx.compose.ui.graphics.lerp(c, Color(grey, grey, grey), 0.1f)
+    }
+    return c
 }
 
 /** Lighter than [CoverColors.darkDeep]: the page continues the cover, and white text still has a contrast of about 6:1. */
@@ -251,7 +290,7 @@ object CoverColorsCache {
         a.songId.toString(), a.path, a.uri, a.isImage.toString(),
         listOf(c.dominant, c.vibrant, c.darkMuted, c.lightMuted).joinToString(",") { it.toArgb().toString() },
         c.swatches.joinToString(",") { it.toArgb().toString() }, c.monochrome.toString(),
-        c.bottomEdge?.toArgb()?.toString().orEmpty(), c.luminance?.toString().orEmpty(),
+        c.bottomEdge?.toArgb()?.toString().orEmpty(), c.luminance?.toString().orEmpty(), c.rightEdge?.toArgb()?.toString().orEmpty(),
     ).joinToString(SEP)
 
     private fun decode(s: String): Pair<ArtworkRef, CoverColors>? = runCatching {
@@ -263,6 +302,7 @@ object CoverColorsCache {
             // Saved by an older version without it: worked out again the next time the cover is shown.
             bottomEdge = f.getOrNull(7)?.toIntOrNull()?.let { Color(it) },
             luminance = f.getOrNull(8)?.toFloatOrNull(),
+            rightEdge = f.getOrNull(9)?.toIntOrNull()?.let { Color(it) },
         )
     }.getOrNull()
 }
