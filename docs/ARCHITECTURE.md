@@ -106,7 +106,10 @@ flowchart LR
   briefly; it plays the same slide as the back arrow.
 - **State**: each screen has a Hilt view model exposing `StateFlow`s. Settings come from `SettingsRepository.uiState`
   (or `uiLoaded` for the app root), which start from the values already read, so no screen draws a frame with the
-  defaults. Cover colors (`rememberCoverColors`) are cached, and the latest is saved for a cold start.
+  defaults. Cover colors (`rememberCoverColors`) are cached, and the latest is saved for a cold start. They are
+  picked by area (`coverColorsOf`): shades of one hue are added up, black, grey and white count for less than colors,
+  and small accents never set a backdrop, so a blue cover with a red title stays blue. `backdrop` is the color covering
+  most of the cover (Now Playing, the widget), `dominant` its main color (themes), `vibrant` the accent.
 - **Design system** (`core:designsystem`): `SwanTheme` (styles, cover-based colors), `Motion` (durations and the page
   easing), `LocalSwanMetrics` (corner radii, shapes), list rows, `FastScroller`, `CollapsingHeaderState` /
   `TabHeader`, `CollectionScaffold`-style headers in `feature:library`, and the visualizers. Visuals ask for frames

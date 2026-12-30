@@ -167,8 +167,8 @@ fun NowPlayingScreen(
                     )
                 }
                 NpBackground.SOLID -> {
-                    // The cover's main color (not its darkest tone), blending into the next song's.
-                    val solid = androidx.compose.animation.animateColorAsState(colors?.dominant?.withMaxLuminance(0.26f) ?: base, tween(Motion.COLOR_BLEND_MS), label = "solidBg")
+                    // The color covering most of the cover (not its darkest tone), blending into the next song's.
+                    val solid = androidx.compose.animation.animateColorAsState(colors?.backdrop?.withMaxLuminance(0.26f) ?: base, tween(Motion.COLOR_BLEND_MS), label = "solidBg")
                     Box(
                         Modifier.fillMaxSize().drawBehind {
                             drawRect(Brush.verticalGradient(listOf(lerp(solid.value, Color.White, 0.06f), lerp(solid.value, Color.Black, 0.35f))))

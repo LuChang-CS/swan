@@ -16,4 +16,5 @@ dependencies {
     api(libs.compose.animation)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.palette)
+    testImplementation(libs.robolectric)
 }

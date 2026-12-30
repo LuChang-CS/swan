@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.palette.graphics.Palette
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -128,19 +127,29 @@ data class CoverColors(
     val vibrant: Color,
     val darkMuted: Color,
     val lightMuted: Color,
-    /** The cover's main colors, most of the picture first (up to four distinct ones), for backdrops. */
+    /**
+     * Four colors for backdrops, most of the picture first and each repeated in proportion to how much of the cover it
+     * takes up (a cover that is three quarters blue gives three blues).
+     */
     val swatches: List<Color> = emptyList(),
     /** Black-and-white (or nearly) artwork: themes and backdrops stay neutral instead of inventing a hue. */
     val monochrome: Boolean = false,
     /** Average color along the bottom edge of the cover, where a full-screen cover meets the page below it. */
     val bottomEdge: Color? = null,
+    /** Average luminance of the whole cover, white border and all (0–1). */
+    val luminance: Float? = null,
 ) {
     /** [vibrant], darkened if needed so white text on it stays readable (light covers give pale "vibrant" colors). */
     val vibrantDeep: Color get() = vibrant.withMaxLuminance(WHITE_TEXT_MAX_LUMINANCE)
     /** [darkMuted], made sure to be dark (a cover without dark tones falls back to a mid tone). */
     val darkDeep: Color get() = darkMuted.withMaxLuminance(0.1f)
+    /**
+     * The color covering most of the cover, for backdrops: black for a red face on black, the blue of a blue suit on a
+     * white background. [dominant] is the cover's main *color* (red for the face), for themes and accents.
+     */
+    val backdrop: Color get() = swatches.firstOrNull() ?: dominant
     /** How bright the cover is overall, 0–1: used to deepen scrims over the picture itself. */
-    val brightness: Float get() = dominant.luminance()
+    val brightness: Float get() = luminance ?: dominant.luminance()
     /**
      * The page under a full-screen cover: its bottom edge darkened until white text reads on it, so the picture runs
      * on into the page (a light cover with a small dark red figure no longer ends in a red block).
@@ -192,8 +201,7 @@ fun rememberCoverColors(artwork: ArtworkRef?, persist: Boolean = false): CoverCo
         val request = ImageRequest.Builder(context).data(artwork).size(160).allowHardware(false).build()
         val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return@LaunchedEffect
         val found = withContext(Dispatchers.Default) {
-            val bitmap = result.image.toBitmap()
-            coverColorsOf(Palette.from(bitmap).maximumColorCount(24).generate()).copy(bottomEdge = bottomEdgeOf(bitmap))
+            coverColorsOf(result.image.toBitmap())
         }
         if (found != cached || persist) CoverColorsCache.put(context, artwork, found, persist)
         latest = found
@@ -243,7 +251,7 @@ object CoverColorsCache {
         a.songId.toString(), a.path, a.uri, a.isImage.toString(),
         listOf(c.dominant, c.vibrant, c.darkMuted, c.lightMuted).joinToString(",") { it.toArgb().toString() },
         c.swatches.joinToString(",") { it.toArgb().toString() }, c.monochrome.toString(),
-        c.bottomEdge?.toArgb()?.toString().orEmpty(),
+        c.bottomEdge?.toArgb()?.toString().orEmpty(), c.luminance?.toString().orEmpty(),
     ).joinToString(SEP)
 
     private fun decode(s: String): Pair<ArtworkRef, CoverColors>? = runCatching {
@@ -254,71 +262,9 @@ object CoverColorsCache {
             swatches = f[5].split(",").filter { it.isNotEmpty() }.map { Color(it.toInt()) }, monochrome = f[6].toBoolean(),
             // Saved by an older version without it: worked out again the next time the cover is shown.
             bottomEdge = f.getOrNull(7)?.toIntOrNull()?.let { Color(it) },
+            luminance = f.getOrNull(8)?.toFloatOrNull(),
         )
     }.getOrNull()
-}
-
-/**
- * Picks colors that represent the whole cover. Palette's "vibrant" swatch can come from a few pixels (a small logo
- * on a black-and-white photo turned the theme purple), so accents only count when they cover a noticeable part of
- * the picture; a picture with hardly any color is treated as monochrome.
- */
-internal fun coverColorsOf(p: Palette): CoverColors {
-    val swatches = p.swatches
-    val total = swatches.sumOf { it.population }.coerceAtLeast(1)
-    fun Palette.Swatch?.significant(share: Float) = this?.takeIf { it.population >= total * share }
-    val dom = p.dominantSwatch?.rgb ?: 0xFF6750F5.toInt()
-    // Population-weighted saturation: how colorful the picture is overall.
-    val saturation = swatches.sumOf { (it.hsl[1] * it.population).toDouble() } / total
-    val monochrome = saturation < 0.12 && p.vibrantSwatch.significant(0.04f) == null
-    val vibrant = if (monochrome) dom
-    else (p.vibrantSwatch.significant(0.02f) ?: p.lightVibrantSwatch.significant(0.02f) ?: p.darkVibrantSwatch.significant(0.04f))?.rgb ?: dom
-    // The colors that characterise the cover: large and colorful areas first (white, black and grey backgrounds
-    // would make every backdrop look the same), skipping near duplicates. Monochrome covers keep their greys.
-    val main = mutableListOf<Int>()
-    val ranked = if (monochrome) swatches.sortedByDescending { it.population }
-    else swatches.filter { it.hsl[1] >= 0.2f && it.hsl[2] in 0.08f..0.92f }.sortedByDescending { it.population * (0.3f + it.hsl[1]) }
-    ranked.forEach { sw -> if (main.size < 4 && main.none { distance(it, sw.rgb) < 60 }) main += sw.rgb }
-    return CoverColors(
-        dominant = Color(dom),
-        vibrant = Color(vibrant),
-        darkMuted = Color(p.getDarkMutedColor(p.getDarkVibrantColor(Color(0xFF1B1B21).toArgb()))),
-        lightMuted = Color(p.getLightMutedColor(p.getLightVibrantColor(Color(0xFFF2EEFA).toArgb()))),
-        swatches = main.map { Color(it) },
-        monochrome = monochrome,
-    )
-}
-
-/**
- * Average color of the bottom eighth of [bitmap], leaving out the sides that a full-screen cover (narrower than it is
- * tall) crops away.
- */
-internal fun bottomEdgeOf(bitmap: android.graphics.Bitmap): Color {
-    val w = bitmap.width
-    val h = bitmap.height
-    val x0 = (w * 0.07f).toInt()
-    val width = (w - 2 * x0).coerceAtLeast(1)
-    val rows = (h / 8).coerceAtLeast(1)
-    val pixels = IntArray(width * rows)
-    bitmap.getPixels(pixels, 0, width, x0, h - rows, width, rows)
-    var r = 0L
-    var g = 0L
-    var b = 0L
-    for (p in pixels) {
-        r += (p shr 16) and 0xFF
-        g += (p shr 8) and 0xFF
-        b += p and 0xFF
-    }
-    val n = pixels.size
-    return Color((r / n).toInt(), (g / n).toInt(), (b / n).toInt())
-}
-
-/** Rough RGB distance between two colors (0–441). */
-private fun distance(a: Int, b: Int): Int {
-    val dr = ((a shr 16) and 0xFF) - ((b shr 16) and 0xFF)
-    val dg = ((a shr 8) and 0xFF) - ((b shr 8) and 0xFF)
-    val db = (a and 0xFF) - (b and 0xFF)
-    return kotlin.math.sqrt((dr * dr + dg * dg + db * db).toDouble()).toInt()
 }
 
 /** Colors of the currently playing song's artwork, provided at the app root for cover-based styling. */

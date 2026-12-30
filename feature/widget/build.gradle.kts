@@ -11,6 +11,5 @@ dependencies {
     implementation(projects.core.playback)
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.androidx.palette)
     implementation(libs.coil.core)
 }

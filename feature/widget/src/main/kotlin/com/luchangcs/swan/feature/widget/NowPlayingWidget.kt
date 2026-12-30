@@ -23,7 +23,6 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.palette.graphics.Palette
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -31,6 +30,7 @@ import coil3.request.bitmapConfig
 import coil3.toBitmap
 import com.luchangcs.swan.core.data.repository.LibraryRepository
 import com.luchangcs.swan.core.data.settings.SettingsRepository
+import com.luchangcs.swan.core.designsystem.component.coverColorsOf
 import com.luchangcs.swan.core.designsystem.component.withMaxLuminance
 import com.luchangcs.swan.core.designsystem.component.withMinLuminance
 import com.luchangcs.swan.core.model.Song
@@ -108,12 +108,11 @@ internal data class WidgetData(
             }
             val favorite = song?.let { ep.library().isFavorite(it.id).first() } ?: false
             val cover = song?.let { loadCover(context, it) }
-            val palette = cover?.let { Palette.from(it).maximumColorCount(16).generate() }
+            // The same colors as Now Playing: the color covering most of the cover behind, its accent on the play button.
+            val colors = cover?.let { coverColorsOf(it) }
             // White text sits on the background and the play icon (in the background color) on the accent: keep both readable.
-            val bg = (palette?.let { p -> (p.darkMutedSwatch ?: p.darkVibrantSwatch ?: p.mutedSwatch)?.rgb?.let { Color(it) } } ?: DEFAULT_BG)
-                .withMaxLuminance(com.luchangcs.swan.core.designsystem.component.WHITE_TEXT_MAX_LUMINANCE)
-            val accent = (palette?.let { p -> (p.lightVibrantSwatch ?: p.vibrantSwatch ?: p.lightMutedSwatch)?.rgb?.let { Color(it) } } ?: DEFAULT_ACCENT)
-                .withMinLuminance(0.4f)
+            val bg = (colors?.backdrop ?: DEFAULT_BG).withMaxLuminance(com.luchangcs.swan.core.designsystem.component.WHITE_TEXT_MAX_LUMINANCE)
+            val accent = (colors?.vibrant ?: DEFAULT_ACCENT).withMinLuminance(0.4f)
             val lyrics = ep.settings().lyricsDisplay.first()
             val overlay = android.provider.Settings.canDrawOverlays(context)
             return WidgetData(
