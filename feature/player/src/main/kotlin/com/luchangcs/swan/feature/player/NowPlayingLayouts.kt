@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
@@ -177,11 +178,16 @@ internal fun Vinyl(song: Song, playing: Boolean) {
 
 @Composable
 internal fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Color) {
-    Box(Modifier.fillMaxSize()) {
+    val colors = LocalCoverColors.current
+    // The page continues the cover's bottom edge rather than its darkest color, which may be a small detail.
+    val page by androidx.compose.animation.animateColorAsState(colors?.bottomDeep ?: base, tween(Motion.COLOR_BLEND_MS), label = "fullCoverPage")
+    // A light bottom edge darkens over a longer stretch, so the change of brightness stays gradual.
+    val fadeFrom = 0.7f - 0.25f * (colors?.bottomEdge?.luminance() ?: 0f)
+    Box(Modifier.fillMaxSize().background(page)) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.86f)) {
             CoverImage(c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize(), sizePx = 1080, keepPrevious = true)
-            val light = LocalCoverColors.current?.brightness ?: 0f
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f + 0.35f * light), 0.25f to Color.Black.copy(alpha = 0.25f * light), 0.7f to Color.Transparent, 1f to base)))
+            val light = colors?.brightness ?: 0f
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f + 0.35f * light), 0.25f to Color.Black.copy(alpha = 0.25f * light), fadeFrom to Color.Transparent, 1f to page)))
         }
         Shell(top) {
             Spacer(Modifier.weight(1f))

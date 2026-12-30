@@ -132,6 +132,8 @@ data class CoverColors(
     val swatches: List<Color> = emptyList(),
     /** Black-and-white (or nearly) artwork: themes and backdrops stay neutral instead of inventing a hue. */
     val monochrome: Boolean = false,
+    /** Average color along the bottom edge of the cover, where a full-screen cover meets the page below it. */
+    val bottomEdge: Color? = null,
 ) {
     /** [vibrant], darkened if needed so white text on it stays readable (light covers give pale "vibrant" colors). */
     val vibrantDeep: Color get() = vibrant.withMaxLuminance(WHITE_TEXT_MAX_LUMINANCE)
@@ -139,7 +141,15 @@ data class CoverColors(
     val darkDeep: Color get() = darkMuted.withMaxLuminance(0.1f)
     /** How bright the cover is overall, 0–1: used to deepen scrims over the picture itself. */
     val brightness: Float get() = dominant.luminance()
+    /**
+     * The page under a full-screen cover: its bottom edge darkened until white text reads on it, so the picture runs
+     * on into the page (a light cover with a small dark red figure no longer ends in a red block).
+     */
+    val bottomDeep: Color get() = (bottomEdge ?: darkMuted).withMaxLuminance(FULL_COVER_MAX_LUMINANCE)
 }
+
+/** Lighter than [CoverColors.darkDeep]: the page continues the cover, and white text still has a contrast of about 6:1. */
+private const val FULL_COVER_MAX_LUMINANCE = 0.12f
 
 /** White text keeps a contrast of about 4.5:1 on colors up to this luminance. */
 const val WHITE_TEXT_MAX_LUMINANCE = 0.18f
@@ -181,7 +191,10 @@ fun rememberCoverColors(artwork: ArtworkRef?, persist: Boolean = false): CoverCo
         }
         val request = ImageRequest.Builder(context).data(artwork).size(160).allowHardware(false).build()
         val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return@LaunchedEffect
-        val found = withContext(Dispatchers.Default) { coverColorsOf(Palette.from(result.image.toBitmap()).maximumColorCount(24).generate()) }
+        val found = withContext(Dispatchers.Default) {
+            val bitmap = result.image.toBitmap()
+            coverColorsOf(Palette.from(bitmap).maximumColorCount(24).generate()).copy(bottomEdge = bottomEdgeOf(bitmap))
+        }
         if (found != cached || persist) CoverColorsCache.put(context, artwork, found, persist)
         latest = found
         latestFor = artwork
@@ -230,6 +243,7 @@ object CoverColorsCache {
         a.songId.toString(), a.path, a.uri, a.isImage.toString(),
         listOf(c.dominant, c.vibrant, c.darkMuted, c.lightMuted).joinToString(",") { it.toArgb().toString() },
         c.swatches.joinToString(",") { it.toArgb().toString() }, c.monochrome.toString(),
+        c.bottomEdge?.toArgb()?.toString().orEmpty(),
     ).joinToString(SEP)
 
     private fun decode(s: String): Pair<ArtworkRef, CoverColors>? = runCatching {
@@ -238,6 +252,8 @@ object CoverColorsCache {
         ArtworkRef(f[0].toLong(), f[1], f[2], f[3].toBoolean()) to CoverColors(
             dominant = main[0], vibrant = main[1], darkMuted = main[2], lightMuted = main[3],
             swatches = f[5].split(",").filter { it.isNotEmpty() }.map { Color(it.toInt()) }, monochrome = f[6].toBoolean(),
+            // Saved by an older version without it: worked out again the next time the cover is shown.
+            bottomEdge = f.getOrNull(7)?.toIntOrNull()?.let { Color(it) },
         )
     }.getOrNull()
 }
@@ -271,6 +287,30 @@ internal fun coverColorsOf(p: Palette): CoverColors {
         swatches = main.map { Color(it) },
         monochrome = monochrome,
     )
+}
+
+/**
+ * Average color of the bottom eighth of [bitmap], leaving out the sides that a full-screen cover (narrower than it is
+ * tall) crops away.
+ */
+internal fun bottomEdgeOf(bitmap: android.graphics.Bitmap): Color {
+    val w = bitmap.width
+    val h = bitmap.height
+    val x0 = (w * 0.07f).toInt()
+    val width = (w - 2 * x0).coerceAtLeast(1)
+    val rows = (h / 8).coerceAtLeast(1)
+    val pixels = IntArray(width * rows)
+    bitmap.getPixels(pixels, 0, width, x0, h - rows, width, rows)
+    var r = 0L
+    var g = 0L
+    var b = 0L
+    for (p in pixels) {
+        r += (p shr 16) and 0xFF
+        g += (p shr 8) and 0xFF
+        b += p and 0xFF
+    }
+    val n = pixels.size
+    return Color((r / n).toInt(), (g / n).toInt(), (b / n).toInt())
 }
 
 /** Rough RGB distance between two colors (0–441). */
