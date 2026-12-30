@@ -53,7 +53,7 @@ class SongArtworkFetcher(private val data: ArtworkRef, private val options: Opti
     )
 
     private fun cacheFile(file: File): File =
-        File(context.cacheDir, "art/${"${data.songId}:${data.path}:${file.lastModified()}:${file.length()}".hashCode().toUInt()}.jpg")
+        File(context.cacheDir, "art/${"${data.songId}:${data.identity}:${file.lastModified()}:${file.length()}".hashCode().toUInt()}.jpg")
 
     /** Downsamples to at most [MAX_SIDE] px; null if the picture can't be decoded. */
     private fun shrink(bytes: ByteArray): ByteArray? = runCatching {
@@ -95,10 +95,12 @@ class SongArtworkFetcher(private val data: ArtworkRef, private val options: Opti
     }
 
     object ArtworkKeyer : Keyer<ArtworkRef> {
-        override fun key(data: ArtworkRef, options: Options): String = "art:${data.songId}:${data.path}"
+        override fun key(data: ArtworkRef, options: Options): String = "art:${data.songId}:${data.identity}"
     }
 
     private companion object {
+        /** Files opened from outside the library have no path (and no song id): their URI tells them apart. */
+        val ArtworkRef.identity: String get() = path.ifEmpty { uri }
         const val LARGE_BYTES = 1_500_000
         const val MAX_SIDE = 1_200
         /** At most two big pictures in memory at once. */

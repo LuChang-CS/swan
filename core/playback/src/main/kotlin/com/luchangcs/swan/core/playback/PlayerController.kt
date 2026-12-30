@@ -169,7 +169,8 @@ class PlayerController @Inject constructor(
     // and URI travel in the metadata, so the cover is the same picture as once the full song is known.
     private fun songFromItem(id: Long, item: MediaItem): Song? {
         val m = item.mediaMetadata
-        val path = m.extras?.getString(MediaItems.EXTRA_PATH).orEmpty()
+        val extras = m.extras
+        val path = extras?.getString(MediaItems.EXTRA_PATH).orEmpty()
         // The artwork URI carries the song's own URI (what is played may be a decoder stream instead).
         val uri = m.artworkUri?.getQueryParameter("uri") ?: item.localConfiguration?.uri?.toString().orEmpty()
         // A CUE track is a slice of the file: without it, lyrics and the waveform would be the whole file's.
@@ -178,8 +179,13 @@ class PlayerController @Inject constructor(
             id = id, path = path, uri = uri, title = m.title?.toString().orEmpty(),
             artist = m.artist?.toString().orEmpty(), album = m.albumTitle?.toString(), albumId = null,
             albumArtist = m.albumArtist?.toString(), durationMs = m.durationMs ?: 0, trackNumber = m.trackNumber,
-            discNumber = m.discNumber, year = m.releaseYear, genre = m.genre?.toString(), format = "", sampleRate = null,
-            bitDepth = null, bitrate = null, lossless = false, hasArt = true, addedAt = 0, folder = "", sortBucket = "",
+            discNumber = m.discNumber, year = m.releaseYear, genre = m.genre?.toString(),
+            format = extras?.getString(MediaItems.EXTRA_FORMAT).orEmpty(),
+            sampleRate = extras?.getInt(MediaItems.EXTRA_SAMPLE_RATE)?.takeIf { it > 0 },
+            bitDepth = extras?.getInt(MediaItems.EXTRA_BIT_DEPTH)?.takeIf { it > 0 },
+            bitrate = extras?.getInt(MediaItems.EXTRA_BITRATE)?.takeIf { it > 0 },
+            lossless = extras?.getBoolean(MediaItems.EXTRA_LOSSLESS) ?: false,
+            hasArt = true, addedAt = 0, folder = "", sortBucket = "",
             startMs = clip.startPositionMs,
             endMs = clip.endPositionMs.takeIf { it != androidx.media3.common.C.TIME_END_OF_SOURCE },
         )
@@ -297,14 +303,61 @@ class PlayerController @Inject constructor(
         val name = fileName.substringAfterLast('/')
         val extension = name.substringAfterLast('.', "").lowercase().ifEmpty { mimeType?.let(::extensionForMime).orEmpty() }
         val viaPack = extension in com.luchangcs.swan.decoder.api.DecoderContract.PACK_EXTENSIONS
+        val metadata = kotlinx.coroutines.withContext(Dispatchers.IO) { externalMetadata(uri, name, extension) }
         val item = MediaItem.Builder()
             .setMediaId("uri:$uri")
             .setUri(if (viaPack) com.luchangcs.swan.core.playback.pack.DecoderPack.wrap(uri) else android.net.Uri.parse(uri))
-            .setMediaMetadata(androidx.media3.common.MediaMetadata.Builder().setTitle(name.substringBeforeLast('.').ifBlank { name }).build())
+            .setMediaMetadata(metadata)
             .build()
         c.setMediaItem(item)
         c.prepare()
         c.play()
+    }
+
+    /**
+     * What a file that isn't in the library yet shows: its own tags (title, artists split as in the library, album,
+     * audio details) read the same way the library reads them, and its embedded cover. The player can't supply them
+     * itself for formats played through the decoder pack, and doesn't hand them to Swan's own screens for the others.
+     */
+    private suspend fun externalMetadata(uri: String, name: String, extension: String): androidx.media3.common.MediaMetadata {
+        val meta = runCatching {
+            val u = android.net.Uri.parse(uri)
+            if (u.scheme == "file") {
+                com.luchangcs.swan.core.metadata.tags.TagReader.read(java.io.File(u.path.orEmpty()))
+            } else {
+                context.contentResolver.openFileDescriptor(u, "r")?.use { pfd ->
+                    java.io.FileInputStream(pfd.fileDescriptor).use {
+                        com.luchangcs.swan.core.metadata.tags.TagReader.read(com.luchangcs.swan.core.metadata.io.FileChannelSource(it.channel) {}, extensionHint = extension)
+                    }
+                }
+            }
+        }.getOrNull()
+        val library = settings.library.first()
+        val splitter = com.luchangcs.swan.core.metadata.artists.ArtistSplitter(library.artistSeparators, library.artistExceptions)
+        val audio = meta?.audio
+        return androidx.media3.common.MediaMetadata.Builder()
+            .setTitle(meta?.title?.takeIf { it.isNotBlank() } ?: name.substringBeforeLast('.').ifBlank { name })
+            .setArtist(meta?.let { splitter.split(it.artists).joinToString(" / ") }?.ifEmpty { null })
+            .setAlbumTitle(meta?.album?.trim()?.ifEmpty { null })
+            .setAlbumArtist(meta?.let { splitter.split(it.albumArtists).joinToString(" / ") }?.ifEmpty { null })
+            .setTrackNumber(meta?.trackNumber)
+            .setDiscNumber(meta?.discNumber)
+            .setReleaseYear(meta?.year)
+            .setGenre(meta?.genres?.firstOrNull())
+            .setDurationMs(audio?.durationMs?.takeIf { it > 0 })
+            // Carries the file's own URI for its cover (what is played may be a decoder stream instead).
+            .setArtworkUri(MediaItems.artworkUri(-1, "", uri))
+            .setExtras(
+                android.os.Bundle().apply {
+                    audio?.format?.takeIf { it != com.luchangcs.swan.core.metadata.tags.AudioFormat.UNKNOWN }?.let { putString(MediaItems.EXTRA_FORMAT, it.label) }
+                        ?: extension.takeIf { it.isNotEmpty() }?.let { putString(MediaItems.EXTRA_FORMAT, it.uppercase()) }
+                    audio?.sampleRate?.let { putInt(MediaItems.EXTRA_SAMPLE_RATE, it) }
+                    audio?.bitDepth?.let { putInt(MediaItems.EXTRA_BIT_DEPTH, it) }
+                    audio?.bitrate?.let { putInt(MediaItems.EXTRA_BITRATE, it) }
+                    audio?.let { putBoolean(MediaItems.EXTRA_LOSSLESS, it.lossless) }
+                },
+            )
+            .build()
     }
 
     private fun extensionForMime(mime: String): String? =

@@ -68,4 +68,11 @@ object MediaItems {
     fun songId(item: MediaItem?): Long? = item?.mediaId?.toLongOrNull()
 
     const val EXTRA_PATH = "swan.path"
+
+    /** Audio details of a file opened from outside the library (library songs have them in the database). */
+    const val EXTRA_FORMAT = "swan.format"
+    const val EXTRA_SAMPLE_RATE = "swan.sampleRate"
+    const val EXTRA_BIT_DEPTH = "swan.bitDepth"
+    const val EXTRA_BITRATE = "swan.bitrate"
+    const val EXTRA_LOSSLESS = "swan.lossless"
 }
