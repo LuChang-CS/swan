@@ -575,13 +575,12 @@ private fun WideFullCover(c: NpCommon, motion: WideMotion, page: Color, pageTarg
         val right = with(density) { sides.getRight(density, direction).toDp() }
         val ltr = direction == androidx.compose.ui.unit.LayoutDirection.Ltr
         val buttons = wideHeaderButtonCount(c)
-        // The column starts a little after the cover; when its header's buttons wouldn't fit at full size, earlier, over
-        // the cover's faded end, where the page has nearly taken over.
+        // The column keeps some room from the cover: its header's buttons get smaller first (down to 36 dp). Only if they
+        // still wouldn't fit does it start earlier, over the cover's faded end, where the page has nearly taken over.
         val end = maxWidth - (if (ltr) right else left) - WIDE_END_PADDING
-        val wanted = maxOf(WIDE_CONTROLS_MIN_WIDTH, WIDE_HEADER_BUTTON * buttons)
-        val start = minOf(end - wanted, width + WIDE_COVER_GAP).coerceAtLeast(maxOf(width * WIDE_COVER_OVERLAP, if (ltr) left else right))
-        // Still too narrow: the buttons get a little smaller, and only on a very narrow screen does the header leave out
-        // some that the menu also has.
+        val needed = maxOf(WIDE_CONTROLS_MIN_WIDTH, WIDE_HEADER_MIN_BUTTON * buttons)
+        val start = minOf(end - needed, width + WIDE_COVER_GAP).coerceAtLeast(maxOf(width * WIDE_COVER_OVERLAP, if (ltr) left else right))
+        // Still too narrow: only on a very narrow screen does the header leave out buttons the menu also has.
         val room = end - start
         val leaveOut = (buttons - (room / WIDE_HEADER_MIN_BUTTON).toInt()).coerceAtLeast(0)
         val size = (room / (buttons - leaveOut).coerceAtLeast(1)).coerceIn(WIDE_HEADER_MIN_BUTTON, WIDE_HEADER_BUTTON)
@@ -726,18 +725,18 @@ private fun Modifier.scaledFrom(side: androidx.compose.ui.unit.Dp) = layout { me
 }
 
 /** Between the full cover and the controls beside it, when there is room. */
-private val WIDE_COVER_GAP = 32.dp
+private val WIDE_COVER_GAP = 40.dp
 
 /** Short of room, the controls may start this far across the full cover (its last part is mostly the page). */
 private const val WIDE_COVER_OVERLAP = 0.85f
 
 private val WIDE_END_PADDING = 24.dp
 
-/** The header's buttons beside the full cover: full size, and the smallest they get on a narrow screen. */
-private val WIDE_HEADER_BUTTON = 48.dp
+/** The header's buttons beside the full cover: a little smaller than elsewhere, and the smallest they get. */
+private val WIDE_HEADER_BUTTON = 44.dp
 private val WIDE_HEADER_MIN_BUTTON = 36.dp
 
-private val WIDE_CONTROLS_MIN_WIDTH = 360.dp
+private val WIDE_CONTROLS_MIN_WIDTH = 340.dp
 
 /** With lyrics: the art with the seek bar and the controls under it on the left, the lyrics on the right. */
 @Composable
