@@ -1,9 +1,12 @@
 package com.luchangcs.swan.feature.player
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,10 +15,14 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import com.luchangcs.swan.core.designsystem.theme.Motion
 import com.luchangcs.swan.core.model.Song
 import kotlin.math.roundToInt
@@ -63,6 +70,8 @@ internal fun rememberSkipDirection(song: Song, index: Int, queueSize: Int): Int 
  * @param enterScale the size the new song starts from; [exitScale] the size the old one shrinks to.
  * @param keepExiting the old song stays fully drawn under the new one until that has faded in (pictures that fill
  *   the screen, which would otherwise show the page through both halfway).
+ * @param shadowed the content casts a shadow past its edges (a cover, the record): it fades by dimming each thing it
+ *   draws, since fading it as one picture cuts its shadow off square at its edges for the length of the fade.
  */
 @Composable
 internal fun SongSwap(
@@ -74,6 +83,7 @@ internal fun SongSwap(
     exitScale: Float = 0.9f,
     keepExiting: Boolean = false,
     contentAlignment: Alignment = Alignment.Center,
+    shadowed: Boolean = false,
     content: @Composable (Song) -> Unit,
 ) {
     AnimatedContent(
@@ -84,18 +94,34 @@ internal fun SongSwap(
         transitionSpec = {
             val d = direction
             val enter = slideInHorizontally(tween(SWAP_MS, easing = Motion.PageEasing)) { (it * shift * d).roundToInt() } +
-                fadeIn(tween(SWAP_MS * 2 / 3, delayMillis = SWAP_MS / 6)) +
+                (if (shadowed) EnterTransition.None else fadeIn(tween(ENTER_FADE_MS, delayMillis = ENTER_FADE_DELAY_MS))) +
                 scaleIn(tween(SWAP_MS, easing = Motion.PageEasing), initialScale = enterScale)
             val exit = if (keepExiting) {
                 ExitTransition.KeepUntilTransitionsFinished
             } else {
                 slideOutHorizontally(tween(SWAP_MS * 2 / 3, easing = FastOutLinearInEasing)) { (-it * shift * d).roundToInt() } +
-                    fadeOut(tween(SWAP_MS / 2)) +
+                    (if (shadowed) ExitTransition.None else fadeOut(tween(EXIT_FADE_MS))) +
                     scaleOut(tween(SWAP_MS * 2 / 3, easing = FastOutLinearInEasing), targetScale = exitScale)
             }
             // The covers' shadows and the sliding reach past the box: nothing is clipped on the way.
             (enter togetherWith exit).using(SizeTransform(clip = false))
         },
         label = "songSwap",
-    ) { s -> content(s) }
+    ) { s ->
+        if (shadowed) {
+            val alpha by transition.animateFloat(
+                transitionSpec = {
+                    if (EnterExitState.PreEnter isTransitioningTo EnterExitState.Visible) tween(ENTER_FADE_MS, delayMillis = ENTER_FADE_DELAY_MS) else tween(EXIT_FADE_MS)
+                },
+                label = "songSwapAlpha",
+            ) { if (it == EnterExitState.Visible) 1f else 0f }
+            Box(Modifier.graphicsLayer { this.alpha = alpha; compositingStrategy = CompositingStrategy.ModulateAlpha }, propagateMinConstraints = true) { content(s) }
+        } else {
+            content(s)
+        }
+    }
 }
+
+private const val ENTER_FADE_MS = SWAP_MS * 2 / 3
+private const val ENTER_FADE_DELAY_MS = SWAP_MS / 6
+private const val EXIT_FADE_MS = SWAP_MS / 2

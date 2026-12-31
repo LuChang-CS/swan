@@ -123,7 +123,7 @@ internal fun CardLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
     val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.86f, tween(Motion.PLAYBACK_STATE_MS), label = "cover")
     ArtSlot {
-        SongSwap(c.song, c.skipDirection) { s ->
+        SongSwap(c.song, c.skipDirection, shadowed = true) { s ->
             CoverImage(
                 s.artwork, s.album ?: s.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius),
                 Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)
@@ -192,7 +192,7 @@ internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1, shared: Ani
         // The arm, the shadow and the spindle are drawn for a record about the width of a phone; a smaller one (beside
         // the lyrics, in split screen) gets a smaller arm instead of one that covers half of it.
         val k = (maxWidth / VINYL_REFERENCE_WIDTH).coerceIn(0.35f, 1.4f)
-        SongSwap(song, direction, Modifier.align(Alignment.Center), shift = 0.45f, enterScale = 0.85f, exitScale = 0.85f) { s ->
+        SongSwap(song, direction, Modifier.align(Alignment.Center), shift = 0.45f, enterScale = 0.85f, exitScale = 0.85f, shadowed = true) { s ->
             // Rotated in the layer: spinning must not recompose the record 60 times a second.
             Box(Modifier.size(d).graphicsLayer { rotationZ = spin.value }, contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize().shadow(30.dp * k, CircleShape)) {
@@ -401,14 +401,14 @@ internal fun VisualizerStage(c: NpCommon, modifier: Modifier) {
         }
         // Only the cover changes with the song; the effect around it carries on.
         if (!coverOnTop) {
-            SongSwap(c.song, c.skipDirection, shift = 0.15f, enterScale = 0.7f, exitScale = 0.7f) { s ->
+            SongSwap(c.song, c.skipDirection, shift = 0.15f, enterScale = 0.7f, exitScale = 0.7f, shadowed = true) { s ->
                 CoverImage(
                     s.artwork, s.album ?: s.title, CircleShape,
                     Modifier.size(d * coverSize).scale(1f + bass * 0.06f).shadow(20.dp, CircleShape), sizePx = 800, keepPrevious = true,
                 )
             }
         } else {
-            SongSwap(c.song, c.skipDirection, Modifier.align(Alignment.TopCenter).padding(top = d * 0.04f), shift = 0.3f) { s ->
+            SongSwap(c.song, c.skipDirection, Modifier.align(Alignment.TopCenter).padding(top = d * 0.04f), shift = 0.3f, shadowed = true) { s ->
                 CoverImage(
                     s.artwork, s.album ?: s.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius * 0.72f),
                     Modifier.size(d * 0.34f).scale(1f + bass * 0.05f).shadow(16.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius * 0.72f)), sizePx = 600, keepPrevious = true,
@@ -568,7 +568,7 @@ private fun WideArt(c: NpCommon, style: NowPlayingStyle, side: androidx.compose.
             NowPlayingStyle.VISUALIZER -> VisualizerStage(c, Modifier.fillMaxSize())
             else -> {
                 val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.9f, tween(Motion.PLAYBACK_STATE_MS), label = "cover")
-                SongSwap(c.song, c.skipDirection, Modifier.fillMaxSize()) { s ->
+                SongSwap(c.song, c.skipDirection, Modifier.fillMaxSize(), shadowed = true) { s ->
                     CoverImage(
                         s.artwork, s.album ?: s.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius),
                         Modifier.fillMaxSize().graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }
