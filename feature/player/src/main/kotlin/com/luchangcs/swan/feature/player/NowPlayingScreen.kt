@@ -133,9 +133,9 @@ fun NowPlayingScreen(
                     onDragEnd = {
                         val velocity = tracker.calculateVelocity().y
                         if (dragY.value > size.height * 0.2f || (velocity > 1600f && dragY.value > 0f)) onCollapse()
-                        else dragScope.launch { dragY.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 500f)) }
+                        else dragScope.launch { dragY.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 500f, visibilityThreshold = 0.5f)) }
                     },
-                    onDragCancel = { dragScope.launch { dragY.animateTo(0f) } },
+                    onDragCancel = { dragScope.launch { dragY.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 500f, visibilityThreshold = 0.5f)) } },
                 ) { change, dy ->
                     tracker.addPosition(change.uptimeMillis, change.position)
                     change.consume()
@@ -144,8 +144,11 @@ fun NowPlayingScreen(
             }
             .graphicsLayer {
                 translationY = dragY.value
-                if (dragY.value > 0f) {
-                    shape = RoundedCornerShape(28.dp)
+                // Only the top corners round, and as far as the page has come down: they grow with the drag and go
+                // back with the page, and the bottom ones (at the screen's edge) never show what's behind.
+                val radius = (dragY.value * 0.25f).coerceAtMost(28.dp.toPx())
+                if (radius >= 1f) {
+                    shape = RoundedCornerShape(topStart = radius, topEnd = radius)
                     clip = true
                 }
             }
