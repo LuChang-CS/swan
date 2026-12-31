@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
@@ -464,32 +465,37 @@ internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlay
     // the lyrics.
     val ownHeader = fullCover && !c.editing
     androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize().then(if (fullCover) Modifier.background(page) else Modifier)) {
-        androidx.compose.runtime.CompositionLocalProvider(LocalNpInk provides ink) {
-            Column(Modifier.fillMaxSize()) {
-                if (!ownHeader) {
-                    // Above the content: lyrics scrolled past the top would otherwise cover its buttons for TalkBack.
-                    Box(Modifier.zIndex(1f).statusBarsPadding().displayCutoutPadding().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)).padding(horizontal = 24.dp)) {
-                        if (c.editing) top() else WideHeader(c, lyrics)
-                    }
-                }
-                AnimatedContent(
-                    WideContent(lyrics, style, c.editing), Modifier.weight(1f).fillMaxWidth(),
-                    // A new style alone swaps the art in place; the content changes only when the lyrics open or close.
-                    // Each side keeps the style it was shown with, so the art going away doesn't turn into the new one.
-                    contentKey = { it.lyrics to it.editing },
-                    transitionSpec = { fadeIn(tween(WIDE_SWAP_MS, delayMillis = WIDE_SWAP_MS / 4)) togetherWith fadeOut(tween(WIDE_SWAP_MS / 2)) },
-                    label = "wideLyrics",
-                ) { content ->
-                    val motion = WideMotion(this@SharedTransitionLayout, this@AnimatedContent)
-                    when {
-                        content.editing -> WideEditing(c, content.style, motion)
-                        content.lyrics && content.style == NowPlayingStyle.FULLBLEED -> Column(Modifier.fillMaxSize()) {
-                            Box(Modifier.zIndex(1f).statusBarsPadding().displayCutoutPadding().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)).padding(horizontal = 24.dp)) { WideHeader(c, true, motion) }
-                            Box(Modifier.weight(1f)) { WideLyrics(c, content.style, compact, motion) }
+        // Every wide header's buttons are the size of those beside the full cover, so they don't jump in size when the
+        // lyrics open or the style changes.
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val headerButton = wideCoverColumn(c, maxWidth, maxHeight).buttonSize
+            androidx.compose.runtime.CompositionLocalProvider(LocalNpInk provides ink) {
+                Column(Modifier.fillMaxSize()) {
+                    if (!ownHeader) {
+                        // Above the content: lyrics scrolled past the top would otherwise cover its buttons for TalkBack.
+                        Box(Modifier.zIndex(1f).statusBarsPadding().displayCutoutPadding().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)).padding(horizontal = 24.dp)) {
+                            if (c.editing) top() else WideHeader(c, lyrics, buttonSize = headerButton)
                         }
-                        content.lyrics -> WideLyrics(c, content.style, compact, motion)
-                        content.style == NowPlayingStyle.FULLBLEED -> WideFullCover(c, motion, page, target, lightPage = targetInk != Color.White)
-                        else -> WideArtMode(c, content.style, motion)
+                    }
+                    AnimatedContent(
+                        WideContent(lyrics, style, c.editing), Modifier.weight(1f).fillMaxWidth(),
+                        // A new style alone swaps the art in place; the content changes only when the lyrics open or close.
+                        // Each side keeps the style it was shown with, so the art going away doesn't turn into the new one.
+                        contentKey = { it.lyrics to it.editing },
+                        transitionSpec = { fadeIn(tween(WIDE_SWAP_MS, delayMillis = WIDE_SWAP_MS / 4)) togetherWith fadeOut(tween(WIDE_SWAP_MS / 2)) },
+                        label = "wideLyrics",
+                    ) { content ->
+                        val motion = WideMotion(this@SharedTransitionLayout, this@AnimatedContent)
+                        when {
+                            content.editing -> WideEditing(c, content.style, motion)
+                            content.lyrics && content.style == NowPlayingStyle.FULLBLEED -> Column(Modifier.fillMaxSize()) {
+                                Box(Modifier.zIndex(1f).statusBarsPadding().displayCutoutPadding().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)).padding(horizontal = 24.dp)) { WideHeader(c, true, motion, headerButton) }
+                                Box(Modifier.weight(1f)) { WideLyrics(c, content.style, compact, motion) }
+                            }
+                            content.lyrics -> WideLyrics(c, content.style, compact, motion)
+                            content.style == NowPlayingStyle.FULLBLEED -> WideFullCover(c, motion, page, target, lightPage = targetInk != Color.White)
+                            else -> WideArtMode(c, content.style, motion)
+                        }
                     }
                 }
             }
@@ -591,23 +597,7 @@ private fun WideFullCover(c: NpCommon, motion: WideMotion, page: Color, pageTarg
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxHeight
         WideCover(c, page, pageTarget, lightPage, motion, Modifier.fillMaxHeight().width(width))
-        // The system bars and the camera cutout at the sides (the cover goes under them, the controls don't).
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
-        val sides = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
-        val left = with(density) { sides.getLeft(density, direction).toDp() }
-        val right = with(density) { sides.getRight(density, direction).toDp() }
-        val ltr = direction == androidx.compose.ui.unit.LayoutDirection.Ltr
-        val buttons = wideHeaderButtonCount(c)
-        // The column keeps some room from the cover: its header's buttons get smaller first (down to 36 dp). Only if they
-        // still wouldn't fit does it start earlier, over the cover's faded end, where the page has nearly taken over.
-        val end = maxWidth - (if (ltr) right else left) - WIDE_END_PADDING
-        val needed = maxOf(WIDE_CONTROLS_MIN_WIDTH, WIDE_HEADER_MIN_BUTTON * buttons)
-        val start = minOf(end - needed, width + WIDE_COVER_GAP).coerceAtLeast(maxOf(width * WIDE_COVER_OVERLAP, if (ltr) left else right))
-        // Still too narrow: only on a very narrow screen does the header leave out buttons the menu also has.
-        val room = end - start
-        val leaveOut = (buttons - (room / WIDE_HEADER_MIN_BUTTON).toInt()).coerceAtLeast(0)
-        val size = (room / (buttons - leaveOut).coerceAtLeast(1)).coerceIn(WIDE_HEADER_MIN_BUTTON, WIDE_HEADER_BUTTON)
+        val (start, end, size, leaveOut) = wideCoverColumn(c, maxWidth, maxHeight)
         Column(
             Modifier.fillMaxHeight().padding(start = start, end = maxWidth - end).statusBarsPadding()
                 .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
@@ -624,6 +614,35 @@ private fun WideFullCover(c: NpCommon, motion: WideMotion, page: Color, pageTarg
             WidePlayer(c, motion, Modifier.weight(1f).fillMaxWidth())
         }
     }
+}
+
+/** Where the column beside the full cover starts and ends, and the size of its header's buttons (see [wideCoverColumn]). */
+private data class WideCoverColumn(val start: Dp, val end: Dp, val buttonSize: Dp, val leaveOut: Int)
+
+/**
+ * The column beside the full cover on a [width] by [height] screen. It keeps some room from the cover: its header's
+ * buttons get smaller first (down to 36 dp); only if they still wouldn't fit does it start earlier, over the cover's
+ * faded end, where the page has nearly taken over, and only on a very narrow screen does the header leave out buttons
+ * the menu also has. The other wide headers use the same button size, so the buttons don't change size between them.
+ */
+@Composable
+private fun wideCoverColumn(c: NpCommon, width: Dp, height: Dp): WideCoverColumn {
+    // The system bars and the camera cutout at the sides (the cover goes under them, the controls don't).
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val sides = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+    val left = with(density) { sides.getLeft(density, direction).toDp() }
+    val right = with(density) { sides.getRight(density, direction).toDp() }
+    val ltr = direction == androidx.compose.ui.unit.LayoutDirection.Ltr
+    val buttons = wideHeaderButtonCount(c)
+    val cover = height
+    val end = width - (if (ltr) right else left) - WIDE_END_PADDING
+    val needed = maxOf(WIDE_CONTROLS_MIN_WIDTH, WIDE_HEADER_MIN_BUTTON * buttons)
+    val start = minOf(end - needed, cover + WIDE_COVER_GAP).coerceAtLeast(maxOf(cover * WIDE_COVER_OVERLAP, if (ltr) left else right))
+    val room = end - start
+    val leaveOut = (buttons - (room / WIDE_HEADER_MIN_BUTTON).toInt()).coerceAtLeast(0)
+    val size = (room / (buttons - leaveOut).coerceAtLeast(1)).coerceIn(WIDE_HEADER_MIN_BUTTON, WIDE_HEADER_BUTTON)
+    return WideCoverColumn(start, end, size, leaveOut)
 }
 
 /** Buttons that are also in Now Playing's menu. */
@@ -806,11 +825,13 @@ private fun WideEditing(c: NpCommon, style: NowPlayingStyle, motion: WideMotion)
  * where its parts move from their places beside the cover.
  */
 @Composable
-private fun WideHeader(c: NpCommon, lyrics: Boolean, motion: WideMotion? = null) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        c.header?.let { NpCollapseButton(it.onCollapse, motion?.let { m -> with(m) { Modifier.movingElement("collapse") } } ?: Modifier) }
-        WideTitle(c, Modifier.weight(1f).padding(start = 4.dp).then(motion?.let { m -> with(m) { Modifier.movingBounds("title") } } ?: Modifier), large = false)
-        WideHeaderButtons(c, lyrics, motion?.let { m -> with(m) { Modifier.movingElement("buttons") } } ?: Modifier)
+private fun WideHeader(c: NpCommon, lyrics: Boolean, motion: WideMotion? = null, buttonSize: Dp = WIDE_HEADER_BUTTON) {
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides buttonSize) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            c.header?.let { NpCollapseButton(it.onCollapse, motion?.let { m -> with(m) { Modifier.movingElement("collapse") } } ?: Modifier, buttonSize) }
+            WideTitle(c, Modifier.weight(1f).padding(start = 4.dp).then(motion?.let { m -> with(m) { Modifier.movingBounds("title") } } ?: Modifier), large = false)
+            WideHeaderButtons(c, lyrics, motion?.let { m -> with(m) { Modifier.movingElement("buttons") } } ?: Modifier, buttonSize = buttonSize)
+        }
     }
 }
 
