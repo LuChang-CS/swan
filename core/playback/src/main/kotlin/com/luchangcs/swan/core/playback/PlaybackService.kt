@@ -169,7 +169,7 @@ class PlaybackService : MediaLibraryService() {
         scope.launch { applyAudioSettings() }
         // The output picked in Swan's output sheet (null follows the system).
         scope.launch {
-            outputs.selected.collect {
+            outputs.preferred.collect {
                 player.setPreferredAudioDevice(it)
                 crossfader.preferredAudioDevice = it
             }

@@ -83,6 +83,7 @@
     <string name="audio_output_bluetooth">Bluetooth</string>
     <string name="audio_output_usb">USB audio</string>
     <string name="audio_output_other">Other output</string>
+    <string name="audio_output_cast">TV or casting device</string>
     <string name="audio_per_device">Separate EQ for each device</string>
     <string name="audio_replaygain">ReplayGain</string>
     <string name="audio_replaygain_desc">Plays every song at a similar loudness using the ReplayGain tags in your files.</string>

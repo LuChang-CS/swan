@@ -26,6 +26,8 @@
     <string name="player_output_wired">Wired headphones</string>
     <string name="player_output_bluetooth">Bluetooth</string>
     <string name="player_output_usb">USB audio</string>
+    <string name="player_output_other">Other device</string>
+    <string name="player_output_cast">TV or casting device</string>
     <string name="player_shuffle">Shuffle</string>
     <string name="player_repeat">Repeat</string>
     <string name="player_favorite">Favorite</string>
@@ -181,4 +183,6 @@
     <string name="output_connect_hint">Connected headphones and speakers show up here.</string>
     <string name="output_system_panel">System output panel</string>
     <string name="output_system_panel_desc">For the whole phone, pairing and casting</string>
+    <string name="output_follow_system">Follow the system</string>
+    <string name="output_follow_system_desc">Play where the phone sends media: %1$s</string>
 </resources>

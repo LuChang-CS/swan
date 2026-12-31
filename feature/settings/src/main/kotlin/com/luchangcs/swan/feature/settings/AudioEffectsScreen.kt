@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Forward10
@@ -324,6 +325,7 @@ private fun OutputCard(output: AudioOutput, perDevice: Boolean, onPerDevice: (Bo
         OutputKind.WIRED -> Icons.Rounded.Headphones to stringResource(R.string.audio_output_wired)
         OutputKind.BLUETOOTH -> Icons.Rounded.Bluetooth to (output.name ?: stringResource(R.string.audio_output_bluetooth))
         OutputKind.USB -> Icons.Rounded.Usb to (output.name ?: stringResource(R.string.audio_output_usb))
+        OutputKind.CAST -> Icons.Rounded.Cast to stringResource(R.string.audio_output_cast)
         OutputKind.OTHER -> Icons.Rounded.Speaker to (output.name ?: stringResource(R.string.audio_output_other))
     }
     Column(

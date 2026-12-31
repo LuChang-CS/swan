@@ -69,6 +69,10 @@ class PlayerViewModel @Inject constructor(
     val output: StateFlow<com.luchangcs.swan.core.playback.AudioOutput> = outputs.output
     val outputChoices: StateFlow<List<com.luchangcs.swan.core.playback.OutputChoice>> = outputs.choices
     fun selectOutput(device: android.media.AudioDeviceInfo) = outputs.select(device)
+    /** Whether a device is picked in the output sheet (rather than following the system), and where the system plays. */
+    val outputPinned: StateFlow<Boolean> = outputs.pick.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val systemOutput: StateFlow<com.luchangcs.swan.core.playback.AudioOutput> = outputs.system
+    fun followSystemOutput() = outputs.followSystem()
     fun refreshOutputs() = outputs.refresh()
     val issues = controller.issues
 

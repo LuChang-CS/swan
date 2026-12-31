@@ -26,6 +26,8 @@
     <string name="player_output_wired">有线耳机</string>
     <string name="player_output_bluetooth">蓝牙</string>
     <string name="player_output_usb">USB 音频</string>
+    <string name="player_output_other">其他设备</string>
+    <string name="player_output_cast">电视 / 投屏设备</string>
     <string name="player_shuffle">随机播放</string>
     <string name="player_repeat">循环模式</string>
     <string name="player_favorite">收藏</string>
@@ -179,4 +181,6 @@
     <string name="output_connect_hint">连上的耳机和音箱会显示在这里。</string>
     <string name="output_system_panel">系统输出面板</string>
     <string name="output_system_panel_desc">整部手机的输出、配对和投放</string>
+    <string name="output_follow_system">跟随系统</string>
+    <string name="output_follow_system_desc">回到手机的媒体输出：%1$s</string>
 </resources>

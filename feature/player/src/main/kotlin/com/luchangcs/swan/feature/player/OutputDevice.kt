@@ -29,9 +29,11 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.BluetoothAudio
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SettingsBackupRestore
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -84,7 +86,8 @@ private fun outputDevice(o: AudioOutput): OutputDevice {
         OutputKind.WIRED -> OutputDevice(stringResource(R.string.player_output_wired), icons.Headphones)
         OutputKind.USB -> OutputDevice(o.name ?: stringResource(R.string.player_output_usb), icons.Usb)
         OutputKind.SPEAKER -> OutputDevice(stringResource(R.string.player_output_speaker), icons.Speaker)
-        OutputKind.OTHER -> OutputDevice(o.name ?: stringResource(R.string.player_output_speaker), icons.Speaker)
+        OutputKind.CAST -> OutputDevice(stringResource(R.string.player_output_cast), icons.Cast)
+        OutputKind.OTHER -> OutputDevice(o.name ?: stringResource(R.string.player_output_other), icons.Speaker)
     }
 }
 
@@ -97,6 +100,8 @@ private fun outputDevice(o: AudioOutput): OutputDevice {
 internal fun OutputSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val choices by viewModel.outputChoices.collectAsStateWithLifecycle()
+    val pinned by viewModel.outputPinned.collectAsStateWithLifecycle()
+    val system by viewModel.systemOutput.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.refreshOutputs() }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.sheetMaxHeight().fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
@@ -104,6 +109,14 @@ internal fun OutputSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             VolumeRow()
             Spacer(Modifier.height(8.dp))
+            // Picked a device here: the way back to where the system plays (the TV the phone casts to, say).
+            if (pinned) {
+                OutputRow(
+                    icon = Icons.Rounded.SettingsBackupRestore, title = stringResource(R.string.output_follow_system),
+                    subtitle = stringResource(R.string.output_follow_system_desc, outputDevice(system).name), selected = false,
+                    modifier = Modifier.selectable(selected = false, role = Role.RadioButton) { viewModel.followSystemOutput() },
+                )
+            }
             choices.forEach { choice ->
                 val device = outputDevice(choice.output)
                 OutputRow(

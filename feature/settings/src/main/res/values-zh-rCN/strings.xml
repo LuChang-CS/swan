@@ -82,6 +82,7 @@
     <string name="audio_output_bluetooth">蓝牙设备</string>
     <string name="audio_output_usb">USB 音频</string>
     <string name="audio_output_other">其他输出</string>
+    <string name="audio_output_cast">电视 / 投屏设备</string>
     <string name="audio_per_device">每个设备单独保存均衡器</string>
     <string name="audio_replaygain">ReplayGain 音量平衡</string>
     <string name="audio_replaygain_desc">根据文件里的 ReplayGain 标签，让每首歌的响度保持一致。</string>
