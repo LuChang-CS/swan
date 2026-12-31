@@ -2,6 +2,7 @@ package com.luchangcs.swan.core.data.skin
 
 import com.luchangcs.swan.core.data.settings.AppFont
 import com.luchangcs.swan.core.data.settings.CornerStyle
+import com.luchangcs.swan.core.data.settings.FullCoverPage
 import com.luchangcs.swan.core.data.settings.LyricsAlign
 import com.luchangcs.swan.core.data.settings.LyricsSize
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
@@ -41,6 +42,8 @@ data class Skin(
     val nowPlaying: String? = null,
     /** FLOW, BLUR or SOLID. */
     val background: String? = null,
+    /** COVER, THEME or DARK: the page under the full-screen cover. */
+    val fullCoverPage: String? = null,
     /** WAVEFORM, CLASSIC, SQUIGGLE, PILL, DOTS or GLOW. */
     val seekBar: String? = null,
     /** RING, BARS, SCOPE, PARTICLES or NEBULA. */
@@ -72,6 +75,7 @@ data class Skin(
         (enumOf<CornerStyle>(corners)?.scale ?: corners?.toFloatOrNull())?.let { out = out.copy(cornerScale = CornerStyle.snap(it)) }
         enumOf<NowPlayingStyle>(nowPlaying)?.let { out = out.copy(nowPlayingStyle = it) }
         enumOf<NpBackground>(background)?.let { out = out.copy(npBackground = it) }
+        enumOf<FullCoverPage>(fullCoverPage)?.let { out = out.copy(fullCoverPage = it) }
         enumOf<SeekBarStyle>(seekBar)?.let { out = out.copy(seekBarStyle = it) }
         enumOf<VisualizerStyle>(visualizer)?.let { out = out.copy(visualizerStyle = it) }
         enumOf<LyricsSize>(lyricsSize)?.let { out = out.copy(lyricsSize = it) }
@@ -103,6 +107,7 @@ data class Skin(
             corners = CornerStyle.entries.firstOrNull { it.scale == ui.cornerScale }?.name ?: "%.2f".format(java.util.Locale.ROOT, ui.cornerScale),
             nowPlaying = ui.nowPlayingStyle.name,
             background = ui.npBackground.name,
+            fullCoverPage = ui.fullCoverPage.name,
             seekBar = ui.seekBarStyle.name,
             visualizer = ui.visualizerStyle.name,
             lyricsSize = ui.lyricsSize.name,

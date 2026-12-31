@@ -63,6 +63,8 @@ fun NowPlayingScreen(
     backOrder: Int = 0,
     onEditTags: (Long) -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    /** Now Playing wants dark icons in the status bar and the navigation bar (it's light behind them). */
+    onLightSystemBars: (status: Boolean, navigation: Boolean) -> Unit = { _, _ -> },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
@@ -103,6 +105,10 @@ fun NowPlayingScreen(
     val ab by viewModel.abRepeat.collectAsStateWithLifecycle()
     val colors = LocalCoverColors.current
     val base = colors?.darkDeep ?: Color(0xFF1B1B21)
+    // Dark status and navigation bar icons over a light full-screen cover or page (light icons otherwise).
+    var lightBars by remember { mutableStateOf(false to false) }
+    androidx.compose.runtime.LaunchedEffect(lightBars) { onLightSystemBars(lightBars.first, lightBars.second) }
+    DisposableEffect(Unit) { onDispose { onLightSystemBars(false, false) } }
     // PCM analysis runs only while something on screen reacts to the music (not while a page covers Now Playing).
     val analyze = !covered && (style == NowPlayingStyle.VISUALIZER || (ui.npBackground == NpBackground.FLOW && style != NowPlayingStyle.FULLBLEED))
     DisposableEffect(analyze) {
@@ -228,6 +234,7 @@ fun NowPlayingScreen(
             onOpenArtist = onOpenArtist,
             skipDirection = skipDirection,
             header = NpHeader(album, queuePosition, onCollapse, onAlbum, more),
+            onLightBars = { status, navigation -> lightBars = status to navigation },
         )
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             // Landscape phones, tablets and unfolded foldables get a two-pane player.
@@ -336,6 +343,8 @@ internal class NpCommon(
     val skipDirection: Int = 1,
     /** What the top bar shows, for layouts that place it themselves (the wide layout's header). */
     val header: NpHeader? = null,
+    /** A layout with light behind the status bar or the navigation bar asks for dark system bar icons there. */
+    val onLightBars: (status: Boolean, navigation: Boolean) -> Unit = { _, _ -> },
 )
 
 /** The top bar's content: the album, where the song is in the queue, and its buttons. */

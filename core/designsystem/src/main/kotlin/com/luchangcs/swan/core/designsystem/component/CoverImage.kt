@@ -141,6 +141,8 @@ data class CoverColors(
     val luminance: Float? = null,
     /** The color covering most of the cover's right edge, where it meets the page in the landscape full-cover layout. */
     val rightEdge: Color? = null,
+    /** How light the top of the cover is (0–1), under the buttons over a full-screen cover held upright. */
+    val topLuminance: Float? = null,
 ) {
     /** [vibrant], darkened if needed so white text on it stays readable (light covers give pale "vibrant" colors). */
     val vibrantDeep: Color get() = vibrant.withMaxLuminance(WHITE_TEXT_MAX_LUMINANCE)
@@ -153,13 +155,25 @@ data class CoverColors(
     val backdrop: Color get() = swatches.firstOrNull() ?: dominant
     /** How bright the cover is overall, 0–1: used to deepen scrims over the picture itself. */
     val brightness: Float get() = luminance ?: dominant.luminance()
-    /** The page under a full-screen cover, continuing its bottom edge (see [asCoverPage]). */
-    val bottomDeep: Color get() = (bottomEdge ?: darkMuted).asCoverPage(dominant, monochrome)
-    /** The page right of a full-screen cover on a phone on its side, continuing its right edge (see [asCoverPage]). */
-    val rightDeep: Color get() = (rightEdge ?: bottomEdge ?: darkMuted).asCoverPage(dominant, monochrome)
+    /**
+     * The page under a full-screen cover, continuing its bottom edge (see [asCoverPage]); [light]: a light edge may
+     * give a light page.
+     */
+    fun bottomPage(light: Boolean): Color = (bottomEdge ?: darkMuted).asCoverPage(dominant, monochrome, light)
+    /** The page right of a full-screen cover on a phone on its side, continuing its right edge (see [bottomPage]). */
+    fun rightPage(light: Boolean): Color = (rightEdge ?: bottomEdge ?: darkMuted).asCoverPage(dominant, monochrome, light)
 }
 
-/** CIELAB lightness range of a page continuing a colored edge, and its chroma limit. */
+/**
+ * From this CIELAB lightness up an edge may give a light page (with dark text), which is at least [LIGHT_PAGE_MIN] light
+ * and at most [LIGHT_PAGE_MAX], so it neither sits where neither black nor white text reads well nor glares.
+ */
+private const val LIGHT_EDGE = 52.0
+private const val LIGHT_PAGE_MIN = 68.0
+private const val LIGHT_PAGE_MAX = 95.0
+private const val LIGHT_PAGE_MAX_CHROMA = 40.0
+
+/** CIELAB lightness range of a dark page continuing a colored edge, and its chroma limit. */
 private const val PAGE_MIN_LIGHTNESS = 14.0
 private const val PAGE_MAX_LIGHTNESS = 32.0
 private const val PAGE_MAX_CHROMA = 32.0
@@ -171,13 +185,20 @@ private const val NEUTRAL_PAGE_MAX_CHROMA = 26.0
 private const val GREY_PAGE_MAX_LIGHTNESS = 22.0
 
 /**
- * This edge color as the page a full-screen cover fades into, with white text on it. A colored edge keeps its hue at a
+ * This edge color as the page a full-screen cover fades into, so the cover simply runs on into it.
+ *
+ * With [light], a light edge gives a light page in its own color (for dark text, see [inkOn]): a little lighter if
+ * needed, and calmer if very bright. Otherwise the page is dark, for white text. A colored edge keeps its hue at a
  * lightness the text reads on, a light one keeping a little more color so it doesn't go grey. A white, grey or black
  * edge gives a quiet version of the cover's [main] color (dark grey for a [monochrome] cover), lighter beside a light
  * edge, rather than a near-black page. A dark edge needs more color to count as colored: its hue barely shows.
  */
-internal fun Color.asCoverPage(main: Color, monochrome: Boolean): Color {
+internal fun Color.asCoverPage(main: Color, monochrome: Boolean, light: Boolean = false): Color {
     val (l, c, h) = lch(this)
+    if (light && l >= LIGHT_EDGE) {
+        val page = fromLch(l.coerceIn(LIGHT_PAGE_MIN, LIGHT_PAGE_MAX), kotlin.math.min(c, LIGHT_PAGE_MAX_CHROMA), h)
+        return if (c < 4) page else page.withOklabHueOf(this)
+    }
     if (c >= if (l < 30) 14.0 else 8.0) {
         val target = l.coerceIn(PAGE_MIN_LIGHTNESS, PAGE_MAX_LIGHTNESS)
         val boost = 1 + 0.5 * kotlin.math.max(0.0, l - target) / 50
@@ -199,12 +220,42 @@ private fun pageColor(lightness: Double, chroma: Double, hue: Double, darkened: 
         val k = kotlin.math.min(1.0, (darkened - 15) / 30)
         return fromLch(lightness, chroma, hue - (hue - 62) * 0.75 * k)
     }
-    val page = fromLch(lightness, chroma, hue).convert(ColorSpaces.Oklab)
+    return fromLch(lightness, chroma, hue).withOklabHueOf(source)
+}
+
+/** This color with the hue (in Oklab) of [source], keeping its own lightness and chroma. */
+private fun Color.withOklabHueOf(source: Color): Color {
+    val page = convert(ColorSpaces.Oklab)
     val src = source.convert(ColorSpaces.Oklab)
     val c = kotlin.math.hypot(page.green, page.blue)
     val angle = kotlin.math.atan2(src.blue, src.green)
     return Color(page.red, c * kotlin.math.cos(angle), c * kotlin.math.sin(angle), 1f, ColorSpaces.Oklab).convert(ColorSpaces.Srgb)
 }
+
+/**
+ * Text and icons on this page: white on a dark page, and on a light one a very dark shade of the page's own color, as
+ * the old iTunes album view and Android's media notifications did. Its contrast is at least [INK_CONTRAST], so dimmed
+ * secondary text still reads. Light or dark is decided where black and white text would have the same contrast.
+ */
+fun Color.inkOn(): Color {
+    if (luminance() <= EQUAL_CONTRAST_LUMINANCE) return Color.White
+    val (_, c, h) = lch(this)
+    var l = INK_LIGHTNESS
+    var ink = fromLch(l, kotlin.math.min(INK_MAX_CHROMA, c * 0.6), h)
+    while (ink.contrastWith(this) < INK_CONTRAST && l > 0) {
+        l -= 2
+        ink = fromLch(l, kotlin.math.min(INK_MAX_CHROMA, c * 0.6), h)
+    }
+    return ink
+}
+
+private fun Color.contrastWith(other: Color): Double = androidx.core.graphics.ColorUtils.calculateContrast(toArgb(), other.toArgb())
+
+/** Black and white text have the same contrast on a color of this luminance: √(0.05 × 1.05) − 0.05. */
+private const val EQUAL_CONTRAST_LUMINANCE = 0.1791f
+private const val INK_LIGHTNESS = 18.0
+private const val INK_MAX_CHROMA = 16.0
+private const val INK_CONTRAST = 7.0
 
 /** CIELAB lightness, chroma and hue (degrees) of this color. */
 private fun lch(c: Color): Triple<Double, Double, Double> {
@@ -310,6 +361,7 @@ object CoverColorsCache {
         listOf(c.dominant, c.vibrant, c.darkMuted, c.lightMuted).joinToString(",") { it.toArgb().toString() },
         c.swatches.joinToString(",") { it.toArgb().toString() }, c.monochrome.toString(),
         c.bottomEdge?.toArgb()?.toString().orEmpty(), c.luminance?.toString().orEmpty(), c.rightEdge?.toArgb()?.toString().orEmpty(),
+        c.topLuminance?.toString().orEmpty(),
     ).joinToString(SEP)
 
     private fun decode(s: String): Pair<ArtworkRef, CoverColors>? = runCatching {
@@ -322,6 +374,7 @@ object CoverColorsCache {
             bottomEdge = f.getOrNull(7)?.toIntOrNull()?.let { Color(it) },
             luminance = f.getOrNull(8)?.toFloatOrNull(),
             rightEdge = f.getOrNull(9)?.toIntOrNull()?.let { Color(it) },
+            topLuminance = f.getOrNull(10)?.toFloatOrNull(),
         )
     }.getOrNull()
 }

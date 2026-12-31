@@ -23,9 +23,10 @@ import kotlin.math.min
 fun coverColorsOf(bitmap: Bitmap): CoverColors {
     val bottom = bottomEdgeOf(bitmap)
     val right = rightEdgeOf(bitmap)
+    val top = topLuminanceOf(bitmap)
     val palette = Palette.from(bitmap).maximumColorCount(PALETTE_COLORS).generate()
     val areas = areasOf(Palette.from(bitmap).maximumColorCount(PALETTE_COLORS).clearFilters().generate().swatches)
-    if (areas.isEmpty()) return CoverColors(DEFAULT, DEFAULT, Color(0xFF1B1B21), Color(0xFFF2EEFA), bottomEdge = bottom, rightEdge = right)
+    if (areas.isEmpty()) return CoverColors(DEFAULT, DEFAULT, Color(0xFF1B1B21), Color(0xFFF2EEFA), bottomEdge = bottom, rightEdge = right, topLuminance = top)
     val monochrome = areas.filter { it.colorful }.sumOf { it.share.toDouble() } < MONOCHROME_SHARE
     val families = familiesOf(areas, monochrome)
     // The main color is a color whenever the cover has one: a red face on black is a red cover (the black still
@@ -45,6 +46,7 @@ fun coverColorsOf(bitmap: Bitmap): CoverColors {
         bottomEdge = bottom,
         luminance = areas.sumOf { it.share * ColorUtils.calculateLuminance(it.rgb) }.toFloat(),
         rightEdge = right,
+        topLuminance = top,
     )
 }
 
@@ -235,6 +237,19 @@ internal fun rightEdgeOf(bitmap: Bitmap): Color {
 }
 
 private const val EDGE_COLORS = 8
+
+/**
+ * How light the top eighth of [bitmap] is (0–1), where buttons sit over a full-screen cover held upright: the average
+ * luminance of its pixels (not of their average color), leaving out the sides cut off there.
+ */
+internal fun topLuminanceOf(bitmap: Bitmap): Float {
+    val x0 = (bitmap.width * 0.07f).toInt()
+    val width = (bitmap.width - 2 * x0).coerceAtLeast(1)
+    val rows = (bitmap.height / 8).coerceAtLeast(1)
+    val pixels = IntArray(width * rows)
+    bitmap.getPixels(pixels, 0, width, x0, 0, width, rows)
+    return (pixels.sumOf { ColorUtils.calculateLuminance(it) } / pixels.size).toFloat()
+}
 
 private fun averageOf(bitmap: Bitmap, x0: Int, y0: Int, width: Int, height: Int): Color {
     val pixels = IntArray(width * height)

@@ -2,6 +2,7 @@ package com.luchangcs.swan.core.data
 
 import com.google.common.truth.Truth.assertThat
 import com.luchangcs.swan.core.data.settings.CornerStyle
+import com.luchangcs.swan.core.data.settings.FullCoverPage
 import com.luchangcs.swan.core.data.settings.LyricsAlign
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
 import com.luchangcs.swan.core.data.settings.ThemeMode
@@ -38,6 +39,14 @@ class SkinTest {
         val text = Skin.json.encodeToString(Skin.serializer(), Skin.from(ui, "c", "C", null))
         val back = Skin.json.decodeFromString(Skin.serializer(), text)
         assertThat(back.applyTo(UiSettings()).lyricsAlign).isEqualTo(LyricsAlign.CENTER)
+    }
+
+    @Test
+    fun `the full-cover page travels with the skin`() {
+        val ui = UiSettings(fullCoverPage = FullCoverPage.DARK)
+        val text = Skin.json.encodeToString(Skin.serializer(), Skin.from(ui, "d", "D", null))
+        val back = Skin.json.decodeFromString(Skin.serializer(), text)
+        assertThat(back.applyTo(UiSettings()).fullCoverPage).isEqualTo(FullCoverPage.DARK)
     }
 
     @Test

@@ -228,6 +228,8 @@ private fun MainScaffold(
         if (!playerOpen) belowPage = null
     }
     val playerOnTop = playerOpen && !playerCovered && belowPage == null
+    // Dark status / navigation bar icons that Now Playing asked for (it's light behind them).
+    var playerLightBars by androidx.compose.runtime.remember { mutableStateOf(false to false) }
     // Floating lyrics step aside over Now Playing, which shows the lyrics itself.
     LaunchedEffect(playerOnTop, playerState.current != null) { playerVm.setPlayerScreenVisible(playerOnTop && playerState.current != null) }
     val libraryVm: LibraryViewModel = hiltViewModel()
@@ -282,14 +284,18 @@ private fun MainScaffold(
             toast = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).also { it.show() }
         }
     }
-    // System bar icons follow Swan's theme (not the system's), and stay light over the always-dark player.
+    // System bar icons follow Swan's theme (not the system's); over the player they are light, unless it asks for dark
+    // ones (a light full-screen cover or page behind them).
     val view = androidx.compose.ui.platform.LocalView.current
-    val lightBars = MaterialTheme.colorScheme.surface.luminance() > 0.5f && !(playerOnTop && playerState.current != null) && route != Routes.WRAPPED
-    LaunchedEffect(lightBars) {
+    val playerShowing = playerOnTop && playerState.current != null
+    val themeLight = MaterialTheme.colorScheme.surface.luminance() > 0.5f && route != Routes.WRAPPED
+    val lightStatus = if (playerShowing) playerLightBars.first else themeLight
+    val lightNavigation = if (playerShowing) playerLightBars.second else themeLight
+    LaunchedEffect(lightStatus, lightNavigation) {
         val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
         androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = lightBars
-            isAppearanceLightNavigationBars = lightBars
+            isAppearanceLightStatusBars = lightStatus
+            isAppearanceLightNavigationBars = lightNavigation
         }
     }
     // The bottom bar tucks away while a list scrolls down and comes back on scrolling up (or on another page).
@@ -645,6 +651,7 @@ private fun MainScaffold(
                     onOpenSettings = { openFromPlayer(Routes.SETTINGS) },
                     covered = playerCovered,
                     backOrder = playerBackOrder,
+                    onLightSystemBars = { status, navigation -> playerLightBars = status to navigation },
                 )
             }
         }

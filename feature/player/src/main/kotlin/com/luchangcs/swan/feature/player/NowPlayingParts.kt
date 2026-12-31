@@ -70,6 +70,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -87,20 +88,34 @@ import com.luchangcs.swan.core.playback.RepeatMode
 
 // Pieces of Now Playing shared by its layouts: top bar, title, seek bar, controls, the customisable button rows.
 
+/**
+ * The color of Now Playing's text and icons (dimmed parts use it with less alpha): white, or dark on the light page of
+ * a full-screen cover.
+ */
+internal val LocalNpInk = androidx.compose.runtime.compositionLocalOf { Color.White }
+
+/** [LocalNpInk] is dark: the page under it is light. */
+@Composable
+internal fun npInkIsDark() = LocalNpInk.current.luminance() < 0.5f
+
+/** The amber of a button that is on (sleep timer, speed, floating lyrics), deeper on a light page. */
+@Composable
+internal fun npOnColor() = if (npInkIsDark()) Color(0xFF704300) else Color(0xFFFFC857)
+
 /** Top bar while the button layout is edited. */
 @Composable
 internal fun NpEditBar(onReset: () -> Unit, onDone: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(R.string.np_edit_layout), style = MaterialTheme.typography.titleMedium, color = Color.White,
+                stringResource(R.string.np_edit_layout), style = MaterialTheme.typography.titleMedium, color = LocalNpInk.current,
                 modifier = Modifier.weight(1f).padding(start = 8.dp),
             )
-            androidx.compose.material3.TextButton(onClick = onReset) { Text(stringResource(R.string.np_customize_reset), color = Color.White) }
+            androidx.compose.material3.TextButton(onClick = onReset) { Text(stringResource(R.string.np_customize_reset), color = LocalNpInk.current) }
             androidx.compose.material3.FilledTonalButton(onClick = onDone) { Text(stringResource(R.string.np_edit_done)) }
         }
         Text(
-            stringResource(R.string.np_edit_hint), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f),
+            stringResource(R.string.np_edit_hint), style = MaterialTheme.typography.bodySmall, color = LocalNpInk.current.copy(alpha = 0.7f),
             modifier = Modifier.padding(start = 8.dp, top = 2.dp),
         )
     }
@@ -123,18 +138,19 @@ internal fun NpSlotView(c: NpCommon, slot: NpLayout.Slot, iconSize: Dp = 24.dp, 
 @Composable
 internal fun EmptySlot() {
     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.Add, stringResource(R.string.np_slot_add), tint = Color.White.copy(alpha = 0.75f))
+        Icon(Icons.Rounded.Add, stringResource(R.string.np_slot_add), tint = LocalNpInk.current.copy(alpha = 0.75f))
     }
 }
 
 /** Dashed frame for a slot in edit mode; it takes the taps so the button inside doesn't act. */
 @Composable
 internal fun EditFrame(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val ink = LocalNpInk.current
     Box(
-        modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.08f)).drawBehind {
+        modifier.clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = 0.08f)).drawBehind {
             val w = 1.5.dp.toPx()
             drawRoundRect(
-                Color.White.copy(alpha = 0.7f),
+                ink.copy(alpha = 0.7f),
                 topLeft = Offset(w / 2, w / 2),
                 size = Size(size.width - w, size.height - w),
                 cornerRadius = CornerRadius(14.dp.toPx()),
@@ -155,8 +171,8 @@ internal fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modi
     val state by c.viewModel.state.collectAsStateWithLifecycle()
     val ab by c.viewModel.abRepeat.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
-    val dim = Color.White.copy(alpha = 0.8f)
-    val on = Color(0xFFFFC857)
+    val dim = LocalNpInk.current.copy(alpha = 0.8f)
+    val on = npOnColor()
     val long = c.onEditLayout
 
     @Composable
@@ -164,7 +180,7 @@ internal fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modi
         NpIconButton(onClick = onClick, onLongClick = long, modifier = modifier) { Icon(icon, label, tint = tint, modifier = Modifier.size(iconSize)) }
 
     when (b) {
-        NpButton.LYRICS -> button(com.luchangcs.swan.core.designsystem.component.SwanIcons.Lyrics, stringResource(R.string.player_lyrics), if (lyricsActive) Color.White else dim, c.onLyrics)
+        NpButton.LYRICS -> button(com.luchangcs.swan.core.designsystem.component.SwanIcons.Lyrics, stringResource(R.string.player_lyrics), if (lyricsActive) LocalNpInk.current else dim, c.onLyrics)
         // An icon like the other buttons (headphones, Bluetooth, USB or speaker); the name can go in the audio info line.
         NpButton.DEVICE -> {
             val device = rememberOutputDevice(c.viewModel)
@@ -189,13 +205,13 @@ internal fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modi
             val fav by c.viewModel.isFavorite.collectAsStateWithLifecycle()
             // A file opened from outside the library can't be a favorite.
             val tint = when {
-                c.song.id <= 0 -> Color.White.copy(alpha = 0.3f)
-                fav -> Color(0xFFFF5C8A)
-                else -> Color.White
+                c.song.id <= 0 -> LocalNpInk.current.copy(alpha = 0.3f)
+                fav -> if (npInkIsDark()) Color(0xFFAD1457) else Color(0xFFFF5C8A)
+                else -> LocalNpInk.current
             }
             button(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(R.string.player_favorite), tint, c.viewModel::toggleFavorite)
         }
-        NpButton.SHUFFLE -> button(Icons.Rounded.Shuffle, stringResource(if (state.shuffled) R.string.player_a11y_shuffle_on else R.string.player_a11y_shuffle_off), if (state.shuffled) Color.White else Color.White.copy(alpha = 0.45f), c.viewModel::toggleShuffle)
+        NpButton.SHUFFLE -> button(Icons.Rounded.Shuffle, stringResource(if (state.shuffled) R.string.player_a11y_shuffle_on else R.string.player_a11y_shuffle_off), if (state.shuffled) LocalNpInk.current else LocalNpInk.current.copy(alpha = 0.45f), c.viewModel::toggleShuffle)
         NpButton.REPEAT -> button(
             if (state.repeat == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
             stringResource(
@@ -205,7 +221,7 @@ internal fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modi
                     RepeatMode.ONE -> R.string.player_a11y_repeat_one
                 },
             ),
-            if (state.repeat == RepeatMode.OFF) Color.White.copy(alpha = 0.45f) else Color.White,
+            if (state.repeat == RepeatMode.OFF) LocalNpInk.current.copy(alpha = 0.45f) else LocalNpInk.current,
             c.viewModel::cycleRepeat,
         )
         NpButton.LOOK -> button(Icons.Rounded.Palette, stringResource(R.string.player_look), dim) { c.onSheet(Sheet.LOOK) }
@@ -216,7 +232,7 @@ internal fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modi
         }
         NpButton.SPACE -> if (c.editing) {
             Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.np_btn_space_short), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.6f))
+                Text(stringResource(R.string.np_btn_space_short), style = MaterialTheme.typography.labelMedium, color = LocalNpInk.current.copy(alpha = 0.6f))
             }
         } else {
             Spacer(modifier.size(48.dp))
@@ -250,12 +266,12 @@ internal fun NpTopBar(
                 Text(
                     album ?: stringResource(R.string.player_now_playing),
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color.White.copy(alpha = 0.9f),
+                    color = LocalNpInk.current.copy(alpha = 0.9f),
                     maxLines = 1,
                     modifier = Modifier.basicMarquee(initialDelayMillis = 2_000),
                 )
                 if (queuePosition != null) {
-                    Text(queuePosition, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f), maxLines = 1)
+                    Text(queuePosition, style = MaterialTheme.typography.labelSmall, color = LocalNpInk.current.copy(alpha = 0.6f), maxLines = 1)
                 }
             }
         }
@@ -265,22 +281,22 @@ internal fun NpTopBar(
 
 @Composable
 internal fun NpCollapseButton(onCollapse: () -> Unit, modifier: Modifier = Modifier) {
-    IconButton(onClick = onCollapse, modifier = modifier) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.player_close), tint = Color.White, modifier = Modifier.size(32.dp)) }
+    IconButton(onClick = onCollapse, modifier = modifier) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.player_close), tint = LocalNpInk.current, modifier = Modifier.size(32.dp)) }
 }
 
 /** The A-B loop being set or played: tap moves it on (set B, clear), × clears it. */
 @Composable
 internal fun AbRepeatChip(ab: com.luchangcs.swan.core.playback.AbRepeat, onAb: () -> Unit, onAbClear: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.18f)).clickable(onClick = onAb).padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+        Modifier.clip(RoundedCornerShape(50)).background(LocalNpInk.current.copy(alpha = 0.18f)).clickable(onClick = onAb).padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             "A ${formatDuration(ab.startMs)} → B ${ab.endMs?.let { formatDuration(it) } ?: "…"}",
-            style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1,
+            style = MaterialTheme.typography.labelLarge, color = LocalNpInk.current, maxLines = 1,
         )
         IconButton(onClick = onAbClear, modifier = Modifier.size(32.dp)) {
-            Icon(Icons.Rounded.Close, stringResource(R.string.player_ab_clear), tint = Color.White, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Close, stringResource(R.string.player_ab_clear), tint = LocalNpInk.current, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -309,7 +325,7 @@ internal fun NpMoreMenu(
     val sleep by viewModel.sleepTimer.collectAsStateWithLifecycle()
     val desktop = rememberDesktopLyricsToggle(viewModel)
     Box {
-        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.player_more), tint = Color.White) }
+        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.player_more), tint = LocalNpInk.current) }
         com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.player_look)) }, onClick = { menu = false; onLook() })
             com.luchangcs.swan.core.designsystem.component.MenuDivider()
@@ -360,7 +376,7 @@ internal fun NpInfo(c: NpCommon) {
         SongSwap(c.song, c.skipDirection, Modifier.weight(1f), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = Alignment.CenterStart) { song ->
             Column(Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = c.onCustomize, indication = null, interactionSource = null)) {
                 // Long titles scroll instead of being cut off.
-                Text(song.title, style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))
+                Text(song.title, style = MaterialTheme.typography.headlineSmall, color = LocalNpInk.current, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))
                 Spacer(Modifier.height(2.dp))
                 NpArtist(c, song, MaterialTheme.typography.titleMedium)
             }
@@ -377,7 +393,7 @@ internal fun NpArtist(c: NpCommon, song: com.luchangcs.swan.core.model.Song, sty
     Box(modifier) {
         Text(
             song.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
-            style = style, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = style, color = LocalNpInk.current.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.clip(RoundedCornerShape(6.dp)).combinedClickable(
                 enabled = artists.isNotEmpty() && !c.editing,
                 onClick = { if (artists.size == 1) c.onOpenArtist(artists[0]) else pick = true },
@@ -430,16 +446,16 @@ internal fun NpSeek(c: NpCommon, modifier: Modifier = Modifier, compact: Boolean
             onSeek = { c.viewModel.seekTo((it * duration).toLong()) },
             playing = state.isPlaying,
             height = if (compact) 32.dp else 40.dp,
-            playedColor = if (ui.seekBarStyle == com.luchangcs.swan.core.data.settings.SeekBarStyle.GLOW && accent != null) lerp(accent, Color.White, 0.35f) else Color.White,
-            remainingColor = Color.White.copy(alpha = 0.28f),
+            playedColor = if (ui.seekBarStyle == com.luchangcs.swan.core.data.settings.SeekBarStyle.GLOW && accent != null) lerp(accent, LocalNpInk.current, 0.35f) else LocalNpInk.current,
+            remainingColor = LocalNpInk.current.copy(alpha = 0.28f),
         )
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            Text(formatDuration(position), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
+            Text(formatDuration(position), style = MaterialTheme.typography.labelMedium, color = LocalNpInk.current.copy(alpha = 0.7f))
             Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                 if (ui.npShowQuality) {
                     val output = if (QualityField.OUTPUT in ui.npQualityFields) rememberOutputDevice(c.viewModel).name else null
                     Text(
-                        qualityText(c.song, ui.npQualityFields, output).ifEmpty { " " }, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.55f),
+                        qualityText(c.song, ui.npQualityFields, output).ifEmpty { " " }, style = MaterialTheme.typography.labelMedium, color = LocalNpInk.current.copy(alpha = 0.55f),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         // Long-press: choose what this line shows.
                         modifier = Modifier.clip(RoundedCornerShape(6.dp))
@@ -447,7 +463,7 @@ internal fun NpSeek(c: NpCommon, modifier: Modifier = Modifier, compact: Boolean
                     )
                 }
             }
-            Text(formatDuration(duration), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
+            Text(formatDuration(duration), style = MaterialTheme.typography.labelMedium, color = LocalNpInk.current.copy(alpha = 0.7f))
         }
     }
 }
@@ -475,12 +491,12 @@ internal fun NpControls(c: NpCommon, modifier: Modifier = Modifier, compact: Boo
     ) {
         if (sides) NpSlotView(c, NpLayout.Slot.Left, keepSpace = true)
         IconButton(onClick = c.viewModel::previous, modifier = Modifier.size(skip)) {
-            Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_previous), tint = Color.White, modifier = Modifier.size(skipIcon))
+            Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_previous), tint = LocalNpInk.current, modifier = Modifier.size(skipIcon))
         }
         Box(
             Modifier.size(play).graphicsLayer { if (filled) { scaleX = playScale.value; scaleY = playScale.value } }
                 .clip(if (filled) RoundedCornerShape(if (state.isPlaying) play * 0.35f else play / 2) else CircleShape)
-                .then(if (filled) Modifier.background(Color.White) else Modifier)
+                .then(if (filled) Modifier.background(LocalNpInk.current) else Modifier)
                 .combinedClickable(onClick = c.viewModel::togglePlay, onLongClick = c.onCustomize),
             contentAlignment = Alignment.Center,
         ) {
@@ -488,11 +504,11 @@ internal fun NpControls(c: NpCommon, modifier: Modifier = Modifier, compact: Boo
                 if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
                 // Without a backdrop, play / pause matches previous and next instead of towering over them.
-                tint = if (filled) Color.Black else Color.White, modifier = Modifier.size(skipIcon),
+                tint = if (!filled) LocalNpInk.current else if (npInkIsDark()) LocalNpInk.current else Color.Black, modifier = Modifier.size(skipIcon),
             )
         }
         IconButton(onClick = c.viewModel::next, modifier = Modifier.size(skip)) {
-            Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), tint = Color.White, modifier = Modifier.size(skipIcon))
+            Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), tint = LocalNpInk.current, modifier = Modifier.size(skipIcon))
         }
         if (sides) NpSlotView(c, NpLayout.Slot.Right, keepSpace = true)
     }

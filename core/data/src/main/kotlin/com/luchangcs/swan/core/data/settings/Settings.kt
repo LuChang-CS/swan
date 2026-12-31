@@ -33,6 +33,11 @@ enum class LyricsPreference { AUTO, FILE, EMBEDDED }
 enum class VisualizerStyle { RING, BARS, SCOPE, PARTICLES, NEBULA, DOTS, RIPPLE, AURORA, BLOOM, FLAMES, MIST, KALEIDO }
 /** Now Playing backdrop: flowing cover colors, blurred cover, or a flat cover tone. */
 enum class NpBackground { FLOW, BLUR, SOLID }
+/**
+ * The page a full-screen cover runs into: light (with dark text) beside a light cover edge, light only while Swan's
+ * theme is light, or always dark (with white text).
+ */
+enum class FullCoverPage { COVER, THEME, DARK }
 /** Named corner presets (kept for skins and older settings); [scale] multiplies the style's base radii. */
 enum class CornerStyle(val scale: Float) {
     SMALL(0.35f), MEDIUM(0.6f), LARGE(1f);
@@ -165,6 +170,7 @@ data class UiSettings(
     val lyricsAlign: LyricsAlign = LyricsAlign.START,
     val visualizerStyle: VisualizerStyle = VisualizerStyle.RING,
     val npBackground: NpBackground = NpBackground.FLOW,
+    val fullCoverPage: FullCoverPage = FullCoverPage.COVER,
     /** Blur radius (dp) of the blurred-cover backdrop; 0 shows the cover sharp. */
     val npBlurDp: Int = 80,
     /** Multiplies every rounded corner (covers, cards, mini player); 0 is square. */

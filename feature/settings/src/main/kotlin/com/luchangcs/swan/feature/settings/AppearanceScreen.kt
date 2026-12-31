@@ -81,6 +81,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.data.settings.AppFont
 import com.luchangcs.swan.core.data.settings.CornerStyle
 import com.luchangcs.swan.core.data.settings.CustomFont
+import com.luchangcs.swan.core.data.settings.FullCoverPage
 import com.luchangcs.swan.core.data.settings.LyricsAlign
 import com.luchangcs.swan.core.data.settings.LyricsSize
 import com.luchangcs.swan.core.data.settings.MAX_NP_BUTTONS
@@ -135,7 +136,7 @@ fun AppearanceScreen(
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val uiGroup = listOf(R.string.settings_style, R.string.settings_theme, R.string.appearance_accent, R.string.appearance_font, R.string.appearance_corner).map { stringResource(it) }
     val npGroup = listOf(
-        R.string.appearance_np, R.string.settings_player_style, R.string.settings_np_background, R.string.settings_visualizer,
+        R.string.appearance_np, R.string.settings_player_style, R.string.settings_np_background, R.string.settings_full_cover_page, R.string.settings_visualizer,
         R.string.settings_seek_style, R.string.settings_lyrics_size, R.string.settings_lyrics_align,
     ).map { stringResource(it) }
     com.luchangcs.swan.core.designsystem.component.SettingsFocusScroll(listState) { f ->
@@ -254,6 +255,10 @@ fun AppearanceScreen(
                         Text("${blur.toInt()}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp).width(32.dp))
                     }
                 }
+            }
+            Section(stringResource(R.string.settings_full_cover_page)) {
+                Chips(FullCoverPage.entries, ui.fullCoverPage, { fullCoverPageLabel(it) }) { v -> update { it.copy(fullCoverPage = v) } }
+                Text(stringResource(R.string.settings_full_cover_page_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Section(stringResource(R.string.settings_visualizer)) {
                 Chips(VisualizerStyle.entries.filter { it != VisualizerStyle.NEBULA || shadersSupported }, ui.visualizerStyle, { visualizerLabel(it) }) { v -> update { it.copy(visualizerStyle = v) } }

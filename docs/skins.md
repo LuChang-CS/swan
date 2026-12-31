@@ -19,6 +19,7 @@ Every field except `id` and `name` is optional. A skin only changes what it ment
   "corners": "LARGE",
   "nowPlaying": "VISUALIZER",
   "background": "FLOW",
+  "fullCoverPage": "COVER",
   "seekBar": "SQUIGGLE",
   "visualizer": "PARTICLES",
   "lyricsSize": "MEDIUM",
@@ -36,6 +37,7 @@ Every field except `id` and `name` is optional. A skin only changes what it ment
 | `corners` | `SMALL`, `MEDIUM`, `LARGE` |
 | `nowPlaying` | `CARD`, `VINYL`, `FULLBLEED`, `VISUALIZER`, `LYRICS` |
 | `background` | `FLOW`, `BLUR`, `SOLID` (Now Playing backdrop) |
+| `fullCoverPage` | `COVER` (a light cover edge gives a light page with dark text), `THEME` (light only in a light theme), `DARK` (always dark, white text): the page under the full-screen cover |
 | `seekBar` | `WAVEFORM`, `CLASSIC`, `SQUIGGLE`, `PILL`, `DOTS`, `GLOW` |
 | `visualizer` | `RING`, `BARS`, `SCOPE`, `PARTICLES`, `NEBULA` (Nebula needs Android 13+) |
 | `lyricsSize` | `SMALL`, `MEDIUM`, `LARGE` |

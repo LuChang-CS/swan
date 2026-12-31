@@ -88,6 +88,10 @@
     <string name="player_lyrics_medium">中</string>
     <string name="player_lyrics_large">大</string>
     <string name="player_lyrics_align">歌词对齐</string>
+    <string name="player_full_cover_page">封面下的背景</string>
+    <string name="player_full_cover_page_cover">跟随封面</string>
+    <string name="player_full_cover_page_theme">跟随主题</string>
+    <string name="player_full_cover_page_dark">始终深色</string>
     <string name="player_lyrics_align_start">靠左</string>
     <string name="player_lyrics_align_center">居中</string>
     <string name="player_lyrics_align_end">靠右</string>

@@ -72,11 +72,11 @@ import kotlin.math.abs
 fun LyricsView(viewModel: PlayerViewModel, modifier: Modifier = Modifier, onLongPressLine: (Int) -> Unit = {}) {
     val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()
     when (val l = lyricsState) {
-        LyricsState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
+        LyricsState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator(color = LocalNpInk.current) }
         LyricsState.None -> Box(modifier.padding(24.dp), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(R.string.player_no_lyrics), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.player_no_lyrics_hint), color = Color.White.copy(alpha = 0.6f), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+                Text(stringResource(R.string.player_no_lyrics), color = LocalNpInk.current, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.player_no_lyrics_hint), color = LocalNpInk.current.copy(alpha = 0.6f), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
             }
         }
         is LyricsState.Ready -> SyncedLyrics(viewModel, l, modifier, onLongPressLine)
@@ -148,7 +148,7 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
                     fontSize = (size * 0.6f).sp,
                     lineHeight = (size * 0.85f).sp,
                     fontWeight = FontWeight.Medium,
-                    color = Color.White.copy(alpha = 0.45f),
+                    color = LocalNpInk.current.copy(alpha = 0.45f),
                     textAlign = align.text,
                     modifier = Modifier.fillMaxWidth().combinedClickable(
                         onClick = { viewModel.seekTo(line.startMs) },
@@ -174,16 +174,16 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
                 horizontalAlignment = align.horizontal,
             ) {
                 Text(
-                    text = if (active && line.words.isNotEmpty()) karaoke(line, wordPosition) else AnnotatedString(line.text),
+                    text = if (active && line.words.isNotEmpty()) karaoke(line, wordPosition, LocalNpInk.current) else AnnotatedString(line.text),
                     fontSize = size.sp,
                     lineHeight = (size * 1.32f).sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (active || !lyrics.synced) Color.White else Color.White.copy(alpha = if (browsing) 0.7f else 0.4f),
+                    color = if (active || !lyrics.synced) LocalNpInk.current else LocalNpInk.current.copy(alpha = if (browsing) 0.7f else 0.4f),
                     textAlign = align.text,
                 )
                 line.translation?.let {
                     Text(
-                        it, fontSize = (size * 0.66f).sp, lineHeight = (size * 0.92f).sp, color = Color.White.copy(alpha = if (active) 0.8f else 0.3f),
+                        it, fontSize = (size * 0.66f).sp, lineHeight = (size * 0.92f).sp, color = LocalNpInk.current.copy(alpha = if (active) 0.8f else 0.3f),
                         textAlign = align.text, modifier = Modifier.padding(top = 4.dp),
                     )
                 }
@@ -228,8 +228,8 @@ internal fun NpLyricLine(c: NpCommon) {
         ) { (_, _, l) ->
             if (l != null) {
                 BasicText(
-                    if (l.words.isNotEmpty()) karaoke(l, wordPosition) else AnnotatedString(l.text),
-                    style = TextStyle(color = Color.White.copy(alpha = 0.92f), fontWeight = FontWeight.SemiBold),
+                    if (l.words.isNotEmpty()) karaoke(l, wordPosition, LocalNpInk.current) else AnnotatedString(l.text),
+                    style = TextStyle(color = LocalNpInk.current.copy(alpha = 0.92f), fontWeight = FontWeight.SemiBold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     // Long lines shrink a little before they are cut short.
@@ -286,9 +286,9 @@ internal fun NpLyricLines(c: NpCommon, modifier: Modifier = Modifier) {
                     Box(Modifier.fillMaxWidth().height(LINES_ROW), contentAlignment = align.box) {
                         if (line != null && line.text.isNotBlank()) {
                             BasicText(
-                                if (active && line.words.isNotEmpty()) karaoke(line, wordPosition) else AnnotatedString(line.text),
+                                if (active && line.words.isNotEmpty()) karaoke(line, wordPosition, LocalNpInk.current) else AnnotatedString(line.text),
                                 style = TextStyle(
-                                    color = Color.White.copy(alpha = if (active) 0.95f else 0.45f),
+                                    color = LocalNpInk.current.copy(alpha = if (active) 0.95f else 0.45f),
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                     fontSize = if (active) 18.sp else 15.sp,
                                     textAlign = align.text,
@@ -325,18 +325,18 @@ private fun smoothPosition(position: Long, running: Boolean, speed: Float): Long
 }
 
 /** Word-timed line: sung characters bright, upcoming characters dim, the current word fading in. */
-private fun karaoke(line: LyricsLine, position: Long): AnnotatedString = buildAnnotatedString {
+private fun karaoke(line: LyricsLine, position: Long, ink: Color): AnnotatedString = buildAnnotatedString {
     val prefixLen = line.text.length - line.words.sumOf { it.text.length }
-    if (prefixLen > 0) withStyle(SpanStyle(color = Color.White)) { append(line.text.take(prefixLen)) }
+    if (prefixLen > 0) withStyle(SpanStyle(color = ink)) { append(line.text.take(prefixLen)) }
     line.words.forEach { w ->
         val end = w.endMs ?: (w.startMs + 400)
         val p = ((position - w.startMs).toFloat() / (end - w.startMs).coerceAtLeast(1)).coerceIn(0f, 1f)
         if (p >= 1f || p <= 0f) {
-            withStyle(SpanStyle(color = Color.White.copy(alpha = if (p >= 1f) 1f else 0.4f))) { append(w.text) }
+            withStyle(SpanStyle(color = ink.copy(alpha = if (p >= 1f) 1f else 0.4f))) { append(w.text) }
         } else {
             val cut = (w.text.length * p).toInt().coerceIn(0, w.text.length)
-            withStyle(SpanStyle(color = Color.White)) { append(w.text.take(cut)) }
-            withStyle(SpanStyle(color = Color.White.copy(alpha = 0.4f + 0.6f * p))) { append(w.text.drop(cut)) }
+            withStyle(SpanStyle(color = ink)) { append(w.text.take(cut)) }
+            withStyle(SpanStyle(color = ink.copy(alpha = 0.4f + 0.6f * p))) { append(w.text.drop(cut)) }
         }
     }
 }

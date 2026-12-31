@@ -66,6 +66,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val lyricsAlign = stringPreferencesKey("np_lyrics_align")
         val visualizer = stringPreferencesKey("visualizer_style")
         val npBackground = stringPreferencesKey("np_background")
+        val fullCoverPage = stringPreferencesKey("np_full_cover_page")
         val npBlur = intPreferencesKey("np_blur")
         val corner = stringPreferencesKey("corner_style")
         val cornerScale = androidx.datastore.preferences.core.floatPreferencesKey("corner_scale")
@@ -141,6 +142,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             lyricsAlign = p[Keys.lyricsAlign]?.let { runCatching { LyricsAlign.valueOf(it) }.getOrNull() } ?: d.lyricsAlign,
             visualizerStyle = p[Keys.visualizer]?.let { runCatching { VisualizerStyle.valueOf(it) }.getOrNull() } ?: d.visualizerStyle,
             npBackground = p[Keys.npBackground]?.let { runCatching { NpBackground.valueOf(it) }.getOrNull() } ?: d.npBackground,
+            fullCoverPage = p[Keys.fullCoverPage]?.let { runCatching { FullCoverPage.valueOf(it) }.getOrNull() } ?: d.fullCoverPage,
             npBlurDp = p[Keys.npBlur] ?: d.npBlurDp,
             cornerScale = p[Keys.cornerScale]
                 ?: p[Keys.corner]?.let { runCatching { CornerStyle.valueOf(it).scale }.getOrNull() }
@@ -237,6 +239,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             p[Keys.lyricsAlign] = next.lyricsAlign.name
             p[Keys.visualizer] = next.visualizerStyle.name
             p[Keys.npBackground] = next.npBackground.name
+            p[Keys.fullCoverPage] = next.fullCoverPage.name
             p[Keys.npBlur] = next.npBlurDp
             p[Keys.cornerScale] = next.cornerScale
             p[Keys.roundArtists] = next.roundArtists

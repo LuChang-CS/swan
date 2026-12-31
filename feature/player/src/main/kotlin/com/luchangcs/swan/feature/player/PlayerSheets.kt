@@ -411,9 +411,15 @@ fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onCustomize: ()
             Text(stringResource(R.string.player_style), style = MaterialTheme.typography.titleMedium)
             ChipRow(com.luchangcs.swan.core.data.settings.NowPlayingStyle.entries, ui.nowPlayingStyle, { styleLabel(it) }) { viewModel.setNowPlayingStyle(it) }
             Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.player_background), style = MaterialTheme.typography.titleMedium)
-            ChipRow(com.luchangcs.swan.core.data.settings.NpBackground.entries, ui.npBackground, { backgroundLabel(it) }) { v -> viewModel.updateUi { it.copy(npBackground = v) } }
-            if (ui.npBackground == com.luchangcs.swan.core.data.settings.NpBackground.BLUR) BlurSlider(ui.npBlurDp) { v -> viewModel.updateUi { it.copy(npBlurDp = v) } }
+            if (ui.nowPlayingStyle == com.luchangcs.swan.core.data.settings.NowPlayingStyle.FULLBLEED) {
+                // The full cover has no backdrop: what shows under it is the page it runs into.
+                Text(stringResource(R.string.player_full_cover_page), style = MaterialTheme.typography.titleMedium)
+                ChipRow(com.luchangcs.swan.core.data.settings.FullCoverPage.entries, ui.fullCoverPage, { fullCoverPageLabel(it) }) { v -> viewModel.updateUi { it.copy(fullCoverPage = v) } }
+            } else {
+                Text(stringResource(R.string.player_background), style = MaterialTheme.typography.titleMedium)
+                ChipRow(com.luchangcs.swan.core.data.settings.NpBackground.entries, ui.npBackground, { backgroundLabel(it) }) { v -> viewModel.updateUi { it.copy(npBackground = v) } }
+                if (ui.npBackground == com.luchangcs.swan.core.data.settings.NpBackground.BLUR) BlurSlider(ui.npBlurDp) { v -> viewModel.updateUi { it.copy(npBlurDp = v) } }
+            }
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.player_visualizer_style), style = MaterialTheme.typography.titleMedium)
             ChipRow(
@@ -519,6 +525,15 @@ private fun <T> ChipRow(options: List<T>, selected: T, label: @Composable (T) ->
         }
     }
 }
+
+@Composable
+private fun fullCoverPageLabel(p: com.luchangcs.swan.core.data.settings.FullCoverPage) = stringResource(
+    when (p) {
+        com.luchangcs.swan.core.data.settings.FullCoverPage.COVER -> R.string.player_full_cover_page_cover
+        com.luchangcs.swan.core.data.settings.FullCoverPage.THEME -> R.string.player_full_cover_page_theme
+        com.luchangcs.swan.core.data.settings.FullCoverPage.DARK -> R.string.player_full_cover_page_dark
+    },
+)
 
 @Composable
 fun backgroundLabel(b: com.luchangcs.swan.core.data.settings.NpBackground) = stringResource(

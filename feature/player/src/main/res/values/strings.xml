@@ -90,6 +90,10 @@
     <string name="player_lyrics_medium">Medium</string>
     <string name="player_lyrics_large">Large</string>
     <string name="player_lyrics_align">Lyrics alignment</string>
+    <string name="player_full_cover_page">Page under the cover</string>
+    <string name="player_full_cover_page_cover">Follow the cover</string>
+    <string name="player_full_cover_page_theme">Follow the theme</string>
+    <string name="player_full_cover_page_dark">Always dark</string>
     <string name="player_lyrics_align_start">Left</string>
     <string name="player_lyrics_align_center">Center</string>
     <string name="player_lyrics_align_end">Right</string>

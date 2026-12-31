@@ -443,6 +443,15 @@ internal fun seekLabel(s: com.luchangcs.swan.core.data.settings.SeekBarStyle) = 
 )
 
 @Composable
+internal fun fullCoverPageLabel(p: com.luchangcs.swan.core.data.settings.FullCoverPage) = stringResource(
+    when (p) {
+        com.luchangcs.swan.core.data.settings.FullCoverPage.COVER -> R.string.settings_full_cover_page_cover
+        com.luchangcs.swan.core.data.settings.FullCoverPage.THEME -> R.string.settings_full_cover_page_theme
+        com.luchangcs.swan.core.data.settings.FullCoverPage.DARK -> R.string.settings_full_cover_page_dark
+    },
+)
+
+@Composable
 internal fun lyricsAlignLabel(a: com.luchangcs.swan.core.data.settings.LyricsAlign) = stringResource(
     when (a) {
         com.luchangcs.swan.core.data.settings.LyricsAlign.START -> R.string.settings_lyrics_align_start

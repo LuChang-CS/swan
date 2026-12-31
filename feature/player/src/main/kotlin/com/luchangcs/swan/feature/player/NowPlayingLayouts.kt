@@ -83,6 +83,7 @@ import com.luchangcs.swan.core.designsystem.component.ReflectedBars
 import com.luchangcs.swan.core.designsystem.component.shadersSupported
 import com.luchangcs.swan.core.designsystem.component.CoverImage
 import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
+import com.luchangcs.swan.core.designsystem.component.inkOn
 import com.luchangcs.swan.core.designsystem.component.RingSpectrum
 import com.luchangcs.swan.core.designsystem.component.SpectrumBars
 import com.luchangcs.swan.core.designsystem.component.BloomPetals
@@ -216,8 +217,17 @@ internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1) {
 internal fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Color) {
     val colors = LocalCoverColors.current
     // The page continues the cover's bottom edge rather than its darkest color, which may be a small detail.
-    val page by androidx.compose.animation.animateColorAsState(colors?.bottomDeep ?: base, tween(Motion.COLOR_BLEND_MS), label = "fullCoverPage")
-    // A light bottom edge darkens over a longer stretch, so the change of brightness stays gradual.
+    val lightPages = fullCoverLightPages(c)
+    val target = remember(colors, lightPages, base) { colors?.bottomPage(lightPages) ?: base }
+    val targetInk = remember(target) { target.inkOn() }
+    val page by androidx.compose.animation.animateColorAsState(target, tween(Motion.COLOR_BLEND_MS), label = "fullCoverPage")
+    val ink by androidx.compose.animation.animateColorAsState(targetInk, tween(Motion.COLOR_BLEND_MS), label = "fullCoverInk")
+    // The buttons at the top are over the cover: dark (under a light haze) where its top is light, white (over a shade)
+    // where it isn't.
+    val topDark = lightPages && (colors?.topLuminance ?: 0f) > LIGHT_TOP
+    val topInk by androidx.compose.animation.animateColorAsState(if (topDark) DARK_TOP_INK else Color.White, tween(Motion.COLOR_BLEND_MS), label = "fullCoverTopInk")
+    LightBars(c, status = topDark, navigation = targetInk != Color.White)
+    // A light bottom edge fades over a longer stretch (into a dark page it has further to go).
     val fadeFrom = 0.7f - 0.25f * (colors?.bottomEdge?.luminance() ?: 0f)
     Box(Modifier.fillMaxSize().background(page)) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.86f)) {
@@ -226,19 +236,53 @@ internal fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Col
                 CoverImage(s.artwork, s.album ?: s.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize(), sizePx = 1080, keepPrevious = true)
             }
             val light = colors?.brightness ?: 0f
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f + 0.35f * light), 0.25f to Color.Black.copy(alpha = 0.25f * light), fadeFrom to Color.Transparent)))
+            val top = if (topDark) {
+                Brush.verticalGradient(0f to Color.White.copy(alpha = 0.35f), 0.2f to Color.Transparent)
+            } else {
+                Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f + 0.35f * light), 0.25f to Color.Black.copy(alpha = 0.25f * light), fadeFrom to Color.Transparent)
+            }
+            Box(Modifier.fillMaxSize().background(top))
             CoverFade(c, page, colors?.bottomEdge, fadeFrom, vertical = true)
         }
-        Shell(top) {
-            Spacer(Modifier.weight(1f))
-            // Same title and artist as the other layouts (tap the artist, long titles scroll).
-            NpInfo(c)
-            NpLyricLine(c)
-            NpSeek(c)
-            NpControls(c)
-            Spacer(Modifier.height(16.dp))
-            NpBottomRow(c)
-        }
+        androidx.compose.runtime.CompositionLocalProvider(LocalNpInk provides ink) { FullBleedContent(c, top, topInk) }
+    }
+}
+
+/** Over a full cover's top that is at least this light (average luminance), the buttons are dark. */
+private const val LIGHT_TOP = 0.45f
+private val DARK_TOP_INK = Color(0xFF16161A)
+
+/** Asks for dark status / navigation bar icons while this is shown; light ones again when it goes. */
+@Composable
+private fun LightBars(c: NpCommon, status: Boolean, navigation: Boolean) {
+    androidx.compose.runtime.DisposableEffect(status, navigation) {
+        c.onLightBars(status, navigation)
+        onDispose { c.onLightBars(false, false) }
+    }
+}
+
+/** Whether full-cover pages may be light, as set: beside a light cover edge, or only in a light theme. */
+@Composable
+private fun fullCoverLightPages(c: NpCommon): Boolean {
+    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
+    return when (ui.fullCoverPage) {
+        com.luchangcs.swan.core.data.settings.FullCoverPage.COVER -> true
+        com.luchangcs.swan.core.data.settings.FullCoverPage.THEME -> MaterialTheme.colorScheme.surface.luminance() > 0.5f
+        com.luchangcs.swan.core.data.settings.FullCoverPage.DARK -> false
+    }
+}
+
+@Composable
+private fun FullBleedContent(c: NpCommon, top: @Composable () -> Unit, topInk: Color) {
+    Shell({ androidx.compose.runtime.CompositionLocalProvider(LocalNpInk provides topInk) { top() } }) {
+        Spacer(Modifier.weight(1f))
+        // Same title and artist as the other layouts (tap the artist, long titles scroll).
+        NpInfo(c)
+        NpLyricLine(c)
+        NpSeek(c)
+        NpControls(c)
+        Spacer(Modifier.height(16.dp))
+        NpBottomRow(c)
     }
 }
 
@@ -369,36 +413,44 @@ internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlay
     // The full-cover style has no backdrop: its page continues the cover's right edge, with or without the lyrics
     // (drawn under both, so it doesn't flicker while they swap).
     val colors = LocalCoverColors.current
-    val page by androidx.compose.animation.animateColorAsState(colors?.rightDeep ?: base, tween(Motion.COLOR_BLEND_MS), label = "wideCoverPage")
+    val lightPages = fullCoverLightPages(c)
+    val target = remember(colors, lightPages, base) { colors?.rightPage(lightPages) ?: base }
+    val targetInk = remember(target, fullCover) { if (fullCover) target.inkOn() else Color.White }
+    val page by androidx.compose.animation.animateColorAsState(target, tween(Motion.COLOR_BLEND_MS), label = "wideCoverPage")
+    val ink by androidx.compose.animation.animateColorAsState(targetInk, tween(Motion.COLOR_BLEND_MS), label = "wideCoverInk")
+    // The status bar and the navigation bar are over the page (only the clock is over the cover, under a haze).
+    LightBars(c, status = targetInk != Color.White, navigation = targetInk != Color.White)
     // The full-cover style lays out its header itself: beside the cover (which fills the height), or across the top with
     // the lyrics.
     val ownHeader = fullCover && !c.editing
     androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize().then(if (fullCover) Modifier.background(page) else Modifier)) {
-        Column(Modifier.fillMaxSize()) {
-            if (!ownHeader) {
-                // Above the content: lyrics scrolled past the top would otherwise cover its buttons for TalkBack.
-                Box(Modifier.zIndex(1f).statusBarsPadding().displayCutoutPadding().padding(horizontal = 24.dp)) {
-                    if (c.editing) top() else WideHeader(c, lyrics)
-                }
-            }
-            AnimatedContent(
-                WideContent(lyrics, style, c.editing), Modifier.weight(1f).fillMaxWidth(),
-                // A new style alone swaps the art in place; the content changes only when the lyrics open or close.
-                // Each side keeps the style it was shown with, so the art going away doesn't turn into the new one.
-                contentKey = { it.lyrics to it.editing },
-                transitionSpec = { fadeIn(tween(WIDE_SWAP_MS, delayMillis = WIDE_SWAP_MS / 4)) togetherWith fadeOut(tween(WIDE_SWAP_MS / 2)) },
-                label = "wideLyrics",
-            ) { content ->
-                val motion = WideMotion(this@SharedTransitionLayout, this@AnimatedContent)
-                when {
-                    content.editing -> WideEditing(c, content.style, motion)
-                    content.lyrics && content.style == NowPlayingStyle.FULLBLEED -> Column(Modifier.fillMaxSize()) {
-                        Box(Modifier.zIndex(1f).statusBarsPadding().displayCutoutPadding().padding(horizontal = 24.dp)) { WideHeader(c, true, motion) }
-                        Box(Modifier.weight(1f)) { WideLyrics(c, content.style, compact, motion) }
+        androidx.compose.runtime.CompositionLocalProvider(LocalNpInk provides ink) {
+            Column(Modifier.fillMaxSize()) {
+                if (!ownHeader) {
+                    // Above the content: lyrics scrolled past the top would otherwise cover its buttons for TalkBack.
+                    Box(Modifier.zIndex(1f).statusBarsPadding().displayCutoutPadding().padding(horizontal = 24.dp)) {
+                        if (c.editing) top() else WideHeader(c, lyrics)
                     }
-                    content.lyrics -> WideLyrics(c, content.style, compact, motion)
-                    content.style == NowPlayingStyle.FULLBLEED -> WideFullCover(c, motion, page)
-                    else -> WideArtMode(c, content.style, motion)
+                }
+                AnimatedContent(
+                    WideContent(lyrics, style, c.editing), Modifier.weight(1f).fillMaxWidth(),
+                    // A new style alone swaps the art in place; the content changes only when the lyrics open or close.
+                    // Each side keeps the style it was shown with, so the art going away doesn't turn into the new one.
+                    contentKey = { it.lyrics to it.editing },
+                    transitionSpec = { fadeIn(tween(WIDE_SWAP_MS, delayMillis = WIDE_SWAP_MS / 4)) togetherWith fadeOut(tween(WIDE_SWAP_MS / 2)) },
+                    label = "wideLyrics",
+                ) { content ->
+                    val motion = WideMotion(this@SharedTransitionLayout, this@AnimatedContent)
+                    when {
+                        content.editing -> WideEditing(c, content.style, motion)
+                        content.lyrics && content.style == NowPlayingStyle.FULLBLEED -> Column(Modifier.fillMaxSize()) {
+                            Box(Modifier.zIndex(1f).statusBarsPadding().displayCutoutPadding().padding(horizontal = 24.dp)) { WideHeader(c, true, motion) }
+                            Box(Modifier.weight(1f)) { WideLyrics(c, content.style, compact, motion) }
+                        }
+                        content.lyrics -> WideLyrics(c, content.style, compact, motion)
+                        content.style == NowPlayingStyle.FULLBLEED -> WideFullCover(c, motion, page)
+                        else -> WideArtMode(c, content.style, motion)
+                    }
                 }
             }
         }
@@ -504,7 +556,7 @@ private fun WideFullCover(c: NpCommon, motion: WideMotion, page: Color) {
 private fun WideCover(c: NpCommon, page: Color, motion: WideMotion, modifier: Modifier) {
     val colors = LocalCoverColors.current
     val light = colors?.brightness ?: 0f
-    // A light edge fades into the (dark) page over a longer stretch, so the change of brightness stays gradual.
+    // A light edge fades over a longer stretch (into a dark page it has further to go).
     val edge = colors?.rightEdge ?: colors?.bottomEdge
     val fadeFrom = 0.65f - 0.2f * (edge?.luminance() ?: 0f)
     Box(modifier) {
@@ -512,17 +564,18 @@ private fun WideCover(c: NpCommon, page: Color, motion: WideMotion, modifier: Mo
         SongSwap(c.song, c.skipDirection, with(motion) { Modifier.movingElement("art") }.fillMaxSize(), shift = 0f, enterScale = 1.06f, keepExiting = true) { s ->
             CoverImage(s.artwork, s.album ?: s.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize().clickable(onClick = c.onLyrics), sizePx = 1080, keepPrevious = true)
         }
-        // Just enough shade at the top for the status bar over a light cover.
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.2f + 0.25f * light), 0.14f to Color.Transparent)))
+        // Just enough shade at the top for the status bar's clock over the cover: a haze of the page for dark icons.
+        val top = if (npInkIsDark()) page.copy(alpha = 0.7f) else Color.Black.copy(alpha = 0.2f + 0.25f * light)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to top, 0.14f to Color.Transparent)))
         CoverFade(c, page, edge, fadeFrom, vertical = false)
     }
 }
 
 /**
  * Where a full-screen cover runs into [page] (at its bottom, or on its right when [vertical] is false): the last part
- * of the cover softens into a blurred copy, the picture is shaded towards the page's color from [fadeFrom] on, as if
- * the light fell off, and only at the very end does the page cover it. Shading keeps the picture's detail as it
- * darkens, instead of washing it out in a haze; easing in and out leaves no line where the fade starts or ends.
+ * of the cover softens into a blurred copy, the picture is shaded (or lightened, for a lighter page) towards the page's
+ * color from [fadeFrom] on, as if the light changed, and only at the very end does the page cover it. Shading keeps the
+ * picture's detail, instead of washing it out in a haze; easing in and out leaves no line where the fade starts or ends.
  * [edge]: the cover's color along that edge, which the shading brings to the page's color.
  */
 @Composable
@@ -549,10 +602,21 @@ private fun CoverFade(c: NpCommon, page: Color, edge: Color?, fadeFrom: Float, v
         )
     }
     if (edge != null) {
-        // Multiplying by page ÷ edge turns the edge into the page's color; the rest of the picture darkens alike.
-        val shade = Color((page.red / edge.red).coerceIn(0f, 1f), (page.green / edge.green).coerceIn(0f, 1f), (page.blue / edge.blue).coerceIn(0f, 1f))
-        val shadeBrush = eased((fadeFrom - SHADE_LEAD).coerceAtLeast(0f), 1f) { lerp(Color.White, shade, it) }
-        Box(Modifier.fillMaxSize().drawBehind { drawRect(shadeBrush, blendMode = BlendMode.Multiply) })
+        // Per channel, multiplying by page ÷ edge (where the page is darker) or screening (where it is lighter) turns the
+        // edge into the page's color; the rest of the picture darkens or lightens alike.
+        fun darken(p: Float, e: Float) = if (e <= p) 1f else p / e
+        fun lighten(p: Float, e: Float) = if (e >= p) 0f else 1f - (1f - p) / (1f - e)
+        val shade = Color(darken(page.red, edge.red), darken(page.green, edge.green), darken(page.blue, edge.blue))
+        val lift = Color(lighten(page.red, edge.red), lighten(page.green, edge.green), lighten(page.blue, edge.blue))
+        val from = (fadeFrom - SHADE_LEAD).coerceAtLeast(0f)
+        val shadeBrush = eased(from, 1f) { lerp(Color.White, shade, it) }
+        val liftBrush = eased(from, 1f) { lerp(Color.Black, lift, it) }
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                drawRect(shadeBrush, blendMode = BlendMode.Multiply)
+                drawRect(liftBrush, blendMode = BlendMode.Screen)
+            },
+        )
     }
     Box(Modifier.fillMaxSize().background(eased(COVER_FROM, 1f) { page.copy(alpha = it) }))
 }
@@ -632,7 +696,7 @@ private fun WideTitle(c: NpCommon, modifier: Modifier, large: Boolean) {
     Column(modifier) {
         SongSwap(c.song, c.skipDirection, Modifier.fillMaxWidth(), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = Alignment.CenterStart) { s ->
             Text(
-                s.title, style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1,
+                s.title, style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, color = LocalNpInk.current, maxLines = 1,
                 modifier = Modifier.basicMarquee(initialDelayMillis = 2_000),
             )
         }
@@ -641,17 +705,17 @@ private fun WideTitle(c: NpCommon, modifier: Modifier, large: Boolean) {
             // The names give way (they are cut short) before the queue position does.
             NpArtist(c, c.song, small, Modifier.weight(1f, fill = false))
             header?.album?.let { album ->
-                Text(" · ", style = small, color = Color.White.copy(alpha = 0.5f))
+                Text(" · ", style = small, color = LocalNpInk.current.copy(alpha = 0.5f))
                 Text(
-                    album, style = small, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    album, style = small, color = LocalNpInk.current.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).clip(RoundedCornerShape(6.dp))
                         .then(header.onAlbum?.let { Modifier.clickable(onClick = it) } ?: Modifier),
                 )
             }
             header?.queuePosition?.let { position ->
                 Text(
-                    position, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1,
-                    modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f))
+                    position, style = MaterialTheme.typography.labelSmall, color = LocalNpInk.current.copy(alpha = 0.85f), maxLines = 1,
+                    modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(50)).background(LocalNpInk.current.copy(alpha = 0.16f))
                         .clickable(onClick = c.onQueue).padding(horizontal = 8.dp, vertical = 1.dp),
                 )
             }
@@ -674,7 +738,7 @@ private fun WideHeaderButtons(c: NpCommon, lyrics: Boolean, modifier: Modifier) 
         if (ui.npLayout.slotOf(NpButton.DESKTOP_LYRICS) == null) {
             val desktop = rememberDesktopLyricsToggle(c.viewModel)
             IconButton(onClick = desktop.toggle) {
-                Icon(Icons.Rounded.Subtitles, stringResource(R.string.player_desktop_lyrics), tint = if (desktop.on) Color(0xFFFFC857) else Color.White.copy(alpha = 0.8f))
+                Icon(Icons.Rounded.Subtitles, stringResource(R.string.player_desktop_lyrics), tint = if (desktop.on) npOnColor() else LocalNpInk.current.copy(alpha = 0.8f))
             }
         }
         NpSlotView(c, NpLayout.Slot.Title, lyricsActive = lyrics)
@@ -690,10 +754,10 @@ internal fun LyricsLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top)
         Spacer(Modifier.width(14.dp))
         SongSwap(c.song, c.skipDirection, Modifier.weight(1f), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = Alignment.CenterStart) { s ->
             Column(Modifier.fillMaxWidth()) {
-                Text(s.title, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))
+                Text(s.title, style = MaterialTheme.typography.titleLarge, color = LocalNpInk.current, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))
                 Text(
                     s.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
-                    style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium, color = LocalNpInk.current.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -702,7 +766,7 @@ internal fun LyricsLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top)
         if (layout.npLayout.slotOf(NpButton.DESKTOP_LYRICS) == null) {
             val desktop = rememberDesktopLyricsToggle(c.viewModel)
             IconButton(onClick = desktop.toggle) {
-                Icon(Icons.Rounded.Subtitles, stringResource(R.string.player_desktop_lyrics), tint = if (desktop.on) Color(0xFFFFC857) else Color.White.copy(alpha = 0.8f))
+                Icon(Icons.Rounded.Subtitles, stringResource(R.string.player_desktop_lyrics), tint = if (desktop.on) npOnColor() else LocalNpInk.current.copy(alpha = 0.8f))
             }
         }
         NpSlotView(c, NpLayout.Slot.Title, lyricsActive = true)
