@@ -298,11 +298,12 @@ internal fun RangeSelector(selected: StatsRange, onSelect: (StatsRange) -> Unit)
 private fun HeroCard(s: StatsSummary, style: SwanStyle) {
     val metrics = LocalSwanMetrics.current
     val colors = LocalCoverColors.current
-    val bg = when (style) {
-        SwanStyle.MINIMAL -> Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.surfaceContainer))
-        SwanStyle.EXPRESSIVE -> Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))
-        SwanStyle.VIVID -> Brush.linearGradient(listOf(colors?.darkDeep ?: Color(0xFF2A2440), colors?.vibrantDeep ?: Color(0xFF6750F5)))
+    val stops = when (style) {
+        SwanStyle.MINIMAL -> listOf(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.surfaceContainer)
+        SwanStyle.EXPRESSIVE -> listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)
+        SwanStyle.VIVID -> listOf(colors?.darkDeep ?: Color(0xFF2A2440), colors?.vibrantDeep ?: Color(0xFF6750F5))
     }
+    val bg = if (metrics.gradients) Brush.linearGradient(stops) else androidx.compose.ui.graphics.SolidColor(com.luchangcs.swan.core.designsystem.theme.flatColor(stops, if (style == SwanStyle.EXPRESSIVE) 0f else 0.5f))
     val content = if (style == SwanStyle.MINIMAL) MaterialTheme.colorScheme.onSurface else Color.White
     val minutes = s.totalPlayedMs / 60_000
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(metrics.cardRadius)).background(bg).padding(20.dp)) {

@@ -15,6 +15,7 @@ Every field except `id` and `name` is optional. A skin only changes what it ment
   "style": "VIVID",
   "theme": "DARK",
   "accent": "#1E88E5",
+  "gradients": true,
   "font": "SYSTEM",
   "corners": "LARGE",
   "nowPlaying": "VISUALIZER",
@@ -34,6 +35,7 @@ Every field except `id` and `name` is optional. A skin only changes what it ment
 | `style` | `EXPRESSIVE`, `MINIMAL`, `VIVID` |
 | `theme` | `SYSTEM`, `LIGHT`, `DARK`, `BLACK` |
 | `accent` | `#RRGGBB`, `cover` (colors from the playing cover), `wallpaper` (Android 12+), `none` |
+| `gradients` | `true`, `false` (the theme color's backgrounds, mini player and cards as gradients or flat colors) |
 | `font` | `SYSTEM`, `SERIF` (imported font files aren't part of skins) |
 | `corners` | `SMALL`, `MEDIUM`, `LARGE` |
 | `nowPlaying` | `CARD`, `VINYL`, `FULLBLEED`, `VISUALIZER`, `LYRICS` |

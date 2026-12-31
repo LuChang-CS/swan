@@ -35,6 +35,8 @@ data class Skin(
     val theme: String? = null,
     /** "#RRGGBB", "cover" (colors from the playing cover), "wallpaper" (Android 12+) or "none". */
     val accent: String? = null,
+    /** The theme color's backgrounds, mini player and cards as gradients (true) or flat colors (false). */
+    val gradients: Boolean? = null,
     /** SYSTEM or SERIF (custom font files aren't part of skins). */
     val font: String? = null,
     /** SMALL, MEDIUM or LARGE. */
@@ -74,6 +76,7 @@ data class Skin(
             "none" -> out = out.copy(coverColors = false, wallpaperColors = false, customAccent = null)
             else -> accentArgb?.let { out = out.copy(coverColors = false, wallpaperColors = false, customAccent = it) }
         }
+        gradients?.let { out = out.copy(gradients = it) }
         enumOf<AppFont>(font)?.takeIf { it != AppFont.CUSTOM }?.let { out = out.copy(appFont = it) }
         (enumOf<CornerStyle>(corners)?.scale ?: corners?.toFloatOrNull())?.let { out = out.copy(cornerScale = CornerStyle.snap(it)) }
         enumOf<NowPlayingStyle>(nowPlaying)?.let { out = out.copy(nowPlayingStyle = it) }
@@ -107,6 +110,7 @@ data class Skin(
                 ui.coverColors -> "cover"
                 else -> "none"
             },
+            gradients = ui.gradients,
             font = ui.appFont.takeIf { it != AppFont.CUSTOM }?.name,
             corners = CornerStyle.entries.firstOrNull { it.scale == ui.cornerScale }?.name ?: "%.2f".format(java.util.Locale.ROOT, ui.cornerScale),
             nowPlaying = ui.nowPlayingStyle.name,

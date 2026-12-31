@@ -51,6 +51,14 @@ class SkinTest {
     }
 
     @Test
+    fun `flat colors travel with the skin, and skins without the field keep the user's choice`() {
+        val text = Skin.json.encodeToString(Skin.serializer(), Skin.from(UiSettings(gradients = false), "g", "G", null))
+        val back = Skin.json.decodeFromString(Skin.serializer(), text)
+        assertThat(back.applyTo(UiSettings()).gradients).isFalse()
+        assertThat(Skin(id = "x", name = "X").applyTo(UiSettings(gradients = false)).gradients).isFalse()
+    }
+
+    @Test
     fun `the full-cover page travels with the skin`() {
         val ui = UiSettings(fullCoverPage = FullCoverPage.DARK)
         val text = Skin.json.encodeToString(Skin.serializer(), Skin.from(ui, "d", "D", null))

@@ -48,11 +48,27 @@ data class SwanMetrics(
     /** Big covers (Now Playing, collection headers). */
     val coverRadius: Dp = 28.dp,
     val artistShape: Shape = CircleShape,
+    /** The theme color's backgrounds, mini player and cards are gradients; false: flat colors (see [flatColor]). */
+    val gradients: Boolean = true,
 )
+
+/**
+ * The one color shown instead of a gradient through [colors] when gradients are turned off: the gradient's middle
+ * ([at] moves it towards the end).
+ */
+fun flatColor(colors: List<Color>, at: Float = 0.5f): Color = when (colors.size) {
+    0 -> Color.Transparent
+    1 -> colors[0]
+    else -> {
+        val x = at.coerceIn(0f, 1f) * (colors.size - 1)
+        val i = x.toInt().coerceAtMost(colors.size - 2)
+        androidx.compose.ui.graphics.lerp(colors[i], colors[i + 1], x - i)
+    }
+}
 
 val LocalSwanMetrics = staticCompositionLocalOf { metricsFor(SwanStyle.EXPRESSIVE) }
 
-fun metricsFor(style: SwanStyle, cornerScale: Float = 1f, roundArtists: Boolean = true): SwanMetrics {
+fun metricsFor(style: SwanStyle, cornerScale: Float = 1f, roundArtists: Boolean = true, gradients: Boolean = true): SwanMetrics {
     val k = cornerScale
     val base = when (style) {
         SwanStyle.EXPRESSIVE -> SwanMetrics(style, 52.dp, 14.dp * k, 68.dp, 28.dp * k, useDividers = false, miniPlayerRadius = 28.dp * k)
@@ -66,6 +82,7 @@ fun metricsFor(style: SwanStyle, cornerScale: Float = 1f, roundArtists: Boolean 
         miniPlayerRadius = base.miniPlayerRadius.coerceAtMost(28.dp),
         coverRadius = (if (style == SwanStyle.MINIMAL) 12.dp else 28.dp) * k,
         artistShape = if (roundArtists) CircleShape else RoundedCornerShape(base.cardRadius),
+        gradients = gradients,
     )
 }
 
@@ -150,6 +167,8 @@ fun SwanTheme(
     monochromeSeed: Boolean = false,
     cornerScale: Float = 1f,
     roundArtists: Boolean = true,
+    /** The theme color's backgrounds, mini player and cards as gradients (false: flat colors). */
+    gradients: Boolean = true,
     fontFamily: FontFamily? = null,
     content: @Composable () -> Unit,
 ) {
@@ -190,7 +209,7 @@ fun SwanTheme(
     }
     if (darkMode == DarkMode.BLACK) scheme = scheme.toBlack()
 
-    val metrics = metricsFor(style, cornerScale, roundArtists)
+    val metrics = metricsFor(style, cornerScale, roundArtists, gradients)
     val k = cornerScale
     val shapes = when (style) {
         SwanStyle.MINIMAL -> Shapes(

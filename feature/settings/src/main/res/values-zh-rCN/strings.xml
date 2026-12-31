@@ -189,6 +189,8 @@
     <string name="settings_start_search">搜索</string>
     <string name="settings_start_stats">统计</string>
     <string name="appearance_accent">主题色</string>
+    <string name="appearance_gradients">渐变色</string>
+    <string name="appearance_gradients_desc">主题色的背景、迷你播放器和卡片使用渐变色；关闭后使用纯色</string>
     <string name="accent_cover">封面取色</string>
     <string name="accent_wallpaper">壁纸取色</string>
     <string name="accent_custom">自选颜色</string>

@@ -86,6 +86,7 @@ private val SearchIndex = listOf(
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_theme),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_style),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.appearance_accent),
+    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.appearance_gradients, R.string.appearance_gradients_desc),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.appearance_corner),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.appearance_font),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.icon_title),

@@ -184,9 +184,11 @@ fun NowPlayingScreen(
                 NpBackground.SOLID -> {
                     // The color covering most of the cover (not its darkest tone), blending into the next song's.
                     val solid = androidx.compose.animation.animateColorAsState(colors?.backdrop?.withMaxLuminance(0.26f) ?: base, tween(Motion.COLOR_BLEND_MS), label = "solidBg")
+                    val gradients = com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.gradients
                     Box(
                         Modifier.fillMaxSize().drawBehind {
-                            drawRect(Brush.verticalGradient(listOf(lerp(solid.value, Color.White, 0.06f), lerp(solid.value, Color.Black, 0.35f))))
+                            if (gradients) drawRect(Brush.verticalGradient(listOf(lerp(solid.value, Color.White, 0.06f), lerp(solid.value, Color.Black, 0.35f))))
+                            else drawRect(lerp(solid.value, Color.Black, 0.15f))
                         },
                     )
                 }

@@ -163,6 +163,8 @@ data class UiSettings(
     val coverColors: Boolean = true,
     val wallpaperColors: Boolean = false,
     val customAccent: Long? = null,
+    /** The theme color's backgrounds, mini player and cards drawn as gradients; off, they are flat colors. */
+    val gradients: Boolean = true,
     val nowPlayingStyle: NowPlayingStyle = NowPlayingStyle.CARD,
     val showIndexBar: Boolean = true,
     /** The bottom bar slides away while scrolling down a list and comes back on scrolling up. */

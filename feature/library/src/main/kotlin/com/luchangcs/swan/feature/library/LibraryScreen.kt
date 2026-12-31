@@ -298,7 +298,8 @@ internal fun bubbleFor(setting: ScrollerBubble): Pair<BubbleShape, Brush?> {
         }
     }
     val brush = if (style == SwanStyle.VIVID) {
-        Brush.linearGradient(listOf(colors?.vibrantDeep ?: MaterialTheme.colorScheme.primary, colors?.darkDeep ?: MaterialTheme.colorScheme.tertiary))
+        val stops = listOf(colors?.vibrantDeep ?: MaterialTheme.colorScheme.primary, colors?.darkDeep ?: MaterialTheme.colorScheme.tertiary)
+        if (LocalSwanMetrics.current.gradients) Brush.linearGradient(stops) else androidx.compose.ui.graphics.SolidColor(com.luchangcs.swan.core.designsystem.theme.flatColor(stops, 0.3f))
     } else null
     return shape to brush
 }

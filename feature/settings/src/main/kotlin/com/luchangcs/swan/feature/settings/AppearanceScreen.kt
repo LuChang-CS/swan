@@ -135,7 +135,7 @@ fun AppearanceScreen(
         Text(stringResource(R.string.appearance_title), style = MaterialTheme.typography.headlineSmall)
     }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val uiGroup = listOf(R.string.settings_style, R.string.settings_theme, R.string.appearance_accent, R.string.appearance_font, R.string.appearance_corner).map { stringResource(it) }
+    val uiGroup = listOf(R.string.settings_style, R.string.settings_theme, R.string.appearance_accent, R.string.appearance_gradients, R.string.appearance_font, R.string.appearance_corner).map { stringResource(it) }
     val npGroup = listOf(
         R.string.appearance_np, R.string.settings_player_style, R.string.settings_np_background, R.string.settings_full_cover_page, R.string.settings_visualizer,
         R.string.settings_seek_style, R.string.settings_lyrics_size, R.string.settings_lyrics_align, R.string.settings_title_align,
@@ -163,6 +163,9 @@ fun AppearanceScreen(
                 Chips(ThemeMode.entries, ui.themeMode, { themeLabel(it) }) { v -> update { it.copy(themeMode = v) } }
             }
             AccentSection(ui, update)
+            com.luchangcs.swan.core.designsystem.component.SettingsSwitch(
+                stringResource(R.string.appearance_gradients), stringResource(R.string.appearance_gradients_desc), ui.gradients,
+            ) { v -> update { it.copy(gradients = v) } }
             Section(stringResource(R.string.appearance_font)) {
                 val hasCustom = remember(ui.appFont) { CustomFont.exists(context) }
                 val fonts = if (hasCustom) AppFont.entries else listOf(AppFont.SYSTEM, AppFont.SERIF)
@@ -205,7 +208,8 @@ fun AppearanceScreen(
                     }
                 }
                 // Live preview: list cover, artist, card and the floating mini player.
-                val brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))
+                val brush = if (ui.gradients) Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))
+                else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary)
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(m.listCoverSize).clip(RoundedCornerShape(m.listCoverRadius)).background(brush))
                     Box(Modifier.size(m.listCoverSize).clip(m.artistShape).background(brush))

@@ -190,6 +190,8 @@
     <string name="settings_start_search">Search</string>
     <string name="settings_start_stats">Stats</string>
     <string name="appearance_accent">Theme color</string>
+    <string name="appearance_gradients">Gradients</string>
+    <string name="appearance_gradients_desc">The theme color\'s backgrounds, mini player and cards fade from one shade to another; off, they\'re flat</string>
     <string name="accent_cover">From cover</string>
     <string name="accent_wallpaper">From wallpaper</string>
     <string name="accent_custom">Custom</string>

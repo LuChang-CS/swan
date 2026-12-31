@@ -112,6 +112,7 @@ fun SwanApp(openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) 
         monochromeSeed = ui.customAccent == null && coverColors?.monochrome == true,
         cornerScale = ui.cornerScale,
         roundArtists = ui.roundArtists,
+        gradients = ui.gradients,
         fontFamily = rememberAppFont(ui.appFont, appVm.fontVersion.collectAsStateWithLifecycle().value),
     ) {
         val rowOptions = com.luchangcs.swan.core.designsystem.component.SongRowOptions(
@@ -342,11 +343,16 @@ private fun MainScaffold(
         val bgAnim = androidx.compose.animation.animateColorAsState(bg, tween(Motion.COLOR_BLEND_MS), label = "appBg")
         val tintAnim = androidx.compose.animation.animateColorAsState(tint, tween(Motion.COLOR_BLEND_MS), label = "appTint")
         val vivid = style == SwanStyle.VIVID
-        val appBackground: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = androidx.compose.runtime.remember(vivid) {
+        val gradients = com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.gradients
+        val appBackground: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = androidx.compose.runtime.remember(vivid, gradients) {
             {
                 val b = bgAnim.value
-                if (vivid) drawRect(Brush.verticalGradient(0f to lerp(b, tintAnim.value, 0.30f), 0.45f to lerp(b, tintAnim.value, 0.08f), 1f to b, endY = size.height))
-                else drawRect(b)
+                when {
+                    vivid && gradients -> drawRect(Brush.verticalGradient(0f to lerp(b, tintAnim.value, 0.30f), 0.45f to lerp(b, tintAnim.value, 0.08f), 1f to b, endY = size.height))
+                    // Flat: about as much of the tint as the gradient shows over the whole screen.
+                    vivid -> drawRect(lerp(b, tintAnim.value, 0.10f))
+                    else -> drawRect(b)
+                }
             }
         }
         // While a page covers Now Playing, the app's backdrop and bars step aside: Now Playing shows wherever the page

@@ -97,7 +97,9 @@ internal fun InsightsCard(i: Insights, style: SwanStyle) {
 @Composable
 internal fun WrappedBanner(title: String, subtitle: String, colors: List<Color>, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(LocalSwanMetrics.current.cardRadius)).background(Brush.linearGradient(colors)).clickable(onClick = onClick).padding(18.dp),
+        modifier.clip(RoundedCornerShape(LocalSwanMetrics.current.cardRadius))
+            .background(if (LocalSwanMetrics.current.gradients) Brush.linearGradient(colors) else androidx.compose.ui.graphics.SolidColor(com.luchangcs.swan.core.designsystem.theme.flatColor(colors)))
+            .clickable(onClick = onClick).padding(18.dp),
     ) {
         Icon(Icons.Rounded.AutoAwesome, null, tint = Color.White)
         Spacer(Modifier.size(10.dp))

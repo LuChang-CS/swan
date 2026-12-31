@@ -127,7 +127,10 @@ fun MiniPlayer(
             Box(
                 modifier.padding(horizontal = 10.dp, vertical = 4.dp).then(gestures)
                     .clip(outer)
-                    .background(Brush.horizontalGradient(listOf(a, lerp(a, b, 0.55f))))
+                    .background(
+                        if (LocalSwanMetrics.current.gradients) Brush.horizontalGradient(listOf(a, lerp(a, b, 0.55f)))
+                        else androidx.compose.ui.graphics.SolidColor(lerp(a, b, 0.28f)),
+                    )
                     .clickable(onClick = onExpand),
             ) {
                 Box(Modifier.padding(6.dp)) { content(Color.White, inner, true) }

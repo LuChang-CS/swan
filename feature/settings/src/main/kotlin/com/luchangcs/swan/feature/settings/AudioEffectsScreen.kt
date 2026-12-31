@@ -327,7 +327,13 @@ private fun OutputCard(output: AudioOutput, perDevice: Boolean, onPerDevice: (Bo
     }
     Column(
         Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.tertiaryContainer)))
+            .background(
+                if (com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.gradients) {
+                    Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.tertiaryContainer))
+                } else {
+                    androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primaryContainer)
+                },
+            )
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
