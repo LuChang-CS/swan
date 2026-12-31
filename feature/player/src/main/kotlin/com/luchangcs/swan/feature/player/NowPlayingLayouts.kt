@@ -364,11 +364,16 @@ internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlay
     // (drawn under both, so it doesn't flicker while they swap).
     val colors = LocalCoverColors.current
     val page by androidx.compose.animation.animateColorAsState(colors?.rightDeep ?: base, tween(Motion.COLOR_BLEND_MS), label = "wideCoverPage")
+    // The full-cover style lays out its header itself: beside the cover (which fills the height), or across the top with
+    // the lyrics.
+    val ownHeader = fullCover && !c.editing
     androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize().then(if (fullCover) Modifier.background(page) else Modifier)) {
         Column(Modifier.fillMaxSize()) {
-            // Above the content: lyrics scrolled past the top would otherwise cover its buttons for TalkBack.
-            Box(Modifier.zIndex(1f).statusBarsPadding().displayCutoutPadding().padding(horizontal = 24.dp)) {
-                if (c.editing) top() else WideHeader(c, lyrics)
+            if (!ownHeader) {
+                // Above the content: lyrics scrolled past the top would otherwise cover its buttons for TalkBack.
+                Box(Modifier.zIndex(1f).statusBarsPadding().displayCutoutPadding().padding(horizontal = 24.dp)) {
+                    if (c.editing) top() else WideHeader(c, lyrics)
+                }
             }
             AnimatedContent(
                 WideContent(lyrics, style, c.editing), Modifier.weight(1f).fillMaxWidth(),
@@ -381,6 +386,10 @@ internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlay
                 val motion = WideMotion(this@SharedTransitionLayout, this@AnimatedContent)
                 when {
                     content.editing -> WideEditing(c, content.style, motion)
+                    content.lyrics && content.style == NowPlayingStyle.FULLBLEED -> Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.zIndex(1f).statusBarsPadding().displayCutoutPadding().padding(horizontal = 24.dp)) { WideHeader(c, true, motion) }
+                        Box(Modifier.weight(1f)) { WideLyrics(c, content.style, compact, motion) }
+                    }
                     content.lyrics -> WideLyrics(c, content.style, compact, motion)
                     content.style == NowPlayingStyle.FULLBLEED -> WideFullCover(c, motion, page)
                     else -> WideArtMode(c, content.style, motion)
@@ -459,27 +468,36 @@ private fun WideArt(c: NpCommon, style: NowPlayingStyle, side: androidx.compose.
 }
 
 /**
- * The full-cover style on its side: below the header, the cover fills the height on the left from edge to edge and
- * runs on into a page of the color along its right edge, where the lines being sung and the controls are. (The header
- * isn't laid over the cover: text over a busy or light picture needs a heavy scrim that dulls the cover.)
+ * The full-cover style on its side: the cover, edge to edge, fills the whole height on the left and runs on into a
+ * page of the color along its right edge. On the right: the header's buttons, the title (smaller than on a phone held
+ * upright), a few lines of the lyrics, the seek bar and the controls. Nothing is laid over the cover but the status bar.
  */
 @Composable
 private fun WideFullCover(c: NpCommon, motion: WideMotion, page: Color) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxHeight
         WideCover(c, page, motion, Modifier.fillMaxHeight().width(width))
-        Row(Modifier.fillMaxSize().navigationBarsPadding().displayCutoutPadding().padding(end = 24.dp, bottom = 8.dp)) {
-            // The controls start where the cover has faded, or earlier if that leaves them too little room.
-            Spacer(Modifier.width(minOf(width, this@BoxWithConstraints.maxWidth - WIDE_CONTROLS_MIN_WIDTH).coerceAtLeast(0.dp)))
-            WidePlayer(c, motion, Modifier.weight(1f).fillMaxHeight())
+        Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().displayCutoutPadding().padding(end = 24.dp, bottom = 8.dp)) {
+            // The controls start a little after the cover, or earlier if that leaves them too little room.
+            Spacer(Modifier.width(minOf(width + WIDE_COVER_GAP, this@BoxWithConstraints.maxWidth - WIDE_CONTROLS_MIN_WIDTH).coerceAtLeast(0.dp)))
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    c.header?.let { NpCollapseButton(it.onCollapse, with(motion) { Modifier.movingElement("collapse") }) }
+                    Spacer(Modifier.weight(1f))
+                    WideHeaderButtons(c, lyrics = false, with(motion) { Modifier.movingElement("buttons") })
+                }
+                WideTitle(c, with(motion) { Modifier.movingBounds("title") }.padding(top = 4.dp), large = true)
+                WidePlayer(c, motion, Modifier.weight(1f).fillMaxWidth())
+            }
         }
     }
 }
 
-/** The full cover, settling into [page] above it and fading into it on its right. */
+/** The full cover, from the top of the screen to the bottom, fading into [page] on its right. */
 @Composable
 private fun WideCover(c: NpCommon, page: Color, motion: WideMotion, modifier: Modifier) {
     val colors = LocalCoverColors.current
+    val light = colors?.brightness ?: 0f
     // A light edge fades into the (dark) page over a longer stretch, so the change of brightness stays gradual.
     val fadeFrom = 0.65f - 0.2f * ((colors?.rightEdge ?: colors?.bottomEdge)?.luminance() ?: 0f)
     Box(modifier) {
@@ -487,10 +505,14 @@ private fun WideCover(c: NpCommon, page: Color, motion: WideMotion, modifier: Mo
         SongSwap(c.song, c.skipDirection, with(motion) { Modifier.movingElement("art") }.fillMaxSize(), shift = 0f, enterScale = 1.06f, keepExiting = true) { s ->
             CoverImage(s.artwork, s.album ?: s.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize().clickable(onClick = c.onLyrics), sizePx = 1080, keepPrevious = true)
         }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to page.copy(alpha = 0.6f), 0.1f to Color.Transparent)))
+        // Just enough shade at the top for the status bar over a light cover.
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.2f + 0.25f * light), 0.14f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(fadeFrom to Color.Transparent, 1f to page)))
     }
 }
+
+/** Between the full cover and the controls beside it. */
+private val WIDE_COVER_GAP = 32.dp
 
 private val WIDE_CONTROLS_MIN_WIDTH = 360.dp
 
@@ -533,42 +555,62 @@ private fun WideEditing(c: NpCommon, style: NowPlayingStyle, motion: WideMotion)
 }
 
 /**
- * The wide layout's header: collapse, the title over "artist · album" and the queue position, then the bottom row's
- * buttons (in the user's order; spaces left out), floating lyrics, the title button and the menu. [lyrics]: the lyrics
- * are shown (their button is lit).
+ * The wide layout's header: collapse, the title over "artist · album" and the queue position, then the header's
+ * buttons. [lyrics]: the lyrics are shown (their button is lit). [motion]: inside the lyrics swap (full-cover style),
+ * where its parts move from their places beside the cover.
  */
 @Composable
-private fun WideHeader(c: NpCommon, lyrics: Boolean) {
-    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
-    val ab by c.viewModel.abRepeat.collectAsStateWithLifecycle()
-    val header = c.header
+private fun WideHeader(c: NpCommon, lyrics: Boolean, motion: WideMotion? = null) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        header?.let { NpCollapseButton(it.onCollapse) }
-        Column(Modifier.weight(1f).padding(start = 4.dp)) {
-            SongSwap(c.song, c.skipDirection, Modifier.fillMaxWidth(), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = Alignment.CenterStart) { s ->
-                Text(s.title, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))
+        c.header?.let { NpCollapseButton(it.onCollapse, motion?.let { m -> with(m) { Modifier.movingElement("collapse") } } ?: Modifier) }
+        WideTitle(c, Modifier.weight(1f).padding(start = 4.dp).then(motion?.let { m -> with(m) { Modifier.movingBounds("title") } } ?: Modifier), large = false)
+        WideHeaderButtons(c, lyrics, motion?.let { m -> with(m) { Modifier.movingElement("buttons") } } ?: Modifier)
+    }
+}
+
+/** The title over "artist · album" and the queue position. [large]: a little bigger, with room of its own. */
+@Composable
+private fun WideTitle(c: NpCommon, modifier: Modifier, large: Boolean) {
+    val header = c.header
+    Column(modifier) {
+        SongSwap(c.song, c.skipDirection, Modifier.fillMaxWidth(), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = Alignment.CenterStart) { s ->
+            Text(
+                s.title, style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1,
+                modifier = Modifier.basicMarquee(initialDelayMillis = 2_000),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = if (large) 2.dp else 0.dp)) {
+            val small = MaterialTheme.typography.bodySmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(if (large) 14f else 13f, androidx.compose.ui.unit.TextUnitType.Sp))
+            // The names give way (they are cut short) before the queue position does.
+            NpArtist(c, c.song, small, Modifier.weight(1f, fill = false))
+            header?.album?.let { album ->
+                Text(" · ", style = small, color = Color.White.copy(alpha = 0.5f))
+                Text(
+                    album, style = small, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false).clip(RoundedCornerShape(6.dp))
+                        .then(header.onAlbum?.let { Modifier.clickable(onClick = it) } ?: Modifier),
+                )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val small = MaterialTheme.typography.bodySmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp))
-                // The names give way (they are cut short) before the queue position does.
-                NpArtist(c, c.song, small, Modifier.weight(1f, fill = false))
-                header?.album?.let { album ->
-                    Text(" · ", style = small, color = Color.White.copy(alpha = 0.5f))
-                    Text(
-                        album, style = small, color = Color.White.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false).clip(RoundedCornerShape(6.dp))
-                            .then(header.onAlbum?.let { Modifier.clickable(onClick = it) } ?: Modifier),
-                    )
-                }
-                header?.queuePosition?.let { position ->
-                    Text(
-                        position, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1,
-                        modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f))
-                            .clickable(onClick = c.onQueue).padding(horizontal = 8.dp, vertical = 1.dp),
-                    )
-                }
+            header?.queuePosition?.let { position ->
+                Text(
+                    position, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1,
+                    modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f))
+                        .clickable(onClick = c.onQueue).padding(horizontal = 8.dp, vertical = 1.dp),
+                )
             }
         }
+    }
+}
+
+/**
+ * The header's buttons: the A-B loop being set, the bottom row's buttons (in the user's order; spaces left out),
+ * floating lyrics, the title button and the menu.
+ */
+@Composable
+private fun WideHeaderButtons(c: NpCommon, lyrics: Boolean, modifier: Modifier) {
+    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
+    val ab by c.viewModel.abRepeat.collectAsStateWithLifecycle()
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         ab?.let { Box(Modifier.padding(horizontal = 4.dp)) { AbRepeatChip(it, c.viewModel::cycleAbRepeat, c.viewModel::clearAbRepeat) } }
         ui.npLayout.bottom.filter { it != NpButton.SPACE }.forEach { b -> NpAction(c, b, compact = true, lyricsActive = lyrics) }
         // Floating lyrics belong with the lyrics: switch them here too (unless the page already has that button).
@@ -579,7 +621,7 @@ private fun WideHeader(c: NpCommon, lyrics: Boolean) {
             }
         }
         NpSlotView(c, NpLayout.Slot.Title, lyricsActive = lyrics)
-        header?.more?.invoke()
+        c.header?.more?.invoke()
     }
 }
 

@@ -264,8 +264,8 @@ internal fun NpTopBar(
 }
 
 @Composable
-internal fun NpCollapseButton(onCollapse: () -> Unit) {
-    IconButton(onClick = onCollapse) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.player_close), tint = Color.White, modifier = Modifier.size(32.dp)) }
+internal fun NpCollapseButton(onCollapse: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(onClick = onCollapse, modifier = modifier) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.player_close), tint = Color.White, modifier = Modifier.size(32.dp)) }
 }
 
 /** The A-B loop being set or played: tap moves it on (set B, clear), × clears it. */
