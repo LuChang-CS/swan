@@ -153,7 +153,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.ArtSlot(modifier: Mo
 @Composable
 internal fun VinylLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
-    ArtSlot(Modifier.swipeToSkip(LocalSwipeSkip.current)) { Vinyl(c.song, state.isPlaying, c.skipDirection, c.vinylSpin) }
+    ArtSlot(Modifier.swipeToSkip(LocalSwipeSkip.current)) { Vinyl(c.song, state.isPlaying, c.skipDirection, c.vinylTurn) }
     NpInfo(c)
     NpLyricLine(c)
     NpSeek(c)
@@ -165,11 +165,22 @@ internal fun VinylLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) 
 /** The width of the record's square that the arm is drawn for (a phone held upright). */
 private val VINYL_REFERENCE_WIDTH = 360.dp
 
+/**
+ * The record's turning, kept when it moves to the other layout: the angle it has turned through, and the angle each
+ * song's record started from (so a new song's record starts upright, and one moving to the other layout carries on).
+ */
+internal class VinylTurn {
+    val spin = Animatable(0f)
+    val starts: MutableMap<String, Float> = object : LinkedHashMap<String, Float>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Float>?) = size > 8
+    }
+}
 
 @Composable
-internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1, shared: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>? = null) {
-    val own = remember { Animatable(0f) }
-    val spin = shared ?: own
+internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1, shared: VinylTurn? = null) {
+    val own = remember { VinylTurn() }
+    val turn = shared ?: own
+    val spin = turn.spin
     // While the record moves to the other layout both copies run this: the newer one takes over the turning.
     LaunchedEffect(playing) {
         while (playing && isActive) {
@@ -179,6 +190,13 @@ internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1, shared: Ani
     }
     // The arm lifts off while one record is swapped for the next, then sets down again.
     val key = songKey(song)
+    // A new song's record starts upright; one this record showed before it moved here from the other layout carries on.
+    val seen = remember { arrayOfNulls<String>(1) }
+    val start = remember(key) {
+        val carriedOver = seen[0] == null && key in turn.starts
+        seen[0] = key
+        if (carriedOver) turn.starts.getValue(key) else spin.value.also { turn.starts[key] = it }
+    }
     var shownKey by remember { mutableStateOf(key) }
     var swapping by remember { mutableStateOf(false) }
     LaunchedEffect(key) {
@@ -195,8 +213,11 @@ internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1, shared: Ani
         // the lyrics, in split screen) gets a smaller arm instead of one that covers half of it.
         val k = (maxWidth / VINYL_REFERENCE_WIDTH).coerceIn(0.35f, 1.4f)
         SongSwap(song, direction, Modifier.align(Alignment.Center), shift = 0.45f, enterScale = 0.85f, exitScale = 0.85f, shadowed = true, follow = SwipeFollow.ART) { s ->
+            // The record a swipe leads to sits upright until it plays.
+            val still = LocalSwipePeek.current
+            val sKey = songKey(s)
             // Rotated in the layer: spinning must not recompose the record 60 times a second.
-            Box(Modifier.size(d).graphicsLayer { rotationZ = spin.value }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(d).graphicsLayer { rotationZ = if (still) 0f else spin.value - (if (sKey == key) start else turn.starts[sKey] ?: start) }, contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize().shadow(30.dp * k, CircleShape)) {
                     drawCircle(Brush.radialGradient(listOf(Color(0xFF2A2A2E), Color(0xFF0B0B0D))))
                     val r = size.minDimension / 2
@@ -582,7 +603,7 @@ private fun WideArt(c: NpCommon, style: NowPlayingStyle, side: androidx.compose.
     val moving = with(motion) { if (style == NowPlayingStyle.FULLBLEED) Modifier.movingCover() else Modifier.movingElement("art") }
     Box(moving.size(side).scaledFrom(side).swipeToSkip(LocalSwipeSkip.current), contentAlignment = Alignment.Center) {
         when (style) {
-            NowPlayingStyle.VINYL -> Vinyl(c.song, state.isPlaying, c.skipDirection, c.vinylSpin)
+            NowPlayingStyle.VINYL -> Vinyl(c.song, state.isPlaying, c.skipDirection, c.vinylTurn)
             NowPlayingStyle.VISUALIZER -> VisualizerStage(c, Modifier.fillMaxSize())
             else -> {
                 val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.9f, tween(Motion.PLAYBACK_STATE_MS), label = "cover")
