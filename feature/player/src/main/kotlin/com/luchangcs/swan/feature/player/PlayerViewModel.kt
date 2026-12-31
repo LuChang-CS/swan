@@ -138,6 +138,8 @@ class PlayerViewModel @Inject constructor(
         controller.next()
     }
     fun previous() = controller.previous()
+    /** The previous song itself, not the start of this one (swiping the art). */
+    fun previousSong() = controller.previousSong()
     fun seekTo(ms: Long) = controller.seekTo(ms)
     /** Shuffle and repeat say what the new mode means, since the icons alone are easy to misread. */
     fun toggleShuffle() {

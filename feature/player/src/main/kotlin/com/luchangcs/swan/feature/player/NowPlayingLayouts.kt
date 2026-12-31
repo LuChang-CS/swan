@@ -123,8 +123,8 @@ internal fun Shell(top: @Composable () -> Unit, content: @Composable androidx.co
 internal fun CardLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
     val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.86f, tween(Motion.PLAYBACK_STATE_MS), label = "cover")
-    ArtSlot {
-        SongSwap(c.song, c.skipDirection, shadowed = true) { s ->
+    ArtSlot(Modifier.swipeToSkip(LocalSwipeSkip.current)) {
+        SongSwap(c.song, c.skipDirection, shadowed = true, follow = SwipeFollow.ART) { s ->
             CoverImage(
                 s.artwork, s.album ?: s.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius),
                 Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)
@@ -146,14 +146,14 @@ internal fun CardLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
  * large fonts so the controls below always stay visible.
  */
 @Composable
-internal fun androidx.compose.foundation.layout.ColumnScope.ArtSlot(content: @Composable () -> Unit) {
-    Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp, bottom = 24.dp), contentAlignment = Alignment.Center) { content() }
+internal fun androidx.compose.foundation.layout.ColumnScope.ArtSlot(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp, bottom = 24.dp).then(modifier), contentAlignment = Alignment.Center) { content() }
 }
 
 @Composable
 internal fun VinylLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
-    ArtSlot { Vinyl(c.song, state.isPlaying, c.skipDirection, c.vinylSpin) }
+    ArtSlot(Modifier.swipeToSkip(LocalSwipeSkip.current)) { Vinyl(c.song, state.isPlaying, c.skipDirection, c.vinylSpin) }
     NpInfo(c)
     NpLyricLine(c)
     NpSeek(c)
@@ -164,6 +164,7 @@ internal fun VinylLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) 
 
 /** The width of the record's square that the arm is drawn for (a phone held upright). */
 private val VINYL_REFERENCE_WIDTH = 360.dp
+
 
 @Composable
 internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1, shared: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>? = null) {
@@ -193,7 +194,7 @@ internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1, shared: Ani
         // The arm, the shadow and the spindle are drawn for a record about the width of a phone; a smaller one (beside
         // the lyrics, in split screen) gets a smaller arm instead of one that covers half of it.
         val k = (maxWidth / VINYL_REFERENCE_WIDTH).coerceIn(0.35f, 1.4f)
-        SongSwap(song, direction, Modifier.align(Alignment.Center), shift = 0.45f, enterScale = 0.85f, exitScale = 0.85f, shadowed = true) { s ->
+        SongSwap(song, direction, Modifier.align(Alignment.Center), shift = 0.45f, enterScale = 0.85f, exitScale = 0.85f, shadowed = true, follow = SwipeFollow.ART) { s ->
             // Rotated in the layer: spinning must not recompose the record 60 times a second.
             Box(Modifier.size(d).graphicsLayer { rotationZ = spin.value }, contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize().shadow(30.dp * k, CircleShape)) {
@@ -254,9 +255,9 @@ internal fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Col
         if (topDark) Color.White.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.85f), tween(Motion.COLOR_BLEND_MS), label = "fullCoverGlow",
     )
     Box(Modifier.fillMaxSize().background(page)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(0.86f)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(0.86f).swipeToSkip(LocalSwipeSkip.current)) {
             // The new cover fades in over the old one, settling from slightly larger (kept inside the fades meanwhile).
-            SongSwap(c.song, c.skipDirection, Modifier.fillMaxSize().clipToBounds(), shift = 0f, enterScale = 1.06f, keepExiting = true) { s ->
+            SongSwap(c.song, c.skipDirection, Modifier.fillMaxSize().clipToBounds(), shift = 0f, enterScale = 1.06f, keepExiting = true, follow = SwipeFollow.ART) { s ->
                 CoverImage(s.artwork, s.album ?: s.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize(), sizePx = 1080, keepPrevious = true)
             }
             // Full strength down past the buttons, then easing off.
@@ -335,7 +336,7 @@ internal fun VisualizerLayout(c: NpCommon, top: @Composable () -> Unit) = BoxWit
     Shell(top) {
         val bands by c.viewModel.spectrumBands.collectAsStateWithLifecycle()
         val accent = LocalCoverColors.current?.vibrant ?: Color(0xFFB9A8FF)
-        ArtSlot { VisualizerStage(c, Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true), short) }
+        ArtSlot(Modifier.swipeToSkip(LocalSwipeSkip.current)) { VisualizerStage(c, Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true), short) }
         NpInfo(c)
         NpLyricLine(c)
         // The small spectrum above the seek bar is part of this layout, whatever effect the big visual shows.
@@ -409,14 +410,14 @@ internal fun VisualizerStage(c: NpCommon, modifier: Modifier, small: Boolean = f
         }
         // Only the cover changes with the song; the effect around it carries on.
         if (!coverOnTop) {
-            SongSwap(c.song, c.skipDirection, shift = 0.15f, enterScale = 0.7f, exitScale = 0.7f, shadowed = true) { s ->
+            SongSwap(c.song, c.skipDirection, shift = 0.15f, enterScale = 0.7f, exitScale = 0.7f, shadowed = true, follow = SwipeFollow.ART) { s ->
                 CoverImage(
                     s.artwork, s.album ?: s.title, CircleShape,
                     Modifier.size(d * coverSize).scale(1f + bass * 0.06f).shadow(20.dp, CircleShape), sizePx = 800, keepPrevious = true,
                 )
             }
         } else {
-            SongSwap(c.song, c.skipDirection, Modifier.align(Alignment.TopCenter).padding(top = d * 0.04f), shift = 0.3f, shadowed = true) { s ->
+            SongSwap(c.song, c.skipDirection, Modifier.align(Alignment.TopCenter).padding(top = d * 0.04f), shift = 0.3f, shadowed = true, follow = SwipeFollow.ART) { s ->
                 CoverImage(
                     s.artwork, s.album ?: s.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius * 0.72f),
                     Modifier.size(d * 0.34f * (if (small) SMALL_STAGE_TOP_COVER else 1f)).scale(1f + bass * 0.05f).shadow(16.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius * 0.72f)), sizePx = 600, keepPrevious = true,
@@ -579,13 +580,13 @@ private fun WidePlayer(c: NpCommon, motion: WideMotion, modifier: Modifier) {
 private fun WideArt(c: NpCommon, style: NowPlayingStyle, side: androidx.compose.ui.unit.Dp, motion: WideMotion) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
     val moving = with(motion) { if (style == NowPlayingStyle.FULLBLEED) Modifier.movingCover() else Modifier.movingElement("art") }
-    Box(moving.size(side).scaledFrom(side), contentAlignment = Alignment.Center) {
+    Box(moving.size(side).scaledFrom(side).swipeToSkip(LocalSwipeSkip.current), contentAlignment = Alignment.Center) {
         when (style) {
             NowPlayingStyle.VINYL -> Vinyl(c.song, state.isPlaying, c.skipDirection, c.vinylSpin)
             NowPlayingStyle.VISUALIZER -> VisualizerStage(c, Modifier.fillMaxSize())
             else -> {
                 val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.9f, tween(Motion.PLAYBACK_STATE_MS), label = "cover")
-                SongSwap(c.song, c.skipDirection, Modifier.fillMaxSize(), shadowed = true) { s ->
+                SongSwap(c.song, c.skipDirection, Modifier.fillMaxSize(), shadowed = true, follow = SwipeFollow.ART) { s ->
                     CoverImage(
                         s.artwork, s.album ?: s.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius),
                         Modifier.fillMaxSize().graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }
@@ -689,8 +690,8 @@ private fun WideCover(c: NpCommon, page: Color, pageTarget: Color, lightPage: Bo
         if (lightPage) pageTarget.copy(alpha = 0.7f) else Color.Black.copy(alpha = 0.2f + 0.25f * light), tween(Motion.COLOR_BLEND_MS), label = "wideCoverTop",
     )
     // Becomes the cover beside the lyrics when they open, fades and all.
-    Box(with(motion) { modifier.movingCover() }) {
-        SongSwap(c.song, c.skipDirection, Modifier.fillMaxSize().clipToBounds(), shift = 0f, enterScale = 1.06f, keepExiting = true) { s ->
+    Box(with(motion) { modifier.movingCover() }.swipeToSkip(LocalSwipeSkip.current)) {
+        SongSwap(c.song, c.skipDirection, Modifier.fillMaxSize().clipToBounds(), shift = 0f, enterScale = 1.06f, keepExiting = true, follow = SwipeFollow.ART) { s ->
             CoverImage(s.artwork, s.album ?: s.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize().clickable(onClick = c.onLyrics), sizePx = 1080, keepPrevious = true)
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to top, 0.14f to Color.Transparent)))
@@ -721,7 +722,7 @@ private fun CoverFade(c: NpCommon, page: Color, edge: Color?, fadeFrom: Float, v
         c.song, c.skipDirection,
         Modifier.fillMaxSize().clipToBounds().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent { drawContent(); drawRect(blurMask, blendMode = BlendMode.DstIn) },
-        shift = 0f, enterScale = 1.06f, keepExiting = true,
+        shift = 0f, enterScale = 1.06f, keepExiting = true, follow = SwipeFollow.ART,
     ) { s ->
         CoverImage(
             s.artwork, s.album ?: s.title, RoundedCornerShape(0.dp),
@@ -852,7 +853,7 @@ private fun WideTitle(c: NpCommon, modifier: Modifier, large: Boolean) {
     val header = c.header
     val align = rememberTitleAlign(c)
     Column(modifier, horizontalAlignment = align.horizontal) {
-        SongSwap(c.song, c.skipDirection, Modifier.fillMaxWidth(), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = align.box) { s ->
+        SongSwap(c.song, c.skipDirection, Modifier.fillMaxWidth(), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = align.box, follow = SwipeFollow.TEXT) { s ->
             Box(Modifier.fillMaxWidth(), contentAlignment = align.box) {
                 Text(
                     s.title, style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, color = LocalNpInk.current, maxLines = 1,
@@ -871,14 +872,21 @@ private fun WideTitle(c: NpCommon, modifier: Modifier, large: Boolean) {
             val small = MaterialTheme.typography.bodySmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(if (large) 14f else 13f, androidx.compose.ui.unit.TextUnitType.Sp))
             // The names give way (they are cut short) before the queue position does.
             // Lined up on the text's baseline: the names and the smaller queue position sit on one line.
-            NpArtist(c, c.song, small, Modifier.weight(1f, fill = false).alignByBaseline())
-            header?.album?.let { album ->
-                Text(" · ", style = small, color = LocalNpInk.current.copy(alpha = 0.5f), modifier = Modifier.alignByBaseline())
-                Text(
-                    album, style = small, color = LocalNpInk.current.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).alignByBaseline().clip(RoundedCornerShape(6.dp))
-                        .then(header.onAlbum?.let { Modifier.clickable(onClick = it) } ?: Modifier),
-                )
+            SongSwap(
+                c.song, c.skipDirection, Modifier.weight(1f, fill = false).alignByBaseline(), shift = 0.15f, enterScale = 1f, exitScale = 1f,
+                contentAlignment = align.box, follow = SwipeFollow.TEXT,
+            ) { s ->
+                Row {
+                    NpArtist(c, s, small, Modifier.weight(1f, fill = false).alignByBaseline())
+                    s.album?.takeIf { it.isNotBlank() && header != null }?.let { album ->
+                        Text(" · ", style = small, color = LocalNpInk.current.copy(alpha = 0.5f), modifier = Modifier.alignByBaseline())
+                        Text(
+                            album, style = small, color = LocalNpInk.current.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false).alignByBaseline().clip(RoundedCornerShape(6.dp))
+                                .then(header?.onAlbum?.let { Modifier.clickable(onClick = it) } ?: Modifier),
+                        )
+                    }
+                }
             }
             header?.queuePosition?.let { position ->
                 Text(

@@ -153,6 +153,8 @@
     <string name="settings_lyrics_large">Large</string>
     <string name="settings_lyrics_align">Now Playing lyrics alignment</string>
     <string name="settings_title_align">Now Playing title alignment</string>
+    <string name="settings_np_swipe_skip">Swipe to skip</string>
+    <string name="settings_np_swipe_skip_desc">Swipe the art on Now Playing sideways for the next or the previous song</string>
     <string name="settings_np_hide_status_bar">Hide the status bar</string>
     <string name="settings_np_hide_status_bar_desc">While Now Playing is open; swipe down from the top to see it for a moment</string>
     <string name="settings_lyrics_align_start">Left</string>

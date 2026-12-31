@@ -232,7 +232,7 @@ fun NowPlayingScreen(
             if (editing) {
                 NpEditBar(onReset = { viewModel.updateUi { it.copy(npLayout = NpLayout()) } }, onDone = { editing = false })
             } else {
-                NpTopBar(album, queuePosition, onCollapse, ab, viewModel::cycleAbRepeat, viewModel::clearAbRepeat, onAlbum, more)
+                NpTopBar(album, queuePosition, onCollapse, ab, viewModel::cycleAbRepeat, viewModel::clearAbRepeat, onAlbum, more, song, skipDirection)
             }
         }
         val common = NpCommon(
@@ -255,28 +255,31 @@ fun NowPlayingScreen(
             onLightBars = { status, navigation -> lightBars = status to navigation },
             vinylSpin = vinylSpin,
         )
-        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            // Landscape phones, tablets and unfolded foldables get a two-pane player.
-            if (maxWidth > maxHeight && maxWidth >= 560.dp) {
-                val compact = maxHeight < 600.dp
-                // Large screens have room for the lyrics beside the art, so they show them unless turned off.
-                val lyricsByDefault = style == NowPlayingStyle.LYRICS || (maxWidth >= 1000.dp && !compact)
-                // The buttons are rearranged with every slot on screen.
-                val lyrics = !editing && lyricsByDefault != lyricsFlipped
-                WideLayout(common, topBar, style, lyrics, compact, base)
-            } else {
-                // Tall tablets: keep the phone layout but don't stretch it edge to edge.
-                Box(Modifier.widthIn(max = 600.dp).fillMaxHeight()) {
-                    when {
-                        // The full cover's lyrics stay on its page; the other styles' on their backdrop.
-                        style == NowPlayingStyle.FULLBLEED && lyricsFlipped -> FullCoverLyricsLayout(common, topBar, base)
-                        (style == NowPlayingStyle.LYRICS) != lyricsFlipped -> LyricsLayout(common, topBar)
-                        // The lyrics style with its lyrics turned off shows the cover.
-                        style == NowPlayingStyle.LYRICS || style == NowPlayingStyle.CARD -> CardLayout(common, topBar)
-                        style == NowPlayingStyle.VINYL -> VinylLayout(common, topBar)
-                        style == NowPlayingStyle.FULLBLEED -> FullBleedLayout(common, topBar, base)
-                        style == NowPlayingStyle.VISUALIZER -> VisualizerLayout(common, topBar)
-                        else -> LyricsLayout(common, topBar)
+        val swipe = rememberSwipeSkip(common)
+        androidx.compose.runtime.CompositionLocalProvider(LocalSwipeSkip provides swipe) {
+            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                // Landscape phones, tablets and unfolded foldables get a two-pane player.
+                if (maxWidth > maxHeight && maxWidth >= 560.dp) {
+                    val compact = maxHeight < 600.dp
+                    // Large screens have room for the lyrics beside the art, so they show them unless turned off.
+                    val lyricsByDefault = style == NowPlayingStyle.LYRICS || (maxWidth >= 1000.dp && !compact)
+                    // The buttons are rearranged with every slot on screen.
+                    val lyrics = !editing && lyricsByDefault != lyricsFlipped
+                    WideLayout(common, topBar, style, lyrics, compact, base)
+                } else {
+                    // Tall tablets: keep the phone layout but don't stretch it edge to edge.
+                    Box(Modifier.widthIn(max = 600.dp).fillMaxHeight()) {
+                        when {
+                            // The full cover's lyrics stay on its page; the other styles' on their backdrop.
+                            style == NowPlayingStyle.FULLBLEED && lyricsFlipped -> FullCoverLyricsLayout(common, topBar, base)
+                            (style == NowPlayingStyle.LYRICS) != lyricsFlipped -> LyricsLayout(common, topBar)
+                            // The lyrics style with its lyrics turned off shows the cover.
+                            style == NowPlayingStyle.LYRICS || style == NowPlayingStyle.CARD -> CardLayout(common, topBar)
+                            style == NowPlayingStyle.VINYL -> VinylLayout(common, topBar)
+                            style == NowPlayingStyle.FULLBLEED -> FullBleedLayout(common, topBar, base)
+                            style == NowPlayingStyle.VISUALIZER -> VisualizerLayout(common, topBar)
+                            else -> LyricsLayout(common, topBar)
+                        }
                     }
                 }
             }

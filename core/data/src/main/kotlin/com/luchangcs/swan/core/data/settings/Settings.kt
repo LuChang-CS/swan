@@ -195,6 +195,8 @@ data class UiSettings(
     val npPlayButtonFilled: Boolean = false,
     /** The status bar steps aside while Now Playing is open (a swipe down from the top brings it back for a moment). */
     val npHideStatusBar: Boolean = false,
+    /** Swiping the art on Now Playing sideways skips to the next or the previous song. */
+    val npSwipeSkip: Boolean = true,
     val songRowStyle: SongRowStyle = SongRowStyle.STANDARD,
     /** What song rows show besides title and artist. */
     val songRowAlbum: Boolean = true,

@@ -296,6 +296,8 @@ internal fun NpTopBar(
     onAbClear: () -> Unit,
     onAlbum: (() -> Unit)?,
     more: @Composable () -> Unit,
+    song: com.luchangcs.swan.core.model.Song? = null,
+    direction: Int = 1,
 ) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         NpCollapseButton(onCollapse)
@@ -309,13 +311,21 @@ internal fun NpTopBar(
                     .padding(horizontal = 8.dp, vertical = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(
-                    album ?: stringResource(R.string.player_now_playing),
-                    style = glowing(MaterialTheme.typography.labelLarge),
-                    color = LocalNpInk.current.copy(alpha = 0.9f),
-                    maxLines = 1,
-                    modifier = Modifier.basicMarquee(initialDelayMillis = 2_000),
-                )
+                val albumText: @Composable (String?) -> Unit = { name ->
+                    Text(
+                        name ?: stringResource(R.string.player_now_playing),
+                        style = glowing(MaterialTheme.typography.labelLarge),
+                        color = LocalNpInk.current.copy(alpha = 0.9f),
+                        maxLines = 1,
+                        modifier = Modifier.basicMarquee(initialDelayMillis = 2_000),
+                    )
+                }
+                // Changes with the song like its title does (and goes along with a swipe on the art).
+                if (song != null) {
+                    SongSwap(song, direction, shift = 0.15f, enterScale = 1f, exitScale = 1f, follow = SwipeFollow.TEXT) { s -> albumText(s.album?.takeIf { it.isNotBlank() }) }
+                } else {
+                    albumText(album)
+                }
                 if (queuePosition != null) {
                     Text(queuePosition, style = glowing(MaterialTheme.typography.labelSmall), color = LocalNpInk.current.copy(alpha = 0.6f), maxLines = 1)
                 }
@@ -430,7 +440,7 @@ internal fun NpInfo(c: NpCommon) {
         } else if (align.text == androidx.compose.ui.text.style.TextAlign.Center && (c.editing || ui.npLayout[NpLayout.Slot.Title] != null)) {
             Spacer(Modifier.size(48.dp))
         }
-        SongSwap(c.song, c.skipDirection, Modifier.weight(1f), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = align.box) { song ->
+        SongSwap(c.song, c.skipDirection, Modifier.weight(1f), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = align.box, follow = SwipeFollow.TEXT) { song ->
             Column(
                 Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = c.onCustomize, indication = null, interactionSource = null),
                 horizontalAlignment = align.horizontal,

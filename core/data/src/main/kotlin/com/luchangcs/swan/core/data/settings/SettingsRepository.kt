@@ -94,6 +94,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val npShowQuality = booleanPreferencesKey("np_show_quality")
         val npLyricLine = booleanPreferencesKey("np_lyric_line")
         val npHideStatusBar = booleanPreferencesKey("np_hide_status_bar")
+        val npSwipeSkip = booleanPreferencesKey("np_swipe_skip")
         val gradients = booleanPreferencesKey("gradients")
         val startPage = stringPreferencesKey("start_page")
         val lastScan = longPreferencesKey("last_scan_at")
@@ -172,6 +173,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             npShowQuality = p[Keys.npShowQuality] ?: d.npShowQuality,
             npLyricLine = p[Keys.npLyricLine] ?: d.npLyricLine,
             npHideStatusBar = p[Keys.npHideStatusBar] ?: d.npHideStatusBar,
+            npSwipeSkip = p[Keys.npSwipeSkip] ?: d.npSwipeSkip,
             gradients = p[Keys.gradients] ?: d.gradients,
             npPlayButtonFilled = p[Keys.npPlayFilled] ?: d.npPlayButtonFilled,
             npQualityFields = p[Keys.npQualityFields]?.let { raw -> raw.split(',').mapNotNull { v -> QualityField.entries.firstOrNull { it.name == v } }.toSet() } ?: d.npQualityFields,
@@ -259,6 +261,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             p[Keys.npShowQuality] = next.npShowQuality
             p[Keys.npLyricLine] = next.npLyricLine
             p[Keys.npHideStatusBar] = next.npHideStatusBar
+            p[Keys.npSwipeSkip] = next.npSwipeSkip
             p[Keys.gradients] = next.gradients
             p[Keys.npPlayFilled] = next.npPlayButtonFilled
             p[Keys.npQualityFields] = next.npQualityFields.joinToString(",") { it.name }

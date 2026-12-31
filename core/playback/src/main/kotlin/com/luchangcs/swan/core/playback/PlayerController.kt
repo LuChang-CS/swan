@@ -463,6 +463,9 @@ class PlayerController @Inject constructor(
     /** Restarts the song when more than 3 s were played, otherwise goes to the previous one. */
     fun previous() = transport { it.seekToPrevious() }
 
+    /** Goes to the previous song however much of this one was played (nothing at the start of the queue). */
+    fun previousSong() = transport { it.seekToPreviousMediaItem() }
+
     fun seekTo(positionMs: Long) = command { it.seekTo(positionMs) }
 
     fun cycleRepeat() = command { c ->

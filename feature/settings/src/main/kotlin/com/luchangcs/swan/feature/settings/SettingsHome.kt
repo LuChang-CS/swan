@@ -97,6 +97,7 @@ private val SearchIndex = listOf(
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_lyrics_size),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_lyrics_align),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_title_align),
+    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_np_swipe_skip, R.string.settings_np_swipe_skip_desc),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_np_hide_status_bar, R.string.settings_np_hide_status_bar_desc),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_full_cover_page),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.appearance_np),

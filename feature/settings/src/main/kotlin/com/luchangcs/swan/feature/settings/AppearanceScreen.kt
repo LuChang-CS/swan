@@ -140,7 +140,7 @@ fun AppearanceScreen(
     val npGroup = listOf(
         R.string.appearance_np, R.string.settings_player_style, R.string.settings_np_background, R.string.settings_full_cover_page, R.string.settings_visualizer,
         R.string.settings_seek_style, R.string.settings_lyrics_size, R.string.settings_lyrics_align, R.string.settings_title_align,
-        R.string.settings_np_hide_status_bar,
+        R.string.settings_np_swipe_skip, R.string.settings_np_hide_status_bar,
     ).map { stringResource(it) }
     com.luchangcs.swan.core.designsystem.component.SettingsFocusScroll(listState) { f ->
         when (f) {
@@ -282,6 +282,9 @@ fun AppearanceScreen(
             Section(stringResource(R.string.settings_title_align)) {
                 Chips(TitleAlign.entries, ui.titleAlign, { lyricsAlignLabel(LyricsAlign.valueOf(it.name)) }) { v -> update { it.copy(titleAlign = v) } }
             }
+            com.luchangcs.swan.core.designsystem.component.SettingsSwitch(
+                stringResource(R.string.settings_np_swipe_skip), stringResource(R.string.settings_np_swipe_skip_desc), ui.npSwipeSkip,
+            ) { v -> update { it.copy(npSwipeSkip = v) } }
             com.luchangcs.swan.core.designsystem.component.SettingsSwitch(
                 stringResource(R.string.settings_np_hide_status_bar), stringResource(R.string.settings_np_hide_status_bar_desc), ui.npHideStatusBar,
             ) { v -> update { it.copy(npHideStatusBar = v) } }
