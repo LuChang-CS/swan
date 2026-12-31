@@ -123,14 +123,14 @@ internal fun NpEditBar(onReset: () -> Unit, onDone: () -> Unit) {
 
 /** A button slot: its button, or (while editing) a dashed frame that picks one. */
 @Composable
-internal fun NpSlotView(c: NpCommon, slot: NpLayout.Slot, iconSize: Dp = 24.dp, keepSpace: Boolean = false, lyricsActive: Boolean = false) {
+internal fun NpSlotView(c: NpCommon, slot: NpLayout.Slot, iconSize: Dp = 24.dp, keepSpace: Boolean = false, lyricsActive: Boolean = false, buttonSize: Dp = 48.dp) {
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     val button = ui.npLayout[slot]
     when {
         c.editing -> EditFrame(onClick = { c.onEditSlot(slot) }) {
             if (button != null) NpAction(c, button, compact = true, iconSize = iconSize, lyricsActive = lyricsActive) else EmptySlot()
         }
-        button != null -> NpAction(c, button, compact = true, iconSize = iconSize, lyricsActive = lyricsActive)
+        button != null -> NpAction(c, button, compact = true, iconSize = iconSize, lyricsActive = lyricsActive, buttonSize = buttonSize)
         keepSpace -> Spacer(Modifier.size(48.dp))
     }
 }
@@ -166,7 +166,7 @@ internal fun EditFrame(onClick: () -> Unit, modifier: Modifier = Modifier, conte
 
 /** One Now Playing action. [compact] shows the output device as an icon instead of a labelled pill. */
 @Composable
-internal fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modifier = Modifier, iconSize: Dp = 24.dp, lyricsActive: Boolean = false) {
+internal fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modifier = Modifier, iconSize: Dp = 24.dp, lyricsActive: Boolean = false, buttonSize: Dp = 48.dp) {
     val sleep by c.viewModel.sleepTimer.collectAsStateWithLifecycle()
     val state by c.viewModel.state.collectAsStateWithLifecycle()
     val ab by c.viewModel.abRepeat.collectAsStateWithLifecycle()
@@ -177,7 +177,7 @@ internal fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modi
 
     @Composable
     fun button(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: Color, onClick: () -> Unit) =
-        NpIconButton(onClick = onClick, onLongClick = long, modifier = modifier) { Icon(icon, label, tint = tint, modifier = Modifier.size(iconSize)) }
+        NpIconButton(onClick = onClick, onLongClick = long, modifier = modifier, size = buttonSize) { Icon(icon, label, tint = tint, modifier = Modifier.size(iconSize)) }
 
     when (b) {
         NpButton.LYRICS -> button(com.luchangcs.swan.core.designsystem.component.SwanIcons.Lyrics, stringResource(R.string.player_lyrics), if (lyricsActive) LocalNpInk.current else dim, c.onLyrics)
@@ -191,7 +191,7 @@ internal fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modi
         NpButton.SPEED -> button(Icons.Rounded.Speed, stringResource(R.string.player_speed), if (state.speed != 1f) on else dim) { c.onSheet(Sheet.SPEED) }
         NpButton.EQUALIZER -> button(Icons.Rounded.Equalizer, stringResource(R.string.player_audio_effects), dim, c.onAudioEffects)
         NpButton.SHARE -> button(Icons.Rounded.Share, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_share), dim) { c.onSheet(Sheet.SHARE) }
-        NpButton.AB_REPEAT -> NpIconButton(onClick = c.viewModel::cycleAbRepeat, onLongClick = long, modifier = modifier) {
+        NpButton.AB_REPEAT -> NpIconButton(onClick = c.viewModel::cycleAbRepeat, onLongClick = long, modifier = modifier, size = buttonSize) {
             Text(
                 if (ab == null) "A-B" else if (ab?.endMs == null) "A…" else "A-B",
                 style = MaterialTheme.typography.labelLarge, color = if (ab != null) on else dim,
@@ -231,11 +231,11 @@ internal fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modi
             button(Icons.Rounded.Subtitles, stringResource(R.string.player_desktop_lyrics), if (desktop.on) on else dim, desktop.toggle)
         }
         NpButton.SPACE -> if (c.editing) {
-            Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Box(modifier.size(buttonSize), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.np_btn_space_short), style = MaterialTheme.typography.labelMedium, color = LocalNpInk.current.copy(alpha = 0.6f))
             }
         } else {
-            Spacer(modifier.size(48.dp))
+            Spacer(modifier.size(buttonSize))
         }
     }
 }
@@ -280,8 +280,10 @@ internal fun NpTopBar(
 }
 
 @Composable
-internal fun NpCollapseButton(onCollapse: () -> Unit, modifier: Modifier = Modifier) {
-    IconButton(onClick = onCollapse, modifier = modifier) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.player_close), tint = LocalNpInk.current, modifier = Modifier.size(32.dp)) }
+internal fun NpCollapseButton(onCollapse: () -> Unit, modifier: Modifier = Modifier, size: Dp = 48.dp) {
+    IconButton(onClick = onCollapse, modifier = modifier.size(size)) {
+        Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.player_close), tint = LocalNpInk.current, modifier = Modifier.size(32.dp * (size / 48.dp)))
+    }
 }
 
 /** The A-B loop being set or played: tap moves it on (set B, clear), × clears it. */

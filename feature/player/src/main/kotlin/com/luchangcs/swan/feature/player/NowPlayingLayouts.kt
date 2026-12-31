@@ -32,6 +32,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -560,20 +567,58 @@ private fun WideFullCover(c: NpCommon, motion: WideMotion, page: Color, pageTarg
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxHeight
         WideCover(c, page, pageTarget, lightPage, motion, Modifier.fillMaxHeight().width(width))
-        Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().displayCutoutPadding().padding(end = 24.dp, bottom = 8.dp)) {
-            // The controls start a little after the cover, or earlier if that leaves them too little room.
-            Spacer(Modifier.width(minOf(width + WIDE_COVER_GAP, this@BoxWithConstraints.maxWidth - WIDE_CONTROLS_MIN_WIDTH).coerceAtLeast(0.dp)))
-            Column(Modifier.weight(1f).fillMaxHeight()) {
+        // The system bars and the camera cutout at the sides (the cover goes under them, the controls don't).
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val sides = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+        val left = with(density) { sides.getLeft(density, direction).toDp() }
+        val right = with(density) { sides.getRight(density, direction).toDp() }
+        val ltr = direction == androidx.compose.ui.unit.LayoutDirection.Ltr
+        val buttons = wideHeaderButtonCount(c)
+        // The column starts a little after the cover; when its header's buttons wouldn't fit at full size, earlier, over
+        // the cover's faded end, where the page has nearly taken over.
+        val end = maxWidth - (if (ltr) right else left) - WIDE_END_PADDING
+        val wanted = maxOf(WIDE_CONTROLS_MIN_WIDTH, WIDE_HEADER_BUTTON * buttons)
+        val start = minOf(end - wanted, width + WIDE_COVER_GAP).coerceAtLeast(maxOf(width * WIDE_COVER_OVERLAP, if (ltr) left else right))
+        // Still too narrow: the buttons get a little smaller, and only on a very narrow screen does the header leave out
+        // some that the menu also has.
+        val room = end - start
+        val leaveOut = (buttons - (room / WIDE_HEADER_MIN_BUTTON).toInt()).coerceAtLeast(0)
+        val size = (room / (buttons - leaveOut).coerceAtLeast(1)).coerceIn(WIDE_HEADER_MIN_BUTTON, WIDE_HEADER_BUTTON)
+        Column(
+            Modifier.fillMaxHeight().padding(start = start, end = maxWidth - end).statusBarsPadding()
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                .padding(bottom = 8.dp),
+        ) {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides size) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    c.header?.let { NpCollapseButton(it.onCollapse, with(motion) { Modifier.movingElement("collapse") }) }
+                    c.header?.let { NpCollapseButton(it.onCollapse, with(motion) { Modifier.movingElement("collapse") }, size) }
                     Spacer(Modifier.weight(1f))
-                    WideHeaderButtons(c, lyrics = false, with(motion) { Modifier.movingElement("buttons") })
+                    WideHeaderButtons(c, lyrics = false, with(motion) { Modifier.movingElement("buttons") }, buttonSize = size, leaveOut = leaveOut)
                 }
-                WideTitle(c, with(motion) { Modifier.movingBounds("title") }.padding(top = 4.dp), large = true)
-                WidePlayer(c, motion, Modifier.weight(1f).fillMaxWidth())
             }
+            WideTitle(c, with(motion) { Modifier.movingBounds("title") }.padding(top = 4.dp), large = true)
+            WidePlayer(c, motion, Modifier.weight(1f).fillMaxWidth())
         }
     }
+}
+
+/** Buttons that are also in Now Playing's menu. */
+private val ALSO_IN_MENU = setOf(
+    NpButton.DESKTOP_LYRICS, NpButton.QUEUE, NpButton.SLEEP, NpButton.SPEED, NpButton.EQUALIZER, NpButton.LOOK,
+    NpButton.AB_REPEAT, NpButton.ADD_TO_PLAYLIST, NpButton.SHARE, NpButton.INFO,
+)
+
+/** How many buttons wide the wide layout's header is: collapse, its buttons and the menu (a set A-B loop counts two). */
+@Composable
+private fun wideHeaderButtonCount(c: NpCommon): Int {
+    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
+    val ab by c.viewModel.abRepeat.collectAsStateWithLifecycle()
+    return (if (c.header != null) 2 else 0) +
+        ui.npLayout.bottom.count { it != NpButton.SPACE } +
+        (if (ui.npLayout.slotOf(NpButton.DESKTOP_LYRICS) == null) 1 else 0) +
+        (if (ui.npLayout[NpLayout.Slot.Title] != null) 1 else 0) +
+        (if (ab != null) 2 else 0)
 }
 
 /** The full cover, from the top of the screen to the bottom, fading into [page] on its right. */
@@ -680,9 +725,17 @@ private fun Modifier.scaledFrom(side: androidx.compose.ui.unit.Dp) = layout { me
     }
 }
 
-/** Between the full cover and the controls beside it. */
+/** Between the full cover and the controls beside it, when there is room. */
 private val WIDE_COVER_GAP = 32.dp
 
+/** Short of room, the controls may start this far across the full cover (its last part is mostly the page). */
+private const val WIDE_COVER_OVERLAP = 0.85f
+
+private val WIDE_END_PADDING = 24.dp
+
+/** The header's buttons beside the full cover: full size, and the smallest they get on a narrow screen. */
+private val WIDE_HEADER_BUTTON = 48.dp
+private val WIDE_HEADER_MIN_BUTTON = 36.dp
 
 private val WIDE_CONTROLS_MIN_WIDTH = 360.dp
 
@@ -777,21 +830,39 @@ private fun WideTitle(c: NpCommon, modifier: Modifier, large: Boolean) {
  * floating lyrics, the title button and the menu.
  */
 @Composable
-private fun WideHeaderButtons(c: NpCommon, lyrics: Boolean, modifier: Modifier) {
+private fun WideHeaderButtons(c: NpCommon, lyrics: Boolean, modifier: Modifier, buttonSize: androidx.compose.ui.unit.Dp = 48.dp, leaveOut: Int = 0) {
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     val ab by c.viewModel.abRepeat.collectAsStateWithLifecycle()
+    val icon = (buttonSize / 2).coerceAtLeast(20.dp)
+    // Floating lyrics belong with the lyrics: switch them here too (unless the page already has that button).
+    var desktopToggle = ui.npLayout.slotOf(NpButton.DESKTOP_LYRICS) == null
+    // Short of room, buttons the menu also has go first: that switch, then the row's from its end.
+    val row = ui.npLayout.bottom.filter { it != NpButton.SPACE }.toMutableList()
+    var spare = leaveOut
+    if (desktopToggle && spare > 0) {
+        desktopToggle = false
+        spare--
+    }
+    while (spare > 0) {
+        val i = row.indexOfLast { it in ALSO_IN_MENU }
+        if (i < 0) break
+        row.removeAt(i)
+        spare--
+    }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         ab?.let { Box(Modifier.padding(horizontal = 4.dp)) { AbRepeatChip(it, c.viewModel::cycleAbRepeat, c.viewModel::clearAbRepeat) } }
-        ui.npLayout.bottom.filter { it != NpButton.SPACE }.forEach { b -> NpAction(c, b, compact = true, lyricsActive = lyrics) }
-        // Floating lyrics belong with the lyrics: switch them here too (unless the page already has that button).
-        if (ui.npLayout.slotOf(NpButton.DESKTOP_LYRICS) == null) {
+        row.forEach { b -> NpAction(c, b, compact = true, iconSize = icon, lyricsActive = lyrics, buttonSize = buttonSize) }
+        if (desktopToggle) {
             val desktop = rememberDesktopLyricsToggle(c.viewModel)
-            IconButton(onClick = desktop.toggle) {
-                Icon(Icons.Rounded.Subtitles, stringResource(R.string.player_desktop_lyrics), tint = if (desktop.on) npOnColor() else LocalNpInk.current.copy(alpha = 0.8f))
+            IconButton(onClick = desktop.toggle, modifier = Modifier.size(buttonSize)) {
+                Icon(
+                    Icons.Rounded.Subtitles, stringResource(R.string.player_desktop_lyrics), tint = if (desktop.on) npOnColor() else LocalNpInk.current.copy(alpha = 0.8f),
+                    modifier = Modifier.size(icon),
+                )
             }
         }
-        NpSlotView(c, NpLayout.Slot.Title, lyricsActive = lyrics)
-        c.header?.more?.invoke()
+        NpSlotView(c, NpLayout.Slot.Title, iconSize = icon, lyricsActive = lyrics, buttonSize = buttonSize)
+        c.header?.more?.let { more -> Box(Modifier.size(buttonSize), contentAlignment = Alignment.Center) { more() } }
     }
 }
 
