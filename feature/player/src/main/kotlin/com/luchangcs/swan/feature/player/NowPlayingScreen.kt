@@ -96,6 +96,9 @@ fun NowPlayingScreen(
             else -> listOf(1080)
         } + if (ui.npBackground == NpBackground.BLUR) listOf(200) else emptyList(),
     )
+    com.luchangcs.swan.core.designsystem.component.PrefetchCoverColors(neighbours)
+    // The record keeps turning (rather than starting over) when it moves to the other layout.
+    val vinylSpin = remember { androidx.compose.animation.core.Animatable(0f) }
     // Back leaves the inline lyrics view before collapsing the player.
     androidx.compose.runtime.key(backOrder) {
         // Back returns from the lyrics (or, on the lyrics style, from the cover) to what the style shows.
@@ -235,6 +238,7 @@ fun NowPlayingScreen(
             skipDirection = skipDirection,
             header = NpHeader(album, queuePosition, onCollapse, onAlbum, more),
             onLightBars = { status, navigation -> lightBars = status to navigation },
+            vinylSpin = vinylSpin,
         )
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             // Landscape phones, tablets and unfolded foldables get a two-pane player.
@@ -345,6 +349,8 @@ internal class NpCommon(
     val header: NpHeader? = null,
     /** A layout with light behind the status bar or the navigation bar asks for dark system bar icons there. */
     val onLightBars: (status: Boolean, navigation: Boolean) -> Unit = { _, _ -> },
+    /** The record's angle, shared by every layout that shows it. */
+    val vinylSpin: androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>? = null,
 )
 
 /** The top bar's content: the album, where the song is in the queue, and its buttons. */

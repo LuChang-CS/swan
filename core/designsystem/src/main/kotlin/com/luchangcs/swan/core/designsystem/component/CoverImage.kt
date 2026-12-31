@@ -33,6 +33,7 @@ import coil3.request.crossfade
 import coil3.toBitmap
 import com.luchangcs.swan.core.model.ArtworkRef
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -49,7 +50,9 @@ fun CoverImage(
     sizePx: Int = 256,
     keepPrevious: Boolean = false,
 ) {
-    var previousKey by remember { mutableStateOf<coil3.memory.MemoryCache.Key?>(null) }
+    // A cover already decoded at this size (shown elsewhere, or decoded ahead) shows at once, without a placeholder
+    // first: a new picture of the same cover (moving to another layout) or the next song's.
+    var previousKey by remember { mutableStateOf(if (keepPrevious && artwork != null) DecodedCovers[artwork, sizePx] else null) }
     Box(modifier.clip(shape), contentAlignment = Alignment.Center) {
         if (artwork == null) {
             Placeholder(seed)
@@ -87,7 +90,10 @@ fun CoverImage(
                 modifier = Modifier.fillMaxSize(),
                 onSuccess = { state ->
                     loaded = true
-                    if (keepPrevious) previousKey = state.result.memoryCacheKey
+                    if (keepPrevious) {
+                        previousKey = state.result.memoryCacheKey
+                        state.result.memoryCacheKey?.let { DecodedCovers.put(artwork, sizePx, it) }
+                    }
                 },
                 onError = {
                     failed = true
@@ -110,8 +116,46 @@ fun PrefetchCovers(artworks: List<ArtworkRef>, sizes: List<Int>) {
     val context = LocalContext.current
     LaunchedEffect(artworks, sizes) {
         val loader = coil3.SingletonImageLoader.get(context)
-        artworks.forEach { art -> sizes.forEach { px -> loader.enqueue(ImageRequest.Builder(context).data(art).size(px).build()) } }
+        artworks.forEach { art ->
+            sizes.forEach { px ->
+                launch {
+                    val result = loader.execute(ImageRequest.Builder(context).data(art).size(px).build()) as? SuccessResult
+                    result?.memoryCacheKey?.let { DecodedCovers.put(art, px, it) }
+                }
+            }
+        }
     }
+}
+
+/**
+ * Works out the colors of [artworks] (e.g. the next and previous songs) ahead of time, so the page, the theme and the
+ * fades take the new song's colors as it starts instead of a moment later.
+ */
+@Composable
+fun PrefetchCoverColors(artworks: List<ArtworkRef>) {
+    val context = LocalContext.current
+    LaunchedEffect(artworks) {
+        artworks.forEach { art ->
+            if (CoverColorsCache.get(context, art) == null) loadCoverColors(context, art)?.let { CoverColorsCache.put(context, art, it, persist = false) }
+        }
+    }
+}
+
+private suspend fun loadCoverColors(context: android.content.Context, artwork: ArtworkRef): CoverColors? {
+    val request = ImageRequest.Builder(context).data(artwork).size(160).allowHardware(false).build()
+    val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return null
+    return withContext(Dispatchers.Default) { coverColorsOf(result.image.toBitmap()) }
+}
+
+/** Memory-cache keys of covers decoded at a size, for [CoverImage] to show them in its first frame. */
+private object DecodedCovers {
+    private val keys = object : LinkedHashMap<Pair<ArtworkRef, Int>, coil3.memory.MemoryCache.Key>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<ArtworkRef, Int>, coil3.memory.MemoryCache.Key>?) = size > 64
+    }
+
+    operator fun get(artwork: ArtworkRef, px: Int): coil3.memory.MemoryCache.Key? = synchronized(keys) { keys[artwork to px] }
+
+    fun put(artwork: ArtworkRef, px: Int, key: coil3.memory.MemoryCache.Key) = synchronized(keys) { keys[artwork to px] = key }
 }
 
 @Composable
@@ -307,11 +351,7 @@ fun rememberCoverColors(artwork: ArtworkRef?, persist: Boolean = false): CoverCo
             latest = cached
             latestFor = artwork
         }
-        val request = ImageRequest.Builder(context).data(artwork).size(160).allowHardware(false).build()
-        val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return@LaunchedEffect
-        val found = withContext(Dispatchers.Default) {
-            coverColorsOf(result.image.toBitmap())
-        }
+        val found = loadCoverColors(context, artwork) ?: return@LaunchedEffect
         if (found != cached || persist) CoverColorsCache.put(context, artwork, found, persist)
         latest = found
         latestFor = artwork

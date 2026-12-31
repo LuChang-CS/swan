@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.Subtitles
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.data.settings.NpLayout
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.draw.drawWithContent
@@ -65,6 +66,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
@@ -143,7 +145,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.ArtSlot(content: @Co
 @Composable
 internal fun VinylLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
-    ArtSlot { Vinyl(c.song, state.isPlaying, c.skipDirection) }
+    ArtSlot { Vinyl(c.song, state.isPlaying, c.skipDirection, c.vinylSpin) }
     NpInfo(c)
     NpLyricLine(c)
     NpSeek(c)
@@ -156,8 +158,10 @@ internal fun VinylLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) 
 private val VINYL_REFERENCE_WIDTH = 360.dp
 
 @Composable
-internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1) {
-    val spin = remember { Animatable(0f) }
+internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1, shared: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>? = null) {
+    val own = remember { Animatable(0f) }
+    val spin = shared ?: own
+    // While the record moves to the other layout both copies run this: the newer one takes over the turning.
     LaunchedEffect(playing) {
         while (playing && isActive) {
             spin.animateTo(spin.value + 360f, tween(24_000, easing = LinearEasing))
@@ -227,22 +231,27 @@ internal fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Col
     val topDark = lightPages && (colors?.topLuminance ?: 0f) > LIGHT_TOP
     val topInk by androidx.compose.animation.animateColorAsState(if (topDark) DARK_TOP_INK else Color.White, tween(Motion.COLOR_BLEND_MS), label = "fullCoverTopInk")
     LightBars(c, status = topDark, navigation = targetInk != Color.White)
+    // Everything that depends on the cover's colors changes along with the page, not at once when they are known.
+    val edgeTarget = colors?.bottomEdge ?: target
+    val edge by androidx.compose.animation.animateColorAsState(edgeTarget, tween(Motion.COLOR_BLEND_MS), label = "fullCoverEdge")
     // A light bottom edge fades over a longer stretch (into a dark page it has further to go).
-    val fadeFrom = 0.7f - 0.25f * (colors?.bottomEdge?.luminance() ?: 0f)
+    val fadeFrom by animateFloatAsState(0.7f - 0.25f * edgeTarget.luminance(), tween(Motion.COLOR_BLEND_MS), label = "fullCoverFade")
+    // At the top: a light haze under dark buttons, or a shade (deeper over a light cover) under white ones.
+    val light = colors?.brightness ?: 0f
+    val shadeTop by androidx.compose.animation.animateColorAsState(
+        if (topDark) Color.White.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.35f + 0.35f * light), tween(Motion.COLOR_BLEND_MS), label = "fullCoverTop",
+    )
+    val shadeMid by androidx.compose.animation.animateColorAsState(
+        if (topDark) Color.White.copy(alpha = 0f) else Color.Black.copy(alpha = 0.25f * light), tween(Motion.COLOR_BLEND_MS), label = "fullCoverTopMid",
+    )
     Box(Modifier.fillMaxSize().background(page)) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.86f)) {
-            // The new cover fades in over the old one, settling from slightly larger.
-            SongSwap(c.song, c.skipDirection, Modifier.fillMaxSize(), shift = 0f, enterScale = 1.06f, keepExiting = true) { s ->
+            // The new cover fades in over the old one, settling from slightly larger (kept inside the fades meanwhile).
+            SongSwap(c.song, c.skipDirection, Modifier.fillMaxSize().clipToBounds(), shift = 0f, enterScale = 1.06f, keepExiting = true) { s ->
                 CoverImage(s.artwork, s.album ?: s.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize(), sizePx = 1080, keepPrevious = true)
             }
-            val light = colors?.brightness ?: 0f
-            val top = if (topDark) {
-                Brush.verticalGradient(0f to Color.White.copy(alpha = 0.35f), 0.2f to Color.Transparent)
-            } else {
-                Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f + 0.35f * light), 0.25f to Color.Black.copy(alpha = 0.25f * light), fadeFrom to Color.Transparent)
-            }
-            Box(Modifier.fillMaxSize().background(top))
-            CoverFade(c, page, colors?.bottomEdge, fadeFrom, vertical = true)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to shadeTop, 0.22f to shadeMid, fadeFrom to Color.Transparent)))
+            CoverFade(c, page, edge, fadeFrom, vertical = true)
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalNpInk provides ink) { FullBleedContent(c, top, topInk) }
     }
@@ -448,7 +457,7 @@ internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlay
                             Box(Modifier.weight(1f)) { WideLyrics(c, content.style, compact, motion) }
                         }
                         content.lyrics -> WideLyrics(c, content.style, compact, motion)
-                        content.style == NowPlayingStyle.FULLBLEED -> WideFullCover(c, motion, page)
+                        content.style == NowPlayingStyle.FULLBLEED -> WideFullCover(c, motion, page, target, lightPage = targetInk != Color.White)
                         else -> WideArtMode(c, content.style, motion)
                     }
                 }
@@ -475,9 +484,24 @@ internal class WideMotion(
 
     /** A different look of the same thing (the lyrics, the seek bar, the controls): its bounds move, the looks cross-fade. */
     @Composable
-    fun Modifier.movingBounds(key: String): Modifier = with(shared) {
-        this@movingBounds.sharedBounds(rememberSharedContentState(key), visibility, boundsTransform = { _, _ -> tween(WIDE_SWAP_MS) })
+    fun Modifier.movingBounds(
+        key: String,
+        enter: androidx.compose.animation.EnterTransition = fadeIn(),
+        exit: androidx.compose.animation.ExitTransition = fadeOut(),
+    ): Modifier = with(shared) {
+        this@movingBounds.sharedBounds(rememberSharedContentState(key), visibility, enter = enter, exit = exit, boundsTransform = { _, _ -> tween(WIDE_SWAP_MS) })
     }
+
+    /**
+     * The full cover becoming the card beside the lyrics (or back): its fades and the card's corners and shadow can't
+     * morph into each other, so while its bounds move the new look fades in over the old one, which then fades away.
+     */
+    @Composable
+    fun Modifier.movingCover(): Modifier = movingBounds(
+        "art",
+        enter = fadeIn(tween(WIDE_SWAP_MS / 2)),
+        exit = fadeOut(tween(WIDE_SWAP_MS / 2, delayMillis = WIDE_SWAP_MS / 2)),
+    )
 }
 
 /** Without lyrics: the art on the left; a few lines of the lyrics, the seek bar and the controls on the right. */
@@ -506,9 +530,10 @@ private fun WidePlayer(c: NpCommon, motion: WideMotion, modifier: Modifier) {
 @Composable
 private fun WideArt(c: NpCommon, style: NowPlayingStyle, side: androidx.compose.ui.unit.Dp, motion: WideMotion) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
-    Box(with(motion) { Modifier.movingElement("art") }.size(side), contentAlignment = Alignment.Center) {
+    val moving = with(motion) { if (style == NowPlayingStyle.FULLBLEED) Modifier.movingCover() else Modifier.movingElement("art") }
+    Box(moving.size(side).scaledFrom(side), contentAlignment = Alignment.Center) {
         when (style) {
-            NowPlayingStyle.VINYL -> Vinyl(c.song, state.isPlaying, c.skipDirection)
+            NowPlayingStyle.VINYL -> Vinyl(c.song, state.isPlaying, c.skipDirection, c.vinylSpin)
             NowPlayingStyle.VISUALIZER -> VisualizerStage(c, Modifier.fillMaxSize())
             else -> {
                 val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.9f, tween(Motion.PLAYBACK_STATE_MS), label = "cover")
@@ -531,10 +556,10 @@ private fun WideArt(c: NpCommon, style: NowPlayingStyle, side: androidx.compose.
  * upright), a few lines of the lyrics, the seek bar and the controls. Nothing is laid over the cover but the status bar.
  */
 @Composable
-private fun WideFullCover(c: NpCommon, motion: WideMotion, page: Color) {
+private fun WideFullCover(c: NpCommon, motion: WideMotion, page: Color, pageTarget: Color, lightPage: Boolean) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxHeight
-        WideCover(c, page, motion, Modifier.fillMaxHeight().width(width))
+        WideCover(c, page, pageTarget, lightPage, motion, Modifier.fillMaxHeight().width(width))
         Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().displayCutoutPadding().padding(end = 24.dp, bottom = 8.dp)) {
             // The controls start a little after the cover, or earlier if that leaves them too little room.
             Spacer(Modifier.width(minOf(width + WIDE_COVER_GAP, this@BoxWithConstraints.maxWidth - WIDE_CONTROLS_MIN_WIDTH).coerceAtLeast(0.dp)))
@@ -553,19 +578,23 @@ private fun WideFullCover(c: NpCommon, motion: WideMotion, page: Color) {
 
 /** The full cover, from the top of the screen to the bottom, fading into [page] on its right. */
 @Composable
-private fun WideCover(c: NpCommon, page: Color, motion: WideMotion, modifier: Modifier) {
+private fun WideCover(c: NpCommon, page: Color, pageTarget: Color, lightPage: Boolean, motion: WideMotion, modifier: Modifier) {
     val colors = LocalCoverColors.current
     val light = colors?.brightness ?: 0f
+    // Everything that depends on the cover's colors changes along with the page, not at once when they are known.
+    val edgeTarget = colors?.rightEdge ?: colors?.bottomEdge ?: pageTarget
+    val edge by androidx.compose.animation.animateColorAsState(edgeTarget, tween(Motion.COLOR_BLEND_MS), label = "wideCoverEdge")
     // A light edge fades over a longer stretch (into a dark page it has further to go).
-    val edge = colors?.rightEdge ?: colors?.bottomEdge
-    val fadeFrom = 0.65f - 0.2f * (edge?.luminance() ?: 0f)
-    Box(modifier) {
-        // Becomes the cover beside the lyrics when they open.
-        SongSwap(c.song, c.skipDirection, with(motion) { Modifier.movingElement("art") }.fillMaxSize(), shift = 0f, enterScale = 1.06f, keepExiting = true) { s ->
+    val fadeFrom by animateFloatAsState(0.65f - 0.2f * edgeTarget.luminance(), tween(Motion.COLOR_BLEND_MS), label = "wideCoverFade")
+    // Just enough shade at the top for the status bar's clock over the cover: a haze of the page for dark icons.
+    val top by androidx.compose.animation.animateColorAsState(
+        if (lightPage) pageTarget.copy(alpha = 0.7f) else Color.Black.copy(alpha = 0.2f + 0.25f * light), tween(Motion.COLOR_BLEND_MS), label = "wideCoverTop",
+    )
+    // Becomes the cover beside the lyrics when they open, fades and all.
+    Box(with(motion) { modifier.movingCover() }) {
+        SongSwap(c.song, c.skipDirection, Modifier.fillMaxSize().clipToBounds(), shift = 0f, enterScale = 1.06f, keepExiting = true) { s ->
             CoverImage(s.artwork, s.album ?: s.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize().clickable(onClick = c.onLyrics), sizePx = 1080, keepPrevious = true)
         }
-        // Just enough shade at the top for the status bar's clock over the cover: a haze of the page for dark icons.
-        val top = if (npInkIsDark()) page.copy(alpha = 0.7f) else Color.Black.copy(alpha = 0.2f + 0.25f * light)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to top, 0.14f to Color.Transparent)))
         CoverFade(c, page, edge, fadeFrom, vertical = false)
     }
@@ -592,7 +621,7 @@ private fun CoverFade(c: NpCommon, page: Color, edge: Color?, fadeFrom: Float, v
     val blurred = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
     SongSwap(
         c.song, c.skipDirection,
-        Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        Modifier.fillMaxSize().clipToBounds().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent { drawContent(); drawRect(blurMask, blendMode = BlendMode.DstIn) },
         shift = 0f, enterScale = 1.06f, keepExiting = true,
     ) { s ->
@@ -632,8 +661,28 @@ private const val COVER_FROM = 0.8f
 /** The shading starts this much (a share of the cover) before the page's fade would: being gentle, it can be long. */
 private const val SHADE_LEAD = 0.3f
 
+/**
+ * Lays the art out at its own [side] and scales it to the size it's given. Moving to the other layout, the shared art
+ * is given its animated size, but the record, the visualizer and the cover inside it keep the size they settle at
+ * (their layouts look ahead to it), so it would jump to the new size and only then move.
+ */
+private fun Modifier.scaledFrom(side: androidx.compose.ui.unit.Dp) = layout { measurable, constraints ->
+    val px = side.roundToPx()
+    val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(px, px))
+    val w = if (constraints.hasFixedWidth) constraints.maxWidth else px
+    val h = if (constraints.hasFixedHeight) constraints.maxHeight else px
+    layout(w, h) {
+        placeable.placeWithLayer((w - px) / 2, (h - px) / 2) {
+            val scale = minOf(w, h) / px.toFloat()
+            scaleX = scale
+            scaleY = scale
+        }
+    }
+}
+
 /** Between the full cover and the controls beside it. */
 private val WIDE_COVER_GAP = 32.dp
+
 
 private val WIDE_CONTROLS_MIN_WIDTH = 360.dp
 
