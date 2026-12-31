@@ -51,6 +51,11 @@ import androidx.compose.material.icons.rounded.Subtitles
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.data.settings.NpLayout
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
@@ -221,7 +226,8 @@ internal fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Col
                 CoverImage(s.artwork, s.album ?: s.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize(), sizePx = 1080, keepPrevious = true)
             }
             val light = colors?.brightness ?: 0f
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f + 0.35f * light), 0.25f to Color.Black.copy(alpha = 0.25f * light), fadeFrom to Color.Transparent, 1f to page)))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f + 0.35f * light), 0.25f to Color.Black.copy(alpha = 0.25f * light), fadeFrom to Color.Transparent)))
+            CoverFade(c, page, colors?.bottomEdge, fadeFrom, vertical = true)
         }
         Shell(top) {
             Spacer(Modifier.weight(1f))
@@ -499,7 +505,8 @@ private fun WideCover(c: NpCommon, page: Color, motion: WideMotion, modifier: Mo
     val colors = LocalCoverColors.current
     val light = colors?.brightness ?: 0f
     // A light edge fades into the (dark) page over a longer stretch, so the change of brightness stays gradual.
-    val fadeFrom = 0.65f - 0.2f * ((colors?.rightEdge ?: colors?.bottomEdge)?.luminance() ?: 0f)
+    val edge = colors?.rightEdge ?: colors?.bottomEdge
+    val fadeFrom = 0.65f - 0.2f * (edge?.luminance() ?: 0f)
     Box(modifier) {
         // Becomes the cover beside the lyrics when they open.
         SongSwap(c.song, c.skipDirection, with(motion) { Modifier.movingElement("art") }.fillMaxSize(), shift = 0f, enterScale = 1.06f, keepExiting = true) { s ->
@@ -507,9 +514,59 @@ private fun WideCover(c: NpCommon, page: Color, motion: WideMotion, modifier: Mo
         }
         // Just enough shade at the top for the status bar over a light cover.
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.2f + 0.25f * light), 0.14f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(fadeFrom to Color.Transparent, 1f to page)))
+        CoverFade(c, page, edge, fadeFrom, vertical = false)
     }
 }
+
+/**
+ * Where a full-screen cover runs into [page] (at its bottom, or on its right when [vertical] is false): the last part
+ * of the cover softens into a blurred copy, the picture is shaded towards the page's color from [fadeFrom] on, as if
+ * the light fell off, and only at the very end does the page cover it. Shading keeps the picture's detail as it
+ * darkens, instead of washing it out in a haze; easing in and out leaves no line where the fade starts or ends.
+ * [edge]: the cover's color along that edge, which the shading brings to the page's color.
+ */
+@Composable
+private fun CoverFade(c: NpCommon, page: Color, edge: Color?, fadeFrom: Float, vertical: Boolean) {
+    fun eased(from: Float, to: Float, color: (Float) -> Color): Brush {
+        val stops = Array(FADE_STOPS + 1) { i ->
+            val t = i / FADE_STOPS.toFloat()
+            from + (to - from) * t to color(t * t * (3 - 2 * t))
+        }
+        return if (vertical) Brush.verticalGradient(*stops) else Brush.horizontalGradient(*stops)
+    }
+    val blurMask = remember(vertical) { eased(BLUR_FROM, BLUR_TO) { Color.Black.copy(alpha = it) } }
+    // Blurred by the GPU where it can (Android 12); a small decode stretched up is soft enough before that.
+    val blurred = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+    SongSwap(
+        c.song, c.skipDirection,
+        Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent { drawContent(); drawRect(blurMask, blendMode = BlendMode.DstIn) },
+        shift = 0f, enterScale = 1.06f, keepExiting = true,
+    ) { s ->
+        CoverImage(
+            s.artwork, s.album ?: s.title, RoundedCornerShape(0.dp),
+            Modifier.fillMaxSize().then(if (blurred) Modifier.blur(16.dp) else Modifier), sizePx = if (blurred) 96 else 32, keepPrevious = true,
+        )
+    }
+    if (edge != null) {
+        // Multiplying by page ÷ edge turns the edge into the page's color; the rest of the picture darkens alike.
+        val shade = Color((page.red / edge.red).coerceIn(0f, 1f), (page.green / edge.green).coerceIn(0f, 1f), (page.blue / edge.blue).coerceIn(0f, 1f))
+        val shadeBrush = eased((fadeFrom - SHADE_LEAD).coerceAtLeast(0f), 1f) { lerp(Color.White, shade, it) }
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(shadeBrush, blendMode = BlendMode.Multiply) })
+    }
+    Box(Modifier.fillMaxSize().background(eased(COVER_FROM, 1f) { page.copy(alpha = it) }))
+}
+
+/** Gradient stops sampling the eased fades (linear in between). */
+private const val FADE_STOPS = 8
+
+/** Where (as a share of the cover) it blurs, and where the page itself covers it. */
+private const val BLUR_FROM = 0.72f
+private const val BLUR_TO = 0.98f
+private const val COVER_FROM = 0.8f
+
+/** The shading starts this much (a share of the cover) before the page's fade would: being gentle, it can be long. */
+private const val SHADE_LEAD = 0.3f
 
 /** Between the full cover and the controls beside it. */
 private val WIDE_COVER_GAP = 32.dp

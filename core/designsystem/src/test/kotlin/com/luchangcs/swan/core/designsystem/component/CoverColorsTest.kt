@@ -63,14 +63,32 @@ class CoverColorsTest {
 
     @Test
     fun `the page beside a cover on its side is a dark, calm version of the cover's right edge`() {
-        // A vivid blue edge: the page stays blue, but dark and quiet (a pure blue barely registers as "light").
+        // A vivid blue edge: the page stays blue (not purple), but dark and quiet.
         val blue = coverColorsOf(cover(0xFF1030E0 to 1f)).rightDeep
-        assertHue(blue, 200f..250f)
-        assertTrue("lightness of $blue", lab(blue)[0] <= 24.5)
-        assertTrue("chroma of $blue", kotlin.math.hypot(lab(blue)[1], lab(blue)[2]) <= 24.5)
-        // A white edge gives a near-black page, not a dull grey.
+        assertHue(blue, 218f..236f)
+        assertTrue("lightness of $blue", lab(blue)[0] <= 34)
+        assertTrue("chroma of $blue", chroma(blue) <= 34)
+        // A white edge of a white cover gives a dark grey page.
         val white = coverColorsOf(cover(0xFFF4F4F4 to 1f)).rightDeep
-        assertTrue("lightness of $white", lab(white)[0] <= 14.5)
+        assertTrue("lightness of $white", lab(white)[0] <= 22.5)
+        assertTrue("chroma of $white", chroma(white) < 2)
+    }
+
+    @Test
+    fun `a cream or gold edge gives a brown page, not an olive one`() {
+        val c = coverColorsOf(cover(0xFFE0C880 to 1f))
+        listOf(c.rightDeep, c.bottomDeep).forEach {
+            assertHue(it, 20f..42f)
+            assertTrue("lightness of $it", lab(it)[0] <= 32.5)
+        }
+    }
+
+    @Test
+    fun `a white edge gives a page in the cover's own color`() {
+        val c = coverColorsOf(cover(0xFFF8F8F8 to 0.6f, 0xFF2058B0 to 0.4f))
+        assertTrue("edge ${c.rightEdge}", c.rightEdge!!.luminance() > 0.8f)
+        assertHue(c.rightDeep, 200f..250f)
+        assertTrue("chroma of ${c.rightDeep}", chroma(c.rightDeep) > 10)
     }
 
     @Test
@@ -81,6 +99,8 @@ class CoverColorsTest {
     }
 
     private fun lab(c: Color) = DoubleArray(3).also { ColorUtils.colorToLAB(c.toArgb(), it) }
+
+    private fun chroma(c: Color) = lab(c).let { kotlin.math.hypot(it[1], it[2]) }
 
     /** A 160 px cover made of horizontal bands of [parts] (color to share of the picture). */
     private fun cover(vararg parts: Pair<Long, Float>): Bitmap {

@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -138,7 +139,7 @@ data class CoverColors(
     val bottomEdge: Color? = null,
     /** Average luminance of the whole cover, white border and all (0–1). */
     val luminance: Float? = null,
-    /** Average color along the right edge of the cover, where it meets the page in the landscape full-cover layout. */
+    /** The color covering most of the cover's right edge, where it meets the page in the landscape full-cover layout. */
     val rightEdge: Color? = null,
 ) {
     /** [vibrant], darkened if needed so white text on it stays readable (light covers give pale "vibrant" colors). */
@@ -152,52 +153,70 @@ data class CoverColors(
     val backdrop: Color get() = swatches.firstOrNull() ?: dominant
     /** How bright the cover is overall, 0–1: used to deepen scrims over the picture itself. */
     val brightness: Float get() = luminance ?: dominant.luminance()
-    /**
-     * The page under a full-screen cover: its bottom edge darkened until white text reads on it, so the picture runs
-     * on into the page (a light cover with a small dark red figure no longer ends in a red block).
-     */
-    val bottomDeep: Color get() = (bottomEdge ?: darkMuted).withMaxLuminance(FULL_COVER_MAX_LUMINANCE)
-    /**
-     * The page right of a full-screen cover on a phone on its side: the color along the cover's right edge, made dark
-     * and calm. The page is most of the screen there, so it is darker and less saturated than [bottomDeep], and a white
-     * or grey edge gives a near-black page instead of a dull grey.
-     */
-    val rightDeep: Color get() = (rightEdge ?: bottomEdge ?: darkMuted).asWidePage()
+    /** The page under a full-screen cover, continuing its bottom edge (see [asCoverPage]). */
+    val bottomDeep: Color get() = (bottomEdge ?: darkMuted).asCoverPage(dominant, monochrome)
+    /** The page right of a full-screen cover on a phone on its side, continuing its right edge (see [asCoverPage]). */
+    val rightDeep: Color get() = (rightEdge ?: bottomEdge ?: darkMuted).asCoverPage(dominant, monochrome)
 }
 
-/** CIELAB lightness and chroma limits for [asWidePage]; a grey or white edge goes darker still. */
-private const val WIDE_PAGE_MAX_LIGHTNESS = 24.0
-private const val WIDE_PAGE_NEUTRAL_MAX_LIGHTNESS = 14.0
-private const val WIDE_PAGE_MAX_CHROMA = 24.0
+/** CIELAB lightness range of a page continuing a colored edge, and its chroma limit. */
+private const val PAGE_MIN_LIGHTNESS = 14.0
+private const val PAGE_MAX_LIGHTNESS = 32.0
+private const val PAGE_MAX_CHROMA = 32.0
 
-/** Below this saturation (HSV) an edge counts as grey or white. */
-private const val WIDE_PAGE_NEUTRAL_SATURATION = 0.22f
+/** Lightness and chroma limit of the page beside a white, grey or black edge, which takes the cover's main color. */
+private const val NEUTRAL_PAGE_DARK = 17.0
+private const val NEUTRAL_PAGE_LIGHT = 28.0
+private const val NEUTRAL_PAGE_MAX_CHROMA = 26.0
+private const val GREY_PAGE_MAX_LIGHTNESS = 22.0
 
 /**
- * This color as a large dark page: darkened towards black (keeping its hue), then greyed until its chroma is modest.
- * Lightness is measured in CIELAB rather than luminance, which lets a saturated blue stay bright.
+ * This edge color as the page a full-screen cover fades into, with white text on it. A colored edge keeps its hue at a
+ * lightness the text reads on, a light one keeping a little more color so it doesn't go grey. A white, grey or black
+ * edge gives a quiet version of the cover's [main] color (dark grey for a [monochrome] cover), lighter beside a light
+ * edge, rather than a near-black page. A dark edge needs more color to count as colored: its hue barely shows.
  */
-internal fun Color.asWidePage(): Color {
-    val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(toArgb(), it) }
-    val maxLightness = if (hsv[1] < WIDE_PAGE_NEUTRAL_SATURATION) WIDE_PAGE_NEUTRAL_MAX_LIGHTNESS else WIDE_PAGE_MAX_LIGHTNESS
-    val lab = DoubleArray(3)
-    var c = this
-    for (i in 0 until 48) {
-        androidx.core.graphics.ColorUtils.colorToLAB(c.toArgb(), lab)
-        if (lab[0] <= maxLightness) break
-        c = androidx.compose.ui.graphics.lerp(c, Color.Black, 0.07f)
+internal fun Color.asCoverPage(main: Color, monochrome: Boolean): Color {
+    val (l, c, h) = lch(this)
+    if (c >= if (l < 30) 14.0 else 8.0) {
+        val target = l.coerceIn(PAGE_MIN_LIGHTNESS, PAGE_MAX_LIGHTNESS)
+        val boost = 1 + 0.5 * kotlin.math.max(0.0, l - target) / 50
+        return pageColor(target, kotlin.math.min(PAGE_MAX_CHROMA, c * boost), h, l - target, this)
     }
-    for (i in 0 until 32) {
-        androidx.core.graphics.ColorUtils.colorToLAB(c.toArgb(), lab)
-        if (kotlin.math.hypot(lab[1], lab[2]) <= WIDE_PAGE_MAX_CHROMA) break
-        val grey = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue
-        c = androidx.compose.ui.graphics.lerp(c, Color(grey, grey, grey), 0.1f)
-    }
-    return c
+    val (lm, cm, hm) = lch(main)
+    val target = NEUTRAL_PAGE_DARK + (NEUTRAL_PAGE_LIGHT - NEUTRAL_PAGE_DARK) * ((l - 20) / 60).coerceIn(0.0, 1.0)
+    if (monochrome || cm < 10) return fromLch(kotlin.math.min(target, GREY_PAGE_MAX_LIGHTNESS), 0.0, 0.0)
+    return pageColor(target, kotlin.math.min(NEUTRAL_PAGE_MAX_CHROMA, cm), hm, lm - target, main)
 }
 
-/** Lighter than [CoverColors.darkDeep]: the page continues the cover, and white text still has a contrast of about 6:1. */
-private const val FULL_COVER_MAX_LUMINANCE = 0.12f
+/**
+ * The page at CIELAB [lightness] and [chroma] in the hue of [source] ([hue] in CIELAB), darkened by [darkened]. Dark
+ * gold and cream look olive, so they turn towards brown the more they are darkened. Other hues are kept in Oklab:
+ * CIELAB bends a blue towards purple as it loses chroma.
+ */
+private fun pageColor(lightness: Double, chroma: Double, hue: Double, darkened: Double, source: Color): Color {
+    if (hue in 60.0..112.0 && darkened > 15) {
+        val k = kotlin.math.min(1.0, (darkened - 15) / 30)
+        return fromLch(lightness, chroma, hue - (hue - 62) * 0.75 * k)
+    }
+    val page = fromLch(lightness, chroma, hue).convert(ColorSpaces.Oklab)
+    val src = source.convert(ColorSpaces.Oklab)
+    val c = kotlin.math.hypot(page.green, page.blue)
+    val angle = kotlin.math.atan2(src.blue, src.green)
+    return Color(page.red, c * kotlin.math.cos(angle), c * kotlin.math.sin(angle), 1f, ColorSpaces.Oklab).convert(ColorSpaces.Srgb)
+}
+
+/** CIELAB lightness, chroma and hue (degrees) of this color. */
+private fun lch(c: Color): Triple<Double, Double, Double> {
+    val lab = DoubleArray(3).also { androidx.core.graphics.ColorUtils.colorToLAB(c.toArgb(), it) }
+    val hue = Math.toDegrees(kotlin.math.atan2(lab[2], lab[1])).let { if (it < 0) it + 360 else it }
+    return Triple(lab[0], kotlin.math.hypot(lab[1], lab[2]), hue)
+}
+
+private fun fromLch(l: Double, c: Double, h: Double): Color {
+    val r = Math.toRadians(h)
+    return Color(androidx.core.graphics.ColorUtils.LABToColor(l, c * kotlin.math.cos(r), c * kotlin.math.sin(r)))
+}
 
 /** White text keeps a contrast of about 4.5:1 on colors up to this luminance. */
 const val WHITE_TEXT_MAX_LUMINANCE = 0.18f
