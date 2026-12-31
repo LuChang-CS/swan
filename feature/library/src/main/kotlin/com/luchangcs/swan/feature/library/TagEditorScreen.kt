@@ -20,8 +20,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -59,6 +59,7 @@ import androidx.lifecycle.viewModelScope
 import com.luchangcs.swan.core.data.tags.EditableSong
 import com.luchangcs.swan.core.data.tags.SaveResult
 import com.luchangcs.swan.core.data.tags.TagEditorRepository
+import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.metadata.tags.CoverEdit
 import com.luchangcs.swan.core.metadata.tags.TagEdit
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -233,7 +234,7 @@ fun TagEditorScreen(viewModel: TagEditorViewModel, onBack: () -> Unit, contentPa
     }
     fun update(t: (TagForm) -> TagForm) { viewModel.form.value = t(viewModel.form.value) }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(stableStatusBars()).imePadding()) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
         Text(stringResource(R.string.tags_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))

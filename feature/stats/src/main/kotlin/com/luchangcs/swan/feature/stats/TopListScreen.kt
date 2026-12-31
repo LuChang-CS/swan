@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.data.repository.RankedItem
 import com.luchangcs.swan.core.designsystem.component.EmptyState
+import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
 
@@ -73,7 +74,7 @@ fun TopListScreen(
     val shown = all.take(limit)
     val max = all.firstOrNull()?.plays?.coerceAtLeast(1) ?: 1
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(stableStatusBars())) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_back)) }
             Text(

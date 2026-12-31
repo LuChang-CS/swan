@@ -1,5 +1,6 @@
 package com.luchangcs.swan.feature.library
 
+import androidx.compose.foundation.layout.windowInsetsPadding
 import com.luchangcs.swan.core.data.settings.SongRowStyle
 import com.luchangcs.swan.core.data.settings.UiSettings
 import androidx.compose.foundation.background
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -59,6 +59,7 @@ import com.luchangcs.swan.core.data.settings.ScrollerBubble
 import com.luchangcs.swan.core.designsystem.component.BubbleShape
 import com.luchangcs.swan.core.designsystem.component.locateFlash
 import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
+import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
 import com.luchangcs.swan.core.model.ScanState
@@ -110,7 +111,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
     }
     val select: (Int) -> Unit = { scope.launch { pager.animateScrollToPage(it) } }
     val locateFlash = remember { com.luchangcs.swan.core.designsystem.component.LocateFlash() }
-    Row(Modifier.fillMaxSize().statusBarsPadding()) {
+    Row(Modifier.fillMaxSize().windowInsetsPadding(stableStatusBars())) {
     if (wide) LibrarySideRail(stringResource(R.string.library_title), tabs.map { stringResource(it) }, pager, contentPadding.calculateBottomPadding(), actions, select)
     Column(Modifier.weight(1f).fillMaxHeight()) {
         if (!wide) {

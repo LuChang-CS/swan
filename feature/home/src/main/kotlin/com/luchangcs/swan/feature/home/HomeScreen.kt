@@ -1,6 +1,8 @@
 package com.luchangcs.swan.feature.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.windowInsetsPadding
+import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.model.RecentPlay
 import com.luchangcs.swan.core.model.PlayContextKind
 import com.luchangcs.swan.core.model.PlayContext
@@ -20,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -162,7 +163,7 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
     val showSections = sectionsReady || waitedEnough
     val scan by viewModel.scanState.collectAsStateWithLifecycle()
     LazyColumn(
-        Modifier.fillMaxSize().statusBarsPadding(),
+        Modifier.fillMaxSize().windowInsetsPadding(stableStatusBars()),
         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {

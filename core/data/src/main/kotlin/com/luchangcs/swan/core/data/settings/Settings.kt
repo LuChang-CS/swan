@@ -193,6 +193,8 @@ data class UiSettings(
     val npQualityFields: Set<QualityField> = DefaultQualityFields,
     /** Play / pause drawn on a filled shape instead of as a plain icon. */
     val npPlayButtonFilled: Boolean = false,
+    /** The status bar steps aside while Now Playing is open (a swipe down from the top brings it back for a moment). */
+    val npHideStatusBar: Boolean = false,
     val songRowStyle: SongRowStyle = SongRowStyle.STANDARD,
     /** What song rows show besides title and artist. */
     val songRowAlbum: Boolean = true,

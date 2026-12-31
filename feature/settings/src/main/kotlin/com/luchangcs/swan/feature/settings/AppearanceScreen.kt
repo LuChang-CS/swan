@@ -19,9 +19,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -95,6 +95,7 @@ import com.luchangcs.swan.core.data.settings.UiSettings
 import com.luchangcs.swan.core.data.settings.UiStyle
 import com.luchangcs.swan.core.data.settings.VisualizerStyle
 import com.luchangcs.swan.core.designsystem.component.shadersSupported
+import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import kotlin.math.roundToInt
 import androidx.compose.foundation.selection.toggleable
@@ -128,7 +129,7 @@ fun AppearanceScreen(
     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { viewModel.importFont(context, it) } }
     val update: ((UiSettings) -> UiSettings) -> Unit = { t -> viewModel.updateUi(t) }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(stableStatusBars())) {
     // The title bar stays put, like on the other settings pages.
     Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back)) }
@@ -139,6 +140,7 @@ fun AppearanceScreen(
     val npGroup = listOf(
         R.string.appearance_np, R.string.settings_player_style, R.string.settings_np_background, R.string.settings_full_cover_page, R.string.settings_visualizer,
         R.string.settings_seek_style, R.string.settings_lyrics_size, R.string.settings_lyrics_align, R.string.settings_title_align,
+        R.string.settings_np_hide_status_bar,
     ).map { stringResource(it) }
     com.luchangcs.swan.core.designsystem.component.SettingsFocusScroll(listState) { f ->
         when (f) {
@@ -280,6 +282,9 @@ fun AppearanceScreen(
             Section(stringResource(R.string.settings_title_align)) {
                 Chips(TitleAlign.entries, ui.titleAlign, { lyricsAlignLabel(LyricsAlign.valueOf(it.name)) }) { v -> update { it.copy(titleAlign = v) } }
             }
+            com.luchangcs.swan.core.designsystem.component.SettingsSwitch(
+                stringResource(R.string.settings_np_hide_status_bar), stringResource(R.string.settings_np_hide_status_bar_desc), ui.npHideStatusBar,
+            ) { v -> update { it.copy(npHideStatusBar = v) } }
             NpButtonsSection(ui.npLayout) { layout -> update { it.copy(npLayout = layout) } }
             }
         }

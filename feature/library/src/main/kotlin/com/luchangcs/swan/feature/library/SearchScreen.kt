@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
@@ -47,6 +46,7 @@ import com.luchangcs.swan.core.designsystem.component.AlbumCard
 import com.luchangcs.swan.core.designsystem.component.ArtistRow
 import com.luchangcs.swan.core.designsystem.component.EmptyState
 import com.luchangcs.swan.core.designsystem.component.SongRow
+import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.model.Song
 
 @Composable
@@ -80,7 +80,7 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
         focusedOnce = true
     }
     ProvideCollectionMenu(viewModel, nav) {
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(stableStatusBars())) {
         OutlinedTextField(
             value = field,
             onValueChange = { field = it; viewModel.query.value = it.text },

@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -79,6 +78,7 @@ import com.luchangcs.swan.core.designsystem.component.captureInto
 import com.luchangcs.swan.core.designsystem.component.rememberCaptureLayer
 import com.luchangcs.swan.core.designsystem.component.rememberCoverColors
 import com.luchangcs.swan.core.designsystem.component.shareImage
+import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.model.ArtworkRef
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
@@ -132,7 +132,7 @@ fun WrappedScreen(viewModel: WrappedViewModel, onClose: () -> Unit) {
     val c2 = coverColors?.darkDeep ?: Color(0xFF1B1430)
     val title = periodTitle(w)
     if (w.isEmpty) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(c2, Color.Black))).statusBarsPadding(), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(c2, Color.Black))).windowInsetsPadding(stableStatusBars()), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.wrapped_empty), color = Color.White, style = MaterialTheme.typography.titleMedium)
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd)) { Icon(Icons.Rounded.Close, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_close), tint = Color.White) }
         }
@@ -146,7 +146,7 @@ fun WrappedScreen(viewModel: WrappedViewModel, onClose: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(bgTop, c2, Color.Black)))) {
         HorizontalPager(pager, modifier = Modifier.fillMaxSize()) { page ->
             Box(
-                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 56.dp, start = 28.dp, end = 28.dp, bottom = 28.dp)
+                Modifier.fillMaxSize().windowInsetsPadding(stableStatusBars()).navigationBarsPadding().padding(top = 56.dp, start = 28.dp, end = 28.dp, bottom = 28.dp)
                     .pointerInput(page) {
                         detectTapGestures { o ->
                             scope.launch {
@@ -168,7 +168,7 @@ fun WrappedScreen(viewModel: WrappedViewModel, onClose: () -> Unit) {
         }
         // Story progress segments.
         Row(
-            Modifier.statusBarsPadding()
+            Modifier.windowInsetsPadding(stableStatusBars())
                 .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars.union(androidx.compose.foundation.layout.WindowInsets.displayCutout).only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal))
                 .padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,

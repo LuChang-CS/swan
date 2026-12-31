@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -96,6 +95,7 @@ import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
 import com.luchangcs.swan.core.designsystem.component.inkOn
 import com.luchangcs.swan.core.designsystem.component.RingSpectrum
 import com.luchangcs.swan.core.designsystem.component.SpectrumBars
+import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.designsystem.component.BloomPetals
 import com.luchangcs.swan.core.designsystem.component.FlameBars
 import com.luchangcs.swan.core.designsystem.component.KaleidoStrands
@@ -113,7 +113,7 @@ internal val IntrinsicWidthLimit = 150.dp
 
 @Composable
 internal fun Shell(top: @Composable () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(stableStatusBars()).navigationBarsPadding().padding(horizontal = 24.dp)) {
         top()
         content()
     }
@@ -484,7 +484,7 @@ internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlay
                 Column(Modifier.fillMaxSize()) {
                     if (!ownHeader) {
                         // Above the content: lyrics scrolled past the top would otherwise cover its buttons for TalkBack.
-                        Box(Modifier.zIndex(1f).statusBarsPadding().displayCutoutPadding().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)).padding(horizontal = 24.dp)) {
+                        Box(Modifier.zIndex(1f).windowInsetsPadding(stableStatusBars()).displayCutoutPadding().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)).padding(horizontal = 24.dp)) {
                             if (c.editing) top() else WideHeader(c, lyrics, buttonSize = headerButton)
                         }
                     }
@@ -500,7 +500,7 @@ internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlay
                         when {
                             content.editing -> WideEditing(c, content.style, motion)
                             content.lyrics && content.style == NowPlayingStyle.FULLBLEED -> Column(Modifier.fillMaxSize()) {
-                                Box(Modifier.zIndex(1f).statusBarsPadding().displayCutoutPadding().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)).padding(horizontal = 24.dp)) { WideHeader(c, true, motion, headerButton) }
+                                Box(Modifier.zIndex(1f).windowInsetsPadding(stableStatusBars()).displayCutoutPadding().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)).padding(horizontal = 24.dp)) { WideHeader(c, true, motion, headerButton) }
                                 Box(Modifier.weight(1f)) { WideLyrics(c, content.style, compact, motion) }
                             }
                             content.lyrics -> WideLyrics(c, content.style, compact, motion)
@@ -610,7 +610,7 @@ private fun WideFullCover(c: NpCommon, motion: WideMotion, page: Color, pageTarg
         WideCover(c, page, pageTarget, lightPage, motion, Modifier.fillMaxHeight().width(width))
         val (start, end, size, leaveOut) = wideCoverColumn(c, maxWidth, maxHeight)
         Column(
-            Modifier.fillMaxHeight().padding(start = start, end = maxWidth - end).statusBarsPadding()
+            Modifier.fillMaxHeight().padding(start = start, end = maxWidth - end).windowInsetsPadding(stableStatusBars())
                 .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                 .padding(bottom = 8.dp),
         ) {

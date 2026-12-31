@@ -129,7 +129,7 @@ fun SwanApp(openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) 
                 null -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
                 false -> OnboardingScreen(onDone = appVm::finishOnboarding)
                 true -> {
-                    MainScaffold(style, playerVm, openPlayerRequests, onPlayerOpened, ui.startPage, ui.hideNavOnScroll)
+                    MainScaffold(style, playerVm, openPlayerRequests, onPlayerOpened, ui.startPage, ui.hideNavOnScroll, ui.npHideStatusBar)
                     LibraryGuards(appVm)
                 }
             }
@@ -145,6 +145,7 @@ private fun MainScaffold(
     onPlayerOpened: () -> Unit,
     startPage: com.luchangcs.swan.core.data.settings.StartPage,
     hideNavOnScroll: Boolean,
+    npHideStatusBar: Boolean,
 ) {
     val nav = rememberNavController()
     // Read once: changing the setting applies from the next launch instead of rebuilding the graph under the user.
@@ -302,6 +303,21 @@ private fun MainScaffold(
         androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
             isAppearanceLightStatusBars = lightStatus
             isAppearanceLightNavigationBars = lightNavigation
+        }
+    }
+    // Now Playing can hide the status bar (a swipe down from the top shows it over the page for a moment); it comes
+    // back as Now Playing closes or a page covers it. Pages keep the bar's room meanwhile (stableStatusBars), so
+    // nothing moves.
+    val hideStatusBar = playerShowing && npHideStatusBar
+    LaunchedEffect(hideStatusBar) {
+        val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
+        val controller = androidx.core.view.WindowCompat.getInsetsController(window, view)
+        val bar = androidx.core.view.WindowInsetsCompat.Type.statusBars()
+        if (hideStatusBar) {
+            controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(bar)
+        } else {
+            controller.show(bar)
         }
     }
     // The bottom bar tucks away while a list scrolls down and comes back on scrolling up (or on another page).

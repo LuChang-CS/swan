@@ -1,6 +1,7 @@
 package com.luchangcs.swan.feature.library
 
 import android.content.Context
+import androidx.compose.foundation.layout.windowInsetsPadding
 import com.luchangcs.swan.core.designsystem.component.CoverImage
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Restore
@@ -10,10 +11,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -122,7 +123,7 @@ fun PlaylistsScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding
         val header = com.luchangcs.swan.core.designsystem.component.rememberCollapsingHeaderState()
         // On a landscape phone the title is a single slim row that stays, keeping its buttons in reach.
         val short = com.luchangcs.swan.core.designsystem.component.isShortScreen()
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(stableStatusBars())) {
             com.luchangcs.swan.core.designsystem.component.TabTitle(
                 stringResource(R.string.library_tab_playlists),
                 if (short) Modifier else Modifier.collapsing(header),

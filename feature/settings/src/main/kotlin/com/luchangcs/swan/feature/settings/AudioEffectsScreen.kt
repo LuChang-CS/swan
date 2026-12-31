@@ -22,8 +22,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -86,6 +86,7 @@ import com.luchangcs.swan.core.data.settings.EqPresets
 import com.luchangcs.swan.core.data.settings.EqProfile
 import com.luchangcs.swan.core.data.settings.ReplayGainMode
 import com.luchangcs.swan.core.data.settings.SettingsRepository
+import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.playback.AudioOutput
 import com.luchangcs.swan.core.playback.AudioOutputTracker
 import com.luchangcs.swan.core.playback.OutputKind
@@ -149,7 +150,7 @@ private fun AudioEffectsContent(viewModel: AudioEffectsViewModel, onBack: () -> 
         Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).takeIf { it.resolveActivity(context.packageManager) != null }
     }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(stableStatusBars())) {
     // The title bar stays put, like on the other settings pages.
     Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back)) }

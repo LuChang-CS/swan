@@ -123,20 +123,30 @@ fun NowPlayingScreen(
     // otherwise it springs back.
     val dragY = remember { androidx.compose.animation.core.Animatable(0f) }
     val dragScope = androidx.compose.runtime.rememberCoroutineScope()
+    // With the status bar hidden, a swipe down from the top edge brings it back for a moment: that one doesn't drag
+    // the page (it starts within the bar's room, give or take the distance the finger goes before a drag counts).
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val barRoom = com.luchangcs.swan.core.designsystem.component.stableStatusBars().getTop(density) + with(density) { STATUS_SWIPE_MARGIN.roundToPx() }
+    val topEdge by androidx.compose.runtime.rememberUpdatedState(if (ui.npHideStatusBar) barRoom else 0)
     Box(
         Modifier.fillMaxSize()
             // Gesture before the offset, so the finger is measured on the screen, not on the moving page.
             .pointerInput(Unit) {
                 val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                var fromEdge = false
                 detectVerticalDragGestures(
-                    onDragStart = { tracker.resetTracking() },
+                    onDragStart = { start ->
+                        tracker.resetTracking()
+                        fromEdge = start.y < topEdge
+                    },
                     onDragEnd = {
                         val velocity = tracker.calculateVelocity().y
-                        if (dragY.value > size.height * 0.2f || (velocity > 1600f && dragY.value > 0f)) onCollapse()
+                        if (!fromEdge && (dragY.value > size.height * 0.2f || (velocity > 1600f && dragY.value > 0f))) onCollapse()
                         else dragScope.launch { dragY.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 500f, visibilityThreshold = 0.5f)) }
                     },
                     onDragCancel = { dragScope.launch { dragY.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 500f, visibilityThreshold = 0.5f)) } },
                 ) { change, dy ->
+                    if (fromEdge) return@detectVerticalDragGestures
                     tracker.addPosition(change.uptimeMillis, change.position)
                     change.consume()
                     dragScope.launch { dragY.snapTo((dragY.value + dy).coerceAtLeast(0f)) }
@@ -368,3 +378,6 @@ internal class NpHeader(
     val onAlbum: (() -> Unit)?,
     val more: @Composable () -> Unit,
 )
+
+/** Below the hidden status bar's room, how far down a swipe that brings it back may start. */
+private val STATUS_SWIPE_MARGIN = 24.dp

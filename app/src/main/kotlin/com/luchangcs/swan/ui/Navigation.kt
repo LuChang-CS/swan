@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material.icons.Icons
@@ -32,6 +32,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.luchangcs.swan.R
+import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
 import com.luchangcs.swan.feature.library.open
 
@@ -137,7 +138,7 @@ internal fun SideRail(nav: NavHostController, style: SwanStyle, startRoute: Stri
     val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 480
     androidx.compose.material3.NavigationRail(
         containerColor = Color.Transparent,
-        modifier = Modifier.statusBarsPadding(),
+        modifier = Modifier.windowInsetsPadding(stableStatusBars()),
         header = if (tall) {
             { Icon(painterResource(R.drawable.media3_notification_small_icon), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 12.dp).size(28.dp)) }
         } else null,

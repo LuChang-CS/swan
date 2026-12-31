@@ -152,6 +152,8 @@
     <string name="settings_lyrics_large">大</string>
     <string name="settings_lyrics_align">播放页歌词对齐</string>
     <string name="settings_title_align">播放页标题对齐</string>
+    <string name="settings_np_hide_status_bar">隐藏状态栏</string>
+    <string name="settings_np_hide_status_bar_desc">打开播放页时隐藏手机状态栏，从顶部下滑可暂时显示</string>
     <string name="settings_lyrics_align_start">靠左</string>
     <string name="settings_lyrics_align_center">居中</string>
     <string name="settings_lyrics_align_end">靠右</string>
