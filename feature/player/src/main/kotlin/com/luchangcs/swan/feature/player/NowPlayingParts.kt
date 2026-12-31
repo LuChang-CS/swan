@@ -98,6 +98,13 @@ internal val LocalNpInk = androidx.compose.runtime.compositionLocalOf { Color.Wh
 @Composable
 internal fun npInkIsDark() = LocalNpInk.current.luminance() < 0.5f
 
+/** How Now Playing's title and artist line up, as set. */
+@Composable
+internal fun rememberTitleAlign(c: NpCommon): LyricsAlignment {
+    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
+    return rememberLyricsAlign(com.luchangcs.swan.core.data.settings.LyricsAlign.valueOf(ui.titleAlign.name))
+}
+
 /** The amber of a button that is on (sleep timer, speed, floating lyrics), deeper on a light page. */
 @Composable
 internal fun npOnColor() = if (npInkIsDark()) Color(0xFF704300) else Color(0xFFFFC857)
@@ -374,16 +381,28 @@ internal fun NpMoreMenu(
 
 @Composable
 internal fun NpInfo(c: NpCommon) {
+    val align = rememberTitleAlign(c)
+    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
+    val end = align.text == androidx.compose.ui.text.style.TextAlign.End
     Row(verticalAlignment = Alignment.CenterVertically) {
-        SongSwap(c.song, c.skipDirection, Modifier.weight(1f), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = Alignment.CenterStart) { song ->
-            Column(Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = c.onCustomize, indication = null, interactionSource = null)) {
+        // Lined up at the end, the title button moves to the start; centered, the title stays in the middle of the page.
+        if (end) {
+            NpSlotView(c, NpLayout.Slot.Title, iconSize = 28.dp)
+        } else if (align.text == androidx.compose.ui.text.style.TextAlign.Center && (c.editing || ui.npLayout[NpLayout.Slot.Title] != null)) {
+            Spacer(Modifier.size(48.dp))
+        }
+        SongSwap(c.song, c.skipDirection, Modifier.weight(1f), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = align.box) { song ->
+            Column(
+                Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = c.onCustomize, indication = null, interactionSource = null),
+                horizontalAlignment = align.horizontal,
+            ) {
                 // Long titles scroll instead of being cut off.
                 Text(song.title, style = MaterialTheme.typography.headlineSmall, color = LocalNpInk.current, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))
                 Spacer(Modifier.height(2.dp))
                 NpArtist(c, song, MaterialTheme.typography.titleMedium)
             }
         }
-        NpSlotView(c, NpLayout.Slot.Title, iconSize = 28.dp)
+        if (!end) NpSlotView(c, NpLayout.Slot.Title, iconSize = 28.dp)
     }
 }
 

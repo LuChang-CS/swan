@@ -89,6 +89,7 @@ import com.luchangcs.swan.core.data.settings.NowPlayingStyle
 import com.luchangcs.swan.core.data.settings.NpBackground
 import com.luchangcs.swan.core.data.settings.NpButton
 import com.luchangcs.swan.core.data.settings.SeekBarStyle
+import com.luchangcs.swan.core.data.settings.TitleAlign
 import com.luchangcs.swan.core.data.settings.ThemeMode
 import com.luchangcs.swan.core.data.settings.UiSettings
 import com.luchangcs.swan.core.data.settings.UiStyle
@@ -137,7 +138,7 @@ fun AppearanceScreen(
     val uiGroup = listOf(R.string.settings_style, R.string.settings_theme, R.string.appearance_accent, R.string.appearance_font, R.string.appearance_corner).map { stringResource(it) }
     val npGroup = listOf(
         R.string.appearance_np, R.string.settings_player_style, R.string.settings_np_background, R.string.settings_full_cover_page, R.string.settings_visualizer,
-        R.string.settings_seek_style, R.string.settings_lyrics_size, R.string.settings_lyrics_align,
+        R.string.settings_seek_style, R.string.settings_lyrics_size, R.string.settings_lyrics_align, R.string.settings_title_align,
     ).map { stringResource(it) }
     com.luchangcs.swan.core.designsystem.component.SettingsFocusScroll(listState) { f ->
         when (f) {
@@ -271,6 +272,9 @@ fun AppearanceScreen(
             }
             Section(stringResource(R.string.settings_lyrics_align)) {
                 Chips(LyricsAlign.entries, ui.lyricsAlign, { lyricsAlignLabel(it) }) { v -> update { it.copy(lyricsAlign = v) } }
+            }
+            Section(stringResource(R.string.settings_title_align)) {
+                Chips(TitleAlign.entries, ui.titleAlign, { lyricsAlignLabel(LyricsAlign.valueOf(it.name)) }) { v -> update { it.copy(titleAlign = v) } }
             }
             NpButtonsSection(ui.npLayout) { layout -> update { it.copy(npLayout = layout) } }
             }

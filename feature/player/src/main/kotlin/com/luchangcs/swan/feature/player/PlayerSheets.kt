@@ -465,6 +465,26 @@ fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onCustomize: ()
                     )
                 }
             }
+            Text(stringResource(R.string.player_title_align), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.luchangcs.swan.core.data.settings.TitleAlign.entries.forEach { align ->
+                    androidx.compose.material3.FilterChip(
+                        selected = ui.titleAlign == align,
+                        onClick = { viewModel.updateUi { it.copy(titleAlign = align) } },
+                        label = {
+                            Text(
+                                stringResource(
+                                    when (align) {
+                                        com.luchangcs.swan.core.data.settings.TitleAlign.START -> R.string.player_lyrics_align_start
+                                        com.luchangcs.swan.core.data.settings.TitleAlign.CENTER -> R.string.player_lyrics_align_center
+                                        com.luchangcs.swan.core.data.settings.TitleAlign.END -> R.string.player_lyrics_align_end
+                                    },
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
             Text(stringResource(R.string.player_lyrics_align), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
             Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 com.luchangcs.swan.core.data.settings.LyricsAlign.entries.forEach { align ->

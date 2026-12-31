@@ -5,6 +5,7 @@ import com.luchangcs.swan.core.data.settings.CornerStyle
 import com.luchangcs.swan.core.data.settings.FullCoverPage
 import com.luchangcs.swan.core.data.settings.LyricsAlign
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
+import com.luchangcs.swan.core.data.settings.TitleAlign
 import com.luchangcs.swan.core.data.settings.ThemeMode
 import com.luchangcs.swan.core.data.settings.UiSettings
 import com.luchangcs.swan.core.data.settings.UiStyle
@@ -39,6 +40,14 @@ class SkinTest {
         val text = Skin.json.encodeToString(Skin.serializer(), Skin.from(ui, "c", "C", null))
         val back = Skin.json.decodeFromString(Skin.serializer(), text)
         assertThat(back.applyTo(UiSettings()).lyricsAlign).isEqualTo(LyricsAlign.CENTER)
+    }
+
+    @Test
+    fun `the title alignment travels with the skin`() {
+        val ui = UiSettings(titleAlign = TitleAlign.END)
+        val text = Skin.json.encodeToString(Skin.serializer(), Skin.from(ui, "t", "T", null))
+        val back = Skin.json.decodeFromString(Skin.serializer(), text)
+        assertThat(back.applyTo(UiSettings()).titleAlign).isEqualTo(TitleAlign.END)
     }
 
     @Test

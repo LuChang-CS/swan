@@ -151,6 +151,7 @@
     <string name="settings_lyrics_medium">中</string>
     <string name="settings_lyrics_large">大</string>
     <string name="settings_lyrics_align">播放页歌词对齐</string>
+    <string name="settings_title_align">播放页标题对齐</string>
     <string name="settings_lyrics_align_start">靠左</string>
     <string name="settings_lyrics_align_center">居中</string>
     <string name="settings_lyrics_align_end">靠右</string>

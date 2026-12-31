@@ -794,14 +794,24 @@ private fun WideHeader(c: NpCommon, lyrics: Boolean, motion: WideMotion? = null)
 @Composable
 private fun WideTitle(c: NpCommon, modifier: Modifier, large: Boolean) {
     val header = c.header
-    Column(modifier) {
-        SongSwap(c.song, c.skipDirection, Modifier.fillMaxWidth(), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = Alignment.CenterStart) { s ->
-            Text(
-                s.title, style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, color = LocalNpInk.current, maxLines = 1,
-                modifier = Modifier.basicMarquee(initialDelayMillis = 2_000),
-            )
+    val align = rememberTitleAlign(c)
+    Column(modifier, horizontalAlignment = align.horizontal) {
+        SongSwap(c.song, c.skipDirection, Modifier.fillMaxWidth(), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = align.box) { s ->
+            Box(Modifier.fillMaxWidth(), contentAlignment = align.box) {
+                Text(
+                    s.title, style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, color = LocalNpInk.current, maxLines = 1,
+                    modifier = Modifier.basicMarquee(initialDelayMillis = 2_000),
+                )
+            }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = if (large) 2.dp else 0.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = if (large) 2.dp else 0.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = when (align.text) {
+                androidx.compose.ui.text.style.TextAlign.Center -> Arrangement.Center
+                androidx.compose.ui.text.style.TextAlign.End -> Arrangement.End
+                else -> Arrangement.Start
+            },
+        ) {
             val small = MaterialTheme.typography.bodySmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(if (large) 14f else 13f, androidx.compose.ui.unit.TextUnitType.Sp))
             // The names give way (they are cut short) before the queue position does.
             NpArtist(c, c.song, small, Modifier.weight(1f, fill = false))

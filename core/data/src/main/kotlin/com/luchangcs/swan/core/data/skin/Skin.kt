@@ -8,6 +8,7 @@ import com.luchangcs.swan.core.data.settings.LyricsSize
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
 import com.luchangcs.swan.core.data.settings.NpBackground
 import com.luchangcs.swan.core.data.settings.SeekBarStyle
+import com.luchangcs.swan.core.data.settings.TitleAlign
 import com.luchangcs.swan.core.data.settings.ThemeMode
 import com.luchangcs.swan.core.data.settings.UiSettings
 import com.luchangcs.swan.core.data.settings.UiStyle
@@ -52,6 +53,8 @@ data class Skin(
     val lyricsSize: String? = null,
     /** START, CENTER or END. */
     val lyricsAlign: String? = null,
+    /** START, CENTER or END: the song's title on Now Playing. */
+    val titleAlign: String? = null,
     /** Launcher icon: default, sunset, forest, night or sakura. */
     val icon: String? = null,
 ) {
@@ -80,6 +83,7 @@ data class Skin(
         enumOf<VisualizerStyle>(visualizer)?.let { out = out.copy(visualizerStyle = it) }
         enumOf<LyricsSize>(lyricsSize)?.let { out = out.copy(lyricsSize = it) }
         enumOf<LyricsAlign>(lyricsAlign)?.let { out = out.copy(lyricsAlign = it) }
+        enumOf<TitleAlign>(titleAlign)?.let { out = out.copy(titleAlign = it) }
         return out
     }
 
@@ -112,6 +116,7 @@ data class Skin(
             visualizer = ui.visualizerStyle.name,
             lyricsSize = ui.lyricsSize.name,
             lyricsAlign = ui.lyricsAlign.name,
+            titleAlign = ui.titleAlign.name,
             icon = icon,
         )
 

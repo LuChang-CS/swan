@@ -154,6 +154,9 @@ enum class LyricsSize(val sp: Int) { SMALL(18), MEDIUM(22), LARGE(26) }
 /** How the lyrics on Now Playing line up (start and end follow the reading direction). */
 enum class LyricsAlign { START, CENTER, END }
 
+/** How the song's title and artist on Now Playing line up (start and end follow the reading direction). */
+enum class TitleAlign { START, CENTER, END }
+
 data class UiSettings(
     val style: UiStyle = UiStyle.VIVID,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -168,6 +171,7 @@ data class UiSettings(
     val seekBarStyle: SeekBarStyle = SeekBarStyle.SQUIGGLE,
     val lyricsSize: LyricsSize = LyricsSize.MEDIUM,
     val lyricsAlign: LyricsAlign = LyricsAlign.START,
+    val titleAlign: TitleAlign = TitleAlign.START,
     val visualizerStyle: VisualizerStyle = VisualizerStyle.RING,
     val npBackground: NpBackground = NpBackground.FLOW,
     val fullCoverPage: FullCoverPage = FullCoverPage.COVER,
