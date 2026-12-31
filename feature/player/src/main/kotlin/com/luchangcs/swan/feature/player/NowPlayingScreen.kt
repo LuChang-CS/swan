@@ -253,6 +253,8 @@ fun NowPlayingScreen(
                 // Tall tablets: keep the phone layout but don't stretch it edge to edge.
                 Box(Modifier.widthIn(max = 600.dp).fillMaxHeight()) {
                     when {
+                        // The full cover's lyrics stay on its page; the other styles' on their backdrop.
+                        style == NowPlayingStyle.FULLBLEED && lyricsFlipped -> FullCoverLyricsLayout(common, topBar, base)
                         (style == NowPlayingStyle.LYRICS) != lyricsFlipped -> LyricsLayout(common, topBar)
                         // The lyrics style with its lyrics turned off shows the cover.
                         style == NowPlayingStyle.LYRICS || style == NowPlayingStyle.CARD -> CardLayout(common, topBar)

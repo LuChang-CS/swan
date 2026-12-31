@@ -264,6 +264,24 @@ internal fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Col
     }
 }
 
+/**
+ * The lyrics of the full-cover style held upright: on the same page as the cover (the background doesn't change when
+ * they open), with its text color.
+ */
+@Composable
+internal fun FullCoverLyricsLayout(c: NpCommon, top: @Composable () -> Unit, base: Color) {
+    val colors = LocalCoverColors.current
+    val lightPages = fullCoverLightPages(c)
+    val target = remember(colors, lightPages, base) { colors?.page(lightPages) ?: base }
+    val targetInk = remember(target) { target.inkOn() }
+    val page by androidx.compose.animation.animateColorAsState(target, tween(Motion.COLOR_BLEND_MS), label = "fullCoverLyricsPage")
+    val ink by androidx.compose.animation.animateColorAsState(targetInk, tween(Motion.COLOR_BLEND_MS), label = "fullCoverLyricsInk")
+    LightBars(c, status = targetInk != Color.White, navigation = targetInk != Color.White)
+    Box(Modifier.fillMaxSize().background(page)) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalNpInk provides ink) { LyricsLayout(c, top) }
+    }
+}
+
 /** Over a full cover's top that is at least this light (average luminance), the buttons are dark. */
 private const val LIGHT_TOP = 0.45f
 private val DARK_TOP_INK = Color(0xFF16161A)
