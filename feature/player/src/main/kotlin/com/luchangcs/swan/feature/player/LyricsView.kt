@@ -213,13 +213,16 @@ internal fun NpLyricLine(c: NpCommon) {
     }
     val player by c.viewModel.state.collectAsStateWithLifecycle()
     val wordPosition = smoothPosition(position, line?.words?.isNotEmpty() == true && player.isPlaying, player.speed)
+    // Lined up like the lyrics page.
+    val align = rememberLyricsAlign(ui.lyricsAlign)
     Box(
         Modifier.fillMaxWidth().padding(top = 8.dp).height(26.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
             .combinedClickable(enabled = !c.editing, onClick = c.onLyrics, onLongClick = c.onCustomize),
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = align.box,
     ) {
         AnimatedContent(
             targetState = Triple(songKey(c.song), index, line),
+            contentAlignment = align.box,
             transitionSpec = {
                 (slideInVertically(tween(LINE_MS)) { it } + fadeIn(tween(LINE_MS))) togetherWith
                     (slideOutVertically(tween(LINE_MS)) { -it } + fadeOut(tween(LINE_MS / 2)))
@@ -229,7 +232,7 @@ internal fun NpLyricLine(c: NpCommon) {
             if (l != null) {
                 BasicText(
                     if (l.words.isNotEmpty()) karaoke(l, wordPosition, LocalNpInk.current) else AnnotatedString(l.text),
-                    style = TextStyle(color = LocalNpInk.current.copy(alpha = 0.92f), fontWeight = FontWeight.SemiBold),
+                    style = TextStyle(color = LocalNpInk.current.copy(alpha = 0.92f), fontWeight = FontWeight.SemiBold, textAlign = align.text),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     // Long lines shrink a little before they are cut short.
