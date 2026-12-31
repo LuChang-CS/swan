@@ -328,24 +328,31 @@ private fun FullBleedContent(c: NpCommon, top: @Composable () -> Unit, topInk: C
 }
 
 @Composable
-internal fun VisualizerLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
-    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
-    val bands by c.viewModel.spectrumBands.collectAsStateWithLifecycle()
-    val accent = LocalCoverColors.current?.vibrant ?: Color(0xFFB9A8FF)
-    ArtSlot { VisualizerStage(c, Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)) }
-    NpInfo(c)
-    NpLyricLine(c)
-    // The small spectrum above the seek bar is part of this layout, whatever effect the big visual shows.
-    SpectrumBars(bands, accent, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
-    NpSeek(c)
-    NpControls(c)
-    Spacer(Modifier.height(20.dp))
-    NpBottomRow(c)
+internal fun VisualizerLayout(c: NpCommon, top: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Screens shorter than 2:1 (16:9 phones, split screen) leave the visual little height: it gets the small
+    // spectrum's room, and its cover a bigger share of it.
+    val short = maxHeight < maxWidth * 2f
+    Shell(top) {
+        val bands by c.viewModel.spectrumBands.collectAsStateWithLifecycle()
+        val accent = LocalCoverColors.current?.vibrant ?: Color(0xFFB9A8FF)
+        ArtSlot { VisualizerStage(c, Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true), short) }
+        NpInfo(c)
+        NpLyricLine(c)
+        // The small spectrum above the seek bar is part of this layout, whatever effect the big visual shows.
+        if (!short) SpectrumBars(bands, accent, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
+        NpSeek(c)
+        NpControls(c)
+        Spacer(Modifier.height(20.dp))
+        NpBottomRow(c)
+    }
 }
 
-/** The square visual of the visualizer layout: selected effect plus the pulsing cover; tap to cycle effects. */
+/**
+ * The square visual of the visualizer layout: selected effect plus the pulsing cover; tap to cycle effects. [small]:
+ * the stage is small for the screen, and the cover in its middle takes a bigger share of it.
+ */
 @Composable
-internal fun VisualizerStage(c: NpCommon, modifier: Modifier) {
+internal fun VisualizerStage(c: NpCommon, modifier: Modifier, small: Boolean = false) {
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     val bands by c.viewModel.spectrumBands.collectAsStateWithLifecycle()
     val bass by c.viewModel.bass.collectAsStateWithLifecycle()
@@ -377,11 +384,11 @@ internal fun VisualizerStage(c: NpCommon, modifier: Modifier) {
             VisualizerStyle.KALEIDO -> 0.4f
             VisualizerStyle.RIPPLE -> 0.5f
             else -> 0.56f
-        }
+        } * (if (small) SMALL_STAGE_COVER else 1f)
         // Spectrum styles drawn under a small cover at the top; it ends at 38 % of the stage.
         val coverOnTop = vis in setOf(VisualizerStyle.BARS, VisualizerStyle.DOTS, VisualizerStyle.FLAMES, VisualizerStyle.MIST)
         when (vis) {
-            VisualizerStyle.RING -> RingSpectrum(bands.copyOfRange(0, bands.size.coerceAtMost(40)), accent, Modifier.fillMaxSize())
+            VisualizerStyle.RING -> RingSpectrum(bands.copyOfRange(0, bands.size.coerceAtMost(40)), accent, Modifier.fillMaxSize(), innerRatio = coverSize / 2 + 0.05f)
             VisualizerStyle.BARS -> ReflectedBars(bands.copyOfRange(0, bands.size.coerceAtMost(32)), accent, Modifier.fillMaxSize(), topRatio = 0.43f)
             VisualizerStyle.DOTS -> LedMatrix(bands.copyOfRange(0, bands.size.coerceAtMost(40)), accent, Modifier.fillMaxSize(), topRatio = 0.43f, playing = playing)
             VisualizerStyle.RIPPLE -> RippleRings(bass, accent, Modifier.fillMaxSize(), innerRatio = coverSize / 2, playing = playing)
@@ -412,7 +419,7 @@ internal fun VisualizerStage(c: NpCommon, modifier: Modifier) {
             SongSwap(c.song, c.skipDirection, Modifier.align(Alignment.TopCenter).padding(top = d * 0.04f), shift = 0.3f, shadowed = true) { s ->
                 CoverImage(
                     s.artwork, s.album ?: s.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius * 0.72f),
-                    Modifier.size(d * 0.34f).scale(1f + bass * 0.05f).shadow(16.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius * 0.72f)), sizePx = 600, keepPrevious = true,
+                    Modifier.size(d * 0.34f * (if (small) SMALL_STAGE_TOP_COVER else 1f)).scale(1f + bass * 0.05f).shadow(16.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius * 0.72f)), sizePx = 600, keepPrevious = true,
                 )
             }
         }
@@ -425,6 +432,10 @@ internal fun VisualizerStage(c: NpCommon, modifier: Modifier) {
         }
     }
 }
+
+/** How much bigger the visualizer's cover is on a small stage: in the middle, and on top of a spectrum. */
+private const val SMALL_STAGE_COVER = 1.15f
+private const val SMALL_STAGE_TOP_COVER = 1.12f
 
 internal fun FloatArray.avg(from: Int, to: Int): Float {
     val end = to.coerceAtMost(size)
