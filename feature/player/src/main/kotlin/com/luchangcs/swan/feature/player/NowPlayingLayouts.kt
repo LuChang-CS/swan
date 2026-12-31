@@ -838,19 +838,20 @@ private fun WideTitle(c: NpCommon, modifier: Modifier, large: Boolean) {
         ) {
             val small = MaterialTheme.typography.bodySmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(if (large) 14f else 13f, androidx.compose.ui.unit.TextUnitType.Sp))
             // The names give way (they are cut short) before the queue position does.
-            NpArtist(c, c.song, small, Modifier.weight(1f, fill = false))
+            // Lined up on the text's baseline: the names and the smaller queue position sit on one line.
+            NpArtist(c, c.song, small, Modifier.weight(1f, fill = false).alignByBaseline())
             header?.album?.let { album ->
-                Text(" · ", style = small, color = LocalNpInk.current.copy(alpha = 0.5f))
+                Text(" · ", style = small, color = LocalNpInk.current.copy(alpha = 0.5f), modifier = Modifier.alignByBaseline())
                 Text(
                     album, style = small, color = LocalNpInk.current.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).clip(RoundedCornerShape(6.dp))
+                    modifier = Modifier.weight(1f, fill = false).alignByBaseline().clip(RoundedCornerShape(6.dp))
                         .then(header.onAlbum?.let { Modifier.clickable(onClick = it) } ?: Modifier),
                 )
             }
             header?.queuePosition?.let { position ->
                 Text(
                     position, style = MaterialTheme.typography.labelSmall, color = LocalNpInk.current.copy(alpha = 0.85f), maxLines = 1,
-                    modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(50)).background(LocalNpInk.current.copy(alpha = 0.16f))
+                    modifier = Modifier.alignByBaseline().padding(start = 8.dp).clip(RoundedCornerShape(50)).background(LocalNpInk.current.copy(alpha = 0.16f))
                         .clickable(onClick = c.onQueue).padding(horizontal = 8.dp, vertical = 1.dp),
                 )
             }
