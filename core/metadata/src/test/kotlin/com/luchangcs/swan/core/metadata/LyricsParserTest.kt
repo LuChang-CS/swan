@@ -209,6 +209,55 @@ class LyricsParserTest {
     }
 
     @Test
+    fun `credits from real sources are recognised however they are written`() {
+        // A bare title, then credits; a role with a slash; harmony vocals ("合声", not a duet marker); English roles.
+        fun sung(text: String) = LyricsParser.parse(text.trimIndent()).withoutCredits().lines.map { it.text }
+        assertThat(
+            sung(
+                """
+                [00:00.00]小幸运
+                [00:05.00]词：田馥甄
+                [00:10.00]曲：田馥甄
+                [00:20.00]我听见雨滴落在青青草地
+                """,
+            ),
+        ).containsExactly("我听见雨滴落在青青草地")
+        assertThat(
+            sung(
+                """
+                [00:00.00]慢慢喜欢你 - 莫文蔚
+                [00:00.10]制作人：荒井十一
+                [00:00.20]鼓/打击乐：荒井十一
+                [00:00.30]合声 : 周杰伦
+                [00:00.40]Engineered by：Charles Moniz
+                [00:00.50]母带Master tape：全相彦
+                [00:20.00]书里总爱写到喜出望外的傍晚
+                """,
+            ),
+        ).containsExactly("书里总爱写到喜出望外的傍晚")
+        // The film it's from and the title, before the credits.
+        assertThat(
+            sung(
+                """
+                [00:02.00]王子变青蛙电视原声带
+                [00:04.00]迷魂计 Enticing Trick
+                [00:07.00]演唱:183Club
+                [00:20.00]你的三言两语 让我奉为圣经
+                """,
+            ),
+        ).containsExactly("你的三言两语 让我奉为圣经")
+        // A sung line with a colon and punctuation stays.
+        assertThat(
+            sung(
+                """
+                [00:10.00]他说：别哭，我还在
+                [00:15.00]第二句
+                """,
+            ),
+        ).hasSize(2)
+    }
+
+    @Test
     fun `a sung line with a dash at the start is kept`() {
         val l = LyricsParser.parse(
             """

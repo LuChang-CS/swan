@@ -31,9 +31,20 @@ private val CREDIT = Regex(
     RegexOption.IGNORE_CASE,
 )
 
-// A short label with a value: "乐队：…", "古筝编写：…", "MIDI程序：…", "录音棚：…".
-private val LABEL = Regex("""^\s*([\p{IsHan}A-Za-z0-9&·]{2,10})\s*[:：]\s*\S""")
-private val DUET = Regex("[男女合唱齐声对白]+")
+// A short label with a value: "乐队：…", "古筝编写：…", "鼓/打击乐：…", "Engineered by：…", "母带Master tape：…". Sentence
+// punctuation never appears in one, so a sung line with a colon in it ("他说：…，…") isn't taken for a label.
+private val LABEL = Regex("""^\s*([\p{L}\p{N}][\p{L}\p{N} /&·・.'()（）-]{0,29}?)\s*[:：]\s*\S""")
+// "Who sings" markers, not credits ("合声" — harmony vocals — is a credit).
+private val DUET = Regex("男|女|男声|女声|男生|女生|合|合唱|齐唱|对白|男女|男女合唱")
+
+/** "他说：…", "He said: …": someone speaking in the song, not a label. */
+private val SPEECH = Regex("""(说|道|问|讲|喊|叫|答)$|\b(said|says|asked|told)$""", RegexOption.IGNORE_CASE)
+
+/** A "Title - Artist" line this long before the first sung line is the title, not a line of the song. */
+private const val TITLE_PAUSE_MS = 5_000L
+
+/** Title lines are at most this long (a long one names a featured artist and the recording). */
+private const val HEADER_MAX_LENGTH = 160
 
 data class Lyrics(
     val lines: List<LyricsLine>,
@@ -62,16 +73,27 @@ data class Lyrics(
         if (!synced) return lines.indices
         val title = tags["ti"]?.takeIf { it.isNotBlank() }
         val artist = tags["ar"]?.takeIf { it.isNotBlank() }
-        // Some sources open with a "Title - Artist" line at 0:00, recognised by the tags or by the credits that follow it.
-        fun LyricsLine.isTitleLine() = startMs < 10_000 && " - " in text &&
-            (title != null && text.startsWith(title, ignoreCase = true) || artist != null && text.endsWith(artist, ignoreCase = true) ||
-                lines.getOrNull(1)?.isCredit == true)
         // Around the lyrics, any short label with a value ("乐队：…", "古筝编写：…") is a credit too, unless it comes back
         // in other lines: then it names a singer ("周杰伦：…" on every verse of a duet), and a credit appears only once.
-        fun LyricsLine.label() = if (text.length <= 200) LABEL.find(text)?.groupValues?.get(1) else null
+        fun LyricsLine.label() = if (text.length <= 200) LABEL.find(text)?.groupValues?.get(1)?.trim()?.takeUnless { SPEECH.containsMatchIn(it) } else null
         val labelCounts = lines.mapNotNull { it.label() }.groupingBy { it }.eachCount()
         fun LyricsLine.isEdgeCredit() = isCredit || label()?.let { !DUET.matches(it) && (labelCounts[it] ?: 0) < 2 } == true
-        val start = lines.withIndex().indexOfFirst { (i, l) -> !l.isEdgeCredit() && !(i == 0 && l.isTitleLine()) }
+        // Many sources open with the title ("小幸运", "Title - Artist", "Artist - Title"), sometimes with the album or film
+        // it's from: up to two such lines are recognised by the credits that follow them, or a single one by the tags or
+        // (with a dash) by the pause before the singing starts.
+        fun LyricsLine.isTitleLine(): Boolean {
+            if (startMs >= 15_000 || text.length > HEADER_MAX_LENGTH) return false
+            val next = lines.getOrNull(1)
+            if (title != null && text.contains(title, ignoreCase = true) || artist != null && text.contains(artist, ignoreCase = true)) return true
+            return " - " in text && next != null && next.startMs - startMs >= TITLE_PAUSE_MS
+        }
+        val firstCredit = (0..minOf(2, lines.lastIndex)).firstOrNull { lines[it].isEdgeCredit() }
+        val headerEnd = when {
+            firstCredit != null && lines[firstCredit].startMs < 20_000 && lines.take(firstCredit).all { it.text.length <= HEADER_MAX_LENGTH } -> firstCredit
+            lines.firstOrNull()?.isTitleLine() == true -> 1
+            else -> 0
+        }
+        val start = (headerEnd until lines.size).firstOrNull { !lines[it].isEdgeCredit() } ?: -1
         if (start < 0) return IntRange.EMPTY
         var end = lines.size
         while (end > start && lines[end - 1].isEdgeCredit()) end--
