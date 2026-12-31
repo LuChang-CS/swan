@@ -69,6 +69,9 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
@@ -97,6 +100,30 @@ internal val LocalNpInk = androidx.compose.runtime.compositionLocalOf { Color.Wh
 /** [LocalNpInk] is dark: the page under it is light. */
 @Composable
 internal fun npInkIsDark() = LocalNpInk.current.luminance() < 0.5f
+
+/**
+ * A soft halo behind the text and icons of Now Playing's top bar where it's laid over a full-screen cover, in a color
+ * that sets them off from whatever part of the picture is behind them (null: none).
+ */
+internal val LocalNpGlow = androidx.compose.runtime.compositionLocalOf<Color?> { null }
+
+/** [style] with the [LocalNpGlow] halo, if any. */
+@Composable
+internal fun glowing(style: androidx.compose.ui.text.TextStyle): androidx.compose.ui.text.TextStyle =
+    LocalNpGlow.current?.let { style.copy(shadow = androidx.compose.ui.graphics.Shadow(it, Offset.Zero, blurRadius = 22f)) } ?: style
+
+/** An icon with the [LocalNpGlow] halo behind it (blurred by the GPU, so from Android 12; the shade alone before). */
+@Composable
+internal fun NpGlowIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String?, tint: Color, modifier: Modifier = Modifier) {
+    val glow = LocalNpGlow.current
+    Box(contentAlignment = Alignment.Center) {
+        if (glow != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            // Twice: once is too faint around thin strokes.
+            repeat(2) { Icon(icon, null, tint = glow, modifier = modifier.blur(5.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)) }
+        }
+        Icon(icon, description, tint = tint, modifier = modifier)
+    }
+}
 
 /** How Now Playing's title and artist line up, as set. */
 @Composable
@@ -187,7 +214,19 @@ internal fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modi
         NpIconButton(onClick = onClick, onLongClick = long, modifier = modifier, size = buttonSize) { Icon(icon, label, tint = tint, modifier = Modifier.size(iconSize)) }
 
     when (b) {
-        NpButton.LYRICS -> button(com.luchangcs.swan.core.designsystem.component.SwanIcons.Lyrics, stringResource(R.string.player_lyrics), if (lyricsActive) LocalNpInk.current else dim, c.onLyrics)
+        // On, it is lit and sits in a disc, so it's plain whether the lyrics are open.
+        NpButton.LYRICS -> NpIconButton(
+            onClick = c.onLyrics, onLongClick = long, size = buttonSize,
+            modifier = modifier.semantics { selected = lyricsActive },
+        ) {
+            val ink = LocalNpInk.current
+            Box(
+                Modifier.size(iconSize + 16.dp).clip(CircleShape).then(if (lyricsActive) Modifier.background(ink.copy(alpha = 0.22f)) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(com.luchangcs.swan.core.designsystem.component.SwanIcons.Lyrics, stringResource(R.string.player_lyrics), tint = if (lyricsActive) ink else dim, modifier = Modifier.size(iconSize))
+            }
+        }
         // An icon like the other buttons (headphones, Bluetooth, USB or speaker); the name can go in the audio info line.
         NpButton.DEVICE -> {
             val device = rememberOutputDevice(c.viewModel)
@@ -272,13 +311,13 @@ internal fun NpTopBar(
             ) {
                 Text(
                     album ?: stringResource(R.string.player_now_playing),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = glowing(MaterialTheme.typography.labelLarge),
                     color = LocalNpInk.current.copy(alpha = 0.9f),
                     maxLines = 1,
                     modifier = Modifier.basicMarquee(initialDelayMillis = 2_000),
                 )
                 if (queuePosition != null) {
-                    Text(queuePosition, style = MaterialTheme.typography.labelSmall, color = LocalNpInk.current.copy(alpha = 0.6f), maxLines = 1)
+                    Text(queuePosition, style = glowing(MaterialTheme.typography.labelSmall), color = LocalNpInk.current.copy(alpha = 0.6f), maxLines = 1)
                 }
             }
         }
@@ -289,7 +328,7 @@ internal fun NpTopBar(
 @Composable
 internal fun NpCollapseButton(onCollapse: () -> Unit, modifier: Modifier = Modifier, size: Dp = 48.dp) {
     IconButton(onClick = onCollapse, modifier = modifier.size(size)) {
-        Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.player_close), tint = LocalNpInk.current, modifier = Modifier.size(32.dp * (size / 48.dp)))
+        NpGlowIcon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.player_close), tint = LocalNpInk.current, modifier = Modifier.size(32.dp * (size / 48.dp)))
     }
 }
 
@@ -334,7 +373,7 @@ internal fun NpMoreMenu(
     val sleep by viewModel.sleepTimer.collectAsStateWithLifecycle()
     val desktop = rememberDesktopLyricsToggle(viewModel)
     Box {
-        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.player_more), tint = LocalNpInk.current) }
+        IconButton(onClick = { menu = true }) { NpGlowIcon(Icons.Rounded.MoreVert, stringResource(R.string.player_more), tint = LocalNpInk.current) }
         com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.player_look)) }, onClick = { menu = false; onLook() })
             com.luchangcs.swan.core.designsystem.component.MenuDivider()

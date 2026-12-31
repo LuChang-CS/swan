@@ -243,13 +243,14 @@ internal fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Col
     val edge by androidx.compose.animation.animateColorAsState(edgeTarget, tween(Motion.COLOR_BLEND_MS), label = "fullCoverEdge")
     // A light bottom edge fades over a longer stretch (into a dark page it has further to go).
     val fadeFrom by animateFloatAsState(0.7f - 0.25f * edgeTarget.luminance(), tween(Motion.COLOR_BLEND_MS), label = "fullCoverFade")
-    // At the top: a light haze under dark buttons, or a shade (deeper over a light cover) under white ones.
-    val light = colors?.brightness ?: 0f
-    val shadeTop by androidx.compose.animation.animateColorAsState(
-        if (topDark) Color.White.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.35f + 0.35f * light), tween(Motion.COLOR_BLEND_MS), label = "fullCoverTop",
+    // At the top: a light haze under dark buttons, or a shade under white ones, deeper the lighter the cover is there.
+    // Each button and line of text also gets a soft halo of the same kind, for a busy picture behind it.
+    val topLight = colors?.topLuminance ?: colors?.brightness ?: 0f
+    val shade by androidx.compose.animation.animateColorAsState(
+        if (topDark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.4f + 0.35f * topLight), tween(Motion.COLOR_BLEND_MS), label = "fullCoverTop",
     )
-    val shadeMid by androidx.compose.animation.animateColorAsState(
-        if (topDark) Color.White.copy(alpha = 0f) else Color.Black.copy(alpha = 0.25f * light), tween(Motion.COLOR_BLEND_MS), label = "fullCoverTopMid",
+    val glow by androidx.compose.animation.animateColorAsState(
+        if (topDark) Color.White.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.85f), tween(Motion.COLOR_BLEND_MS), label = "fullCoverGlow",
     )
     Box(Modifier.fillMaxSize().background(page)) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.86f)) {
@@ -257,10 +258,15 @@ internal fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Col
             SongSwap(c.song, c.skipDirection, Modifier.fillMaxSize().clipToBounds(), shift = 0f, enterScale = 1.06f, keepExiting = true) { s ->
                 CoverImage(s.artwork, s.album ?: s.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize(), sizePx = 1080, keepPrevious = true)
             }
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to shadeTop, 0.22f to shadeMid, fadeFrom to Color.Transparent)))
+            // Full strength down past the buttons, then easing off.
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(0f to shade, 0.18f to shade.copy(alpha = shade.alpha * 0.8f), 0.34f to shade.copy(alpha = shade.alpha * 0.25f), fadeFrom.coerceAtLeast(0.4f) to Color.Transparent),
+                ),
+            )
             CoverFade(c, page, edge, fadeFrom, vertical = true)
         }
-        androidx.compose.runtime.CompositionLocalProvider(LocalNpInk provides ink) { FullBleedContent(c, top, topInk) }
+        androidx.compose.runtime.CompositionLocalProvider(LocalNpInk provides ink) { FullBleedContent(c, top, topInk, glow) }
     }
 }
 
@@ -307,8 +313,8 @@ private fun fullCoverLightPages(c: NpCommon): Boolean {
 }
 
 @Composable
-private fun FullBleedContent(c: NpCommon, top: @Composable () -> Unit, topInk: Color) {
-    Shell({ androidx.compose.runtime.CompositionLocalProvider(LocalNpInk provides topInk) { top() } }) {
+private fun FullBleedContent(c: NpCommon, top: @Composable () -> Unit, topInk: Color, glow: Color) {
+    Shell({ androidx.compose.runtime.CompositionLocalProvider(LocalNpInk provides topInk, LocalNpGlow provides glow) { top() } }) {
         Spacer(Modifier.weight(1f))
         // Same title and artist as the other layouts (tap the artist, long titles scroll).
         NpInfo(c)
