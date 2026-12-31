@@ -66,9 +66,12 @@ fun StyledSeekBar(
             pending = null
         }
     }
+    // The gestures below are set up once: they must call the latest onSeek, which knows the current song's length (the
+    // first one would seek every later song as if it were as long as the first).
+    val currentOnSeek by androidx.compose.runtime.rememberUpdatedState(onSeek)
     val seek: (Float) -> Unit = {
         pending = it
-        onSeek(it)
+        currentOnSeek(it)
     }
     val shown = (drag ?: pending ?: progress).coerceIn(0f, 1f)
     val active by animateFloatAsState(if (drag != null) 1f else 0f, tween(Motion.SHORT_MS), label = "seekActive")
