@@ -444,7 +444,7 @@ internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlay
             Column(Modifier.fillMaxSize()) {
                 if (!ownHeader) {
                     // Above the content: lyrics scrolled past the top would otherwise cover its buttons for TalkBack.
-                    Box(Modifier.zIndex(1f).statusBarsPadding().displayCutoutPadding().padding(horizontal = 24.dp)) {
+                    Box(Modifier.zIndex(1f).statusBarsPadding().displayCutoutPadding().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)).padding(horizontal = 24.dp)) {
                         if (c.editing) top() else WideHeader(c, lyrics)
                     }
                 }
@@ -460,7 +460,7 @@ internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlay
                     when {
                         content.editing -> WideEditing(c, content.style, motion)
                         content.lyrics && content.style == NowPlayingStyle.FULLBLEED -> Column(Modifier.fillMaxSize()) {
-                            Box(Modifier.zIndex(1f).statusBarsPadding().displayCutoutPadding().padding(horizontal = 24.dp)) { WideHeader(c, true, motion) }
+                            Box(Modifier.zIndex(1f).statusBarsPadding().displayCutoutPadding().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)).padding(horizontal = 24.dp)) { WideHeader(c, true, motion) }
                             Box(Modifier.weight(1f)) { WideLyrics(c, content.style, compact, motion) }
                         }
                         content.lyrics -> WideLyrics(c, content.style, compact, motion)

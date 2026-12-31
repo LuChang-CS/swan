@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.animation.slideInHorizontally
@@ -347,7 +352,14 @@ private fun MainScaffold(
         // While a page covers Now Playing, the app's backdrop and bars step aside: Now Playing shows wherever the page
         // isn't (as it slides in and out).
         val playerBelow = belowPage != null
-        Row(Modifier.fillMaxSize().drawBehind { if (!playerBelow) appBackground() }) {
+        // On its side, the phone's buttons (and the camera) are at a side: the pages and the rail keep clear of them, the
+        // backdrop doesn't. Wrapped is a full-screen story that keeps clear of them itself.
+        val sides = androidx.compose.foundation.layout.WindowInsets.navigationBars.union(androidx.compose.foundation.layout.WindowInsets.displayCutout)
+            .only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal)
+        Row(
+            Modifier.fillMaxSize().drawBehind { if (!playerBelow) appBackground() }
+                .then(if (route == Routes.WRAPPED) Modifier else Modifier.windowInsetsPadding(sides)),
+        ) {
             // A tab switch passes through the tab's own top page: that must not count as "back from a page opened in Now Playing".
             val selectTab: (String) -> Unit = { r ->
                 onStartPage = false
