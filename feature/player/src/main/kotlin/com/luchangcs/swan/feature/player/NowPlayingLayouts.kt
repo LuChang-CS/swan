@@ -229,7 +229,7 @@ internal fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Col
     val colors = LocalCoverColors.current
     // The page continues the cover's bottom edge rather than its darkest color, which may be a small detail.
     val lightPages = fullCoverLightPages(c)
-    val target = remember(colors, lightPages, base) { colors?.bottomPage(lightPages) ?: base }
+    val target = remember(colors, lightPages, base) { colors?.page(lightPages) ?: base }
     val targetInk = remember(target) { target.inkOn() }
     val page by androidx.compose.animation.animateColorAsState(target, tween(Motion.COLOR_BLEND_MS), label = "fullCoverPage")
     val ink by androidx.compose.animation.animateColorAsState(targetInk, tween(Motion.COLOR_BLEND_MS), label = "fullCoverInk")
@@ -430,7 +430,7 @@ internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlay
     // (drawn under both, so it doesn't flicker while they swap).
     val colors = LocalCoverColors.current
     val lightPages = fullCoverLightPages(c)
-    val target = remember(colors, lightPages, base) { colors?.rightPage(lightPages) ?: base }
+    val target = remember(colors, lightPages, base) { colors?.page(lightPages) ?: base }
     val targetInk = remember(target, fullCover) { if (fullCover) target.inkOn() else Color.White }
     val page by androidx.compose.animation.animateColorAsState(target, tween(Motion.COLOR_BLEND_MS), label = "wideCoverPage")
     val ink by androidx.compose.animation.animateColorAsState(targetInk, tween(Motion.COLOR_BLEND_MS), label = "wideCoverInk")

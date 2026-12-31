@@ -62,14 +62,14 @@ class CoverColorsTest {
     }
 
     @Test
-    fun `the page beside a cover on its side is a dark, calm version of the cover's right edge`() {
+    fun `the page under a full cover is a dark, calm version of its edge`() {
         // A vivid blue edge: the page stays blue (not purple), but dark and quiet.
-        val blue = coverColorsOf(cover(0xFF1030E0 to 1f)).rightPage(light = false)
+        val blue = coverColorsOf(cover(0xFF1030E0 to 1f)).page(light = false)
         assertHue(blue, 218f..236f)
         assertTrue("lightness of $blue", lab(blue)[0] <= 34)
         assertTrue("chroma of $blue", chroma(blue) <= 34)
         // A white edge of a white cover gives a dark grey page.
-        val white = coverColorsOf(cover(0xFFF4F4F4 to 1f)).rightPage(light = false)
+        val white = coverColorsOf(cover(0xFFF4F4F4 to 1f)).page(light = false)
         assertTrue("lightness of $white", lab(white)[0] <= 22.5)
         assertTrue("chroma of $white", chroma(white) < 2)
     }
@@ -77,17 +77,16 @@ class CoverColorsTest {
     @Test
     fun `a cream or gold edge gives a brown page, not an olive one`() {
         val c = coverColorsOf(cover(0xFFE0C880 to 1f))
-        listOf(c.rightPage(light = false), c.bottomPage(light = false)).forEach {
-            assertHue(it, 20f..42f)
-            assertTrue("lightness of $it", lab(it)[0] <= 32.5)
-        }
+        val page = c.page(light = false)
+        assertHue(page, 20f..42f)
+        assertTrue("lightness of $page", lab(page)[0] <= 32.5)
     }
 
     @Test
-    fun `a white edge gives a page in the cover's own color`() {
+    fun `kept dark, a white edge gives a page in the cover's own color`() {
         val c = coverColorsOf(cover(0xFFF8F8F8 to 0.6f, 0xFF2058B0 to 0.4f))
         assertTrue("edge ${c.rightEdge}", c.rightEdge!!.luminance() > 0.8f)
-        val page = c.rightPage(light = false)
+        val page = c.page(light = false)
         assertHue(page, 200f..250f)
         assertTrue("chroma of $page", chroma(page) > 10)
     }
@@ -95,23 +94,44 @@ class CoverColorsTest {
     @Test
     fun `a light edge can give a light page in its own color, with dark text on it`() {
         val c = coverColorsOf(cover(0xFFE0C880 to 1f))
-        listOf(c.rightPage(light = true), c.bottomPage(light = true)).forEach { page ->
-            assertTrue("lightness of $page", lab(page)[0] >= 68)
-            assertHue(page, 38f..50f)
-            val ink = page.inkOn()
-            assertTrue("ink $ink", ink.luminance() < 0.05f)
-            assertTrue("contrast", ColorUtils.calculateContrast(ink.toArgb(), page.toArgb()) >= 7)
-        }
-        assertEquals(Color.White, c.rightPage(light = false).inkOn())
+        val page = c.page(light = true)
+        assertTrue("lightness of $page", lab(page)[0] >= 68)
+        assertHue(page, 38f..50f)
+        val ink = page.inkOn()
+        assertTrue("ink $ink", ink.luminance() < 0.05f)
+        assertTrue("contrast", ColorUtils.calculateContrast(ink.toArgb(), page.toArgb()) >= 7)
+        assertEquals(Color.White, c.page(light = false).inkOn())
     }
 
     @Test
     fun `an edge neither black nor white text reads well on gives a page either reads well on`() {
         listOf(0xFF8A8A8A, 0xFF6E6E6E, 0xFFB07050).forEach { edge ->
-            val page = coverColorsOf(cover(edge to 1f)).rightPage(light = true)
+            val page = coverColorsOf(cover(edge to 1f)).page(light = true)
             val contrast = ColorUtils.calculateContrast(page.inkOn().toArgb(), page.toArgb())
             assertTrue("contrast $contrast on $page", contrast >= 7)
         }
+    }
+
+    @Test
+    fun `a black edge gives a black page, not a dark version of the face in the middle`() {
+        // A face on black: its skin tone is the cover's main color, but the page continues the black around it.
+        val c = coverColorsOf(cover(0xFF050505 to 0.35f, 0xFFD8A888 to 0.3f, 0xFF050505 to 0.35f))
+        listOf(c.page(light = true), c.page(light = false)).forEach { page ->
+            assertTrue("lightness of $page", lab(page)[0] <= 8)
+            assertTrue("chroma of $page", chroma(page) < 5)
+        }
+    }
+
+    @Test
+    fun `the page comes from the bottom and right edges together, the same either way up`() {
+        // Blue, with a white caption at the bottom left: the bottom edge alone is mostly white, both edges mostly blue.
+        val size = 160
+        val pixels = IntArray(size * size) { 0xFF2050C0.toInt() }
+        for (y in size - size / 8 until size) for (x in 0 until 100) pixels[y * size + x] = 0xFFF8F8F8.toInt()
+        val c = coverColorsOf(Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888))
+        val page = c.page(light = true)
+        assertHue(page, 200f..250f)
+        assertTrue("lightness of $page", lab(page)[0] <= 34)
     }
 
     @Test

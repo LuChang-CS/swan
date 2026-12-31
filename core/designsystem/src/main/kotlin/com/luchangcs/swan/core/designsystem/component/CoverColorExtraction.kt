@@ -24,9 +24,10 @@ fun coverColorsOf(bitmap: Bitmap): CoverColors {
     val bottom = bottomEdgeOf(bitmap)
     val right = rightEdgeOf(bitmap)
     val top = topLuminanceOf(bitmap)
+    val pageEdge = pageEdgeOf(bitmap)
     val palette = Palette.from(bitmap).maximumColorCount(PALETTE_COLORS).generate()
     val areas = areasOf(Palette.from(bitmap).maximumColorCount(PALETTE_COLORS).clearFilters().generate().swatches)
-    if (areas.isEmpty()) return CoverColors(DEFAULT, DEFAULT, Color(0xFF1B1B21), Color(0xFFF2EEFA), bottomEdge = bottom, rightEdge = right, topLuminance = top)
+    if (areas.isEmpty()) return CoverColors(DEFAULT, DEFAULT, Color(0xFF1B1B21), Color(0xFFF2EEFA), bottomEdge = bottom, rightEdge = right, topLuminance = top, pageEdge = pageEdge)
     val monochrome = areas.filter { it.colorful }.sumOf { it.share.toDouble() } < MONOCHROME_SHARE
     val families = familiesOf(areas, monochrome)
     // The main color is a color whenever the cover has one: a red face on black is a red cover (the black still
@@ -47,6 +48,7 @@ fun coverColorsOf(bitmap: Bitmap): CoverColors {
         luminance = areas.sumOf { it.share * ColorUtils.calculateLuminance(it.rgb) }.toFloat(),
         rightEdge = right,
         topLuminance = top,
+        pageEdge = pageEdge,
     )
 }
 
@@ -237,6 +239,24 @@ internal fun rightEdgeOf(bitmap: Bitmap): Color {
 }
 
 private const val EDGE_COLORS = 8
+
+/**
+ * The main color of the bottom eighth and the right eighth of [bitmap] together: the page of a full-screen cover, which
+ * meets the cover at its bottom held upright and at its right on its side, is the same either way.
+ */
+internal fun pageEdgeOf(bitmap: Bitmap): Color {
+    val w = bitmap.width
+    val h = bitmap.height
+    val rows = (h / 8).coerceAtLeast(1)
+    val columns = (w / 8).coerceAtLeast(1)
+    val bottom = IntArray(w * rows).also { bitmap.getPixels(it, 0, w, 0, h - rows, w, rows) }
+    val right = IntArray(columns * (h - rows)).also { if (h > rows) bitmap.getPixels(it, 0, columns, w - columns, 0, columns, h - rows) }
+    val pixels = bottom + right
+    val width = columns.coerceAtLeast(1)
+    val strip = Bitmap.createBitmap(pixels, width, pixels.size / width, Bitmap.Config.ARGB_8888)
+    val main = Palette.from(strip).maximumColorCount(EDGE_COLORS).clearFilters().generate().dominantSwatch?.rgb
+    return main?.let { Color(it) } ?: averageOf(bitmap, 0, h - rows, w, rows)
+}
 
 /**
  * How light the top eighth of [bitmap] is (0–1), where buttons sit over a full-screen cover held upright: the average

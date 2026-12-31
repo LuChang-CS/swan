@@ -187,6 +187,8 @@ data class CoverColors(
     val rightEdge: Color? = null,
     /** How light the top of the cover is (0–1), under the buttons over a full-screen cover held upright. */
     val topLuminance: Float? = null,
+    /** The color covering most of the cover's bottom and right edges together, for its page either way up. */
+    val pageEdge: Color? = null,
 ) {
     /** [vibrant], darkened if needed so white text on it stays readable (light covers give pale "vibrant" colors). */
     val vibrantDeep: Color get() = vibrant.withMaxLuminance(WHITE_TEXT_MAX_LUMINANCE)
@@ -200,12 +202,11 @@ data class CoverColors(
     /** How bright the cover is overall, 0–1: used to deepen scrims over the picture itself. */
     val brightness: Float get() = luminance ?: dominant.luminance()
     /**
-     * The page under a full-screen cover, continuing its bottom edge (see [asCoverPage]); [light]: a light edge may
-     * give a light page.
+     * The page a full-screen cover runs into, under it or beside it: one color either way up, from its bottom and right
+     * edges together (see [asCoverPage]), so turning the phone doesn't change it. [light]: a light edge may give a light
+     * page.
      */
-    fun bottomPage(light: Boolean): Color = (bottomEdge ?: darkMuted).asCoverPage(dominant, monochrome, light)
-    /** The page right of a full-screen cover on a phone on its side, continuing its right edge (see [bottomPage]). */
-    fun rightPage(light: Boolean): Color = (rightEdge ?: bottomEdge ?: darkMuted).asCoverPage(dominant, monochrome, light)
+    fun page(light: Boolean): Color = (pageEdge ?: bottomEdge ?: darkMuted).asCoverPage(dominant, monochrome, light)
 }
 
 /**
@@ -222,7 +223,11 @@ private const val PAGE_MIN_LIGHTNESS = 14.0
 private const val PAGE_MAX_LIGHTNESS = 32.0
 private const val PAGE_MAX_CHROMA = 32.0
 
-/** Lightness and chroma limit of the page beside a white, grey or black edge, which takes the cover's main color. */
+/** The page beside a black or grey edge: at least this light (about Material's dark surface), with a hint of its hue. */
+private const val NEUTRAL_PAGE_MIN = 6.0
+private const val NEUTRAL_EDGE_MAX_CHROMA = 4.0
+
+/** Lightness and chroma limit of an always-dark page beside a white edge, which takes the cover's main color. */
 private const val NEUTRAL_PAGE_DARK = 17.0
 private const val NEUTRAL_PAGE_LIGHT = 28.0
 private const val NEUTRAL_PAGE_MAX_CHROMA = 26.0
@@ -233,9 +238,9 @@ private const val GREY_PAGE_MAX_LIGHTNESS = 22.0
  *
  * With [light], a light edge gives a light page in its own color (for dark text, see [inkOn]): a little lighter if
  * needed, and calmer if very bright. Otherwise the page is dark, for white text. A colored edge keeps its hue at a
- * lightness the text reads on, a light one keeping a little more color so it doesn't go grey. A white, grey or black
- * edge gives a quiet version of the cover's [main] color (dark grey for a [monochrome] cover), lighter beside a light
- * edge, rather than a near-black page. A dark edge needs more color to count as colored: its hue barely shows.
+ * lightness the text reads on, a light one keeping a little more color so it doesn't go grey. A black or grey edge
+ * gives a black or grey page; a white one (when the page must be dark) a quiet version of the cover's [main] color
+ * (dark grey for a [monochrome] cover). A dark edge needs more color to count as colored: its hue barely shows.
  */
 internal fun Color.asCoverPage(main: Color, monochrome: Boolean, light: Boolean = false): Color {
     val (l, c, h) = lch(this)
@@ -248,6 +253,9 @@ internal fun Color.asCoverPage(main: Color, monochrome: Boolean, light: Boolean 
         val boost = 1 + 0.5 * kotlin.math.max(0.0, l - target) / 50
         return pageColor(target, kotlin.math.min(PAGE_MAX_CHROMA, c * boost), h, l - target, this)
     }
+    // A black or grey edge: the page continues it, black staying black (not a dark version of a small colored part).
+    if (l < LIGHT_EDGE) return fromLch(l.coerceIn(NEUTRAL_PAGE_MIN, PAGE_MAX_LIGHTNESS), kotlin.math.min(c, NEUTRAL_EDGE_MAX_CHROMA), h)
+    // A white edge under an always-dark page: a quiet version of the cover's main color rather than a dull grey.
     val (lm, cm, hm) = lch(main)
     val target = NEUTRAL_PAGE_DARK + (NEUTRAL_PAGE_LIGHT - NEUTRAL_PAGE_DARK) * ((l - 20) / 60).coerceIn(0.0, 1.0)
     if (monochrome || cm < 10) return fromLch(kotlin.math.min(target, GREY_PAGE_MAX_LIGHTNESS), 0.0, 0.0)
@@ -401,7 +409,7 @@ object CoverColorsCache {
         listOf(c.dominant, c.vibrant, c.darkMuted, c.lightMuted).joinToString(",") { it.toArgb().toString() },
         c.swatches.joinToString(",") { it.toArgb().toString() }, c.monochrome.toString(),
         c.bottomEdge?.toArgb()?.toString().orEmpty(), c.luminance?.toString().orEmpty(), c.rightEdge?.toArgb()?.toString().orEmpty(),
-        c.topLuminance?.toString().orEmpty(),
+        c.topLuminance?.toString().orEmpty(), c.pageEdge?.toArgb()?.toString().orEmpty(),
     ).joinToString(SEP)
 
     private fun decode(s: String): Pair<ArtworkRef, CoverColors>? = runCatching {
@@ -415,6 +423,7 @@ object CoverColorsCache {
             luminance = f.getOrNull(8)?.toFloatOrNull(),
             rightEdge = f.getOrNull(9)?.toIntOrNull()?.let { Color(it) },
             topLuminance = f.getOrNull(10)?.toFloatOrNull(),
+            pageEdge = f.getOrNull(11)?.toIntOrNull()?.let { Color(it) },
         )
     }.getOrNull()
 }
