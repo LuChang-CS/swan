@@ -79,12 +79,11 @@ import com.luchangcs.swan.core.designsystem.component.StyledSeekBar
 import com.luchangcs.swan.core.designsystem.component.SwanIcons
 import com.luchangcs.swan.core.designsystem.component.pseudoWaveform
 import com.luchangcs.swan.core.designsystem.component.rememberBlockedHint
-import com.luchangcs.swan.core.designsystem.component.settingFocus
 import com.luchangcs.swan.core.designsystem.component.shadersSupported
 import kotlin.math.roundToInt
 
-/** The key Now Playing's long-press opens its settings at (the group of what it shows). */
-const val NP_SETTINGS_CONTENT = "np_content"
+/** The parts of Now Playing that open their own settings on a long-press; each is a group of [NowPlayingSettings]. */
+enum class NpSection { TITLE, LYRICS, QUALITY, CONTROLS }
 
 /**
  * Every Now Playing setting, in the groups Settings › Appearance › Now Playing shows. Now Playing's own sheet shows the
@@ -128,39 +127,68 @@ fun NowPlayingSettings(
             }
         }
     }
-    SettingsGroup(stringResource(R.string.np_customize_title), Modifier.settingFocus(NP_SETTINGS_CONTENT)) {
-        val quality = stringResource(R.string.np_show_quality)
-        SettingsSwitch(quality, stringResource(R.string.np_show_quality_desc), ui.npShowQuality) { v -> update { it.copy(npShowQuality = v) } }
-        SettingsDependents(ui.npShowQuality, rememberBlockedHint(quality)) {
-            SettingsBlock(stringResource(R.string.np_quality_fields)) {
-                QualityFieldChips(ui.npQualityFields) { f -> update { it.copy(npQualityFields = f) } }
-            }
-        }
-        SettingsSwitch(stringResource(R.string.np_lyric_line), stringResource(R.string.np_lyric_line_desc), ui.npLyricLine) { v -> update { it.copy(npLyricLine = v) } }
-        SettingsSwitch(stringResource(R.string.np_play_filled), null, ui.npPlayButtonFilled) { v -> update { it.copy(npPlayButtonFilled = v) } }
-        SettingsBlock(stringResource(R.string.player_title_align)) {
-            AlignChips(TitleAlign.entries, ui.titleAlign, { it.name }) { v -> update { it.copy(titleAlign = v) } }
-        }
-        SettingsBlock(stringResource(R.string.player_title_size), summary = stringResource(R.string.player_title_size_desc)) {
-            Chips(TitleSize.entries, ui.titleSize, { titleSizeLabel(it) }) { v -> update { it.copy(titleSize = v) } }
-        }
-        SettingsBlock(stringResource(R.string.player_seek_style)) {
-            SeekStylePreviews(ui.seekBarStyle, previewPlaying) { v -> update { it.copy(seekBarStyle = v) } }
-        }
-    }
-    SettingsGroup(stringResource(R.string.player_lyrics)) {
-        SettingsBlock(stringResource(R.string.player_lyrics_size)) {
-            Chips(LyricsSize.entries, ui.lyricsSize, { lyricsSizeLabel(it) }) { v -> update { it.copy(lyricsSize = v) } }
-        }
-        SettingsBlock(stringResource(R.string.player_lyrics_align)) {
-            AlignChips(LyricsAlign.entries, ui.lyricsAlign, { it.name }) { v -> update { it.copy(lyricsAlign = v) } }
-        }
-    }
+    NpSection.entries.forEach { NpSectionSettings(it, ui, update, previewPlaying) }
     SettingsGroup(stringResource(R.string.np_group_gestures)) {
         SettingsSwitch(stringResource(R.string.np_swipe_skip), stringResource(R.string.np_swipe_skip_desc), ui.npSwipeSkip) { v -> update { it.copy(npSwipeSkip = v) } }
         SettingsSwitch(stringResource(R.string.np_hide_status_bar), stringResource(R.string.np_hide_status_bar_desc), ui.npHideStatusBar) { v -> update { it.copy(npHideStatusBar = v) } }
     }
     SettingsGroup(stringResource(R.string.np_group_buttons), content = buttons)
+}
+
+/**
+ * The settings of one part of Now Playing, as a group: all of them show in [NowPlayingSettings], and a long-press on
+ * that part shows its group alone. [quality]: the audio info line as it reads now, shown with its switch.
+ */
+@Composable
+fun NpSectionSettings(
+    section: NpSection,
+    ui: UiSettings,
+    update: ((UiSettings) -> UiSettings) -> Unit,
+    previewPlaying: Boolean = false,
+    quality: String? = null,
+) {
+    when (section) {
+        NpSection.TITLE -> SettingsGroup(stringResource(R.string.np_group_title)) {
+            SettingsBlock(stringResource(R.string.player_title_align)) {
+                AlignChips(TitleAlign.entries, ui.titleAlign, { it.name }) { v -> update { it.copy(titleAlign = v) } }
+            }
+            SettingsBlock(stringResource(R.string.player_title_size), summary = stringResource(R.string.player_title_size_desc)) {
+                Chips(TitleSize.entries, ui.titleSize, { titleSizeLabel(it) }) { v -> update { it.copy(titleSize = v) } }
+            }
+            SettingsSwitch(stringResource(R.string.np_queue_position), stringResource(R.string.np_queue_position_desc), ui.npQueuePosition) { v ->
+                update { it.copy(npQueuePosition = v) }
+            }
+        }
+        NpSection.LYRICS -> SettingsGroup(stringResource(R.string.player_lyrics)) {
+            SettingsSwitch(stringResource(R.string.np_lyric_line), stringResource(R.string.np_lyric_line_desc), ui.npLyricLine) { v -> update { it.copy(npLyricLine = v) } }
+            SettingsSwitch(stringResource(R.string.np_lyrics_karaoke), stringResource(R.string.np_lyrics_karaoke_desc), ui.lyricsWordByWord) { v ->
+                update { it.copy(lyricsWordByWord = v) }
+            }
+            SettingsBlock(stringResource(R.string.player_lyrics_size)) {
+                Chips(LyricsSize.entries, ui.lyricsSize, { lyricsSizeLabel(it) }) { v -> update { it.copy(lyricsSize = v) } }
+            }
+            SettingsBlock(stringResource(R.string.player_lyrics_align)) {
+                AlignChips(LyricsAlign.entries, ui.lyricsAlign, { it.name }) { v -> update { it.copy(lyricsAlign = v) } }
+            }
+        }
+        NpSection.QUALITY -> SettingsGroup(stringResource(R.string.np_quality_title)) {
+            val name = stringResource(R.string.np_show_quality)
+            SettingsSwitch(name, quality?.takeIf { ui.npShowQuality } ?: stringResource(R.string.np_show_quality_desc), ui.npShowQuality) { v ->
+                update { it.copy(npShowQuality = v) }
+            }
+            SettingsDependents(ui.npShowQuality, rememberBlockedHint(name)) {
+                SettingsBlock(stringResource(R.string.np_quality_fields)) {
+                    QualityFieldChips(ui.npQualityFields) { f -> update { it.copy(npQualityFields = f) } }
+                }
+            }
+        }
+        NpSection.CONTROLS -> SettingsGroup(stringResource(R.string.np_group_controls)) {
+            SettingsSwitch(stringResource(R.string.np_play_filled), null, ui.npPlayButtonFilled) { v -> update { it.copy(npPlayButtonFilled = v) } }
+            SettingsBlock(stringResource(R.string.player_seek_style)) {
+                SeekStylePreviews(ui.seekBarStyle, previewPlaying) { v -> update { it.copy(seekBarStyle = v) } }
+            }
+        }
+    }
 }
 
 /**

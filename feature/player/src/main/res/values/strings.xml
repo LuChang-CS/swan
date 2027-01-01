@@ -94,6 +94,11 @@
     <string name="player_lyrics_large">Large</string>
     <string name="player_lyrics_align">Lyrics alignment</string>
     <string name="player_title_align">Title alignment</string>
+    <string name="np_group_title">Title and artist</string>
+    <string name="np_group_controls">Playback controls</string>
+    <string name="np_queue_position">Queue position</string>
+    <string name="np_queue_position_desc">Where the song is in the queue (“3 / 20”), by the title</string>
+    <string name="np_all_settings">All Now Playing settings</string>
     <string name="player_title_size">Title size</string>
     <string name="player_title_size_desc">The song\'s title and artist (not the title over the lyrics)</string>
     <string name="player_size_xlarge">Extra large</string>
@@ -120,13 +125,11 @@
     <string name="vis_scope">Oscilloscope</string>
     <string name="vis_particles">Particles</string>
     <string name="vis_nebula">Nebula</string>
-    <string name="np_customize_title">What it shows</string>
     <string name="np_customize_hint">Tap a framed spot to change its button. Long-pressing any button on Now Playing does the same.</string>
     <string name="np_edit_layout">Edit button layout</string>
     <string name="np_edit_hint">Tap a dashed frame to change it · drag bottom buttons to reorder</string>
     <string name="np_edit_done">Done</string>
     <string name="np_quality_title">Audio info</string>
-    <string name="np_quality_hidden">(hidden)</string>
     <string name="np_quality_format">Format (FLAC, MP3…)</string>
     <string name="np_quality_bit_depth">Bit depth (16 bit…)</string>
     <string name="np_quality_sample_rate">Sample rate (44.1 kHz…)</string>
@@ -192,6 +195,8 @@
     <string name="np_show_quality_desc">The format, bit depth and more, under the seek bar</string>
     <string name="np_quality_fields">Details shown</string>
     <string name="np_lyric_line_desc">Under the title, when the song has synced lyrics</string>
+    <string name="np_lyrics_karaoke">Word-by-word highlight</string>
+    <string name="np_lyrics_karaoke_desc">The line being sung lights up as it\'s sung; off, the whole line lights at once</string>
     <string name="np_group_gestures">Gestures and status bar</string>
     <string name="np_group_buttons">Buttons</string>
     <string name="np_swipe_skip">Swipe to skip</string>

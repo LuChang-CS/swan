@@ -63,7 +63,7 @@ import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
 import kotlinx.coroutines.launch
 
-internal enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_TO_PLAYLIST, LYRICS_EDITOR, LOOK, SHARE, CUSTOMIZE, QUALITY, OUTPUT }
+internal enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_TO_PLAYLIST, LYRICS_EDITOR, LOOK, SHARE, SECTION, OUTPUT }
 
 /** Full-screen immersive player with five layouts. */
 @Composable
@@ -95,6 +95,8 @@ fun NowPlayingScreen(
     }
     var sheet by rememberSaveable { mutableStateOf(Sheet.NONE) }
     var shareLine by rememberSaveable { mutableStateOf(-1) }
+    // The part of Now Playing long-pressed, whose settings the section sheet shows.
+    var section by rememberSaveable { mutableStateOf(NpSection.TITLE) }
     // Layout editing: slots get dashed frames; tapping one picks its button.
     var editing by rememberSaveable { mutableStateOf(false) }
     var pickSlot by remember { mutableStateOf<NpLayout.Slot?>(null) }
@@ -190,7 +192,7 @@ fun NowPlayingScreen(
         if (style != NowPlayingStyle.FULLBLEED) NpBackdrop(viewModel, ui.npBackground, ui.npBlurDp, song, state.isPlaying, base)
         val album = song.album?.takeIf { it.isNotBlank() }
         // Isolated left to right, or a right-to-left layout shows "108 / 44".
-        val queuePosition = state.queue.size.takeIf { it > 1 }?.let { "\u2066${state.currentIndex + 1} / $it\u2069" }
+        val queuePosition = state.queue.size.takeIf { it > 1 && ui.npQueuePosition }?.let { "\u2066${state.currentIndex + 1} / $it\u2069" }
         val onAlbum = song.albumId?.let { id -> { onOpenAlbum(id) } }
         val more: @Composable () -> Unit = {
             NpMoreMenu(
@@ -229,7 +231,7 @@ fun NowPlayingScreen(
             onShareLine = { i -> shareLine = i; sheet = Sheet.SHARE },
             onSheet = { s -> if (s == Sheet.SHARE) shareLine = -1; sheet = s },
             onAudioEffects = onOpenAudioEffects,
-            onCustomize = { sheet = Sheet.CUSTOMIZE },
+            onCustomize = { s -> section = s; sheet = Sheet.SECTION },
             editing = editing,
             onEditSlot = { pickSlot = it },
             onEditLayout = { sheet = Sheet.NONE; editing = true },
@@ -291,9 +293,8 @@ fun NowPlayingScreen(
         Sheet.LYRICS_OFFSET -> LyricsOffsetSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.LYRICS_EDITOR -> LyricsEditorDialog(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.LOOK -> NpSettingsSheet(viewModel, onDismiss = { sheet = Sheet.NONE }, onEditLayout = { sheet = Sheet.NONE; editing = true })
-        Sheet.QUALITY -> QualitySheet(viewModel, song, onDismiss = { sheet = Sheet.NONE })
         Sheet.OUTPUT -> OutputSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
-        Sheet.CUSTOMIZE -> NpSettingsSheet(viewModel, onDismiss = { sheet = Sheet.NONE }, onEditLayout = { sheet = Sheet.NONE; editing = true }, focus = NP_SETTINGS_CONTENT)
+        Sheet.SECTION -> NpSectionSheet(viewModel, section, song, onDismiss = { sheet = Sheet.NONE }, onMore = { sheet = Sheet.LOOK })
         Sheet.SHARE -> {
             // The song being shared stays while the sheet is open, though the next one may start playing: the card and
             // the lines picked for it don't change under the user's hands.
@@ -395,8 +396,8 @@ internal class NpCommon(
     val onShareLine: (Int) -> Unit,
     val onSheet: (Sheet) -> Unit,
     val onAudioEffects: () -> Unit,
-    /** Long-press on most elements: choose what Now Playing shows. */
-    val onCustomize: () -> Unit,
+    /** Long-press on a part of Now Playing (title, lyrics, audio info, play): its settings. */
+    val onCustomize: (NpSection) -> Unit,
     val editing: Boolean,
     val onEditSlot: (NpLayout.Slot) -> Unit,
     /** Long-press on a button: edit the button layout. */

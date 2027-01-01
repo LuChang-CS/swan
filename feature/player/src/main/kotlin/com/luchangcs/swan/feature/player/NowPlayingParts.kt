@@ -473,7 +473,7 @@ internal fun NpInfo(c: NpCommon) {
         }
         SongSwap(c.song, c.skipDirection, Modifier.weight(1f), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = align.box, follow = SwipeFollow.TEXT) { song ->
             Column(
-                Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = c.onCustomize, indication = null, interactionSource = null),
+                Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = { c.onCustomize(NpSection.TITLE) }, indication = null, interactionSource = null),
                 horizontalAlignment = align.horizontal,
             ) {
                 // Long titles scroll instead of being cut off.
@@ -501,7 +501,7 @@ internal fun NpArtist(c: NpCommon, song: Song, style: TextStyle, modifier: Modif
             modifier = Modifier.clip(RoundedCornerShape(6.dp)).combinedClickable(
                 enabled = artists.isNotEmpty() && !c.editing,
                 onClick = { if (artists.size == 1) c.onOpenArtist(artists[0]) else pick = true },
-                onLongClick = c.onCustomize,
+                onLongClick = { c.onCustomize(NpSection.TITLE) },
             ),
         )
         SwanDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
@@ -565,7 +565,7 @@ internal fun NpSeek(c: NpCommon, modifier: Modifier = Modifier, compact: Boolean
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         // Long-press: choose what this line shows.
                         modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                            .combinedClickable(onClick = { c.onSheet(Sheet.INFO) }, onLongClick = { c.onSheet(Sheet.QUALITY) }),
+                            .combinedClickable(onClick = { c.onSheet(Sheet.INFO) }, onLongClick = { c.onCustomize(NpSection.QUALITY) }),
                     )
                 }
             }
@@ -606,7 +606,7 @@ internal fun NpControls(c: NpCommon, modifier: Modifier = Modifier, compact: Boo
             Modifier.size(play).graphicsLayer { if (filled) { scaleX = playScale.value; scaleY = playScale.value } }
                 .clip(if (filled) RoundedCornerShape(if (state.isPlaying) play * 0.35f else play / 2) else CircleShape)
                 .then(if (filled) Modifier.background(LocalNpInk.current) else Modifier)
-                .combinedClickable(onClick = c.viewModel::togglePlay, onLongClick = c.onCustomize),
+                .combinedClickable(onClick = c.viewModel::togglePlay, onLongClick = { c.onCustomize(NpSection.CONTROLS) }),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

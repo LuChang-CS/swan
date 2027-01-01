@@ -87,14 +87,12 @@ import com.luchangcs.swan.core.data.settings.QualityField
 import com.luchangcs.swan.core.designsystem.component.CoverImage
 import com.luchangcs.swan.core.designsystem.component.NameDialog
 import com.luchangcs.swan.core.designsystem.component.PlayingBars
-import com.luchangcs.swan.core.designsystem.component.ProvideSettingsFocus
-import com.luchangcs.swan.core.designsystem.component.SettingsDependents
+import com.luchangcs.swan.core.designsystem.component.SettingsEntry
+import com.luchangcs.swan.core.designsystem.component.SettingsGroup
 import com.luchangcs.swan.core.designsystem.component.SettingsItem
-import com.luchangcs.swan.core.designsystem.component.SettingsSwitch
 import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
 import com.luchangcs.swan.core.designsystem.component.formatDuration
 import com.luchangcs.swan.core.designsystem.component.notify
-import com.luchangcs.swan.core.designsystem.component.rememberBlockedHint
 import com.luchangcs.swan.core.designsystem.component.sheetMaxHeight
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
@@ -416,25 +414,23 @@ fun LyricsOffsetSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NpSettingsSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onEditLayout: () -> Unit, focus: String? = null) {
+fun NpSettingsSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onEditLayout: () -> Unit) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        ProvideSettingsFocus(focus) {
-            Column(Modifier.sheetMaxHeight().fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
-                Text(stringResource(R.string.player_look), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
-                NowPlayingSettings(ui, viewModel::updateUi, previewPlaying = state.isPlaying) {
-                    SettingsItem(stringResource(R.string.np_edit_layout), stringResource(R.string.np_customize_hint), onClick = onEditLayout) {
-                        Icon(Icons.Rounded.DragHandle, null)
-                    }
-                    if (ui.npLayout != NpLayout()) {
-                        TextButton(onClick = { viewModel.updateUi { it.copy(npLayout = NpLayout()) } }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                            Text(stringResource(R.string.np_customize_reset))
-                        }
+        Column(Modifier.sheetMaxHeight().fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+            Text(stringResource(R.string.player_look), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
+            NowPlayingSettings(ui, viewModel::updateUi, previewPlaying = state.isPlaying) {
+                SettingsItem(stringResource(R.string.np_edit_layout), stringResource(R.string.np_customize_hint), onClick = onEditLayout) {
+                    Icon(Icons.Rounded.DragHandle, null)
+                }
+                if (ui.npLayout != NpLayout()) {
+                    TextButton(onClick = { viewModel.updateUi { it.copy(npLayout = NpLayout()) } }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                        Text(stringResource(R.string.np_customize_reset))
                     }
                 }
-                Spacer(Modifier.height(24.dp))
             }
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -510,25 +506,24 @@ internal fun qualityText(song: Song, fields: Set<QualityField>, output: String?)
     ).joinToString(" · ")
 }
 
-/** What the audio info line shows (long-press it on Now Playing). */
+/**
+ * The settings of the part of Now Playing that was long-pressed (its title, lyrics, audio info or play button), and
+ * the way to all of them.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun QualitySheet(viewModel: PlayerViewModel, song: Song, onDismiss: () -> Unit) {
+internal fun NpSectionSheet(viewModel: PlayerViewModel, section: NpSection, song: Song, onDismiss: () -> Unit, onMore: () -> Unit) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
-    val output = rememberOutputDevice(viewModel).name
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val output = if (section == NpSection.QUALITY && QualityField.OUTPUT in ui.npQualityFields) rememberOutputDevice(viewModel).name else null
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.sheetMaxHeight().fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
-            Text(stringResource(R.string.np_quality_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp))
-            Text(
-                qualityText(song, ui.npQualityFields, output).ifEmpty { "—" }.takeIf { ui.npShowQuality } ?: stringResource(R.string.np_quality_hidden),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 4.dp),
+            NpSectionSettings(
+                section, ui, viewModel::updateUi, previewPlaying = state.isPlaying,
+                quality = if (section == NpSection.QUALITY) qualityText(song, ui.npQualityFields, output).ifEmpty { "—" } else null,
             )
-            val quality = stringResource(R.string.np_show_quality)
-            SettingsSwitch(quality, null, ui.npShowQuality, Modifier.padding(horizontal = 4.dp)) { v -> viewModel.updateUi { it.copy(npShowQuality = v) } }
-            SettingsDependents(ui.npShowQuality, rememberBlockedHint(quality)) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    QualityFieldChips(ui.npQualityFields) { f -> viewModel.updateUi { it.copy(npQualityFields = f) } }
-                }
+            SettingsGroup(null) {
+                SettingsEntry(stringResource(R.string.np_all_settings), null, onClick = onMore)
             }
             Spacer(Modifier.height(24.dp))
         }

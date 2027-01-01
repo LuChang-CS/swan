@@ -85,6 +85,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         val lyricsAlign = stringPreferencesKey("np_lyrics_align")
         val titleAlign = stringPreferencesKey("np_title_align")
         val titleSize = stringPreferencesKey("np_title_size")
+        val npQueuePosition = booleanPreferencesKey("np_queue_position")
         val lyricsWordByWord = booleanPreferencesKey("lyrics_word_by_word")
         val visualizer = stringPreferencesKey("visualizer_style")
         val npBackground = stringPreferencesKey("np_background")
@@ -170,6 +171,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             lyricsAlign = p[Keys.lyricsAlign]?.let { runCatching { LyricsAlign.valueOf(it) }.getOrNull() } ?: d.lyricsAlign,
             titleAlign = p[Keys.titleAlign]?.let { runCatching { TitleAlign.valueOf(it) }.getOrNull() } ?: d.titleAlign,
             titleSize = p[Keys.titleSize]?.let { runCatching { TitleSize.valueOf(it) }.getOrNull() } ?: d.titleSize,
+            npQueuePosition = p[Keys.npQueuePosition] ?: d.npQueuePosition,
             lyricsWordByWord = p[Keys.lyricsWordByWord] ?: d.lyricsWordByWord,
             visualizerStyle = p[Keys.visualizer]?.let { runCatching { VisualizerStyle.valueOf(it) }.getOrNull() } ?: d.visualizerStyle,
             npBackground = p[Keys.npBackground]?.let { runCatching { NpBackground.valueOf(it) }.getOrNull() } ?: d.npBackground,
@@ -275,6 +277,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             p[Keys.lyricsAlign] = next.lyricsAlign.name
             p[Keys.titleAlign] = next.titleAlign.name
             p[Keys.titleSize] = next.titleSize.name
+            p[Keys.npQueuePosition] = next.npQueuePosition
             p[Keys.lyricsWordByWord] = next.lyricsWordByWord
             p[Keys.visualizer] = next.visualizerStyle.name
             p[Keys.npBackground] = next.npBackground.name

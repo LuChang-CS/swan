@@ -223,7 +223,7 @@ internal fun NpLyricLine(c: NpCommon) {
     val align = rememberLyricsAlign(ui.lyricsAlign)
     Box(
         Modifier.fillMaxWidth().padding(top = 8.dp).height(26.dp).clip(RoundedCornerShape(6.dp))
-            .combinedClickable(enabled = !c.editing, onClick = c.onLyrics, onLongClick = c.onCustomize),
+            .combinedClickable(enabled = !c.editing, onClick = c.onLyrics, onLongClick = { c.onCustomize(NpSection.LYRICS) }),
         contentAlignment = align.box,
     ) {
         AnimatedContent(
@@ -294,7 +294,7 @@ internal fun NpLyricLines(c: NpCommon, modifier: Modifier = Modifier) {
                         }
                     },
                 )
-                .combinedClickable(enabled = !c.editing, onClick = c.onLyrics, onLongClick = c.onCustomize),
+                .combinedClickable(enabled = !c.editing, onClick = c.onLyrics, onLongClick = { c.onCustomize(NpSection.LYRICS) }),
             transitionSpec = {
                 (slideInVertically(tween(LINE_MS)) { it / count } + fadeIn(tween(LINE_MS))) togetherWith
                     (slideOutVertically(tween(LINE_MS)) { -it / count } + fadeOut(tween(LINE_MS / 2)))

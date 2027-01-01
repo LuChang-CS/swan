@@ -178,6 +178,8 @@ data class UiSettings(
     val lyricsAlign: LyricsAlign = LyricsAlign.START,
     val titleAlign: TitleAlign = TitleAlign.START,
     val titleSize: TitleSize = TitleSize.MEDIUM,
+    /** Where the song is in the queue ("3 / 20") shows by the title on Now Playing. */
+    val npQueuePosition: Boolean = true,
     /** Word-timed lyrics on Now Playing light up word by word; off, the whole line lights at once. */
     val lyricsWordByWord: Boolean = true,
     val visualizerStyle: VisualizerStyle = VisualizerStyle.RING,
