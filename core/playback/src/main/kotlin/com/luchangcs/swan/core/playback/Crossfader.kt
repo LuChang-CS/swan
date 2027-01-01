@@ -42,6 +42,8 @@ data class CrossfadeConfig(
 internal class Crossfader(
     private val context: Context,
     private val main: ExoPlayer,
+    /** Sets the main player's volume; the incoming player follows its [VolumeMixer.shared] part. */
+    private val mixer: VolumeMixer,
     private val scope: CoroutineScope,
     private val mediaSourceFactory: () -> MediaSource.Factory,
     private val config: () -> CrossfadeConfig,
@@ -159,8 +161,8 @@ internal class Crossfader(
         val fadeMs = config().durationMs.coerceAtLeast(1)
         val p = (1f - (duration - main.currentPosition).toFloat() / fadeMs).coerceIn(0f, 1f)
         // Equal-power curves keep perceived loudness steady through the overlap.
-        main.volume = cos(p * PI / 2).toFloat()
-        if (player.isPlaying) player.volume = sin(p * PI / 2).toFloat()
+        mixer.crossfade = cos(p * PI / 2).toFloat()
+        if (player.isPlaying) player.volume = sin(p * PI / 2).toFloat() * mixer.shared
     }
 
     private suspend fun handOver() {
@@ -168,8 +170,8 @@ internal class Crossfader(
         if (!main.isPlaying || main.playbackState != Player.STATE_READY) return
         // Both now play the same track at (almost) the same spot; a 40 ms swap hides the tiny offset.
         for (i in 1..4) {
-            main.volume = i / 4f
-            player.volume = 1f - i / 4f
+            mixer.crossfade = i / 4f
+            player.volume = (1f - i / 4f) * mixer.shared
             delay(10)
         }
         player.stop()
@@ -178,7 +180,7 @@ internal class Crossfader(
 
     private fun cancel() {
         incoming?.stop()
-        main.volume = 1f
+        mixer.crossfade = 1f
         phase = Phase.IDLE
     }
 
@@ -192,7 +194,7 @@ internal class Crossfader(
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && player != null && player.isPlaying &&
             mediaItem?.mediaId == player.currentMediaItem?.mediaId
         ) {
-            main.volume = 0f
+            mixer.crossfade = 0f
             ownSeek = true
             main.seekTo(player.currentPosition + HANDOVER_LEAD_MS)
             phase = Phase.HANDOVER

@@ -108,6 +108,7 @@ class PlaybackService : MediaLibraryService() {
     private val persistScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val restoredSignal = CompletableDeferred<Unit>()
     private lateinit var player: ExoPlayer
+    private lateinit var mixer: VolumeMixer
     private lateinit var session: MediaLibrarySession
     private lateinit var statsTracker: PlayStatsTracker
     private var restored = false
@@ -152,6 +153,7 @@ class PlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+        mixer = VolumeMixer(player)
         shared.audioSessionId = player.audioSessionId
         // Lets system and third-party equalizers attach to Swan's session.
         sendBroadcast(
@@ -161,7 +163,7 @@ class PlaybackService : MediaLibraryService() {
                 .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC),
         )
         crossfader = Crossfader(
-            context = this, main = player, scope = scope,
+            context = this, main = player, mixer = mixer, scope = scope,
             mediaSourceFactory = {
                 DefaultMediaSourceFactory(
                     RoutingDataSource.Factory(this, decoderPack),
@@ -577,12 +579,12 @@ class PlaybackService : MediaLibraryService() {
             // Played again mid-fade: the player never actually paused, so tell controllers it's playing again.
             setFadingOut(false)
             if (ms <= 0) {
-                exo.volume = 1f
+                mixer.pauseFade = 1f
                 super.play()
                 return
             }
-            val from = if (exo.isPlaying || fadingOut) exo.volume else 0f
-            exo.volume = from
+            val from = if (exo.isPlaying || fadingOut) mixer.pauseFade else 0f
+            mixer.pauseFade = from
             super.play()
             fadeJob = scope.launch { ramp(from, 1f, ms) }
         }
@@ -593,15 +595,15 @@ class PlaybackService : MediaLibraryService() {
             fadeJob?.cancel()
             if (ms <= 0 || !exo.isPlaying) {
                 super.pause()
-                exo.volume = 1f
+                mixer.pauseFade = 1f
                 setFadingOut(false)
                 return
             }
             setFadingOut(true)
             fadeJob = scope.launch {
-                ramp(exo.volume, 0f, ms)
+                ramp(mixer.pauseFade, 0f, ms)
                 exo.pause()
-                exo.volume = 1f
+                mixer.pauseFade = 1f
                 setFadingOut(false)
             }
         }
@@ -614,7 +616,7 @@ class PlaybackService : MediaLibraryService() {
             val start = SystemClock.elapsedRealtime()
             while (true) {
                 val t = ((SystemClock.elapsedRealtime() - start).toFloat() / ms).coerceIn(0f, 1f)
-                exo.volume = from + (to - from) * t
+                mixer.pauseFade = from + (to - from) * t
                 if (t >= 1f) return
                 delay(RAMP_STEP_MS)
             }
@@ -781,7 +783,7 @@ class PlaybackService : MediaLibraryService() {
     private fun scheduleSleep(timer: SleepTimer?) {
         sleepJob?.cancel()
         pauseAtTransition = false
-        player.volume = 1f
+        mixer.sleepFade = 1f
         timer ?: return
         sleepJob = scope.launch {
             val fadeMs = if (timer.fadeOut && !timer.finishCurrentSong) FADE_MS else 0L
@@ -795,13 +797,13 @@ class PlaybackService : MediaLibraryService() {
             if (fadeMs > 0) {
                 val steps = 30
                 repeat(steps) { i ->
-                    player.volume = 1f - (i + 1).toFloat() / steps
+                    mixer.sleepFade = 1f - (i + 1).toFloat() / steps
                     delay(fadeMs / steps)
                 }
             }
             audioFocus.cancelResume()
             player.pause()
-            player.volume = 1f
+            mixer.sleepFade = 1f
             shared.setSleepTimer(null)
         }
     }
