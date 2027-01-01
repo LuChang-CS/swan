@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,9 +99,12 @@ fun NowPlayingScreen(
     var editing by rememberSaveable { mutableStateOf(false) }
     var pickSlot by remember { mutableStateOf<NpLayout.Slot?>(null) }
     val style = ui.nowPlayingStyle
-    // The lyrics button flips the lyrics from what the style shows by default (none, or the lyrics for the lyrics
-    // style and on large screens); choosing another style starts again from its default.
-    var lyricsFlipped by rememberSaveable(style) { mutableStateOf(false) }
+    // Whether the lyrics button chose to show the lyrics; null: what the style shows by default (none, or the lyrics for
+    // the lyrics style and beside the art on large screens). Choosing another style starts again from its default. It
+    // is what's shown, not a flip of the default: turning a tablet, whose default differs either way up, keeps it.
+    var lyricsChoice by rememberSaveable(style) { mutableStateOf<Boolean?>(null) }
+    // The current layout's default, set by the layout below.
+    var lyricsDefault by remember { mutableStateOf(style == NowPlayingStyle.LYRICS) }
     val skipDirection = rememberSkipDirection(song, state.currentIndex, state.queue.size)
     // The neighbours' covers are decoded in advance, so skipping shows the new cover with the new title.
     val neighbours = remember(state.currentIndex, state.queue) {
@@ -120,7 +124,7 @@ fun NowPlayingScreen(
     // Back leaves the inline lyrics view before collapsing the player.
     androidx.compose.runtime.key(backOrder) {
         // Back returns from the lyrics (or, on the lyrics style, from the cover) to what the style shows.
-        BackHandler(enabled = !covered && lyricsFlipped) { lyricsFlipped = false }
+        BackHandler(enabled = !covered && lyricsChoice != null && lyricsChoice != lyricsDefault) { lyricsChoice = null }
         BackHandler(enabled = !covered && editing) { editing = false }
     }
     val ab by viewModel.abRepeat.collectAsStateWithLifecycle()
@@ -221,7 +225,7 @@ fun NowPlayingScreen(
             song = song,
             onQueue = { sheet = Sheet.QUEUE },
             onSleep = { sheet = Sheet.SLEEP },
-            onLyrics = { lyricsFlipped = !lyricsFlipped },
+            onLyrics = { lyricsChoice = !(lyricsChoice ?: lyricsDefault) },
             onShareLine = { i -> shareLine = i; sheet = Sheet.SHARE },
             onSheet = { s -> if (s == Sheet.SHARE) shareLine = -1; sheet = s },
             onAudioEffects = onOpenAudioEffects,
@@ -244,16 +248,20 @@ fun NowPlayingScreen(
                     val compact = maxHeight < 600.dp
                     // Large screens have room for the lyrics beside the art, so they show them unless turned off.
                     val lyricsByDefault = style == NowPlayingStyle.LYRICS || (maxWidth >= 1000.dp && !compact)
+                    SideEffect { lyricsDefault = lyricsByDefault }
                     // The buttons are rearranged with every slot on screen.
-                    val lyrics = !editing && lyricsByDefault != lyricsFlipped
+                    val lyrics = !editing && (lyricsChoice ?: lyricsByDefault)
                     WideLayout(common, topBar, style, lyrics, compact, base)
                 } else {
                     // Tall tablets: keep the phone layout but don't stretch it edge to edge.
+                    val lyricsByDefault = style == NowPlayingStyle.LYRICS
+                    SideEffect { lyricsDefault = lyricsByDefault }
+                    val lyrics = lyricsChoice ?: lyricsByDefault
                     Box(Modifier.widthIn(max = 600.dp).fillMaxHeight()) {
                         when {
                             // The full cover's lyrics stay on its page; the other styles' on their backdrop.
-                            style == NowPlayingStyle.FULLBLEED && lyricsFlipped -> FullCoverLyricsLayout(common, topBar, base)
-                            (style == NowPlayingStyle.LYRICS) != lyricsFlipped -> LyricsLayout(common, topBar)
+                            style == NowPlayingStyle.FULLBLEED && lyrics -> FullCoverLyricsLayout(common, topBar, base)
+                            lyrics -> LyricsLayout(common, topBar)
                             // The lyrics style with its lyrics turned off shows the cover.
                             style == NowPlayingStyle.LYRICS || style == NowPlayingStyle.CARD -> CardLayout(common, topBar)
                             style == NowPlayingStyle.VINYL -> VinylLayout(common, topBar)
