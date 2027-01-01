@@ -70,6 +70,8 @@ class LibraryScanner @Inject constructor(
     private val _state = MutableStateFlow<ScanState>(ScanState.Idle)
     val state: StateFlow<ScanState> = _state.asStateFlow()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** Files read at the same time (one limit for the whole scan: a new limited view per file wouldn't limit anything). */
+    private val readers = Dispatchers.IO.limitedParallelism(4)
 
     /** Missing songs the last scan kept back until the user confirms (see [ScanState.Finished.held]). */
     @Volatile private var held: List<Long> = emptyList()
@@ -238,7 +240,7 @@ class LibraryScanner @Inject constructor(
         changed.chunked(BATCH).forEach { batch ->
             val parsed = coroutineScope {
                 batch.map { f ->
-                    async(Dispatchers.IO.limitedParallelism(4)) { val meta = readTags(f); Triple(f, meta, probeUnknownLength(f, meta)) }
+                    async(readers) { val meta = readTags(f); Triple(f, meta, probeUnknownLength(f, meta, cues[f.path])) }
                 }.awaitAll()
             }
             db.withTransaction {
@@ -430,8 +432,11 @@ class LibraryScanner @Inject constructor(
     }
 
     /** Formats like WMA, TAK or DSD where neither our reader nor MediaStore has a length: ask the decoder pack, if installed. */
-    private fun probeUnknownLength(file: DiscoveredFile, meta: AudioMetadata?): ProbedAudio? {
-        if (probers.isEmpty() || meta?.cueSheet != null || (meta?.audio?.durationMs ?: 0L) > 0 || (file.durationMs ?: 0L) > 0) return null
+    private fun probeUnknownLength(file: DiscoveredFile, meta: AudioMetadata?, external: ExternalCue?): ProbedAudio? {
+        if (probers.isEmpty() || (meta?.audio?.durationMs ?: 0L) > 0 || (file.durationMs ?: 0L) > 0) return null
+        // Tracks of a cue sheet get their lengths from it.
+        if (!external?.slices.isNullOrEmpty()) return null
+        if (meta?.cueSheet?.let { text -> runCatching { CueMatcher.embedded(CueParser.parse(text)) }.getOrNull() }?.isNotEmpty() == true) return null
         return probers.firstNotNullOfOrNull { runCatching { it.probe(file.path) }.getOrNull() }
     }
 
@@ -470,12 +475,9 @@ class LibraryScanner @Inject constructor(
             val albumId = s.albumGroupKey?.let { key -> albumIds[key]?.also { resortAlbum(it, s, key) } ?: insertAlbum(s, key) }
             val m = s.meta
             val a = m.audio
-            // Formats like WMA, TAK or DSD where our reader has no duration: ask the decoder pack, if installed.
-            val probed = if (cue == null && (a?.durationMs ?: 0L) <= 0 && (s.file.durationMs ?: 0L) <= 0) {
-                probedLengths[s.file.path] ?: probers.firstNotNullOfOrNull { runCatching { it.probe(s.file.path) }.getOrNull() }
-            } else {
-                null
-            }
+            // Formats like WMA, TAK or DSD where our reader has no duration: what the decoder pack found while the file was
+            // read (never asked here, inside the database transaction, where a slow pack would hold up the database).
+            val probed = if (cue == null && (a?.durationMs ?: 0L) <= 0 && (s.file.durationMs ?: 0L) <= 0) probedLengths[s.file.path] else null
             val previous = existingId?.let { dao.songEntity(it) }
             val entity = SongEntity(
                 id = existingId ?: 0,
