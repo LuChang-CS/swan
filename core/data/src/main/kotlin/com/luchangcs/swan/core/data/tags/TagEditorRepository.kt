@@ -67,12 +67,17 @@ class TagEditorRepository @Inject constructor(
             // On Android 10 legacy storage can read but not write without WRITE_EXTERNAL_STORAGE, so go through MediaStore.
             val direct = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()
             val uri = if (direct) null else contentUri(song) ?: return@withContext SaveResult.Failed("not in MediaStore")
+            // Recorded before the file is touched, so even a process killed while copying back is finished on the next start.
+            var pending: Pending? = null
             try {
-                openForWrite(song.path, uri) { io -> TagWriter.write(io, edit, tempDir()) }
+                openForWrite(song.path, uri) { io ->
+                    TagWriter.write(io, edit, tempDir()) { tail, offset -> pending = Pending(tail, song.path, uri, offset).also { it.save() } }
+                }
+                pending?.delete()
             } catch (e: TagWriter.InterruptedWriteException) {
                 // The file is incomplete but e.tail holds the rest: finish now if possible, otherwise on the next start.
-                val pending = Pending(e.tail, song.path, uri, e.offset).also { it.save() }
-                if (runCatching { finish(pending) }.isFailure) {
+                val interrupted = pending ?: Pending(e.tail, song.path, uri, e.offset).also { it.save() }
+                if (runCatching { finish(interrupted) }.isFailure) {
                     return@withContext SaveResult.Interrupted
                 }
             } catch (e: SecurityException) {
@@ -151,7 +156,10 @@ class TagEditorRepository @Inject constructor(
     private class Pending(val tail: File, val path: String, val uri: Uri?, val offset: Long) {
         private val record get() = File(tail.parentFile, tail.name + PENDING)
 
-        fun save() = record.writeText(listOf(tail.name, path, uri?.toString().orEmpty(), offset.toString()).joinToString("\n"))
+        fun save() = java.io.FileOutputStream(record).use { out ->
+            out.write(listOf(tail.name, path, uri?.toString().orEmpty(), offset.toString()).joinToString("\n").toByteArray())
+            out.fd.sync()
+        }
 
         fun delete() {
             tail.delete()

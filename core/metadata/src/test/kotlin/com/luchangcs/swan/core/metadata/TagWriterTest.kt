@@ -104,8 +104,12 @@ class TagWriterTest {
     }
 
     /** A channel that fails after [budget] written bytes, like a storage device that fills up. */
-    private class FailingChannel(private val d: java.nio.channels.FileChannel, private var budget: Long) : java.nio.channels.FileChannel() {
-        private fun spend(n: Int) { budget -= n; if (budget < 0) throw java.io.IOException("No space left on device") }
+    private class FailingChannel(
+        private val d: java.nio.channels.FileChannel,
+        private var budget: Long,
+        private val failure: () -> Throwable = { java.io.IOException("No space left on device") },
+    ) : java.nio.channels.FileChannel() {
+        private fun spend(n: Int) { budget -= n; if (budget < 0) throw failure() }
         override fun write(src: java.nio.ByteBuffer, position: Long): Int {
             val n = minOf(src.remaining().toLong(), maxOf(budget, 1)).toInt()
             val slice = src.duplicate().apply { limit(position() + n) }
@@ -144,6 +148,32 @@ class TagWriterTest {
         assertThat(e.tail.isFile).isTrue()
         assertThat(f.readBytes()).isNotEqualTo(expected)
         java.io.RandomAccessFile(f, "rw").use { raf -> TagWriter.complete(TagWriter.Io(raf.channel, raf.channel), e.tail, e.offset) }
+        assertThat(f.readBytes()).isEqualTo(expected)
+        assertEdited(f)
+    }
+
+    /** Stands in for the process being killed: nothing after it runs, not even catch blocks for exceptions. */
+    private class Killed : Throwable()
+
+    @Test fun aWriteKilledWhileCopyingBackLeavesTheHandedOverTail() {
+        val original = Fixtures.flac(listOf("TITLE=Old"), picture = null)
+        val expected = file("expected.flac", original).also { TagWriter.write(it, edit, tmp.newFolder()) }.readBytes()
+        val f = file("d.flac", original)
+        var handedOver: Pair<File, Long>? = null
+        val error = java.io.RandomAccessFile(f, "rw").use { raf ->
+            val io = TagWriter.Io(raf.channel, FailingChannel(raf.channel, budget = 100, failure = ::Killed))
+            runCatching {
+                TagWriter.write(io, edit, tmp.newFolder("tagwriter")) { tail, offset ->
+                    assertThat(f.readBytes()).isEqualTo(original)
+                    handedOver = tail to offset
+                }
+            }.exceptionOrNull()
+        }
+        assertThat(error).isInstanceOf(Killed::class.java)
+        assertThat(f.readBytes()).isNotEqualTo(expected)
+        val (tail, offset) = handedOver!!
+        assertThat(tail.isFile).isTrue()
+        java.io.RandomAccessFile(f, "rw").use { raf -> TagWriter.complete(TagWriter.Io(raf.channel, raf.channel), tail, offset) }
         assertThat(f.readBytes()).isEqualTo(expected)
         assertEdited(f)
     }

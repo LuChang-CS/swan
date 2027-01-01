@@ -140,10 +140,14 @@ object TagWriter {
 
     fun write(raf: RandomAccessFile, edit: TagEdit, tempDir: File) = write(Io(raf.channel, raf.channel), edit, tempDir)
 
-    fun write(io: Io, edit: TagEdit, tempDir: File) {
+    /**
+     * [beforeOverwrite] runs once the complete new tail is safely in [tempDir] and right before the file starts to be
+     * overwritten: record it there, so a process killed mid-copy can still finish the edit with [complete].
+     */
+    fun write(io: Io, edit: TagEdit, tempDir: File, beforeOverwrite: (tail: File, offset: Long) -> Unit = { _, _ -> }) {
         when (kindOf(io)) {
-            Kind.FLAC -> writeFlac(io, edit, tempDir)
-            Kind.MP3 -> writeMp3(io, edit, tempDir)
+            Kind.FLAC -> writeFlac(io, edit, tempDir, beforeOverwrite)
+            Kind.MP3 -> writeMp3(io, edit, tempDir, beforeOverwrite)
             null -> throw UnsupportedTagFormatException("Only FLAC and MP3 can be edited")
         }
     }
@@ -163,7 +167,7 @@ object TagWriter {
 
     private class Block(val type: Int, val body: ByteArray)
 
-    private fun writeFlac(io: Io, edit: TagEdit, tempDir: File) {
+    private fun writeFlac(io: Io, edit: TagEdit, tempDir: File, beforeOverwrite: (File, Long) -> Unit) {
         val head = ByteArray(10)
         io.read(0, head)
         val start = if (String(head, 0, 3, Charsets.ISO_8859_1) == "ID3") id3TotalSize(head) else 0L
@@ -212,7 +216,7 @@ object TagWriter {
             bytes.write(blockHeader(PADDING, padding.toInt(), true))
             bytes.write(ByteArray(padding.toInt()))
         }
-        replaceRegion(io, start + 4, metadataEnd, bytes.toByteArray(), inPlace, tempDir)
+        replaceRegion(io, start + 4, metadataEnd, bytes.toByteArray(), inPlace, tempDir, beforeOverwrite)
     }
 
     private fun blockHeader(type: Int, len: Int, last: Boolean) =
@@ -278,7 +282,7 @@ object TagWriter {
     /** v2.3 frames that do not exist in v2.4. */
     private val V23_ONLY = setOf("TYER", "TDAT", "TIME", "TRDA", "TORY", "TSIZ", "EQUA", "RVAD", "IPLS")
 
-    private fun writeMp3(io: Io, edit: TagEdit, tempDir: File) {
+    private fun writeMp3(io: Io, edit: TagEdit, tempDir: File, beforeOverwrite: (File, Long) -> Unit) {
         val head = ByteArray(10)
         val read = io.read(0, head)
         val hasTag = read == 10 && String(head, 0, 3, Charsets.ISO_8859_1) == "ID3"
@@ -336,7 +340,7 @@ object TagWriter {
         tag.write(synchsafeBytes((total - 10).toInt()))
         tag.write(content)
         tag.write(ByteArray((total - 10 - content.size).toInt()))
-        replaceRegion(io, 0, oldSize, tag.toByteArray(), inPlace, tempDir)
+        replaceRegion(io, 0, oldSize, tag.toByteArray(), inPlace, tempDir, beforeOverwrite)
     }
 
     private fun frame(id: String, body: ByteArray, flags: Int = 0): ByteArray =
@@ -350,7 +354,9 @@ object TagWriter {
      * directory) and only then copied over the original. If that copy fails, [InterruptedWriteException] hands over
      * the temp file so the edit can be completed later; nothing is lost.
      */
-    private fun replaceRegion(io: Io, from: Long, to: Long, data: ByteArray, sameSize: Boolean, tempDir: File) {
+    private fun replaceRegion(
+        io: Io, from: Long, to: Long, data: ByteArray, sameSize: Boolean, tempDir: File, beforeOverwrite: (File, Long) -> Unit,
+    ) {
         if (sameSize) {
             check(data.size.toLong() == to - from) { "size mismatch" }
             io.write(from, data)
@@ -376,6 +382,7 @@ object TagWriter {
                 out.fd.sync()
             }
             check(tail.length() == tailSize) { "temporary copy is incomplete" }
+            beforeOverwrite(tail, from)
         } catch (e: Exception) {
             // The original hasn't been touched yet.
             tail.delete()
