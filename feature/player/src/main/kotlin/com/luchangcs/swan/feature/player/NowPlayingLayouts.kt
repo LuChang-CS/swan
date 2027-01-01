@@ -502,15 +502,15 @@ internal fun FloatArray.avg(from: Int, to: Int): Float {
 /**
  * Two panes side by side: landscape phones, tablets and unfolded foldables.
  *
- * A header runs across the top, the same with and without the lyrics: title, artist · album, the queue position, the
- * bottom row's buttons (in the user's order), the title button and the menu. Below it:
- * - without [lyrics], the art on the left; on the right a few lines of the lyrics around the one being sung, the seek
- *   bar and the playback controls;
- * - with [lyrics], the art (smaller) with the seek bar and the controls under it on the left, and the lyrics on the
- *   right, so the record or the visualizer keep playing beside the words.
- * Opening the lyrics leaves the header where it is: the art shrinks, the seek bar and the controls move under it, and
- * the few lines grow into the full lyrics. [compact]: a short screen (a phone on its side), where the art and the
- * controls beside the lyrics are made smaller to fit.
+ * - Without [lyrics], the art takes the whole height on the left (the full cover edge to edge, the other styles' art
+ *   as big as fits); on the right a column with the header's buttons, the title, a few lines of the lyrics around the
+ *   one being sung, the seek bar and the playback controls. Every style has the same column.
+ * - With [lyrics], a header runs across the top (title, artist · album, the queue position, the bottom row's buttons in
+ *   the user's order, the title button and the menu); below it the art (smaller) with the seek bar and the controls
+ *   under it on the left, and the lyrics on the right, so the record or the visualizer keep playing beside the words.
+ * Opening the lyrics moves the buttons and the title up into the header, the art shrinks, the seek bar and the
+ * controls move under it, and the few lines grow into the full lyrics. [compact]: a short screen (a phone on its side),
+ * where the art and the controls beside the lyrics are made smaller to fit.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -526,9 +526,9 @@ internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlay
     val ink by animateColorAsState(targetInk, tween(Motion.COLOR_BLEND_MS), label = "wideCoverInk")
     // The status bar and the navigation bar are over the page (only the clock is over the cover, under a haze).
     LightBars(c, status = targetInk != Color.White, navigation = targetInk != Color.White)
-    // The full-cover style lays out its header itself: beside the cover (which fills the height), or across the top with
-    // the lyrics.
-    val ownHeader = fullCover && !c.editing
+    // Each arrangement lays out its header itself: in the column beside the art, or across the top with the lyrics. Only
+    // rearranging the buttons keeps the usual top bar.
+    val ownHeader = !c.editing
     SharedTransitionLayout(Modifier.fillMaxSize().then(if (fullCover) Modifier.background(page) else Modifier)) {
         // Every wide header's buttons are the size of those beside the full cover, so they don't jump in size when the
         // lyrics open or the style changes.
@@ -553,13 +553,12 @@ internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlay
                         val motion = WideMotion(this@SharedTransitionLayout, this@AnimatedContent)
                         when {
                             content.editing -> WideEditing(c, content.style, motion)
-                            content.lyrics && content.style == NowPlayingStyle.FULLBLEED -> Column(Modifier.fillMaxSize()) {
+                            content.lyrics -> Column(Modifier.fillMaxSize()) {
                                 Box(Modifier.zIndex(1f).windowInsetsPadding(stableStatusBars()).displayCutoutPadding().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)).padding(horizontal = 24.dp)) { WideHeader(c, true, motion, headerButton) }
                                 Box(Modifier.weight(1f)) { WideLyrics(c, content.style, compact, motion) }
                             }
-                            content.lyrics -> WideLyrics(c, content.style, compact, motion)
                             content.style == NowPlayingStyle.FULLBLEED -> WideFullCover(c, motion, page, target, lightPage = targetInk != Color.White)
-                            else -> WideArtMode(c, content.style, motion)
+                            else -> WideArtColumn(c, content.style, motion)
                         }
                     }
                 }
@@ -606,15 +605,24 @@ internal class WideMotion(
     )
 }
 
-/** Without lyrics: the art on the left; a few lines of the lyrics, the seek bar and the controls on the right. */
+/**
+ * Without lyrics, the styles other than the full cover: their art as big as the height allows on the left, and the
+ * same column as beside the full cover on the right.
+ */
 @Composable
-private fun WideArtMode(c: NpCommon, style: NowPlayingStyle, motion: WideMotion) {
-    Row(Modifier.fillMaxSize().navigationBarsPadding().displayCutoutPadding().padding(start = 24.dp, end = 24.dp, bottom = 8.dp)) {
-        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-            WideArt(c, style, minOf(maxWidth, maxHeight) * 0.94f, motion)
+private fun WideArtColumn(c: NpCommon, style: NowPlayingStyle, motion: WideMotion) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val column = wideCoverColumn(c, maxWidth, maxHeight)
+        BoxWithConstraints(
+            Modifier.fillMaxHeight().width(column.start)
+                .windowInsetsPadding(stableStatusBars())
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Start + WindowInsetsSides.Bottom))
+                .padding(start = 24.dp, end = 16.dp, bottom = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            WideArt(c, style, minOf(maxWidth, maxHeight), motion)
         }
-        Spacer(Modifier.width(32.dp))
-        WidePlayer(c, motion, Modifier.weight(1f).fillMaxHeight())
+        WideControls(c, motion, column, maxWidth)
     }
 }
 
@@ -652,33 +660,43 @@ private fun WideFullCover(c: NpCommon, motion: WideMotion, page: Color, pageTarg
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxHeight
         WideCover(c, page, pageTarget, lightPage, motion, Modifier.fillMaxHeight().width(width))
-        val (start, end, size, leaveOut) = wideCoverColumn(c, maxWidth, maxHeight)
-        Column(
-            Modifier.fillMaxHeight().padding(start = start, end = maxWidth - end).windowInsetsPadding(stableStatusBars())
-                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                .padding(bottom = 8.dp),
-        ) {
-            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides size) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    c.header?.let { NpCollapseButton(it.onCollapse, with(motion) { Modifier.movingElement("collapse") }, size) }
-                    Spacer(Modifier.weight(1f))
-                    WideHeaderButtons(c, lyrics = false, with(motion) { Modifier.movingElement("buttons") }, buttonSize = size, leaveOut = leaveOut)
-                }
-            }
-            WideTitle(c, with(motion) { Modifier.movingBounds("title") }.padding(top = 4.dp), large = true)
-            WidePlayer(c, motion, Modifier.weight(1f).fillMaxWidth())
-        }
+        WideControls(c, motion, wideCoverColumn(c, maxWidth, maxHeight), maxWidth)
     }
 }
 
-/** Where the column beside the full cover starts and ends, and the size of its header's buttons (see [wideCoverColumn]). */
+/**
+ * The column beside the art, [column]'s width of a [width] wide screen: the header's buttons, the title, a few lines of
+ * the lyrics, the seek bar and the controls.
+ */
+@Composable
+private fun WideControls(c: NpCommon, motion: WideMotion, column: WideCoverColumn, width: Dp) {
+    val (start, end, size, leaveOut) = column
+    Column(
+        Modifier.fillMaxHeight().padding(start = start, end = width - end).windowInsetsPadding(stableStatusBars())
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+            .padding(bottom = 8.dp),
+    ) {
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides size) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                c.header?.let { NpCollapseButton(it.onCollapse, with(motion) { Modifier.movingElement("collapse") }, size) }
+                Spacer(Modifier.weight(1f))
+                WideHeaderButtons(c, lyrics = false, with(motion) { Modifier.movingElement("buttons") }, buttonSize = size, leaveOut = leaveOut)
+            }
+        }
+        WideTitle(c, with(motion) { Modifier.movingBounds("title") }.padding(top = 4.dp), large = true)
+        WidePlayer(c, motion, Modifier.weight(1f).fillMaxWidth())
+    }
+}
+
+/** Where the column beside the art starts and ends, and the size of its header's buttons (see [wideCoverColumn]). */
 private data class WideCoverColumn(val start: Dp, val end: Dp, val buttonSize: Dp, val leaveOut: Int)
 
 /**
- * The column beside the full cover on a [width] by [height] screen. It keeps some room from the cover: its header's
- * buttons get smaller first (down to 36 dp); only if they still wouldn't fit does it start earlier, over the cover's
- * faded end, where the page has nearly taken over, and only on a very narrow screen does the header leave out buttons
- * the menu also has. The other wide headers use the same button size, so the buttons don't change size between them.
+ * The column beside the art on a [width] by [height] screen, for every style: the full cover is a square as high as the
+ * screen, and the other styles' art fits in the same room. It keeps some room from the cover: its header's buttons get
+ * smaller first (down to 36 dp); only if they still wouldn't fit does it start earlier, over the cover's faded end,
+ * where the page has nearly taken over, and only on a very narrow screen does the header leave out buttons the menu
+ * also has. The header above the lyrics uses the same button size, so the buttons don't change size between them.
  */
 @Composable
 private fun wideCoverColumn(c: NpCommon, width: Dp, height: Dp): WideCoverColumn {
