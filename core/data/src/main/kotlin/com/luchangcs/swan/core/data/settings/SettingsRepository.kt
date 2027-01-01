@@ -84,6 +84,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         val lyricsSize = stringPreferencesKey("np_lyrics_size")
         val lyricsAlign = stringPreferencesKey("np_lyrics_align")
         val titleAlign = stringPreferencesKey("np_title_align")
+        val titleSize = stringPreferencesKey("np_title_size")
         val visualizer = stringPreferencesKey("visualizer_style")
         val npBackground = stringPreferencesKey("np_background")
         val fullCoverPage = stringPreferencesKey("np_full_cover_page")
@@ -167,6 +168,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             lyricsSize = p[Keys.lyricsSize]?.let { runCatching { LyricsSize.valueOf(it) }.getOrNull() } ?: d.lyricsSize,
             lyricsAlign = p[Keys.lyricsAlign]?.let { runCatching { LyricsAlign.valueOf(it) }.getOrNull() } ?: d.lyricsAlign,
             titleAlign = p[Keys.titleAlign]?.let { runCatching { TitleAlign.valueOf(it) }.getOrNull() } ?: d.titleAlign,
+            titleSize = p[Keys.titleSize]?.let { runCatching { TitleSize.valueOf(it) }.getOrNull() } ?: d.titleSize,
             visualizerStyle = p[Keys.visualizer]?.let { runCatching { VisualizerStyle.valueOf(it) }.getOrNull() } ?: d.visualizerStyle,
             npBackground = p[Keys.npBackground]?.let { runCatching { NpBackground.valueOf(it) }.getOrNull() } ?: d.npBackground,
             fullCoverPage = p[Keys.fullCoverPage]?.let { runCatching { FullCoverPage.valueOf(it) }.getOrNull() } ?: d.fullCoverPage,
@@ -270,6 +272,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             p[Keys.lyricsSize] = next.lyricsSize.name
             p[Keys.lyricsAlign] = next.lyricsAlign.name
             p[Keys.titleAlign] = next.titleAlign.name
+            p[Keys.titleSize] = next.titleSize.name
             p[Keys.visualizer] = next.visualizerStyle.name
             p[Keys.npBackground] = next.npBackground.name
             p[Keys.fullCoverPage] = next.fullCoverPage.name

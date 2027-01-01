@@ -157,6 +157,9 @@ enum class LyricsAlign { START, CENTER, END }
 /** How the song's title and artist on Now Playing line up (start and end follow the reading direction). */
 enum class TitleAlign { START, CENTER, END }
 
+/** The size of the song's title and artist on Now Playing (not of the title over the lyrics), as a factor. */
+enum class TitleSize(val scale: Float) { SMALL(0.85f), MEDIUM(1f), LARGE(1.15f), XLARGE(1.3f) }
+
 data class UiSettings(
     val style: UiStyle = UiStyle.VIVID,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -174,6 +177,7 @@ data class UiSettings(
     val lyricsSize: LyricsSize = LyricsSize.MEDIUM,
     val lyricsAlign: LyricsAlign = LyricsAlign.START,
     val titleAlign: TitleAlign = TitleAlign.START,
+    val titleSize: TitleSize = TitleSize.MEDIUM,
     val visualizerStyle: VisualizerStyle = VisualizerStyle.RING,
     val npBackground: NpBackground = NpBackground.FLOW,
     val fullCoverPage: FullCoverPage = FullCoverPage.COVER,

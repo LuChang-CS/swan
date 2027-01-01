@@ -122,6 +122,7 @@ private val SearchIndex = listOf(
     SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.np_lyric_line, PlayerR.string.np_lyric_line_desc),
     SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.np_play_filled),
     SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.player_title_align),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.player_title_size, PlayerR.string.player_title_size_desc),
     SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.player_seek_style),
     SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.player_lyrics_size),
     SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.player_lyrics_align),

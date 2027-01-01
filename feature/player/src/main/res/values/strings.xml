@@ -94,6 +94,9 @@
     <string name="player_lyrics_large">Large</string>
     <string name="player_lyrics_align">Lyrics alignment</string>
     <string name="player_title_align">Title alignment</string>
+    <string name="player_title_size">Title size</string>
+    <string name="player_title_size_desc">The song\'s title and artist (not the title over the lyrics)</string>
+    <string name="player_size_xlarge">Extra large</string>
     <string name="player_full_cover_page">Page under the cover</string>
     <string name="player_full_cover_page_cover">Follow the cover</string>
     <string name="player_full_cover_page_theme">Follow the theme</string>

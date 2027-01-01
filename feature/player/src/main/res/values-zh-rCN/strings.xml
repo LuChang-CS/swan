@@ -92,6 +92,9 @@
     <string name="player_lyrics_large">大</string>
     <string name="player_lyrics_align">歌词对齐</string>
     <string name="player_title_align">标题对齐</string>
+    <string name="player_title_size">标题字号</string>
+    <string name="player_title_size_desc">歌名和歌手的大小（不影响歌词页顶部的标题）</string>
+    <string name="player_size_xlarge">特大</string>
     <string name="player_full_cover_page">封面下的背景</string>
     <string name="player_full_cover_page_cover">跟随封面</string>
     <string name="player_full_cover_page_theme">跟随主题</string>

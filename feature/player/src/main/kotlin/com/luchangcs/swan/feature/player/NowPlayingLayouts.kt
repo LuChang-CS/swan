@@ -98,6 +98,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.data.settings.FullCoverPage
+import com.luchangcs.swan.core.data.settings.LyricsAlign
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
 import com.luchangcs.swan.core.data.settings.NpButton
 import com.luchangcs.swan.core.data.settings.NpLayout
@@ -884,6 +885,9 @@ private val WIDE_HEADER_MIN_BUTTON = 36.dp
 
 private val WIDE_CONTROLS_MIN_WIDTH = 340.dp
 
+/** The height of the names' row under the wide title, in the names' font size (room for Chinese and Latin alike). */
+private const val NAMES_ROW_EM = 1.5f
+
 /** With lyrics: the art with the seek bar and the controls under it on the left, the lyrics on the right. */
 @Composable
 private fun WideLyrics(c: NpCommon, style: NowPlayingStyle, compact: Boolean, motion: WideMotion) {
@@ -938,29 +942,37 @@ private fun WideHeader(c: NpCommon, lyrics: Boolean, motion: WideMotion? = null,
     }
 }
 
-/** The title over "artist · album" and the queue position. [large]: a little bigger, with room of its own. */
+/**
+ * The title over "artist · album" and the queue position. [large]: beside the art, with room of its own, lined up and
+ * sized as the user chose; otherwise in the header over the lyrics, by the collapse button whatever the alignment.
+ */
 @Composable
 private fun WideTitle(c: NpCommon, modifier: Modifier, large: Boolean) {
     val header = c.header
-    val align = rememberTitleAlign(c)
+    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
+    val align = if (large) rememberTitleAlign(c) else rememberLyricsAlign(LyricsAlign.START)
+    val scale = if (large) ui.titleSize.scale else 1f
+    val small = MaterialTheme.typography.bodySmall.copy(fontSize = TextUnit(if (large) 14f else 13f, TextUnitType.Sp)).scaled(scale)
     Column(modifier, horizontalAlignment = align.horizontal) {
         SongSwap(c.song, c.skipDirection, Modifier.fillMaxWidth(), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = align.box, follow = SwipeFollow.TEXT) { s ->
             Box(Modifier.fillMaxWidth(), contentAlignment = align.box) {
                 Text(
-                    s.title, style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, color = LocalNpInk.current, maxLines = 1,
+                    s.title, style = (if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium).scaled(scale), color = LocalNpInk.current, maxLines = 1,
                     modifier = Modifier.basicMarquee(initialDelayMillis = 2_000),
                 )
             }
         }
+        // A fixed height: lined up on their baselines, names in another script (Chinese beside the Latin queue position)
+        // made the row a few pixels taller, which could cost the lyrics under it a line, depending on the song.
+        val rowHeight = with(LocalDensity.current) { (small.fontSize * NAMES_ROW_EM).toDp() }
         Row(
-            Modifier.fillMaxWidth().padding(top = if (large) 2.dp else 0.dp), verticalAlignment = Alignment.CenterVertically,
+            Modifier.fillMaxWidth().padding(top = if (large) 2.dp else 0.dp).height(rowHeight), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = when (align.text) {
                 TextAlign.Center -> Arrangement.Center
                 TextAlign.End -> Arrangement.End
                 else -> Arrangement.Start
             },
         ) {
-            val small = MaterialTheme.typography.bodySmall.copy(fontSize = TextUnit(if (large) 14f else 13f, TextUnitType.Sp))
             // The names give way (they are cut short) before the queue position does.
             // Lined up on the text's baseline: the names and the smaller queue position sit on one line.
             SongSwap(

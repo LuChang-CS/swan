@@ -477,9 +477,12 @@ internal fun NpInfo(c: NpCommon) {
                 horizontalAlignment = align.horizontal,
             ) {
                 // Long titles scroll instead of being cut off.
-                Text(song.title, style = MaterialTheme.typography.headlineSmall, color = LocalNpInk.current, maxLines = 1, modifier = Modifier.basicMarquee(initialDelayMillis = 2_000))
+                Text(
+                    song.title, style = MaterialTheme.typography.headlineSmall.scaled(ui.titleSize.scale), color = LocalNpInk.current, maxLines = 1,
+                    modifier = Modifier.basicMarquee(initialDelayMillis = 2_000),
+                )
                 Spacer(Modifier.height(2.dp))
-                NpArtist(c, song, MaterialTheme.typography.titleMedium)
+                NpArtist(c, song, MaterialTheme.typography.titleMedium.scaled(ui.titleSize.scale))
             }
         }
         if (!end) NpSlotView(c, NpLayout.Slot.Title, iconSize = 28.dp)
@@ -724,3 +727,7 @@ internal fun PlayerViewModel.collectPosition(): State<Long> {
     val initial = remember { positionNow() }
     return position.collectAsStateWithLifecycle(initialValue = initial)
 }
+
+/** [this] with its size (and line height) multiplied by [factor]. */
+internal fun TextStyle.scaled(factor: Float): TextStyle =
+    if (factor == 1f) this else copy(fontSize = fontSize * factor, lineHeight = if (lineHeight.isSp) lineHeight * factor else lineHeight)

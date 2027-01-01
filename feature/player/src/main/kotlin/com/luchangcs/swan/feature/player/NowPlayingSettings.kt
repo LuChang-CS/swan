@@ -66,6 +66,7 @@ import com.luchangcs.swan.core.data.settings.NpLayout
 import com.luchangcs.swan.core.data.settings.QualityField
 import com.luchangcs.swan.core.data.settings.SeekBarStyle
 import com.luchangcs.swan.core.data.settings.TitleAlign
+import com.luchangcs.swan.core.data.settings.TitleSize
 import com.luchangcs.swan.core.data.settings.UiSettings
 import com.luchangcs.swan.core.data.settings.VisualizerStyle
 import com.luchangcs.swan.core.designsystem.component.SeekStyle
@@ -139,6 +140,9 @@ fun NowPlayingSettings(
         SettingsSwitch(stringResource(R.string.np_play_filled), null, ui.npPlayButtonFilled) { v -> update { it.copy(npPlayButtonFilled = v) } }
         SettingsBlock(stringResource(R.string.player_title_align)) {
             AlignChips(TitleAlign.entries, ui.titleAlign, { it.name }) { v -> update { it.copy(titleAlign = v) } }
+        }
+        SettingsBlock(stringResource(R.string.player_title_size), summary = stringResource(R.string.player_title_size_desc)) {
+            Chips(TitleSize.entries, ui.titleSize, { titleSizeLabel(it) }) { v -> update { it.copy(titleSize = v) } }
         }
         SettingsBlock(stringResource(R.string.player_seek_style)) {
             SeekStylePreviews(ui.seekBarStyle, previewPlaying) { v -> update { it.copy(seekBarStyle = v) } }
@@ -332,6 +336,16 @@ fun visualizerLabel(v: VisualizerStyle) = stringResource(
         VisualizerStyle.FLAMES -> R.string.vis_flames
         VisualizerStyle.MIST -> R.string.vis_mist
         VisualizerStyle.KALEIDO -> R.string.vis_kaleido
+    },
+)
+
+@Composable
+private fun titleSizeLabel(s: TitleSize) = stringResource(
+    when (s) {
+        TitleSize.SMALL -> R.string.player_lyrics_small
+        TitleSize.MEDIUM -> R.string.player_lyrics_medium
+        TitleSize.LARGE -> R.string.player_lyrics_large
+        TitleSize.XLARGE -> R.string.player_size_xlarge
     },
 )
 
