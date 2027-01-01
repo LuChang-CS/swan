@@ -49,10 +49,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -744,7 +740,6 @@ private fun wideHeaderButtonCount(c: NpCommon): Int {
     val ab by c.viewModel.abRepeat.collectAsStateWithLifecycle()
     return (if (c.header != null) 2 else 0) +
         ui.npLayout.bottom.count { it != NpButton.SPACE } +
-        (if (ui.npLayout.slotOf(NpButton.DESKTOP_LYRICS) == null) 1 else 0) +
         (if (ui.npLayout[NpLayout.Slot.Title] != null) 1 else 0) +
         (if (ab != null) 2 else 0)
 }
@@ -983,23 +978,17 @@ private fun WideTitle(c: NpCommon, modifier: Modifier, large: Boolean) {
 }
 
 /**
- * The header's buttons: the A-B loop being set, the bottom row's buttons (in the user's order; spaces left out),
- * floating lyrics, the title button and the menu.
+ * The header's buttons: the A-B loop being set, the bottom row's buttons (in the user's order; spaces left out), the
+ * title button and the menu.
  */
 @Composable
 private fun WideHeaderButtons(c: NpCommon, lyrics: Boolean, modifier: Modifier, buttonSize: Dp = 48.dp, leaveOut: Int = 0) {
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     val ab by c.viewModel.abRepeat.collectAsStateWithLifecycle()
     val icon = (buttonSize / 2).coerceAtLeast(20.dp)
-    // Floating lyrics belong with the lyrics: switch them here too (unless the page already has that button).
-    var desktopToggle = ui.npLayout.slotOf(NpButton.DESKTOP_LYRICS) == null
-    // Short of room, buttons the menu also has go first: that switch, then the row's from its end.
+    // Short of room, buttons the menu also has go first, from the row's end.
     val row = ui.npLayout.bottom.filter { it != NpButton.SPACE }.toMutableList()
     var spare = leaveOut
-    if (desktopToggle && spare > 0) {
-        desktopToggle = false
-        spare--
-    }
     while (spare > 0) {
         val i = row.indexOfLast { it in ALSO_IN_MENU }
         if (i < 0) break
@@ -1009,15 +998,6 @@ private fun WideHeaderButtons(c: NpCommon, lyrics: Boolean, modifier: Modifier, 
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         ab?.let { Box(Modifier.padding(horizontal = 4.dp)) { AbRepeatChip(it, c.viewModel::cycleAbRepeat, c.viewModel::clearAbRepeat) } }
         row.forEach { b -> NpAction(c, b, compact = true, iconSize = icon, lyricsActive = lyrics, buttonSize = buttonSize) }
-        if (desktopToggle) {
-            val desktop = rememberDesktopLyricsToggle(c.viewModel)
-            IconButton(onClick = desktop.toggle, modifier = Modifier.size(buttonSize)) {
-                Icon(
-                    Icons.Rounded.Subtitles, stringResource(R.string.player_desktop_lyrics), tint = if (desktop.on) npOnColor() else LocalNpInk.current.copy(alpha = 0.8f),
-                    modifier = Modifier.size(icon),
-                )
-            }
-        }
         NpSlotView(c, NpLayout.Slot.Title, iconSize = icon, lyricsActive = lyrics, buttonSize = buttonSize)
         c.header?.more?.let { more -> Box(Modifier.size(buttonSize), contentAlignment = Alignment.Center) { more() } }
     }
@@ -1036,14 +1016,6 @@ internal fun LyricsLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top)
                     s.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
                     style = MaterialTheme.typography.bodyMedium, color = LocalNpInk.current.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-            }
-        }
-        // Floating lyrics belong with the lyrics: switch them here (unless the page already has that button).
-        val layout by c.viewModel.ui.collectAsStateWithLifecycle()
-        if (layout.npLayout.slotOf(NpButton.DESKTOP_LYRICS) == null) {
-            val desktop = rememberDesktopLyricsToggle(c.viewModel)
-            IconButton(onClick = desktop.toggle) {
-                Icon(Icons.Rounded.Subtitles, stringResource(R.string.player_desktop_lyrics), tint = if (desktop.on) npOnColor() else LocalNpInk.current.copy(alpha = 0.8f))
             }
         }
         NpSlotView(c, NpLayout.Slot.Title, lyricsActive = true)
