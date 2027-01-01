@@ -1,0 +1,5 @@
+- Swipe artwork to skip tracks. In landscape, lyrics sit beside the artwork.
+- Align lyrics and titles, hide the status bar, and toggle gradients or the vinyl center hole.
+- Full-cover layouts adapt to light and dark artwork.
+- Switch back to your TV or follow the system from the output picker.
+- Improved lyric credit detection. Fixed seeking after track changes, song history after rescans, and restoring edited lyrics from backups.

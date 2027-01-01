@@ -22,7 +22,8 @@ first-class Chinese support.<br>Built with Kotlin, Jetpack Compose and Media3. A
 - **Sound**: gapless playback, crossfade, a 10-band equalizer remembered per output device, ReplayGain, speed and
   pitch, sleep timer, A-B repeat. Can start when headphones connect and carry on after a call or a video.
 - **Make it yours**: six skins (or share your own), five Now Playing layouts with an editable button row, twelve
-  visualizers, a real waveform seek bar and colors taken from the cover.
+  visualizers, a real waveform seek bar and colors taken from the cover. Swipe the artwork to skip tracks.
+  In landscape, lyrics sit beside the artwork.
 - **Playlists**: smart playlists, automatic playlists, custom covers, M3U import and export, multi-select.
 - **Statistics**: listening time, top songs, artists and albums, heatmaps, streaks, a year and month in review.
 - **Chinese done right**: pinyin sorting that mixes with Latin titles, an A–Z fast scroller, and search by pinyin or
