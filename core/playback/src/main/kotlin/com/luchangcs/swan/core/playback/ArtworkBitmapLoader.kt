@@ -16,12 +16,19 @@ import com.luchangcs.swan.core.metadata.tags.TagReader
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /** Loads notification / lock screen artwork for Swan's artwork URIs (see [MediaItems.artworkUri]) from embedded pictures. */
 @UnstableApi
 class ArtworkBitmapLoader(private val context: Context) : BitmapLoader {
-    private val executor: ListeningExecutorService = MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor())
+    // One thread that ends when idle: the service makes a new loader every time it starts, and a plain single-thread
+    // executor would leave its thread behind each time.
+    private val executor: ListeningExecutorService = MoreExecutors.listeningDecorator(
+        ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, LinkedBlockingQueue()) { r -> Thread(r, "swan-artwork") }
+            .apply { allowCoreThreadTimeOut(true) },
+    )
     private val fallback = DataSourceBitmapLoader.Builder(context).build()
 
     override fun supportsMimeType(mimeType: String): Boolean = mimeType.startsWith("image/")
