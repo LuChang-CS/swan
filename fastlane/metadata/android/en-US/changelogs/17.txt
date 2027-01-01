@@ -1,0 +1,4 @@
+- Resume interrupted tag edits the next time Swan starts.
+- Keep the saved queue when it can't be restored.
+- Preserve appearance settings changed in quick succession.
+- Keep the first sung line visible when it contains the song title.
