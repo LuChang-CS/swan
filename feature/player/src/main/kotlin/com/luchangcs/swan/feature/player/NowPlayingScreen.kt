@@ -282,10 +282,10 @@ fun NowPlayingScreen(
         }
         Sheet.LYRICS_OFFSET -> LyricsOffsetSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.LYRICS_EDITOR -> LyricsEditorDialog(viewModel, onDismiss = { sheet = Sheet.NONE })
-        Sheet.LOOK -> LookSheet(viewModel, onDismiss = { sheet = Sheet.NONE }, onCustomize = { sheet = Sheet.CUSTOMIZE })
+        Sheet.LOOK -> NpSettingsSheet(viewModel, onDismiss = { sheet = Sheet.NONE }, onEditLayout = { sheet = Sheet.NONE; editing = true })
         Sheet.QUALITY -> QualitySheet(viewModel, song, onDismiss = { sheet = Sheet.NONE })
         Sheet.OUTPUT -> OutputSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
-        Sheet.CUSTOMIZE -> NpCustomizeSheet(viewModel, onDismiss = { sheet = Sheet.NONE }, onEditLayout = { sheet = Sheet.NONE; editing = true })
+        Sheet.CUSTOMIZE -> NpSettingsSheet(viewModel, onDismiss = { sheet = Sheet.NONE }, onEditLayout = { sheet = Sheet.NONE; editing = true }, focus = NP_SETTINGS_CONTENT)
         Sheet.SHARE -> {
             val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()
             val position by viewModel.collectPosition()

@@ -44,11 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModel
@@ -64,21 +62,14 @@ import com.luchangcs.swan.core.data.scan.LibraryScanner
 import com.luchangcs.swan.core.data.scan.StorageAccess
 import com.luchangcs.swan.core.data.settings.AppFont
 import com.luchangcs.swan.core.data.settings.CustomFont
-import com.luchangcs.swan.core.data.settings.FullCoverPage
 import com.luchangcs.swan.core.data.settings.LibrarySettings
-import com.luchangcs.swan.core.data.settings.LyricsAlign
-import com.luchangcs.swan.core.data.settings.LyricsSize
-import com.luchangcs.swan.core.data.settings.NowPlayingStyle
-import com.luchangcs.swan.core.data.settings.NpBackground
 import com.luchangcs.swan.core.data.settings.ScrollerBubble
-import com.luchangcs.swan.core.data.settings.SeekBarStyle
 import com.luchangcs.swan.core.data.settings.SettingsRepository
 import com.luchangcs.swan.core.data.settings.StartPage
 import com.luchangcs.swan.core.data.settings.TapToPlay
 import com.luchangcs.swan.core.data.settings.ThemeMode
 import com.luchangcs.swan.core.data.settings.UiSettings
 import com.luchangcs.swan.core.data.settings.UiStyle
-import com.luchangcs.swan.core.data.settings.VisualizerStyle
 import com.luchangcs.swan.core.data.skin.Skin
 import com.luchangcs.swan.core.data.skin.SkinRepository
 import com.luchangcs.swan.core.designsystem.component.LocalSettingsFocus
@@ -222,7 +213,7 @@ fun SettingsScreen(
     category: SettingsCategory? = null,
     /** Key of a setting to scroll to and highlight on this page. */
     focus: String? = null,
-    onOpenCategory: (SettingsCategory, String?) -> Unit = { _, _ -> },
+    onOpenPage: (SettingsPage, String?) -> Unit = { _, _ -> },
     onOpenHelp: () -> Unit = {},
     onOpenThanks: () -> Unit = {},
 ) {
@@ -270,7 +261,7 @@ fun SettingsScreen(
             Text(stringResource(category?.titleRes() ?: R.string.settings_title), style = MaterialTheme.typography.headlineSmall)
         }
         if (category == null) {
-            SettingsHome(versionName, contentPadding.calculateBottomPadding(), onOpenCategory)
+            SettingsHome(versionName, contentPadding.calculateBottomPadding(), onOpenPage)
             return@Column
         }
         CompositionLocalProvider(LocalSettingsFocus provides pendingFocus) {
@@ -464,49 +455,6 @@ private fun tapLabel(t: TapToPlay) = stringResource(
 )
 
 @Composable
-internal fun seekLabel(s: SeekBarStyle) = stringResource(
-    when (s) {
-        SeekBarStyle.WAVEFORM -> R.string.settings_seek_waveform
-        SeekBarStyle.CLASSIC -> R.string.settings_seek_classic
-        SeekBarStyle.SQUIGGLE -> R.string.settings_seek_squiggle
-        SeekBarStyle.PILL -> R.string.settings_seek_pill
-        SeekBarStyle.DOTS -> R.string.settings_seek_dots
-        SeekBarStyle.GLOW -> R.string.settings_seek_glow
-    },
-)
-
-@Composable
-internal fun fullCoverPageLabel(p: FullCoverPage) = stringResource(
-    when (p) {
-        FullCoverPage.COVER -> R.string.settings_full_cover_page_cover
-        FullCoverPage.THEME -> R.string.settings_full_cover_page_theme
-        FullCoverPage.DARK -> R.string.settings_full_cover_page_dark
-    },
-)
-
-/** The labels say left and right: right to left, the start is on the right. */
-@Composable
-internal fun lyricsAlignLabel(a: LyricsAlign): String {
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    return stringResource(
-        when (a) {
-            LyricsAlign.START -> if (rtl) R.string.settings_lyrics_align_end else R.string.settings_lyrics_align_start
-            LyricsAlign.CENTER -> R.string.settings_lyrics_align_center
-            LyricsAlign.END -> if (rtl) R.string.settings_lyrics_align_start else R.string.settings_lyrics_align_end
-        },
-    )
-}
-
-@Composable
-internal fun lyricsSizeLabel(s: LyricsSize) = stringResource(
-    when (s) {
-        LyricsSize.SMALL -> R.string.settings_lyrics_small
-        LyricsSize.MEDIUM -> R.string.settings_lyrics_medium
-        LyricsSize.LARGE -> R.string.settings_lyrics_large
-    },
-)
-
-@Composable
 internal fun styleLabel(s: UiStyle) = stringResource(
     when (s) {
         UiStyle.EXPRESSIVE -> R.string.settings_style_expressive
@@ -532,17 +480,6 @@ private fun bubbleLabel(b: ScrollerBubble) = stringResource(
         ScrollerBubble.TEARDROP -> R.string.settings_bubble_teardrop
         ScrollerBubble.CIRCLE -> R.string.settings_bubble_circle
         ScrollerBubble.SQUIRCLE -> R.string.settings_bubble_squircle
-    },
-)
-
-@Composable
-internal fun playerLabel(p: NowPlayingStyle) = stringResource(
-    when (p) {
-        NowPlayingStyle.CARD -> R.string.settings_np_card
-        NowPlayingStyle.VINYL -> R.string.settings_np_vinyl
-        NowPlayingStyle.FULLBLEED -> R.string.settings_np_fullbleed
-        NowPlayingStyle.VISUALIZER -> R.string.settings_np_visualizer
-        NowPlayingStyle.LYRICS -> R.string.settings_np_lyrics
     },
 )
 
@@ -605,33 +542,6 @@ private fun ListEditor(title: String, values: List<String>, onDismiss: () -> Uni
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )
 }
-
-@Composable
-internal fun npBackgroundLabel(b: NpBackground) = stringResource(
-    when (b) {
-        NpBackground.FLOW -> R.string.settings_bg_flow
-        NpBackground.BLUR -> R.string.settings_bg_blur
-        NpBackground.SOLID -> R.string.settings_bg_solid
-    },
-)
-
-@Composable
-internal fun visualizerLabel(v: VisualizerStyle) = stringResource(
-    when (v) {
-        VisualizerStyle.RING -> R.string.settings_vis_ring
-        VisualizerStyle.BARS -> R.string.settings_vis_bars
-        VisualizerStyle.SCOPE -> R.string.settings_vis_scope
-        VisualizerStyle.PARTICLES -> R.string.settings_vis_particles
-        VisualizerStyle.NEBULA -> R.string.settings_vis_nebula
-        VisualizerStyle.DOTS -> R.string.settings_vis_dots
-        VisualizerStyle.RIPPLE -> R.string.settings_vis_ripple
-        VisualizerStyle.AURORA -> R.string.settings_vis_aurora
-        VisualizerStyle.BLOOM -> R.string.settings_vis_bloom
-        VisualizerStyle.FLAMES -> R.string.settings_vis_flames
-        VisualizerStyle.MIST -> R.string.settings_vis_mist
-        VisualizerStyle.KALEIDO -> R.string.settings_vis_kaleido
-    },
-)
 
 @Composable
 private fun startPageLabel(p: StartPage) = stringResource(

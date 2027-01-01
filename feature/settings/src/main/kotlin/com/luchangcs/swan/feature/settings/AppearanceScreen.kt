@@ -33,33 +33,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.SpaceBar
-import androidx.compose.material.icons.rounded.Speaker
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -78,7 +57,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -92,33 +70,24 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.data.settings.AppFont
 import com.luchangcs.swan.core.data.settings.CornerStyle
 import com.luchangcs.swan.core.data.settings.CustomFont
-import com.luchangcs.swan.core.data.settings.FullCoverPage
-import com.luchangcs.swan.core.data.settings.LyricsAlign
-import com.luchangcs.swan.core.data.settings.LyricsSize
-import com.luchangcs.swan.core.data.settings.MAX_NP_BUTTONS
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
-import com.luchangcs.swan.core.data.settings.NpBackground
-import com.luchangcs.swan.core.data.settings.NpButton
-import com.luchangcs.swan.core.data.settings.NpLayout
-import com.luchangcs.swan.core.data.settings.SeekBarStyle
 import com.luchangcs.swan.core.data.settings.ThemeMode
-import com.luchangcs.swan.core.data.settings.TitleAlign
 import com.luchangcs.swan.core.data.settings.UiSettings
 import com.luchangcs.swan.core.data.settings.UiStyle
-import com.luchangcs.swan.core.data.settings.VisualizerStyle
 import com.luchangcs.swan.core.data.skin.Skin
 import com.luchangcs.swan.core.designsystem.component.ProvideSettingsFocus
 import com.luchangcs.swan.core.designsystem.component.SettingsBlock
+import com.luchangcs.swan.core.designsystem.component.SettingsEntry
 import com.luchangcs.swan.core.designsystem.component.SettingsFocusScroll
 import com.luchangcs.swan.core.designsystem.component.SettingsGroup
 import com.luchangcs.swan.core.designsystem.component.SettingsSwitch
-import com.luchangcs.swan.core.designsystem.component.SwanIcons
 import com.luchangcs.swan.core.designsystem.component.settingFocus
-import com.luchangcs.swan.core.designsystem.component.shadersSupported
 import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
 import com.luchangcs.swan.core.designsystem.theme.metricsFor
+import com.luchangcs.swan.feature.player.backgroundLabel
+import com.luchangcs.swan.feature.player.styleLabel
 import kotlin.math.roundToInt
 
 private enum class AccentMode { COVER, WALLPAPER, CUSTOM }
@@ -142,6 +111,7 @@ fun AppearanceScreen(
     currentIcon: String = "default",
     onIcon: (String) -> Unit = {},
     focus: String? = null,
+    onOpenNowPlaying: () -> Unit = {},
 ) = ProvideSettingsFocus(focus) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -156,15 +126,11 @@ fun AppearanceScreen(
     }
     val listState = rememberLazyListState()
     val uiGroup = listOf(R.string.settings_style, R.string.settings_theme, R.string.appearance_accent, R.string.appearance_gradients, R.string.appearance_font, R.string.appearance_corner).map { stringResource(it) }
-    val npGroup = listOf(
-        R.string.appearance_np, R.string.settings_player_style, R.string.settings_vinyl_hole, R.string.settings_np_background, R.string.settings_full_cover_page, R.string.settings_visualizer,
-        R.string.settings_seek_style, R.string.settings_lyrics_size, R.string.settings_lyrics_align, R.string.settings_title_align,
-        R.string.settings_np_swipe_skip, R.string.settings_np_hide_status_bar,
-    ).map { stringResource(it) }
+    val npEntry = stringResource(R.string.appearance_np)
     SettingsFocusScroll(listState) { f ->
         when (f) {
             in uiGroup -> 1
-            in npGroup -> 2
+            npEntry -> 2
             else -> 0
         }
     }
@@ -263,54 +229,11 @@ fun AppearanceScreen(
             }
         }
         item {
-            SettingsGroup(stringResource(R.string.appearance_np)) {
-            Section(stringResource(R.string.settings_player_style)) {
-                Chips(NowPlayingStyle.entries, ui.nowPlayingStyle, { playerLabel(it) }) { v -> update { it.copy(nowPlayingStyle = v) } }
-            }
-            SettingsSwitch(
-                stringResource(R.string.settings_vinyl_hole), stringResource(R.string.settings_vinyl_hole_desc), ui.vinylHole,
-            ) { v -> update { it.copy(vinylHole = v) } }
-            Section(stringResource(R.string.settings_np_background)) {
-                Chips(NpBackground.entries, ui.npBackground, { npBackgroundLabel(it) }) { v -> update { it.copy(npBackground = v) } }
-                if (ui.npBackground == NpBackground.BLUR) {
-                    var blur by remember(ui.npBlurDp) { mutableFloatStateOf(ui.npBlurDp.toFloat()) }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.appearance_blur), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 12.dp))
-                        Slider(
-                            value = blur, onValueChange = { blur = (it / 10).roundToInt() * 10f },
-                            onValueChangeFinished = { update { it.copy(npBlurDp = blur.toInt()) } },
-                            valueRange = 0f..160f, modifier = Modifier.weight(1f),
-                        )
-                        Text("${blur.toInt()}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp).width(32.dp))
-                    }
-                }
-            }
-            Section(stringResource(R.string.settings_full_cover_page)) {
-                Chips(FullCoverPage.entries, ui.fullCoverPage, { fullCoverPageLabel(it) }) { v -> update { it.copy(fullCoverPage = v) } }
-                Text(stringResource(R.string.settings_full_cover_page_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Section(stringResource(R.string.settings_visualizer)) {
-                Chips(VisualizerStyle.entries.filter { it != VisualizerStyle.NEBULA || shadersSupported }, ui.visualizerStyle, { visualizerLabel(it) }) { v -> update { it.copy(visualizerStyle = v) } }
-            }
-            Section(stringResource(R.string.settings_seek_style)) {
-                Chips(SeekBarStyle.entries, ui.seekBarStyle, { seekLabel(it) }) { v -> update { it.copy(seekBarStyle = v) } }
-            }
-            Section(stringResource(R.string.settings_lyrics_size)) {
-                Chips(LyricsSize.entries, ui.lyricsSize, { lyricsSizeLabel(it) }) { v -> update { it.copy(lyricsSize = v) } }
-            }
-            Section(stringResource(R.string.settings_lyrics_align)) {
-                Chips(LyricsAlign.entries, ui.lyricsAlign, { lyricsAlignLabel(it) }) { v -> update { it.copy(lyricsAlign = v) } }
-            }
-            Section(stringResource(R.string.settings_title_align)) {
-                Chips(TitleAlign.entries, ui.titleAlign, { lyricsAlignLabel(LyricsAlign.valueOf(it.name)) }) { v -> update { it.copy(titleAlign = v) } }
-            }
-            SettingsSwitch(
-                stringResource(R.string.settings_np_swipe_skip), stringResource(R.string.settings_np_swipe_skip_desc), ui.npSwipeSkip,
-            ) { v -> update { it.copy(npSwipeSkip = v) } }
-            SettingsSwitch(
-                stringResource(R.string.settings_np_hide_status_bar), stringResource(R.string.settings_np_hide_status_bar_desc), ui.npHideStatusBar,
-            ) { v -> update { it.copy(npHideStatusBar = v) } }
-            NpButtonsSection(ui.npLayout) { layout -> update { it.copy(npLayout = layout) } }
+            // Now Playing has enough settings for a page of its own (the same ones its own sheet shows).
+            SettingsGroup(null) {
+                val style = styleLabel(ui.nowPlayingStyle)
+                val look = if (ui.nowPlayingStyle == NowPlayingStyle.FULLBLEED) style else style + " · " + backgroundLabel(ui.npBackground)
+                SettingsEntry(stringResource(R.string.appearance_np), look, onClick = onOpenNowPlaying)
             }
         }
     }
@@ -379,91 +302,6 @@ private fun hueOf(argb: Long): Float {
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(argb.toInt(), hsv)
     return hsv[0]
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun NpButtonsSection(layout: NpLayout, onLayout: (NpLayout) -> Unit) {
-    val buttons = layout.bottom
-    fun onChange(list: List<NpButton>) = onLayout(layout.copy(bottom = list))
-    Section(stringResource(R.string.appearance_np_buttons, MAX_NP_BUTTONS)) {
-        Text(stringResource(R.string.np_buttons_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
-        buttons.forEachIndexed { i, b ->
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(npButtonIcon(b), null, Modifier.size(20.dp))
-                Spacer(Modifier.width(12.dp))
-                Text(npButtonLabel(b), Modifier.weight(1f))
-                IconButton(onClick = { onChange(buttons.toMutableList().apply { add(i - 1, removeAt(i)) }) }, enabled = i > 0) {
-                    Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.np_btn_up))
-                }
-                IconButton(onClick = { onChange(buttons.toMutableList().apply { add(i + 1, removeAt(i)) }) }, enabled = i < buttons.lastIndex) {
-                    Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.np_btn_down))
-                }
-                IconButton(onClick = { onChange(buttons - b) }, enabled = buttons.size > 1) {
-                    Icon(Icons.Rounded.Close, stringResource(R.string.np_btn_remove))
-                }
-            }
-        }
-        // Buttons shown beside the title or the play controls are managed on Now Playing itself.
-        val available = NpButton.entries - buttons.toSet() - setOfNotNull(layout.title, layout.left, layout.right)
-        if (available.isNotEmpty() && buttons.size < MAX_NP_BUTTONS) {
-            Text(stringResource(R.string.np_buttons_available), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                available.forEach { b ->
-                    AssistChip(onClick = { onChange(buttons + b) }, label = { Text(npButtonLabel(b)) }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
-                }
-            }
-        }
-        if (layout != NpLayout()) {
-            OutlinedButton(onClick = { onLayout(NpLayout()) }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.np_buttons_reset)) }
-        }
-    }
-}
-
-@Composable
-internal fun npButtonLabel(b: NpButton) = stringResource(
-    when (b) {
-        NpButton.LYRICS -> R.string.np_btn_lyrics
-        NpButton.DEVICE -> R.string.np_btn_device
-        NpButton.SLEEP -> R.string.np_btn_sleep
-        NpButton.QUEUE -> R.string.np_btn_queue
-        NpButton.SPEED -> R.string.np_btn_speed
-        NpButton.EQUALIZER -> R.string.np_btn_equalizer
-        NpButton.SHARE -> R.string.np_btn_share
-        NpButton.AB_REPEAT -> R.string.np_btn_ab
-        NpButton.ADD_TO_PLAYLIST -> R.string.np_btn_add
-        NpButton.INFO -> R.string.np_btn_info
-        NpButton.FAVORITE -> R.string.np_btn_favorite
-        NpButton.SHUFFLE -> R.string.np_btn_shuffle
-        NpButton.REPEAT -> R.string.np_btn_repeat
-        NpButton.LOOK -> R.string.np_btn_look
-        NpButton.SETTINGS -> R.string.np_btn_settings
-        NpButton.DESKTOP_LYRICS -> R.string.np_btn_desktop_lyrics
-        NpButton.SPACE -> R.string.np_btn_space
-    },
-)
-
-private fun npButtonIcon(b: NpButton): ImageVector = when (b) {
-    NpButton.LYRICS -> SwanIcons.Lyrics
-    NpButton.DEVICE -> Icons.Rounded.Speaker
-    NpButton.SLEEP -> Icons.Rounded.Timer
-    NpButton.QUEUE -> Icons.AutoMirrored.Rounded.QueueMusic
-    NpButton.SPEED -> Icons.Rounded.Speed
-    NpButton.EQUALIZER -> Icons.Rounded.Equalizer
-    NpButton.SHARE -> Icons.Rounded.Share
-    NpButton.AB_REPEAT -> Icons.Rounded.Repeat
-    NpButton.ADD_TO_PLAYLIST -> Icons.AutoMirrored.Rounded.PlaylistAdd
-    NpButton.INFO -> Icons.Rounded.Info
-    NpButton.FAVORITE -> Icons.Rounded.Favorite
-    NpButton.SHUFFLE -> Icons.Rounded.Shuffle
-    NpButton.REPEAT -> Icons.Rounded.Repeat
-    NpButton.LOOK -> Icons.Rounded.Palette
-    NpButton.SETTINGS -> Icons.Rounded.Settings
-    NpButton.DESKTOP_LYRICS -> Icons.Rounded.Subtitles
-    NpButton.SPACE -> Icons.Rounded.SpaceBar
 }
 
 @Composable

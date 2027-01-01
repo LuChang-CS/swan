@@ -50,7 +50,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import com.luchangcs.swan.R
 import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
-import com.luchangcs.swan.feature.settings.SettingsCategory
+import com.luchangcs.swan.feature.settings.SettingsPage
 
 // Routes, tab switching, the bottom bar / side rail and the page wrapper every destination uses.
 
@@ -64,6 +64,11 @@ internal object Routes {
     const val LYRICS_SETTINGS = "settings/lyrics"
     const val AUDIO_SETTINGS = "settings/audio"
     const val APPEARANCE = "settings/appearance"
+    const val NOW_PLAYING_SETTINGS = "settings/appearance/now-playing"
+    const val EQUALIZER = "settings/audio/equalizer"
+    const val REPLAY_GAIN = "settings/audio/replay-gain"
+    const val PLAYBACK_MORE = "settings/audio/more"
+    const val DESKTOP_LYRICS = "settings/lyrics/desktop"
     const val HELP = "settings/help"
     const val THANKS = "settings/thanks"
     const val SETTINGS_PAGE = "settings/c/{category}?focus={focus}"
@@ -81,12 +86,17 @@ internal object Routes {
 }
 
 /** Opens a settings page; [focus] names a setting there to scroll to and highlight. */
-internal fun NavHostController.openSettings(category: SettingsCategory, focus: String? = null) = navigate(
-    when (category) {
-        SettingsCategory.APPEARANCE -> Routes.APPEARANCE
-        SettingsCategory.PLAYBACK -> Routes.AUDIO_SETTINGS
-        SettingsCategory.LYRICS -> Routes.LYRICS_SETTINGS
-        else -> "settings/c/${category.name}"
+internal fun NavHostController.openSettings(page: SettingsPage, focus: String? = null) = navigate(
+    when (page) {
+        SettingsPage.APPEARANCE -> Routes.APPEARANCE
+        SettingsPage.NOW_PLAYING -> Routes.NOW_PLAYING_SETTINGS
+        SettingsPage.PLAYBACK -> Routes.AUDIO_SETTINGS
+        SettingsPage.EQUALIZER -> Routes.EQUALIZER
+        SettingsPage.REPLAY_GAIN -> Routes.REPLAY_GAIN
+        SettingsPage.PLAYBACK_MORE -> Routes.PLAYBACK_MORE
+        SettingsPage.LYRICS -> Routes.LYRICS_SETTINGS
+        SettingsPage.DESKTOP_LYRICS -> Routes.DESKTOP_LYRICS
+        SettingsPage.LIBRARY, SettingsPage.GENERAL, SettingsPage.DATA, SettingsPage.ABOUT -> "settings/c/${page.name}"
     } + (focus?.let { "?focus=${Uri.encode(it)}" } ?: ""),
 )
 

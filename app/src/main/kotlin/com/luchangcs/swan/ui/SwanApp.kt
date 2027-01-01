@@ -131,7 +131,9 @@ import com.luchangcs.swan.feature.player.PlayerViewModel
 import com.luchangcs.swan.feature.settings.AppearanceScreen
 import com.luchangcs.swan.feature.settings.AudioEffectsScreen
 import com.luchangcs.swan.feature.settings.HelpScreen
+import com.luchangcs.swan.feature.settings.NowPlayingSettingsScreen
 import com.luchangcs.swan.feature.settings.SettingsCategory
+import com.luchangcs.swan.feature.settings.SettingsPage
 import com.luchangcs.swan.feature.settings.SettingsScreen
 import com.luchangcs.swan.feature.settings.ThanksScreen
 import com.luchangcs.swan.feature.stats.AchievementsScreen
@@ -599,7 +601,7 @@ private fun MainScaffold(
                     page(Routes.SETTINGS) {
                         SettingsScreen(
                             hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, versionName = versionName(),
-                            onOpenCategory = { c, focus -> nav.openSettings(c, focus) },
+                            onOpenPage = { page, focus -> nav.openSettings(page, focus) },
                             onOpenHelp = { nav.navigate(Routes.HELP) },
                             onOpenThanks = { nav.navigate(Routes.THANKS) },
                         )
@@ -617,7 +619,7 @@ private fun MainScaffold(
                         SettingsScreen(
                             hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, versionName = versionName(),
                             category = category, focus = entry.arguments?.getString("focus"),
-                            onOpenCategory = { c, focus -> nav.openSettings(c, focus) },
+                            onOpenPage = { page, focus -> nav.openSettings(page, focus) },
                             onOpenHelp = { nav.navigate(Routes.HELP) },
                             onOpenThanks = { nav.navigate(Routes.THANKS) },
                         )
@@ -631,7 +633,11 @@ private fun MainScaffold(
                             currentIcon = icon,
                             onIcon = { AppIcons.set(context, it); icon = AppIcons.current(context) },
                             focus = entry.arguments?.getString("focus"),
+                            onOpenNowPlaying = { nav.openSettings(SettingsPage.NOW_PLAYING) },
                         )
+                    }
+                    page(Routes.NOW_PLAYING_SETTINGS + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+                        NowPlayingSettingsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"))
                     }
                     page(Routes.HELP) {
                         HelpScreen(

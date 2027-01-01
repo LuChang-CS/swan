@@ -37,8 +37,8 @@
     <string name="player_previous">上一首</string>
     <string name="player_close">收起</string>
     <string name="player_more">更多</string>
-    <string name="player_style">播放页样式</string>
-    <string name="player_vinyl_hole">黑胶中心孔</string>
+    <string name="player_style">样式</string>
+    <string name="player_vinyl_hole">中心小黑点</string>
     <string name="player_style_card">大封面卡片</string>
     <string name="player_style_vinyl">黑胶</string>
     <string name="player_style_fullbleed">全屏封面</string>
@@ -106,7 +106,7 @@
     <string name="seek_dots">光点</string>
     <string name="seek_glow">彗星</string>
     <string name="player_background">背景</string>
-    <string name="player_visualizer_style">可视化样式（可视化播放页里点中间也能切换）</string>
+    <string name="player_visualizer_style">可视化效果</string>
     <string name="bg_flow">流光</string>
     <string name="bg_blur">模糊封面</string>
     <string name="bg_solid">纯色</string>
@@ -115,9 +115,8 @@
     <string name="vis_scope">示波器</string>
     <string name="vis_particles">粒子</string>
     <string name="vis_nebula">星云</string>
-    <string name="np_customize_open">自定义播放页显示内容…</string>
-    <string name="np_customize_title">播放页显示内容</string>
-    <string name="np_customize_hint">小提示：在播放页长按歌名能打开这里，长按音质信息可选择显示哪些内容，长按任意按钮直接进入布局编辑。</string>
+    <string name="np_customize_title">显示内容</string>
+    <string name="np_customize_hint">点虚线框更换按钮。在播放页长按任意按钮也能进入。</string>
     <string name="np_edit_layout">编辑按钮布局</string>
     <string name="np_edit_hint">点虚线框更换按钮 · 按住底部按钮左右拖动排序</string>
     <string name="np_edit_done">完成</string>
@@ -183,4 +182,21 @@
     <string name="output_system_panel_desc">整部手机的输出、配对和投放</string>
     <string name="output_follow_system">跟随系统</string>
     <string name="output_follow_system_desc">回到手机的媒体输出：%1$s</string>
+    <string name="player_visualizer_hint">在播放页点中间的画面也能切换</string>
+    <string name="player_full_cover_page_hint">跟随封面：浅色的封面配浅色背景和深色文字。跟随主题：只在浅色主题下这样。</string>
+    <string name="np_show_quality_desc">进度条下方的格式、位深等信息</string>
+    <string name="np_quality_fields">显示哪些信息</string>
+    <string name="np_lyric_line_desc">歌名下方，歌曲有同步歌词时显示</string>
+    <string name="np_group_gestures">手势与状态栏</string>
+    <string name="np_group_buttons">按钮</string>
+    <string name="np_swipe_skip">左右滑动切歌</string>
+    <string name="np_swipe_skip_desc">在播放页的封面上左右滑动，切换到下一首或上一首</string>
+    <string name="np_hide_status_bar">隐藏状态栏</string>
+    <string name="np_hide_status_bar_desc">打开播放页时隐藏手机状态栏，从顶部下滑可暂时显示</string>
+    <string name="np_buttons_bottom">底部按钮（最多 %1$d 个）</string>
+    <string name="np_buttons_hint">歌名旁和播放键两侧的按钮，请在播放页长按任意按钮编辑。</string>
+    <string name="np_buttons_available">点击添加</string>
+    <string name="np_btn_up">上移</string>
+    <string name="np_btn_down">下移</string>
+    <string name="np_btn_remove">移除</string>
 </resources>

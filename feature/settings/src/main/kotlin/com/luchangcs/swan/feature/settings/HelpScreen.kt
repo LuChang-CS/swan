@@ -104,7 +104,7 @@ private val Questions = listOf(
 fun HelpScreen(
     onBack: () -> Unit,
     contentPadding: PaddingValues,
-    onOpenSettings: (SettingsCategory, String?) -> Unit = { _, _ -> },
+    onOpenSettings: (SettingsPage, String?) -> Unit = { _, _ -> },
     onRescan: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -126,17 +126,17 @@ fun HelpScreen(
                 onRescan()
                 Toast.makeText(context, R.string.help_rescanning, Toast.LENGTH_SHORT).show()
             }
-            HelpAction.FULL_RESCAN -> onOpenSettings(SettingsCategory.LIBRARY, "full_rescan")
-            HelpAction.FOLDERS -> onOpenSettings(SettingsCategory.LIBRARY, "folders")
-            HelpAction.EXCLUDED -> onOpenSettings(SettingsCategory.LIBRARY, "excluded")
-            HelpAction.MIN_DURATION -> onOpenSettings(SettingsCategory.LIBRARY, "min_duration")
-            HelpAction.HIDDEN -> onOpenSettings(SettingsCategory.LIBRARY, "hidden")
-            HelpAction.PACK -> onOpenSettings(SettingsCategory.LIBRARY, "pack")
-            HelpAction.ALL_FILES -> onOpenSettings(SettingsCategory.LIBRARY, "all_files")
-            HelpAction.LYRICS -> onOpenSettings(SettingsCategory.LYRICS, null)
-            HelpAction.TAP -> onOpenSettings(SettingsCategory.GENERAL, "tap")
-            HelpAction.PLAYBACK -> onOpenSettings(SettingsCategory.PLAYBACK, null)
-            HelpAction.BACKUP -> onOpenSettings(SettingsCategory.DATA, "backup")
+            HelpAction.FULL_RESCAN -> onOpenSettings(SettingsPage.LIBRARY, "full_rescan")
+            HelpAction.FOLDERS -> onOpenSettings(SettingsPage.LIBRARY, "folders")
+            HelpAction.EXCLUDED -> onOpenSettings(SettingsPage.LIBRARY, "excluded")
+            HelpAction.MIN_DURATION -> onOpenSettings(SettingsPage.LIBRARY, "min_duration")
+            HelpAction.HIDDEN -> onOpenSettings(SettingsPage.LIBRARY, "hidden")
+            HelpAction.PACK -> onOpenSettings(SettingsPage.LIBRARY, "pack")
+            HelpAction.ALL_FILES -> onOpenSettings(SettingsPage.LIBRARY, "all_files")
+            HelpAction.LYRICS -> onOpenSettings(SettingsPage.LYRICS, null)
+            HelpAction.TAP -> onOpenSettings(SettingsPage.GENERAL, "tap")
+            HelpAction.PLAYBACK -> onOpenSettings(SettingsPage.PLAYBACK, null)
+            HelpAction.BACKUP -> onOpenSettings(SettingsPage.DATA, "backup")
             HelpAction.APP_INFO -> system(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
             HelpAction.NOTIFICATIONS -> system(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
         }

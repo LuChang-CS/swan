@@ -37,8 +37,8 @@
     <string name="player_previous">Previous</string>
     <string name="player_close">Close</string>
     <string name="player_more">More</string>
-    <string name="player_style">Player style</string>
-    <string name="player_vinyl_hole">Record center hole</string>
+    <string name="player_style">Style</string>
+    <string name="player_vinyl_hole">Center hole</string>
     <string name="player_style_card">Cover card</string>
     <string name="player_style_vinyl">Vinyl</string>
     <string name="player_style_fullbleed">Full cover</string>
@@ -108,7 +108,7 @@
     <string name="seek_dots">Dots</string>
     <string name="seek_glow">Comet</string>
     <string name="player_background">Background</string>
-    <string name="player_visualizer_style">Visualizer (tap it to switch)</string>
+    <string name="player_visualizer_style">Visualizer effect</string>
     <string name="bg_flow">Flowing colors</string>
     <string name="bg_blur">Blurred cover</string>
     <string name="bg_solid">Solid</string>
@@ -117,9 +117,8 @@
     <string name="vis_scope">Oscilloscope</string>
     <string name="vis_particles">Particles</string>
     <string name="vis_nebula">Nebula</string>
-    <string name="np_customize_open">Choose what Now Playing shows…</string>
-    <string name="np_customize_title">What Now Playing shows</string>
-    <string name="np_customize_hint">Tip: long-press the title on Now Playing to open this, long-press the audio info to choose its details, and long-press any button to edit the layout right there.</string>
+    <string name="np_customize_title">What it shows</string>
+    <string name="np_customize_hint">Tap a framed spot to change its button. Long-pressing any button on Now Playing does the same.</string>
     <string name="np_edit_layout">Edit button layout</string>
     <string name="np_edit_hint">Tap a dashed frame to change it · drag bottom buttons to reorder</string>
     <string name="np_edit_done">Done</string>
@@ -185,4 +184,21 @@
     <string name="output_system_panel_desc">For the whole phone, pairing and casting</string>
     <string name="output_follow_system">Follow the system</string>
     <string name="output_follow_system_desc">Play where the phone sends media: %1$s</string>
+    <string name="player_visualizer_hint">Tap the visual on Now Playing to switch it there too</string>
+    <string name="player_full_cover_page_hint">Follow the cover: a light cover gives a light page with dark text. Follow the theme: light only in a light theme.</string>
+    <string name="np_show_quality_desc">The format, bit depth and more, under the seek bar</string>
+    <string name="np_quality_fields">Details shown</string>
+    <string name="np_lyric_line_desc">Under the title, when the song has synced lyrics</string>
+    <string name="np_group_gestures">Gestures and status bar</string>
+    <string name="np_group_buttons">Buttons</string>
+    <string name="np_swipe_skip">Swipe to skip</string>
+    <string name="np_swipe_skip_desc">Swipe the art on Now Playing sideways for the next or the previous song</string>
+    <string name="np_hide_status_bar">Hide the status bar</string>
+    <string name="np_hide_status_bar_desc">While Now Playing is open; swipe down from the top to see it for a moment</string>
+    <string name="np_buttons_bottom">Bottom buttons (up to %1$d)</string>
+    <string name="np_buttons_hint">For the buttons next to the title and the play controls, long-press any button on Now Playing.</string>
+    <string name="np_buttons_available">Tap to add</string>
+    <string name="np_btn_up">Move up</string>
+    <string name="np_btn_down">Move down</string>
+    <string name="np_btn_remove">Remove</string>
 </resources>

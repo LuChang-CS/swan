@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.luchangcs.swan.core.designsystem.component.SwanIcons
+import com.luchangcs.swan.feature.player.R as PlayerR
 
 /** Settings pages. The first three have their own screens; the rest are pages of [SettingsScreen]. */
 enum class SettingsCategory { APPEARANCE, PLAYBACK, LYRICS, LIBRARY, GENERAL, DATA, ABOUT }
@@ -71,90 +72,126 @@ private val Categories = listOf(
 
 internal fun SettingsCategory.titleRes() = Categories.first { it.category == this }.title
 
-/** One searchable setting: where it lives and the key its page highlights (null: found by its title). */
-private data class SearchEntry(val category: SettingsCategory, val key: String?, val title: Int, val desc: Int? = null)
+/**
+ * A page a search result or a help link opens: a category's page, or a page inside one ([parent]). Pages without a
+ * parent are named like their [SettingsCategory].
+ */
+enum class SettingsPage(val parent: SettingsPage?, internal val title: Int) {
+    APPEARANCE(null, R.string.settings_cat_appearance),
+    NOW_PLAYING(APPEARANCE, R.string.appearance_np),
+    PLAYBACK(null, R.string.settings_cat_playback),
+    EQUALIZER(PLAYBACK, R.string.audio_eq),
+    REPLAY_GAIN(PLAYBACK, R.string.audio_replaygain),
+    PLAYBACK_MORE(PLAYBACK, R.string.audio_more),
+    LYRICS(null, R.string.settings_cat_lyrics),
+    DESKTOP_LYRICS(LYRICS, R.string.search_lyrics_desktop),
+    LIBRARY(null, R.string.settings_cat_library),
+    GENERAL(null, R.string.settings_cat_general),
+    DATA(null, R.string.settings_cat_data),
+    ABOUT(null, R.string.settings_cat_about),
+    ;
+
+    val category: SettingsCategory get() = SettingsCategory.valueOf((parent ?: this).name)
+}
+
+/**
+ * One searchable setting: the page it's on and the key the page highlights (null: found by its title). [focus]: the
+ * title to highlight instead, for a setting that only shows under one choice (under the style it belongs to).
+ */
+private data class SearchEntry(val page: SettingsPage, val key: String?, val title: Int, val desc: Int? = null, val focus: Int? = null)
 
 private val SearchIndex = listOf(
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.skin_title),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_theme),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_style),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.appearance_accent),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.appearance_gradients, R.string.appearance_gradients_desc),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.appearance_corner),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.appearance_font),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.icon_title),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_player_style),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_vinyl_hole, R.string.settings_vinyl_hole_desc),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_np_background),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_visualizer),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_seek_style),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_lyrics_size),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_lyrics_align),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_title_align),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_np_swipe_skip, R.string.settings_np_swipe_skip_desc),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_np_hide_status_bar, R.string.settings_np_hide_status_bar_desc),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_full_cover_page),
-    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.appearance_np),
-    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_eq),
-    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_per_device),
-    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_replaygain, R.string.audio_replaygain_desc),
-    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_crossfade),
-    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_crossfade_albums),
-    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_fade, R.string.audio_fade_desc),
-    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_skip_silence),
-    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_mono),
-    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_resume_other_apps, R.string.audio_resume_other_apps_desc),
-    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_previous_restarts, R.string.audio_previous_restarts_desc),
-    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_balance),
-    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_long_audio),
-    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_focus_title),
-    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_resume_connect, R.string.audio_resume_connect_desc),
-    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_resume_interrupt, R.string.audio_resume_interrupt_desc),
-    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.audio_duck, R.string.audio_duck_desc),
-    SearchEntry(SettingsCategory.PLAYBACK, null, R.string.notif_buttons_title, R.string.notif_buttons_desc),
-    SearchEntry(SettingsCategory.LYRICS, "lyrics_desktop", R.string.search_lyrics_desktop),
-    SearchEntry(SettingsCategory.LYRICS, null, R.string.search_lyrics_status),
-    SearchEntry(SettingsCategory.LYRICS, null, R.string.search_lyrics_car),
-    SearchEntry(SettingsCategory.LYRICS, "lyrics_style", R.string.search_lyrics_style),
-    SearchEntry(SettingsCategory.LYRICS, null, R.string.search_lyrics_folders, R.string.search_lyrics_folders_desc),
-    SearchEntry(SettingsCategory.LIBRARY, "rescan", R.string.settings_rescan),
-    SearchEntry(SettingsCategory.LIBRARY, "full_rescan", R.string.settings_full_rescan, R.string.settings_full_rescan_desc),
-    SearchEntry(SettingsCategory.LIBRARY, "all_files", R.string.settings_all_files, R.string.settings_all_files_off),
-    SearchEntry(SettingsCategory.LIBRARY, "folders", R.string.settings_folders),
-    SearchEntry(SettingsCategory.LIBRARY, "excluded", R.string.settings_excluded),
-    SearchEntry(SettingsCategory.LIBRARY, "min_duration", R.string.settings_min_duration),
-    SearchEntry(SettingsCategory.LIBRARY, "hidden", R.string.settings_hidden),
-    SearchEntry(SettingsCategory.LIBRARY, "ignore_articles", R.string.settings_ignore_articles, R.string.settings_ignore_articles_desc),
-    SearchEntry(SettingsCategory.LIBRARY, "featured", R.string.settings_featured, R.string.settings_featured_desc),
-    SearchEntry(SettingsCategory.LIBRARY, "separators", R.string.settings_separators),
-    SearchEntry(SettingsCategory.LIBRARY, "exceptions", R.string.settings_exceptions, R.string.settings_exceptions_desc),
-    SearchEntry(SettingsCategory.LIBRARY, "pack", R.string.settings_pack),
-    SearchEntry(SettingsCategory.GENERAL, "language", R.string.settings_language),
-    SearchEntry(SettingsCategory.GENERAL, "start_page", R.string.settings_start_page),
-    SearchEntry(SettingsCategory.GENERAL, "tap", R.string.settings_tap),
-    SearchEntry(SettingsCategory.GENERAL, "index_bar", R.string.settings_index_bar, R.string.settings_index_bar_desc),
-    SearchEntry(SettingsCategory.GENERAL, "hide_nav", R.string.settings_hide_nav, R.string.settings_hide_nav_desc),
-    SearchEntry(SettingsCategory.GENERAL, "bubble", R.string.settings_bubble),
-    SearchEntry(SettingsCategory.DATA, "backup", R.string.settings_backup, R.string.settings_backup_desc),
-    SearchEntry(SettingsCategory.DATA, "restore", R.string.settings_restore, R.string.settings_restore_desc),
-    SearchEntry(SettingsCategory.DATA, "clear_history", R.string.settings_clear_history, R.string.settings_clear_history_desc),
-    SearchEntry(SettingsCategory.DATA, "crash_logs", R.string.settings_crash_logs),
-    SearchEntry(SettingsCategory.ABOUT, "help", R.string.help_title),
-    SearchEntry(SettingsCategory.ABOUT, "version", R.string.settings_about),
+    SearchEntry(SettingsPage.APPEARANCE, null, R.string.skin_title),
+    SearchEntry(SettingsPage.APPEARANCE, null, R.string.settings_theme),
+    SearchEntry(SettingsPage.APPEARANCE, null, R.string.settings_style),
+    SearchEntry(SettingsPage.APPEARANCE, null, R.string.appearance_accent),
+    SearchEntry(SettingsPage.APPEARANCE, null, R.string.appearance_gradients, R.string.appearance_gradients_desc),
+    SearchEntry(SettingsPage.APPEARANCE, null, R.string.appearance_corner),
+    SearchEntry(SettingsPage.APPEARANCE, null, R.string.appearance_font),
+    SearchEntry(SettingsPage.APPEARANCE, null, R.string.icon_title),
+    SearchEntry(SettingsPage.APPEARANCE, null, R.string.appearance_np),
+    SearchEntry(SettingsPage.APPEARANCE, null, R.string.corner_round_artists, R.string.corner_round_artists_summary),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.player_style),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.player_vinyl_hole, focus = PlayerR.string.player_style),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.player_full_cover_page, PlayerR.string.player_full_cover_page_hint, focus = PlayerR.string.player_style),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.player_visualizer_style, focus = PlayerR.string.player_style),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.player_background),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.player_blur, focus = PlayerR.string.player_background),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.np_show_quality, PlayerR.string.np_show_quality_desc),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.np_quality_fields),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.np_lyric_line, PlayerR.string.np_lyric_line_desc),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.np_play_filled),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.player_title_align),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.player_seek_style),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.player_lyrics_size),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.player_lyrics_align),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.np_swipe_skip, PlayerR.string.np_swipe_skip_desc),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.np_hide_status_bar, PlayerR.string.np_hide_status_bar_desc),
+    SearchEntry(SettingsPage.NOW_PLAYING, null, PlayerR.string.np_group_buttons, PlayerR.string.np_buttons_hint),
+    SearchEntry(SettingsPage.PLAYBACK, null, R.string.audio_eq),
+    SearchEntry(SettingsPage.PLAYBACK, null, R.string.audio_per_device),
+    SearchEntry(SettingsPage.PLAYBACK, null, R.string.audio_replaygain, R.string.audio_replaygain_desc),
+    SearchEntry(SettingsPage.PLAYBACK, null, R.string.audio_crossfade),
+    SearchEntry(SettingsPage.PLAYBACK, null, R.string.audio_crossfade_albums),
+    SearchEntry(SettingsPage.PLAYBACK, null, R.string.audio_fade, R.string.audio_fade_desc),
+    SearchEntry(SettingsPage.PLAYBACK, null, R.string.audio_skip_silence),
+    SearchEntry(SettingsPage.PLAYBACK, null, R.string.audio_mono),
+    SearchEntry(SettingsPage.PLAYBACK, null, R.string.audio_resume_other_apps, R.string.audio_resume_other_apps_desc),
+    SearchEntry(SettingsPage.PLAYBACK, null, R.string.audio_previous_restarts, R.string.audio_previous_restarts_desc),
+    SearchEntry(SettingsPage.PLAYBACK, null, R.string.audio_balance),
+    SearchEntry(SettingsPage.PLAYBACK, null, R.string.audio_long_audio),
+    SearchEntry(SettingsPage.PLAYBACK, null, R.string.audio_focus_title),
+    SearchEntry(SettingsPage.PLAYBACK, null, R.string.audio_resume_connect, R.string.audio_resume_connect_desc),
+    SearchEntry(SettingsPage.PLAYBACK, null, R.string.audio_resume_interrupt, R.string.audio_resume_interrupt_desc),
+    SearchEntry(SettingsPage.PLAYBACK, null, R.string.audio_duck, R.string.audio_duck_desc),
+    SearchEntry(SettingsPage.PLAYBACK, null, R.string.notif_buttons_title, R.string.notif_buttons_desc),
+    SearchEntry(SettingsPage.LYRICS, "lyrics_desktop", R.string.search_lyrics_desktop),
+    SearchEntry(SettingsPage.LYRICS, null, R.string.search_lyrics_status),
+    SearchEntry(SettingsPage.LYRICS, null, R.string.search_lyrics_car),
+    SearchEntry(SettingsPage.LYRICS, "lyrics_style", R.string.search_lyrics_style),
+    SearchEntry(SettingsPage.LYRICS, null, R.string.search_lyrics_folders, R.string.search_lyrics_folders_desc),
+    SearchEntry(SettingsPage.LIBRARY, "rescan", R.string.settings_rescan),
+    SearchEntry(SettingsPage.LIBRARY, "full_rescan", R.string.settings_full_rescan, R.string.settings_full_rescan_desc),
+    SearchEntry(SettingsPage.LIBRARY, "all_files", R.string.settings_all_files, R.string.settings_all_files_off),
+    SearchEntry(SettingsPage.LIBRARY, "folders", R.string.settings_folders),
+    SearchEntry(SettingsPage.LIBRARY, "excluded", R.string.settings_excluded),
+    SearchEntry(SettingsPage.LIBRARY, "min_duration", R.string.settings_min_duration),
+    SearchEntry(SettingsPage.LIBRARY, "hidden", R.string.settings_hidden),
+    SearchEntry(SettingsPage.LIBRARY, "ignore_articles", R.string.settings_ignore_articles, R.string.settings_ignore_articles_desc),
+    SearchEntry(SettingsPage.LIBRARY, "featured", R.string.settings_featured, R.string.settings_featured_desc),
+    SearchEntry(SettingsPage.LIBRARY, "separators", R.string.settings_separators),
+    SearchEntry(SettingsPage.LIBRARY, "exceptions", R.string.settings_exceptions, R.string.settings_exceptions_desc),
+    SearchEntry(SettingsPage.LIBRARY, "pack", R.string.settings_pack),
+    SearchEntry(SettingsPage.GENERAL, "language", R.string.settings_language),
+    SearchEntry(SettingsPage.GENERAL, "start_page", R.string.settings_start_page),
+    SearchEntry(SettingsPage.GENERAL, "tap", R.string.settings_tap),
+    SearchEntry(SettingsPage.GENERAL, "index_bar", R.string.settings_index_bar, R.string.settings_index_bar_desc),
+    SearchEntry(SettingsPage.GENERAL, "hide_nav", R.string.settings_hide_nav, R.string.settings_hide_nav_desc),
+    SearchEntry(SettingsPage.GENERAL, "bubble", R.string.settings_bubble),
+    SearchEntry(SettingsPage.DATA, "backup", R.string.settings_backup, R.string.settings_backup_desc),
+    SearchEntry(SettingsPage.DATA, "restore", R.string.settings_restore, R.string.settings_restore_desc),
+    SearchEntry(SettingsPage.DATA, "clear_history", R.string.settings_clear_history, R.string.settings_clear_history_desc),
+    SearchEntry(SettingsPage.DATA, "crash_logs", R.string.settings_crash_logs),
+    SearchEntry(SettingsPage.ABOUT, "help", R.string.help_title),
+    SearchEntry(SettingsPage.ABOUT, "version", R.string.settings_about),
 )
 
 /** The first settings page: a search field and the categories, each listing its main items. */
 @Composable
-internal fun SettingsHome(versionName: String, bottomPadding: Dp, onOpen: (SettingsCategory, String?) -> Unit) {
+internal fun SettingsHome(versionName: String, bottomPadding: Dp, onOpen: (SettingsPage, String?) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     // Labels are resolved once per language so filtering doesn't touch resources on every keystroke.
     val labels = remember(context.resources.configuration) {
-        SearchIndex.map { e -> e to (context.getString(e.title) + " " + (e.desc?.let(context::getString) ?: "")).lowercase() }
+        SearchIndex.map { e ->
+            val title = context.getString(e.title)
+            // The page's name in front too, so "播放页样式" finds "样式" on the Now Playing page.
+            e to (context.getString(e.page.title) + title + " " + title + " " + (e.desc?.let(context::getString) ?: "")).lowercase()
+        }
     }
     val q = query.trim().lowercase()
-    val results = if (q.isEmpty()) emptyList() else labels.filter { (e, text) -> q.split(' ').filter { it.isNotEmpty() }.all { text.contains(it) } || context.getString(e.category.titleRes()).lowercase().contains(q) }.map { it.first }
+    val results = if (q.isEmpty()) emptyList() else labels.filter { (e, text) -> q.split(' ').filter { it.isNotEmpty() }.all { text.contains(it) } || context.getString(e.page.category.titleRes()).lowercase().contains(q) }.map { it.first }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + 24.dp)) {
         item(key = "search") {
@@ -179,7 +216,7 @@ internal fun SettingsHome(versionName: String, bottomPadding: Dp, onOpen: (Setti
         if (q.isEmpty()) {
             items(Categories, key = { it.category.name }) { c ->
                 val items = if (c.category == SettingsCategory.ABOUT) stringResource(c.items, versionName) else stringResource(c.items)
-                CategoryRow(c.icon, c.color, stringResource(c.title), items) { onOpen(c.category, null) }
+                CategoryRow(c.icon, c.color, stringResource(c.title), items) { onOpen(SettingsPage.valueOf(c.category.name), null) }
             }
         } else if (results.isEmpty()) {
             item(key = "empty") {
@@ -189,13 +226,16 @@ internal fun SettingsHome(versionName: String, bottomPadding: Dp, onOpen: (Setti
                 )
             }
         } else {
-            items(results, key = { "${it.category}_${it.title}" }) { e ->
-                val info = Categories.first { it.category == e.category }
+            items(results, key = { "${it.page}_${it.title}" }) { e ->
+                val info = Categories.first { it.category == e.page.category }
                 val title = stringResource(e.title)
-                CategoryRow(info.icon, info.color, title, stringResource(info.title)) {
+                val focus = e.focus?.let { stringResource(it) }
+                // Where it is: "Appearance › Now Playing" for a page inside a category.
+                val where = e.page.parent?.let { stringResource(it.title) + " › " + stringResource(e.page.title) } ?: stringResource(info.title)
+                CategoryRow(info.icon, info.color, title, where) {
                     focusManager.clearFocus()
                     // Without a key the page finds the setting by its title.
-                    onOpen(e.category, e.key ?: title)
+                    onOpen(e.page, e.key ?: focus ?: title)
                 }
             }
         }
