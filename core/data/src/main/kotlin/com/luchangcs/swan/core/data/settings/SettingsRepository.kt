@@ -1,6 +1,7 @@
 package com.luchangcs.swan.core.data.settings
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
@@ -23,11 +24,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -45,6 +48,17 @@ private const val NO_BUTTON = "NONE"
 @Singleton
 class SettingsRepository internal constructor(private val store: DataStore<Preferences>) {
     @Inject constructor(@ApplicationContext context: Context) : this(context.dataStore)
+
+    /**
+     * What the settings views read. A settings file that can't be read (a storage error, not a corrupt file, which
+     * [ReplaceFileCorruptionHandler] resets) shows the defaults instead of crashing whoever collects them; the file is
+     * left alone, and a write then fails instead of replacing it.
+     */
+    private val data: Flow<Preferences> = store.data.catch { e ->
+        if (e !is IOException) throw e
+        Log.w("SettingsRepository", "reading settings failed", e)
+        emit(emptyPreferences())
+    }
 
     private object Keys {
         val separators = stringPreferencesKey("artist_separators")
@@ -119,7 +133,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     private fun List<String>.encode() = joinToString("\n")
     private fun String.decodeList() = split('\n').filter { it.isNotEmpty() }
 
-    val library: Flow<LibrarySettings> = store.data.map { p ->
+    val library: Flow<LibrarySettings> = data.map { p ->
         val d = LibrarySettings()
         LibrarySettings(
             artistSeparators = p[Keys.separators]?.decodeList() ?: d.artistSeparators,
@@ -135,7 +149,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         )
     }.distinctUntilChanged()
 
-    val ui: Flow<UiSettings> = store.data.map(::decodeUi).distinctUntilChanged()
+    val ui: Flow<UiSettings> = data.map(::decodeUi).distinctUntilChanged()
 
     private fun decodeUi(p: Preferences): UiSettings {
         val d = UiSettings()
@@ -295,9 +309,9 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
 
     fun notifyFontChanged() { _fontVersion.value++ }
 
-    val lastScanAt: Flow<Long?> = store.data.map { it[Keys.lastScan] }
+    val lastScanAt: Flow<Long?> = data.map { it[Keys.lastScan] }
 
-    val lyricsDisplay: Flow<LyricsDisplaySettings> = store.data.map { p ->
+    val lyricsDisplay: Flow<LyricsDisplaySettings> = data.map { p ->
         p[Keys.lyricsDisplay]?.let { decodeLyrics(it) } ?: LyricsDisplaySettings()
     }.distinctUntilChanged()
 
@@ -354,7 +368,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     /** Extra folders searched for .lrc files (besides the song's own folder). */
     /** Most recent first, capped at [MAX_RECENT_SEARCHES]. */
     /** The library tabs' sort orders as an opaque string owned by the library screen (empty: defaults). */
-    suspend fun librarySorts(): String = store.data.first()[Keys.librarySorts].orEmpty()
+    suspend fun librarySorts(): String = data.first()[Keys.librarySorts].orEmpty()
 
     /** How the library was indexed last (see LibraryScanner.INDEX_VERSION); older indexes are rebuilt once. */
     suspend fun libraryIndexVersion(): Int = store.data.first()[Keys.libraryIndexVersion] ?: 0
@@ -367,7 +381,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         store.edit { it[Keys.librarySorts] = value }
     }
 
-    val recentSearches: Flow<List<String>> = store.data.map { p -> p[Keys.recentSearches]?.decodeList() ?: emptyList() }.distinctUntilChanged()
+    val recentSearches: Flow<List<String>> = data.map { p -> p[Keys.recentSearches]?.decodeList() ?: emptyList() }.distinctUntilChanged()
 
     suspend fun addRecentSearch(query: String) {
         val q = query.trim().replace('\n', ' ')
@@ -391,7 +405,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         store.edit { it.remove(Keys.recentContexts) }
     }
 
-    val recentContexts: Flow<List<Pair<PlayContext, Long>>> = store.data.map { p ->
+    val recentContexts: Flow<List<Pair<PlayContext, Long>>> = data.map { p ->
         p[Keys.recentContexts]?.decodeList().orEmpty().mapNotNull { line ->
             val parts = line.split(CONTEXT_SEP)
             if (parts.size != 3) return@mapNotNull null
@@ -408,13 +422,13 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         }
     }
 
-    val lyricsFolders: Flow<List<String>> = store.data.map { p -> p[Keys.lyricsFolders]?.decodeList() ?: emptyList() }.distinctUntilChanged()
+    val lyricsFolders: Flow<List<String>> = data.map { p -> p[Keys.lyricsFolders]?.decodeList() ?: emptyList() }.distinctUntilChanged()
 
     suspend fun setLyricsFolders(folders: List<String>) {
         store.edit { it[Keys.lyricsFolders] = folders.encode() }
     }
 
-    val lyricsPreference: Flow<LyricsPreference> = store.data
+    val lyricsPreference: Flow<LyricsPreference> = data
         .map { p -> p[Keys.lyricsPreference]?.let { v -> LyricsPreference.entries.firstOrNull { it.name == v } } ?: LyricsPreference.AUTO }
         .distinctUntilChanged()
 
@@ -422,7 +436,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         store.edit { it[Keys.lyricsPreference] = preference.name }
     }
 
-    val audio: Flow<AudioSettings> = store.data.map { AudioSettings.decode(it[Keys.audio]) }.distinctUntilChanged()
+    val audio: Flow<AudioSettings> = data.map { AudioSettings.decode(it[Keys.audio]) }.distinctUntilChanged()
 
     suspend fun updateAudio(transform: (AudioSettings) -> AudioSettings) {
         store.edit { p -> p[Keys.audio] = transform(AudioSettings.decode(p[Keys.audio])).encode() }
@@ -466,7 +480,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         )
     }
 
-    val onboarded: Flow<Boolean> = store.data.map { it[Keys.onboarded] ?: false }
+    val onboarded: Flow<Boolean> = data.map { it[Keys.onboarded] ?: false }
 
     suspend fun setOnboarded() {
         store.edit { it[Keys.onboarded] = true }
