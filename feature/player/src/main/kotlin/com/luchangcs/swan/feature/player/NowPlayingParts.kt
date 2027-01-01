@@ -83,6 +83,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -330,7 +331,10 @@ internal fun NpTopBar(
     song: Song? = null,
     direction: Int = 1,
 ) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).reachOut(start = iconInset(48.dp, 32.dp, CHEVRON_GLYPH_INSET), end = iconInset(48.dp, 24.dp, MENU_GLYPH_INSET)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         NpCollapseButton(onCollapse)
         if (ab != null) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { AbRepeatChip(ab, onAb, onAbClear) }
@@ -464,7 +468,12 @@ internal fun NpInfo(c: NpCommon) {
     val align = rememberTitleAlign(c)
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     val end = align.text == TextAlign.End
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // The title's button reaches out like the rows of buttons do (the title itself stays in line).
+    val button = c.editing || ui.npLayout[NpLayout.Slot.Title] != null
+    val reach = if (button) iconInset(48.dp, 28.dp) else 0.dp
+    // Centered, the space balancing the button reaches out as far, so the title stays in the middle.
+    val centered = align.text == TextAlign.Center
+    Row(Modifier.reachOut(start = if (end || centered) reach else 0.dp, end = if (end) 0.dp else reach), verticalAlignment = Alignment.CenterVertically) {
         // Lined up at the end, the title button moves to the start; centered, the title stays in the middle of the page.
         if (end) {
             NpSlotView(c, NpLayout.Slot.Title, iconSize = 28.dp)
@@ -594,7 +603,7 @@ internal fun NpControls(c: NpCommon, modifier: Modifier = Modifier, compact: Boo
     // Like the seek bar, previous and next keep their places right to left.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Row(
-        modifier.fillMaxWidth().padding(top = if (compact) 4.dp else 14.dp),
+        modifier.fillMaxWidth().padding(top = if (compact) 4.dp else 14.dp).then(if (sides) Modifier.reachOut(iconInset(48.dp, 24.dp)) else Modifier),
         horizontalArrangement = if (sides) Arrangement.SpaceBetween else Arrangement.spacedBy(if (compact) 20.dp else 28.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -631,7 +640,10 @@ internal fun NpBottomRow(c: NpCommon, lyricsActive: Boolean = false) {
         NpBottomRowEditor(c, ui.npLayout.bottom)
         return
     }
-    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 12.dp).reachOut(iconInset(48.dp, 24.dp)),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+    ) {
         ui.npLayout.bottom.forEach { b -> NpAction(c, b, compact = false, lyricsActive = lyricsActive) }
     }
 }
@@ -731,3 +743,28 @@ internal fun PlayerViewModel.collectPosition(): State<Long> {
 /** [this] with its size (and line height) multiplied by [factor]. */
 internal fun TextStyle.scaled(factor: Float): TextStyle =
     if (factor == 1f) this else copy(fontSize = fontSize * factor, lineHeight = if (lineHeight.isSp) lineHeight * factor else lineHeight)
+
+/**
+ * Lets a row of buttons reach [start] and [end] past the edges of the column it's in, so that the icons at its ends,
+ * not their larger touch areas, line up with the title, the lyrics and the seek bar above and below them.
+ */
+internal fun Modifier.reachOut(start: Dp, end: Dp = start): Modifier = layout { measurable, constraints ->
+    val s = start.roundToPx()
+    val e = end.roundToPx()
+    if (!constraints.hasBoundedWidth || s + e == 0) {
+        val p = measurable.measure(constraints)
+        return@layout layout(p.width, p.height) { p.place(0, 0) }
+    }
+    val p = measurable.measure(constraints.copy(minWidth = constraints.minWidth + s + e, maxWidth = constraints.maxWidth + s + e))
+    layout((p.width - s - e).coerceIn(constraints.minWidth, constraints.maxWidth), p.height) { p.placeRelative(-s, 0) }
+}
+
+/** How far a [size] icon button's own padding keeps its icon from its edge ([icon] wide, drawn [glyph] of it in). */
+internal fun iconInset(size: Dp, icon: Dp, glyph: Float = ICON_GLYPH_INSET): Dp = (size - icon) / 2 + icon * glyph
+
+/** Most icons leave about a twelfth of their width clear at the sides. */
+internal const val ICON_GLYPH_INSET = 1f / 12
+/** The collapse chevron is narrower: nearly a third of its width is clear at each side. */
+internal const val CHEVRON_GLYPH_INSET = 0.3f
+/** The menu's three dots are a narrow column in the middle of their icon. */
+internal const val MENU_GLYPH_INSET = 0.35f

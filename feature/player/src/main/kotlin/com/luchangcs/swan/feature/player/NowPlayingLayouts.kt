@@ -700,7 +700,7 @@ private fun WideControls(c: NpCommon, motion: WideMotion, column: WideCoverColum
             .padding(bottom = 8.dp),
     ) {
         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides size) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).reachOut(wideHeaderStartReach(size), wideHeaderEndReach(size)), verticalAlignment = Alignment.CenterVertically) {
                 c.header?.let { NpCollapseButton(it.onCollapse, with(motion) { Modifier.movingElement("collapse") }, size) }
                 Spacer(Modifier.weight(1f))
                 WideHeaderButtons(c, lyrics = false, with(motion) { Modifier.movingElement("buttons") }, buttonSize = size, leaveOut = leaveOut)
@@ -885,6 +885,12 @@ private val WIDE_HEADER_MIN_BUTTON = 36.dp
 
 private val WIDE_CONTROLS_MIN_WIDTH = 340.dp
 
+/** The wide header reaches out to its collapse chevron on one side… */
+private fun wideHeaderStartReach(size: Dp): Dp = iconInset(size, 32.dp * (size / 48.dp), CHEVRON_GLYPH_INSET)
+
+/** …and to its menu's icon on the other. */
+private fun wideHeaderEndReach(size: Dp): Dp = iconInset(size, 24.dp, MENU_GLYPH_INSET)
+
 /** The height of the names' row under the wide title, in the names' font size (room for Chinese and Latin alike). */
 private const val NAMES_ROW_EM = 1.5f
 
@@ -934,7 +940,7 @@ private fun WideEditing(c: NpCommon, style: NowPlayingStyle, motion: WideMotion)
 @Composable
 private fun WideHeader(c: NpCommon, lyrics: Boolean, motion: WideMotion? = null, buttonSize: Dp = WIDE_HEADER_BUTTON) {
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides buttonSize) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).reachOut(wideHeaderStartReach(buttonSize), wideHeaderEndReach(buttonSize)), verticalAlignment = Alignment.CenterVertically) {
             c.header?.let { NpCollapseButton(it.onCollapse, motion?.let { m -> with(m) { Modifier.movingElement("collapse") } } ?: Modifier, buttonSize) }
             WideTitle(c, Modifier.weight(1f).padding(start = 4.dp).then(motion?.let { m -> with(m) { Modifier.movingBounds("title") } } ?: Modifier), large = false)
             WideHeaderButtons(c, lyrics, motion?.let { m -> with(m) { Modifier.movingElement("buttons") } } ?: Modifier, buttonSize = buttonSize)
@@ -1031,7 +1037,11 @@ private fun WideHeaderButtons(c: NpCommon, lyrics: Boolean, modifier: Modifier, 
 @Composable
 internal fun LyricsLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     // Above the lyrics: lines scrolled past the top would otherwise cover its buttons for TalkBack.
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.zIndex(1f).padding(vertical = 8.dp)) {
+    val titleButton = c.viewModel.ui.collectAsStateWithLifecycle().value.npLayout[NpLayout.Slot.Title] != null
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.zIndex(1f).padding(vertical = 8.dp).reachOut(start = 0.dp, end = if (titleButton) iconInset(48.dp, 24.dp) else 0.dp),
+    ) {
         CoverImage(c.song.artwork, c.song.album ?: c.song.title, RoundedCornerShape(LocalSwanMetrics.current.listCoverRadius), Modifier.size(56.dp).clickable(onClick = c.onLyrics), keepPrevious = true)
         Spacer(Modifier.width(14.dp))
         SongSwap(c.song, c.skipDirection, Modifier.weight(1f), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = Alignment.CenterStart) { s ->
