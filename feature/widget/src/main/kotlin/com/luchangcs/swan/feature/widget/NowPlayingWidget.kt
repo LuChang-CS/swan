@@ -160,13 +160,18 @@ object NowPlayingWidget {
     )
     private val lock = Mutex()
 
-    /** Redraws every Swan widget on the home screen. */
+    /**
+     * Redraws every Swan widget on the home screen. Off the main thread: finding the cover's colors and cutting its
+     * rounded copy take long enough to drop frames in the app.
+     */
     suspend fun refresh(context: Context) = lock.withLock {
-        val manager = AppWidgetManager.getInstance(context)
-        val ids = providers.flatMap { manager.getAppWidgetIds(ComponentName(context, it)).toList() }
-        if (ids.isEmpty()) return@withLock
-        val data = WidgetData.load(context)
-        ids.forEach { id -> runCatching { manager.updateAppWidget(id, WidgetViews.build(context, data, manager.getAppWidgetOptions(id))) } }
+        withContext(Dispatchers.Default) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = providers.flatMap { manager.getAppWidgetIds(ComponentName(context, it)).toList() }
+            if (ids.isEmpty()) return@withContext
+            val data = WidgetData.load(context)
+            ids.forEach { id -> runCatching { manager.updateAppWidget(id, WidgetViews.build(context, data, manager.getAppWidgetOptions(id))) } }
+        }
     }
 }
 
