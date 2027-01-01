@@ -45,10 +45,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -384,14 +386,19 @@ private fun Ctl(icon: ImageVector, onClick: () -> Unit) {
 }
 
 /**
- * One lyric line with optional outline. [progress] ≥ 0 highlights the sung part left-to-right; < 0 = not current.
+ * One lyric line with optional outline. [progress] ≥ 0 highlights the sung part left-to-right (the share of its
+ * characters sung); < 0 = not current.
  */
 @Composable
 private fun LyricText(text: String, s: LyricsDisplaySettings, progress: Float, played: Color, unplayed: Color, align: TextAlign, small: Boolean = false) {
     val size = (if (small) s.fontSizeSp * 0.75f else s.fontSizeSp.toFloat()).sp
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val fill: Brush = when {
-        progress < 0 -> Brush.linearGradient(listOf(unplayed.copy(alpha = 0.75f), unplayed.copy(alpha = 0.75f)))
-        else -> Brush.horizontalGradient(0f to played, progress to played, progress to unplayed, 1f to unplayed)
+        progress < 0 -> SolidColor(unplayed.copy(alpha = 0.75f))
+        // Across the text itself, up to the character being sung: spread over the whole width, a line lined up to the
+        // start was lit before it was sung, and one lined up to the end only after.
+        else -> layout?.takeIf { it.layoutInput.text.text == text }?.let { sungBrush(it, progress, played, unplayed) }
+            ?: Brush.horizontalGradient(0f to played, progress to played, progress to unplayed, 1f to unplayed)
     }
     val base = TextStyle(fontSize = size, fontWeight = FontWeight.Bold, textAlign = align)
     Box(Modifier.fillMaxWidth()) {
@@ -405,9 +412,24 @@ private fun LyricText(text: String, s: LyricsDisplaySettings, progress: Float, p
         BasicText(
             text, style = base.copy(brush = fill),
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(),
+            onTextLayout = { layout = it },
             autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = size),
         )
     }
+}
+
+/** Lit from the text's start to the point [progress] (a share of its characters) through it. */
+private fun sungBrush(layout: TextLayoutResult, progress: Float, played: Color, unplayed: Color): Brush {
+    val length = layout.layoutInput.text.length
+    val left = layout.getLineLeft(0)
+    val right = layout.getLineRight(0)
+    if (length == 0 || right <= left) return SolidColor(played)
+    val chars = progress.coerceIn(0f, 1f) * length
+    val i = chars.toInt().coerceAtMost(length)
+    val from = layout.getHorizontalPosition(i, usePrimaryDirection = true)
+    val to = if (i < length) layout.getHorizontalPosition(i + 1, usePrimaryDirection = true) else from
+    val stop = ((from + (to - from) * (chars - i) - left) / (right - left)).coerceIn(0f, 1f)
+    return Brush.horizontalGradient(0f to played, stop to played, stop to unplayed, 1f to unplayed, startX = left, endX = right)
 }
 
 @Module
