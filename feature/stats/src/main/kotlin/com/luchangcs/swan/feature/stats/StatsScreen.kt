@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,7 +90,7 @@ import com.luchangcs.swan.core.designsystem.component.EmptyState
 import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
 import com.luchangcs.swan.core.designsystem.component.SongInfoSheet
 import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
-import com.luchangcs.swan.core.designsystem.component.isShortScreen
+import com.luchangcs.swan.core.designsystem.component.TabTitle
 import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
@@ -212,15 +213,13 @@ fun StatsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            // Landscape phones: a one-line title, so the cards start higher up.
-            val short = isShortScreen()
-            Column(Modifier.padding(start = 4.dp, top = if (short) 0.dp else 12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.stats_title), style = if (short) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
+            Column {
+                // The title of every tab, reaching over the list's side padding so its menu sits where theirs does.
+                TabTitle(stringResource(R.string.stats_title), Modifier.acrossListPadding(16.dp)) {
                     StatsMenu(range, onClear = viewModel::clearHistory, onCustomize = { editing = true })
                 }
-                Spacer(Modifier.height(12.dp))
-                RangeSelector(range) { viewModel.range.value = it }
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.padding(start = 4.dp)) { RangeSelector(range) { viewModel.range.value = it } }
             }
         }
         val s = summary
@@ -605,4 +604,11 @@ private fun statsModuleLabel(m: StatsModule): Int = when (m) {
     StatsModule.TOP_ALBUMS -> R.string.stats_top_albums
     StatsModule.HOURS -> R.string.stats_hours
     StatsModule.LIBRARY -> R.string.stats_library
+}
+
+/** Lays this out [padding] wider on both sides, over the side padding of the list it's in. */
+private fun Modifier.acrossListPadding(padding: Dp): Modifier = layout { measurable, constraints ->
+    val extra = (padding * 2).roundToPx()
+    val placeable = measurable.measure(constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = constraints.maxWidth + extra))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
 }
