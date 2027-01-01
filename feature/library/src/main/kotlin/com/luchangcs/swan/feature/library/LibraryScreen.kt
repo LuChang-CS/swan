@@ -1,33 +1,37 @@
 package com.luchangcs.swan.feature.library
 
-import androidx.compose.foundation.layout.windowInsetsPadding
-import com.luchangcs.swan.core.data.settings.SongRowStyle
-import com.luchangcs.swan.core.data.settings.UiSettings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import com.luchangcs.swan.core.designsystem.component.collapsing
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Search
@@ -38,9 +42,15 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,21 +60,46 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.data.settings.ScrollerBubble
+import com.luchangcs.swan.core.data.settings.SongRowStyle
+import com.luchangcs.swan.core.data.settings.UiSettings
+import com.luchangcs.swan.core.designsystem.component.AppOverflowMenu
 import com.luchangcs.swan.core.designsystem.component.BubbleShape
-import com.luchangcs.swan.core.designsystem.component.locateFlash
+import com.luchangcs.swan.core.designsystem.component.LocalCollapsingHeader
 import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
+import com.luchangcs.swan.core.designsystem.component.LocalLocateFlash
+import com.luchangcs.swan.core.designsystem.component.LocalRevealBottomBar
+import com.luchangcs.swan.core.designsystem.component.LocalSnackbarHost
+import com.luchangcs.swan.core.designsystem.component.LocateFlash
+import com.luchangcs.swan.core.designsystem.component.MenuDivider
+import com.luchangcs.swan.core.designsystem.component.ScanProgressBar
+import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
+import com.luchangcs.swan.core.designsystem.component.TabTitle
+import com.luchangcs.swan.core.designsystem.component.collapsing
+import com.luchangcs.swan.core.designsystem.component.locateFlash
+import com.luchangcs.swan.core.designsystem.component.rememberCollapsingHeaderState
 import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
+import com.luchangcs.swan.core.designsystem.theme.flatColor
+import com.luchangcs.swan.core.model.ArtistRole
 import com.luchangcs.swan.core.model.ScanState
 import com.luchangcs.swan.core.model.SortDirection
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.round
 data class LibraryNav(
     val openAlbum: (Long) -> Unit,
     val openArtist: (Long) -> Unit,
@@ -76,7 +111,7 @@ data class LibraryNav(
     val openCollection: (String) -> Unit = {},
     val editTags: (Long) -> Unit = {},
     /** Opens an artist page listing their songs in a role (album artist, composer) rather than as performer. */
-    val openArtistAs: (Long, com.luchangcs.swan.core.model.ArtistRole) -> Unit = { id, _ -> openArtist(id) },
+    val openArtistAs: (Long, ArtistRole) -> Unit = { id, _ -> openArtist(id) },
     val openAudioEffects: () -> Unit = {},
     val openHelp: () -> Unit = {},
 )
@@ -89,7 +124,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
     )
     val pager = rememberPagerState(initialPage = (initialTab ?: viewModel.selectedTab).coerceIn(0, tabs.lastIndex)) { tabs.size }
     val scope = rememberCoroutineScope()
-    val revealBottomBar = com.luchangcs.swan.core.designsystem.component.LocalRevealBottomBar.current
+    val revealBottomBar = LocalRevealBottomBar.current
     LaunchedEffect(pager.currentPage) {
         viewModel.selectedTab = pager.currentPage
         // The bar may have tucked away on a long list; a short one (folders) couldn't scroll it back.
@@ -100,34 +135,34 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
     ProvideCollectionMenu(viewModel, nav) {
     // The title is the same as on the other tabs and folds away while a list scrolls down; all five tabs fit in one
     // fixed row under it, so none hides off screen.
-    val header = com.luchangcs.swan.core.designsystem.component.rememberCollapsingHeaderState()
+    val header = rememberCollapsingHeaderState()
     // Landscape and large screens: the sections stand in a column beside the list, which then gets the full height.
-    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
-    val actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val actions: @Composable RowScope.() -> Unit = {
         IconButton(onClick = nav.openSearch) { Icon(Icons.Rounded.Search, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_search)) }
-        com.luchangcs.swan.core.designsystem.component.AppOverflowMenu(
+        AppOverflowMenu(
             onRescan = { viewModel.scan() }, onAudioEffects = nav.openAudioEffects, onSettings = nav.openSettings, onHelp = nav.openHelp,
         )
     }
     val select: (Int) -> Unit = { scope.launch { pager.animateScrollToPage(it) } }
-    val locateFlash = remember { com.luchangcs.swan.core.designsystem.component.LocateFlash() }
+    val locateFlash = remember { LocateFlash() }
     Row(Modifier.fillMaxSize().windowInsetsPadding(stableStatusBars())) {
     if (wide) LibrarySideRail(stringResource(R.string.library_title), tabs.map { stringResource(it) }, pager, contentPadding.calculateBottomPadding(), actions, select)
     Column(Modifier.weight(1f).fillMaxHeight()) {
         if (!wide) {
             val folded = header.collapsedFraction > 0.6f
-            com.luchangcs.swan.core.designsystem.component.TabTitle(stringResource(R.string.library_title), Modifier.collapsing(header)) {
+            TabTitle(stringResource(R.string.library_title), Modifier.collapsing(header)) {
                 if (!folded) actions()
             }
             LibraryTabs(tabs.map { stringResource(it) }, pager, showActions = folded, actions = actions, onSelect = select)
         }
         (scan as? ScanState.Running)?.let { s ->
-            com.luchangcs.swan.core.designsystem.component.ScanProgressBar(s, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp))
+            ScanProgressBar(s, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp))
         }
         // Pull down on any list to rescan (new downloads also appear by themselves after a few seconds).
         var pulledAt by remember { mutableStateOf<ScanState?>(null) }
-        val snackbar = com.luchangcs.swan.core.designsystem.component.LocalSnackbarHost.current
-        val context = androidx.compose.ui.platform.LocalContext.current
+        val snackbar = LocalSnackbarHost.current
+        val context = LocalContext.current
         LaunchedEffect(scan) {
             val from = pulledAt ?: return@LaunchedEffect
             if (scan !== from && scan !is ScanState.Running) {
@@ -136,17 +171,17 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
                 (scan as? ScanState.Finished)?.let { f ->
                     val msg = if (f.added + f.updated + f.removed == 0) context.getString(R.string.library_scan_up_to_date)
                     else context.getString(R.string.library_scan_summary, f.added, f.updated, f.removed)
-                    snackbar?.showSnackbar(msg, duration = androidx.compose.material3.SnackbarDuration.Short)
+                    snackbar?.showSnackbar(msg, duration = SnackbarDuration.Short)
                 }
             }
         }
         LaunchedEffect(pulledAt) {
             if (pulledAt != null) {
-                kotlinx.coroutines.delay(PULL_TIMEOUT_MS)
+                delay(PULL_TIMEOUT_MS)
                 pulledAt = null
             }
         }
-        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        PullToRefreshBox(
             isRefreshing = pulledAt != null,
             onRefresh = {
                 pulledAt = scan
@@ -155,9 +190,9 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
             modifier = Modifier.weight(1f),
         ) {
         HorizontalPager(pager, modifier = Modifier.fillMaxSize().then(if (wide) Modifier else Modifier.nestedScroll(header.connection)), beyondViewportPageCount = 0) { page ->
-            androidx.compose.runtime.CompositionLocalProvider(
-                com.luchangcs.swan.core.designsystem.component.LocalCollapsingHeader provides header.takeUnless { wide },
-                com.luchangcs.swan.core.designsystem.component.LocalLocateFlash provides locateFlash,
+            CompositionLocalProvider(
+                LocalCollapsingHeader provides header.takeUnless { wide },
+                LocalLocateFlash provides locateFlash,
             ) {
             when (page) {
                 0 -> SongsPage(viewModel, nav, contentPadding, active = pager.currentPage == page)
@@ -182,12 +217,12 @@ fun LibraryScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: 
 private fun LibrarySideRail(
     title: String,
     titles: List<String>,
-    pager: androidx.compose.foundation.pager.PagerState,
-    bottomPadding: androidx.compose.ui.unit.Dp,
-    actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+    pager: PagerState,
+    bottomPadding: Dp,
+    actions: @Composable RowScope.() -> Unit,
     onSelect: (Int) -> Unit,
 ) {
-    val selected by remember { androidx.compose.runtime.derivedStateOf { kotlin.math.round(pager.currentPage + pager.currentPageOffsetFraction).toInt() } }
+    val selected by remember { derivedStateOf { round(pager.currentPage + pager.currentPageOffsetFraction).toInt() } }
     val accent = MaterialTheme.colorScheme.primary
     val itemHeight = 44.dp
     Row(Modifier.fillMaxHeight()) {
@@ -196,7 +231,7 @@ private fun LibrarySideRail(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     title, style = MaterialTheme.typography.headlineSmall, maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 20.dp),
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 20.dp),
                 )
                 actions()
             }
@@ -205,7 +240,7 @@ private fun LibrarySideRail(
                     Modifier
                         .offset {
                             val y = (pager.currentPage + pager.currentPageOffsetFraction) * itemHeight.toPx() + (itemHeight - 20.dp).toPx() / 2
-                            androidx.compose.ui.unit.IntOffset(10.dp.roundToPx(), y.toInt())
+                            IntOffset(10.dp.roundToPx(), y.toInt())
                         }
                         .size(width = 3.dp, height = 20.dp).clip(RoundedCornerShape(50)).background(accent),
                 )
@@ -216,7 +251,7 @@ private fun LibrarySideRail(
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             Text(
-                                t, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                t, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 fontWeight = if (i == selected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (i == selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(start = 12.dp),
@@ -226,7 +261,7 @@ private fun LibrarySideRail(
                 }
             }
         }
-        androidx.compose.material3.VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     }
 }
 
@@ -238,24 +273,24 @@ private fun LibrarySideRail(
 @Composable
 private fun LibraryTabs(
     titles: List<String>,
-    pager: androidx.compose.foundation.pager.PagerState,
+    pager: PagerState,
     showActions: Boolean,
-    actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+    actions: @Composable RowScope.() -> Unit,
     onSelect: (Int) -> Unit,
 ) {
     val style = LocalSwanMetrics.current.style
-    val selected by remember { androidx.compose.runtime.derivedStateOf { (pager.currentPage + pager.currentPageOffsetFraction).let { kotlin.math.round(it).toInt() } } }
+    val selected by remember { derivedStateOf { (pager.currentPage + pager.currentPageOffsetFraction).let { round(it).toInt() } } }
     val accent = MaterialTheme.colorScheme.primary
     Column {
         Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
                 val itemWidth = maxWidth / titles.size
                 val bar = 20.dp
                 Box(
                     Modifier.align(Alignment.BottomStart)
                         .offset {
                             val x = (pager.currentPage + pager.currentPageOffsetFraction) * itemWidth.toPx() + (itemWidth - bar).toPx() / 2
-                            androidx.compose.ui.unit.IntOffset(x.toInt(), -4.dp.roundToPx())
+                            IntOffset(x.toInt(), -4.dp.roundToPx())
                         }
                         .size(width = bar, height = 3.dp).clip(RoundedCornerShape(50)).background(accent),
                 )
@@ -264,7 +299,7 @@ private fun LibraryTabs(
                         Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp)).clickable { onSelect(i) }, contentAlignment = Alignment.Center) {
                             Text(
                                 t, style = MaterialTheme.typography.titleSmall, maxLines = 1, softWrap = false,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                overflow = TextOverflow.Ellipsis,
                                 fontWeight = if (i == selected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (i == selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 2.dp),
@@ -273,10 +308,10 @@ private fun LibraryTabs(
                     }
                 }
             }
-            androidx.compose.animation.AnimatedVisibility(
+            AnimatedVisibility(
                 showActions,
-                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandHorizontally(),
-                exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkHorizontally(),
+                enter = fadeIn() + expandHorizontally(),
+                exit = fadeOut() + shrinkHorizontally(),
             ) { Row(verticalAlignment = Alignment.CenterVertically, content = actions) }
             if (!showActions) Spacer(Modifier.width(8.dp))
         }
@@ -300,7 +335,7 @@ internal fun bubbleFor(setting: ScrollerBubble): Pair<BubbleShape, Brush?> {
     }
     val brush = if (style == SwanStyle.VIVID) {
         val stops = listOf(colors?.vibrantDeep ?: MaterialTheme.colorScheme.primary, colors?.darkDeep ?: MaterialTheme.colorScheme.tertiary)
-        if (LocalSwanMetrics.current.gradients) Brush.linearGradient(stops) else androidx.compose.ui.graphics.SolidColor(com.luchangcs.swan.core.designsystem.theme.flatColor(stops, 0.3f))
+        if (LocalSwanMetrics.current.gradients) Brush.linearGradient(stops) else SolidColor(flatColor(stops, 0.3f))
     } else null
     return shape to brush
 }
@@ -330,7 +365,7 @@ internal fun ListToolbar(
         if (onShuffle == null) {
             Text(
                 shuffleLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false).padding(horizontal = 4.dp, vertical = 8.dp),
             )
         } else Row(
@@ -342,7 +377,7 @@ internal fun ListToolbar(
         ) {
             Icon(Icons.Rounded.Shuffle, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(8.dp))
-            Text(shuffleLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(shuffleLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         onSelect?.let { IconButton(onClick = it) { Icon(Icons.Rounded.Checklist, stringResource(R.string.select_start), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
@@ -353,7 +388,7 @@ internal fun ListToolbar(
                 Text(sortLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
                 Icon(direction.icon, stringResource(if (direction == SortDirection.DESCENDING) R.string.library_sort_descending else R.string.library_sort_ascending), Modifier.padding(start = 2.dp).size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = open, onDismissRequest = { open = false }) { menu { open = false } }
+            SwanDropdownMenu(expanded = open, onDismissRequest = { open = false }) { menu { open = false } }
         }
         }
     }
@@ -372,12 +407,12 @@ internal fun MenuLabel(label: Int) {
 /** Row style and the details song rows show; applies to every song list. */
 @Composable
 internal fun SongViewItems(ui: UiSettings, update: ((UiSettings) -> UiSettings) -> Unit) {
-    com.luchangcs.swan.core.designsystem.component.MenuDivider()
+    MenuDivider()
     MenuLabel(R.string.view_rows)
     listOf(SongRowStyle.STANDARD to R.string.view_row_standard, SongRowStyle.COMPACT to R.string.view_row_compact, SongRowStyle.NO_COVER to R.string.view_row_text).forEach { (v, l) ->
-        DropdownMenuItem(text = { Text(stringResource(l)) }, leadingIcon = { androidx.compose.material3.RadioButton(selected = ui.songRowStyle == v, onClick = null) }, onClick = { update { it.copy(songRowStyle = v) } })
+        DropdownMenuItem(text = { Text(stringResource(l)) }, leadingIcon = { RadioButton(selected = ui.songRowStyle == v, onClick = null) }, onClick = { update { it.copy(songRowStyle = v) } })
     }
-    com.luchangcs.swan.core.designsystem.component.MenuDivider()
+    MenuDivider()
     MenuLabel(R.string.view_show)
     @Composable
     fun check(label: Int, on: Boolean, flip: (UiSettings) -> UiSettings) = DropdownMenuItem(

@@ -2,8 +2,10 @@ package com.luchangcs.swan.core.playback
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -15,7 +17,7 @@ import javax.inject.Singleton
 
 private val Context.playbackStore: DataStore<Preferences> by preferencesDataStore(
     name = "playback",
-    corruptionHandler = androidx.datastore.core.handlers.ReplaceFileCorruptionHandler { androidx.datastore.preferences.core.emptyPreferences() },
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
 /** Snapshot of the play queue so playback can resume after the app or device restarts. */

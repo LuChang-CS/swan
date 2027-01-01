@@ -1,5 +1,6 @@
 package com.luchangcs.swan.core.designsystem.component
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,23 +10,28 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.graphics.ColorUtils
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
@@ -35,6 +41,10 @@ import com.luchangcs.swan.core.model.ArtworkRef
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
 
 /**
  * Artwork for a song / album; shows a deterministic gradient placeholder while loading or when missing.
@@ -57,7 +67,7 @@ fun CoverImage(
         if (artwork == null) {
             Placeholder(seed)
             // The next song must not fade in from the cover shown before this placeholder.
-            if (keepPrevious) androidx.compose.runtime.SideEffect { previousKey = null }
+            if (keepPrevious) SideEffect { previousKey = null }
         } else {
             val context = LocalContext.current
             val request = remember(artwork, sizePx) {
@@ -141,7 +151,7 @@ fun PrefetchCoverColors(artworks: List<ArtworkRef>) {
     }
 }
 
-private suspend fun loadCoverColors(context: android.content.Context, artwork: ArtworkRef): CoverColors? {
+private suspend fun loadCoverColors(context: Context, artwork: ArtworkRef): CoverColors? {
     val request = ImageRequest.Builder(context).data(artwork).size(160).allowHardware(false).build()
     val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return null
     return withContext(Dispatchers.Default) { coverColorsOf(result.image.toBitmap()) }
@@ -149,13 +159,13 @@ private suspend fun loadCoverColors(context: android.content.Context, artwork: A
 
 /** Memory-cache keys of covers decoded at a size, for [CoverImage] to show them in its first frame. */
 private object DecodedCovers {
-    private val keys = object : LinkedHashMap<Pair<ArtworkRef, Int>, coil3.memory.MemoryCache.Key>(32, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<ArtworkRef, Int>, coil3.memory.MemoryCache.Key>?) = size > 64
+    private val keys = object : LinkedHashMap<Pair<ArtworkRef, Int>, MemoryCache.Key>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<ArtworkRef, Int>, MemoryCache.Key>?) = size > 64
     }
 
-    operator fun get(artwork: ArtworkRef, px: Int): coil3.memory.MemoryCache.Key? = synchronized(keys) { keys[artwork to px] }
+    operator fun get(artwork: ArtworkRef, px: Int): MemoryCache.Key? = synchronized(keys) { keys[artwork to px] }
 
-    fun put(artwork: ArtworkRef, px: Int, key: coil3.memory.MemoryCache.Key) = synchronized(keys) { keys[artwork to px] = key }
+    fun put(artwork: ArtworkRef, px: Int, key: MemoryCache.Key) = synchronized(keys) { keys[artwork to px] = key }
 }
 
 @Composable
@@ -279,9 +289,9 @@ private fun pageColor(lightness: Double, chroma: Double, hue: Double, darkened: 
 private fun Color.withOklabHueOf(source: Color): Color {
     val page = convert(ColorSpaces.Oklab)
     val src = source.convert(ColorSpaces.Oklab)
-    val c = kotlin.math.hypot(page.green, page.blue)
-    val angle = kotlin.math.atan2(src.blue, src.green)
-    return Color(page.red, c * kotlin.math.cos(angle), c * kotlin.math.sin(angle), 1f, ColorSpaces.Oklab).convert(ColorSpaces.Srgb)
+    val c = hypot(page.green, page.blue)
+    val angle = atan2(src.blue, src.green)
+    return Color(page.red, c * cos(angle), c * sin(angle), 1f, ColorSpaces.Oklab).convert(ColorSpaces.Srgb)
 }
 
 /**
@@ -301,7 +311,7 @@ fun Color.inkOn(): Color {
     return ink
 }
 
-private fun Color.contrastWith(other: Color): Double = androidx.core.graphics.ColorUtils.calculateContrast(toArgb(), other.toArgb())
+private fun Color.contrastWith(other: Color): Double = ColorUtils.calculateContrast(toArgb(), other.toArgb())
 
 /** Black and white text have the same contrast on a color of this luminance: √(0.05 × 1.05) − 0.05. */
 private const val EQUAL_CONTRAST_LUMINANCE = 0.1791f
@@ -311,14 +321,14 @@ private const val INK_CONTRAST = 7.0
 
 /** CIELAB lightness, chroma and hue (degrees) of this color. */
 private fun lch(c: Color): Triple<Double, Double, Double> {
-    val lab = DoubleArray(3).also { androidx.core.graphics.ColorUtils.colorToLAB(c.toArgb(), it) }
-    val hue = Math.toDegrees(kotlin.math.atan2(lab[2], lab[1])).let { if (it < 0) it + 360 else it }
-    return Triple(lab[0], kotlin.math.hypot(lab[1], lab[2]), hue)
+    val lab = DoubleArray(3).also { ColorUtils.colorToLAB(c.toArgb(), it) }
+    val hue = Math.toDegrees(atan2(lab[2], lab[1])).let { if (it < 0) it + 360 else it }
+    return Triple(lab[0], hypot(lab[1], lab[2]), hue)
 }
 
 private fun fromLch(l: Double, c: Double, h: Double): Color {
     val r = Math.toRadians(h)
-    return Color(androidx.core.graphics.ColorUtils.LABToColor(l, c * kotlin.math.cos(r), c * kotlin.math.sin(r)))
+    return Color(ColorUtils.LABToColor(l, c * cos(r), c * sin(r)))
 }
 
 /** White text keeps a contrast of about 4.5:1 on colors up to this luminance. */
@@ -327,14 +337,14 @@ const val WHITE_TEXT_MAX_LUMINANCE = 0.18f
 /** This color, mixed towards black until its luminance is at most [max]. */
 fun Color.withMaxLuminance(max: Float): Color {
     var c = this
-    repeat(24) { if (c.luminance() <= max) return c; c = androidx.compose.ui.graphics.lerp(c, Color.Black, 0.1f) }
+    repeat(24) { if (c.luminance() <= max) return c; c = lerp(c, Color.Black, 0.1f) }
     return c
 }
 
 /** This color, mixed towards white until its luminance is at least [min]. */
 fun Color.withMinLuminance(min: Float): Color {
     var c = this
-    repeat(24) { if (c.luminance() >= min) return c; c = androidx.compose.ui.graphics.lerp(c, Color.White, 0.1f) }
+    repeat(24) { if (c.luminance() >= min) return c; c = lerp(c, Color.White, 0.1f) }
     return c
 }
 
@@ -380,26 +390,26 @@ object CoverColorsCache {
     private var restored = false
 
     /** Starts reading the saved colors in the background (call early, e.g. as the app starts). */
-    fun preload(context: android.content.Context) {
-        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+    fun preload(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     }
 
-    fun get(context: android.content.Context, art: ArtworkRef): CoverColors? = synchronized(memory) {
+    fun get(context: Context, art: ArtworkRef): CoverColors? = synchronized(memory) {
         if (!restored) {
             restored = true
-            context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString(KEY, null)?.let(::decode)?.let { (a, c) -> memory[a] = c }
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)?.let(::decode)?.let { (a, c) -> memory[a] = c }
         }
         memory[art]
     }
 
     /** The colors saved last (the playing song's when Swan was last used). */
-    fun lastSaved(context: android.content.Context): CoverColors? = synchronized(memory) {
-        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString(KEY, null)?.let(::decode)?.second
+    fun lastSaved(context: Context): CoverColors? = synchronized(memory) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)?.let(::decode)?.second
     }
 
-    fun put(context: android.content.Context, art: ArtworkRef, colors: CoverColors, persist: Boolean) {
+    fun put(context: Context, art: ArtworkRef, colors: CoverColors, persist: Boolean) {
         synchronized(memory) { memory[art] = colors }
-        if (persist) context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().putString(KEY, encode(art, colors)).apply()
+        if (persist) context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, encode(art, colors)).apply()
     }
 
     private const val SEP = "\u001F"
@@ -429,4 +439,4 @@ object CoverColorsCache {
 }
 
 /** Colors of the currently playing song's artwork, provided at the app root for cover-based styling. */
-val LocalCoverColors = androidx.compose.runtime.staticCompositionLocalOf<CoverColors?> { null }
+val LocalCoverColors = staticCompositionLocalOf<CoverColors?> { null }

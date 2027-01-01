@@ -3,6 +3,7 @@ package com.luchangcs.swan.core.data.repository
 import android.content.ContentUris
 import android.net.Uri
 import android.provider.MediaStore
+import com.luchangcs.swan.core.data.files.ArtistImages
 import com.luchangcs.swan.core.data.scan.SongIndexer
 import com.luchangcs.swan.core.database.SwanDatabase
 import com.luchangcs.swan.core.database.dao.AlbumRow
@@ -26,10 +27,12 @@ import com.luchangcs.swan.core.model.SongSort
 import com.luchangcs.swan.core.model.SongSortField
 import com.luchangcs.swan.core.model.SortDirection
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.io.File
@@ -54,7 +57,7 @@ data class SearchResults(
 @Singleton
 class LibraryRepository @Inject constructor(
     private val db: SwanDatabase,
-    private val artistImages: com.luchangcs.swan.core.data.files.ArtistImages,
+    private val artistImages: ArtistImages,
 ) {
     private val dao = db.libraryDao()
     private val userDao = db.userDataDao()
@@ -67,10 +70,10 @@ class LibraryRepository @Inject constructor(
      * Songs of an artist in [role]; when they have none in that role (an album artist like "Various Artists", a
      * composer opened from search or the home row), their songs in any role.
      */
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun artistSongs(artistId: Long, role: ArtistRole = ArtistRole.ARTIST): Flow<List<Song>> =
         dao.observeArtistSongs(artistId, role.ordinal)
-            .flatMapLatest { rows -> if (rows.isNotEmpty()) kotlinx.coroutines.flow.flowOf(rows) else dao.observeArtistSongsAnyRole(artistId) }
+            .flatMapLatest { rows -> if (rows.isNotEmpty()) flowOf(rows) else dao.observeArtistSongsAnyRole(artistId) }
             .map { it.map(::toSong) }
     fun genreSongs(genreId: Long): Flow<List<Song>> = dao.observeGenreSongs(genreId).map { it.map(::toSong) }
     /** Songs of a folder including its subfolders. */
@@ -127,31 +130,31 @@ class LibraryRepository @Inject constructor(
         }.flowOn(Dispatchers.Default)
 
     /** An artist's picked picture replaces the song cover shown by default. */
-    private fun withImage(a: Artist, images: Map<String, java.io.File>): Artist = artistImages.imageFor(a.name, images)?.let { a.copy(cover = it) } ?: a
+    private fun withImage(a: Artist, images: Map<String, File>): Artist = artistImages.imageFor(a.name, images)?.let { a.copy(cover = it) } ?: a
 
     /** The picture the user picked for [name], or null (then a song cover is used). */
-    fun artistImage(name: String): Flow<com.luchangcs.swan.core.model.ArtworkRef?> = artistImages.files.map { artistImages.imageFor(name, it) }
+    fun artistImage(name: String): Flow<ArtworkRef?> = artistImages.files.map { artistImages.imageFor(name, it) }
 
     /**
      * The picture shown for an artist, by name, for lists that only know names (statistics): the picked one,
      * else the same song cover the artist list and the artist page use.
      */
-    val artistCoverLookup: Flow<(String) -> com.luchangcs.swan.core.model.ArtworkRef?> =
+    val artistCoverLookup: Flow<(String) -> ArtworkRef?> =
         combine(dao.observeArtists(ArtistRole.ARTIST.ordinal), artistImages.files) { rows, files ->
             val byKey = rows.associateBy({ SongIndexer.nameKey(it.name) }, { toArtist(it).cover })
-            val lookup: (String) -> com.luchangcs.swan.core.model.ArtworkRef? = { name -> artistImages.imageFor(name, files) ?: byKey[SongIndexer.nameKey(name)] }
+            val lookup: (String) -> ArtworkRef? = { name -> artistImages.imageFor(name, files) ?: byKey[SongIndexer.nameKey(name)] }
             lookup
         }.flowOn(Dispatchers.Default)
 
     /** The picture shown for one artist (picked, else the artist list's song cover). */
-    fun artistCover(id: Long, role: ArtistRole = ArtistRole.ARTIST): Flow<com.luchangcs.swan.core.model.ArtworkRef?> =
+    fun artistCover(id: Long, role: ArtistRole = ArtistRole.ARTIST): Flow<ArtworkRef?> =
         combine(dao.observeArtists(role.ordinal), artistImages.files) { rows, files ->
             rows.firstOrNull { it.id == id }?.let { withImage(toArtist(it), files).cover }
         }.flowOn(Dispatchers.Default)
 
-    suspend fun setArtistImage(name: String, image: android.net.Uri): Boolean = artistImages.set(name, image)
+    suspend fun setArtistImage(name: String, image: Uri): Boolean = artistImages.set(name, image)
 
-    suspend fun setArtistImageFrom(name: String, art: com.luchangcs.swan.core.model.ArtworkRef): Boolean = artistImages.setFromArtwork(name, art)
+    suspend fun setArtistImageFrom(name: String, art: ArtworkRef): Boolean = artistImages.setFromArtwork(name, art)
 
     suspend fun clearArtistImage(name: String) = artistImages.clear(name)
 

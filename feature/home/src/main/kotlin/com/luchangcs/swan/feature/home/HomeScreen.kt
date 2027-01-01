@@ -1,43 +1,41 @@
 package com.luchangcs.swan.feature.home
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.windowInsetsPadding
-import com.luchangcs.swan.core.designsystem.component.stableStatusBars
-import com.luchangcs.swan.core.model.RecentPlay
-import com.luchangcs.swan.core.model.PlayContextKind
-import com.luchangcs.swan.core.model.PlayContext
-import com.luchangcs.swan.core.model.ArtworkRef
-import com.luchangcs.swan.core.data.history.RecentPlaysRepository
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,12 +50,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.luchangcs.swan.core.data.history.RecentPlaysRepository
 import com.luchangcs.swan.core.data.repository.LibraryRepository
 import com.luchangcs.swan.core.data.repository.StatsRange
 import com.luchangcs.swan.core.data.repository.StatsRepository
+import com.luchangcs.swan.core.data.scan.LibraryScanner
 import com.luchangcs.swan.core.designsystem.component.AlbumCard
+import com.luchangcs.swan.core.designsystem.component.AppOverflowMenu
 import com.luchangcs.swan.core.designsystem.component.CoverImage
+import com.luchangcs.swan.core.designsystem.component.ScanProgressCard
 import com.luchangcs.swan.core.designsystem.component.SongRow
+import com.luchangcs.swan.core.designsystem.component.isShortScreen
+import com.luchangcs.swan.core.designsystem.component.rememberUndoNotice
+import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
 import com.luchangcs.swan.core.model.Album
@@ -66,13 +71,23 @@ import com.luchangcs.swan.core.model.AlbumSortField
 import com.luchangcs.swan.core.model.Artist
 import com.luchangcs.swan.core.model.ArtistSort
 import com.luchangcs.swan.core.model.ArtistSortField
+import com.luchangcs.swan.core.model.ArtworkRef
+import com.luchangcs.swan.core.model.PlayContext
+import com.luchangcs.swan.core.model.PlayContextKind
+import com.luchangcs.swan.core.model.RecentPlay
+import com.luchangcs.swan.core.model.ScanState
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.SortDirection
 import com.luchangcs.swan.core.playback.PlayerController
 import com.luchangcs.swan.core.playback.PlayerState
+import com.luchangcs.swan.core.playback.QueueUndo
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -80,6 +95,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.Random
 import javax.inject.Inject
 
 @HiltViewModel
@@ -88,7 +104,7 @@ class HomeViewModel @Inject constructor(
     private val player: PlayerController,
     stats: StatsRepository,
     private val recents: RecentPlaysRepository,
-    scanner: com.luchangcs.swan.core.data.scan.LibraryScanner,
+    scanner: LibraryScanner,
 ) : ViewModel() {
     val scanState = scanner.state
     init {
@@ -100,8 +116,8 @@ class HomeViewModel @Inject constructor(
     val songCount: StateFlow<Int?> = library.songCount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     // The sections below the shortcuts appear together once each has loaded (or after a moment), instead of one by
     // one with everything below jumping down as each arrives.
-    private val loaded = kotlinx.coroutines.flow.MutableStateFlow(emptySet<String>())
-    private fun <T> kotlinx.coroutines.flow.Flow<T>.loadedAs(name: String) = onEach { if (name !in loaded.value) loaded.value = loaded.value + name }
+    private val loaded = MutableStateFlow(emptySet<String>())
+    private fun <T> Flow<T>.loadedAs(name: String) = onEach { if (name !in loaded.value) loaded.value = loaded.value + name }
     val sectionsReady: StateFlow<Boolean> = loaded.map { it.size >= SECTIONS }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     val newAlbums: StateFlow<List<Album>> = library.albums(AlbumSort(AlbumSortField.DATE_ADDED, SortDirection.DESCENDING))
@@ -109,17 +125,17 @@ class HomeViewModel @Inject constructor(
     val topArtists: StateFlow<List<Artist>> = library.artists(sort = ArtistSort(ArtistSortField.SONG_COUNT, SortDirection.DESCENDING))
         .map { it.filter { a -> a.name != "<unknown>" }.take(12) }.loadedAs("artists").stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val mostPlayed: StateFlow<List<Song>> = library.mostPlayed(5).loadedAs("most").stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    val rediscover: StateFlow<List<Song>> = library.neverPlayed().map { it.shuffled(java.util.Random(LocalDate.now().toEpochDay())).take(5) }
+    val rediscover: StateFlow<List<Song>> = library.neverPlayed().map { it.shuffled(Random(LocalDate.now().toEpochDay())).take(5) }
         .loadedAs("rediscover").stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val todayMs: StateFlow<Long> = stats.summary(StatsRange.WEEK).map { s -> s.daily[LocalDate.now()] ?: 0L }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
     val currentId = player.state.map { it.current?.id }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     /** Recently played; artists show the same picture as everywhere else (a picked one, else the list's cover). */
-    val recentPlays: StateFlow<List<RecentPlay>> = kotlinx.coroutines.flow.combine(recents.observe(), library.artistCoverLookup) { list, artistCover ->
+    val recentPlays: StateFlow<List<RecentPlay>> = combine(recents.observe(), library.artistCoverLookup) { list, artistCover ->
         list.map { r -> if (r.context.kind == PlayContextKind.ARTIST) artistCover(r.title)?.let { r.copy(cover = it) } ?: r else r }
     }.loadedAs("recent").stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun playTapped(songs: List<Song>, index: Int, onReplaced: (com.luchangcs.swan.core.playback.QueueUndo) -> Unit) = player.playTapped(songs, index, onReplaced)
+    fun playTapped(songs: List<Song>, index: Int, onReplaced: (QueueUndo) -> Unit) = player.playTapped(songs, index, onReplaced)
 
     fun shuffleAll() {
         viewModelScope.launch { player.shuffleAll(library.songs().first().map { it.song }) }
@@ -143,7 +159,7 @@ data class HomeNav(
 
 @Composable
 fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingValues) {
-    val queueReplaced = com.luchangcs.swan.core.designsystem.component.rememberUndoNotice(androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_queue_replaced))
+    val queueReplaced = rememberUndoNotice(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_queue_replaced))
     val player by viewModel.playerState.collectAsStateWithLifecycle()
     val loadedCount by viewModel.songCount.collectAsStateWithLifecycle()
     val count = loadedCount ?: -1
@@ -157,7 +173,7 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
     val sectionsReady by viewModel.sectionsReady.collectAsStateWithLifecycle()
     var waitedEnough by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(SECTIONS_WAIT_MS)
+        delay(SECTIONS_WAIT_MS)
         waitedEnough = true
     }
     val showSections = sectionsReady || waitedEnough
@@ -168,7 +184,7 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item {
-            val short = com.luchangcs.swan.core.designsystem.component.isShortScreen()
+            val short = isShortScreen()
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = if (short) 0.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 val greeting: @Composable () -> Unit = {
                     val hour = LocalTime.now().hour
@@ -196,7 +212,7 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = m,
                     )
                 }
@@ -213,25 +229,25 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
                         summary(Modifier)
                     }
                 }
-                com.luchangcs.swan.core.designsystem.component.AppOverflowMenu(
+                AppOverflowMenu(
                     onRescan = nav.rescan, onAudioEffects = nav.openAudioEffects, onSettings = nav.openSettings, onHelp = nav.openHelp,
                 )
             }
         }
         // First launch: the library is still empty while the first scan runs, so say what is happening.
         if (count == 0) item {
-            val running = scan as? com.luchangcs.swan.core.model.ScanState.Running
+            val running = scan as? ScanState.Running
             if (running != null) {
-                com.luchangcs.swan.core.designsystem.component.ScanProgressCard(running, Modifier.padding(horizontal = 16.dp))
+                ScanProgressCard(running, Modifier.padding(horizontal = 16.dp))
             } else {
-                androidx.compose.material3.Surface(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(LocalSwanMetrics.current.cardRadius),
+                Surface(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = RoundedCornerShape(LocalSwanMetrics.current.cardRadius),
                     color = MaterialTheme.colorScheme.secondaryContainer,
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.home_empty_message), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
-                        androidx.compose.material3.Button(onClick = nav.rescan) { Text(stringResource(R.string.home_empty_scan)) }
+                        Button(onClick = nav.rescan) { Text(stringResource(R.string.home_empty_scan)) }
                     }
                 }
             }
@@ -250,8 +266,8 @@ fun HomeScreen(viewModel: HomeViewModel, nav: HomeNav, contentPadding: PaddingVa
             if (recent.isNotEmpty()) item {
                 SectionTitle(stringResource(R.string.home_recent_plays))
                 // A newly played collection is inserted at the front; keep the row scrolled to it instead of to the old first item.
-                val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
-                androidx.compose.runtime.LaunchedEffect(recent.first().context) { rowState.scrollToItem(0) }
+                val rowState = rememberLazyListState()
+                LaunchedEffect(recent.first().context) { rowState.scrollToItem(0) }
                 LazyRow(state = rowState, contentPadding = PaddingValues(horizontal = 12.dp)) {
                     items(recent, key = { "${it.context.kind}:${it.context.key}" }) { r ->
                         RecentCard(
@@ -316,7 +332,7 @@ private fun SectionTitle(text: String) {
 }
 
 /** A recently played album / playlist / … : tap opens it, a long press offers play, shuffle and the rest. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RecentCard(item: RecentPlay, onOpen: () -> Unit, onLongClick: () -> Unit) {
     val metrics = LocalSwanMetrics.current

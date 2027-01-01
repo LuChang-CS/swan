@@ -1,6 +1,8 @@
 package com.luchangcs.swan.core.playback
 
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
@@ -40,9 +42,9 @@ class SharedPlaybackState @Inject constructor() {
         _abRepeat.value = value
     }
 
-    private val _issues = kotlinx.coroutines.flow.MutableSharedFlow<PlaybackIssue>(extraBufferCapacity = 4)
+    private val _issues = MutableSharedFlow<PlaybackIssue>(extraBufferCapacity = 4)
     /** One-off problems for the UI to show (a song that couldn't be played and was skipped). */
-    val issues: kotlinx.coroutines.flow.SharedFlow<PlaybackIssue> = _issues
+    val issues: SharedFlow<PlaybackIssue> = _issues
 
     fun report(issue: PlaybackIssue) {
         _issues.tryEmit(issue)

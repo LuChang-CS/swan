@@ -2,6 +2,7 @@ package com.luchangcs.swan.core.data.repository
 
 import android.util.Log
 import com.luchangcs.swan.core.data.scan.LibraryScanner
+import com.luchangcs.swan.core.data.settings.SettingsRepository
 import com.luchangcs.swan.core.database.SwanDatabase
 import com.luchangcs.swan.core.database.entity.LyricsIndexEntity
 import com.luchangcs.swan.core.model.ScanState
@@ -10,6 +11,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -32,7 +34,7 @@ class LyricsSearch @Inject constructor(
     private val lyrics: LyricsRepository,
     private val library: LibraryRepository,
     private val scanner: LibraryScanner,
-    private val settings: com.luchangcs.swan.core.data.settings.SettingsRepository,
+    private val settings: SettingsRepository,
 ) {
     private val dao = db.libraryDao()
     // Indexing is best effort: a song deleted by a concurrent scan (foreign key) must not crash the app.
@@ -53,7 +55,7 @@ class LyricsSearch @Inject constructor(
             }
         }
         scope.launch {
-            kotlinx.coroutines.flow.combine(settings.lyricsFolders, settings.lyricsPreference) { a, b -> a to b }.drop(1).collect {
+            combine(settings.lyricsFolders, settings.lyricsPreference) { a, b -> a to b }.drop(1).collect {
                 dao.invalidateLyricsIndex()
                 refresh()
             }

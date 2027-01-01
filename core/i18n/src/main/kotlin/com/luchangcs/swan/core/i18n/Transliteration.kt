@@ -1,5 +1,7 @@
 package com.luchangcs.swan.core.i18n
 
+import java.text.Normalizer
+
 /**
  * Platform transliteration backend. On Android this is backed by `android.icu`; in JVM tests by ICU4J.
  * Implementations must be thread-safe.
@@ -17,7 +19,7 @@ interface Transliteration {
     companion object {
         /** Tone of a pinyin syllable written with tone marks (`fēng` → 1, `fèng` → 4, no mark → 5). */
         fun toneOfMarked(syllable: String): Int {
-            val decomposed = java.text.Normalizer.normalize(syllable, java.text.Normalizer.Form.NFD)
+            val decomposed = Normalizer.normalize(syllable, Normalizer.Form.NFD)
             return when {
                 '\u0304' in decomposed -> 1
                 '\u0301' in decomposed -> 2

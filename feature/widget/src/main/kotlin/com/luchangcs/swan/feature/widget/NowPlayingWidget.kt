@@ -6,21 +6,23 @@ import android.appwidget.AppWidgetProvider
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
-import com.luchangcs.swan.core.data.text.inAppLanguage
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.util.SizeF
 import android.view.KeyEvent
 import android.view.View
 import android.widget.RemoteViews
+import android.widget.Toast
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import coil3.SingletonImageLoader
@@ -30,6 +32,8 @@ import coil3.request.bitmapConfig
 import coil3.toBitmap
 import com.luchangcs.swan.core.data.repository.LibraryRepository
 import com.luchangcs.swan.core.data.settings.SettingsRepository
+import com.luchangcs.swan.core.data.text.inAppLanguage
+import com.luchangcs.swan.core.designsystem.component.WHITE_TEXT_MAX_LUMINANCE
 import com.luchangcs.swan.core.designsystem.component.coverColorsOf
 import com.luchangcs.swan.core.designsystem.component.withMaxLuminance
 import com.luchangcs.swan.core.designsystem.component.withMinLuminance
@@ -37,7 +41,9 @@ import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
 import com.luchangcs.swan.core.playback.PlaybackService
 import com.luchangcs.swan.core.playback.PlayerController
+import com.luchangcs.swan.core.playback.PlayerState
 import com.luchangcs.swan.core.playback.QueueStore
+import com.luchangcs.swan.core.playback.appLaunchIntent
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -45,10 +51,12 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -85,7 +93,7 @@ internal data class WidgetData(
         private val DEFAULT_BG = Color(0xFF2A2320)
 
         /** Changes whenever the upcoming part of the queue changes. */
-        fun queueKey(state: com.luchangcs.swan.core.playback.PlayerState): Int =
+        fun queueKey(state: PlayerState): Int =
             (state.queue.filter { it.index > state.currentIndex }.take(UP_NEXT_MAX).map { it.songId } + state.currentIndex.toLong() + state.queue.size.toLong()).hashCode()
         private val DEFAULT_ACCENT = Color(0xFFFFC857)
 
@@ -111,10 +119,10 @@ internal data class WidgetData(
             // The same colors as Now Playing: the color covering most of the cover behind, its accent on the play button.
             val colors = cover?.let { coverColorsOf(it) }
             // White text sits on the background and the play icon (in the background color) on the accent: keep both readable.
-            val bg = (colors?.backdrop ?: DEFAULT_BG).withMaxLuminance(com.luchangcs.swan.core.designsystem.component.WHITE_TEXT_MAX_LUMINANCE)
+            val bg = (colors?.backdrop ?: DEFAULT_BG).withMaxLuminance(WHITE_TEXT_MAX_LUMINANCE)
             val accent = (colors?.vibrant ?: DEFAULT_ACCENT).withMinLuminance(0.4f)
             val lyrics = ep.settings().lyricsDisplay.first()
-            val overlay = android.provider.Settings.canDrawOverlays(context)
+            val overlay = Settings.canDrawOverlays(context)
             return WidgetData(
                 song, state.isPlaying && state.current?.id == song?.id, favorite, cover, darken(bg), accent, upNext, position, queueSize,
                 lyrics.desktopEnabled, overlay, lyrics.desktopLocked,
@@ -273,7 +281,7 @@ internal object WidgetViews {
     }
 
     private fun openPlayer(context: Context): PendingIntent {
-        val intent = com.luchangcs.swan.core.playback.appLaunchIntent(context)
+        val intent = appLaunchIntent(context)
             .putExtra(PlaybackService.EXTRA_OPEN_PLAYER, true)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         return PendingIntent.getActivity(context, 1, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -281,7 +289,7 @@ internal object WidgetViews {
 
     private fun overlaySettings(context: Context): PendingIntent = PendingIntent.getActivity(
         context, 2,
-        Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")),
+        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -317,7 +325,7 @@ internal object WidgetViews {
         val scale = size / side
         val shader = BitmapShader(src, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
             setLocalMatrix(
-                android.graphics.Matrix().apply {
+                Matrix().apply {
                     postTranslate(-(src.width - side) / 2f, -(src.height - side) / 2f)
                     postScale(scale, scale)
                 },
@@ -379,13 +387,13 @@ class WidgetActionReceiver : BroadcastReceiver() {
                             s.desktopLocked -> R.string.widget_lyrics_toast_unlocked.also { ep.settings().updateLyricsDisplay { it.copy(desktopLocked = false) } }
                             else -> R.string.widget_lyrics_toast_hidden.also { ep.settings().updateLyricsDisplay { it.copy(desktopEnabled = false) } }
                         }
-                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                            android.widget.Toast.makeText(app, app.inAppLanguage().getString(message), android.widget.Toast.LENGTH_SHORT).show()
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(app, app.inAppLanguage().getString(message), Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
                 // Playback changes also redraw through WidgetUpdater; this covers the rest (and a stopped service).
-                kotlinx.coroutines.delay(300)
+                delay(300)
                 NowPlayingWidget.refresh(app)
             } finally {
                 pending.finish()

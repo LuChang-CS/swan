@@ -2,6 +2,7 @@ package com.luchangcs.swan.core.data
 
 import com.google.common.truth.Truth.assertThat
 import com.luchangcs.swan.core.data.scan.CueMatcher
+import com.luchangcs.swan.core.data.scan.LibraryScanner
 import com.luchangcs.swan.core.metadata.cue.CueParser
 import com.luchangcs.swan.core.metadata.tags.AudioFormat
 import com.luchangcs.swan.core.metadata.tags.AudioMetadata
@@ -79,8 +80,8 @@ class CueMatcherTest {
 
     @Test
     fun `volume roots of internal storage and memory cards`() {
-        assertThat(com.luchangcs.swan.core.data.scan.LibraryScanner.volumeRoot("/storage/emulated/0/Music/a.flac")).isEqualTo("/storage/emulated/0")
-        assertThat(com.luchangcs.swan.core.data.scan.LibraryScanner.volumeRoot("/storage/1A2B-3C4D/Music/a.flac")).isEqualTo("/storage/1A2B-3C4D")
-        assertThat(com.luchangcs.swan.core.data.scan.LibraryScanner.volumeRoot("/data/media/a.flac")).isNull()
+        assertThat(LibraryScanner.volumeRoot("/storage/emulated/0/Music/a.flac")).isEqualTo("/storage/emulated/0")
+        assertThat(LibraryScanner.volumeRoot("/storage/1A2B-3C4D/Music/a.flac")).isEqualTo("/storage/1A2B-3C4D")
+        assertThat(LibraryScanner.volumeRoot("/data/media/a.flac")).isNull()
     }
 }

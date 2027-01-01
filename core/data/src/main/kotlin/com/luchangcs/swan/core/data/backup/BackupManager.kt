@@ -2,6 +2,8 @@ package com.luchangcs.swan.core.data.backup
 
 import android.content.Context
 import androidx.room.withTransaction
+import com.luchangcs.swan.core.data.repository.LyricsRepository
+import com.luchangcs.swan.core.data.scan.LibraryScanner
 import com.luchangcs.swan.core.data.settings.PrefEntry
 import com.luchangcs.swan.core.data.settings.SettingsRepository
 import com.luchangcs.swan.core.database.SwanDatabase
@@ -11,8 +13,11 @@ import com.luchangcs.swan.core.database.entity.PlayEventEntity
 import com.luchangcs.swan.core.database.entity.PlaylistEntity
 import com.luchangcs.swan.core.database.entity.PlaylistEntryEntity
 import com.luchangcs.swan.core.database.entity.SongStatsEntity
+import com.luchangcs.swan.core.model.ScanState
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -72,8 +77,8 @@ class BackupManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val db: SwanDatabase,
     private val settings: SettingsRepository,
-    private val scanner: com.luchangcs.swan.core.data.scan.LibraryScanner,
-    private val lyrics: com.luchangcs.swan.core.data.repository.LyricsRepository,
+    private val scanner: LibraryScanner,
+    private val lyrics: LyricsRepository,
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val user = db.userDataDao()
@@ -116,7 +121,7 @@ class BackupManager @Inject constructor(
         BackupSummary(backup.favorites.size, backup.playlists.size, backup.events.size, 0)
     }
 
-    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
      * Runs [block] (a backup or restore) to completion even if the screen that started it is closed, then reports the
@@ -144,7 +149,7 @@ class BackupManager @Inject constructor(
         val backup = parsed ?: error("Not a Swan backup")
         require(backup.format <= FORMAT) { "This backup was made by a newer version of Swan" }
         // Songs are matched by path or title: with no songs yet, favorites, playlists and statistics would all be lost.
-        if (scanner.state.value is com.luchangcs.swan.core.model.ScanState.Running || library.allSongEntities().isEmpty()) throw LibraryNotReadyException()
+        if (scanner.state.value is ScanState.Running || library.allSongEntities().isEmpty()) throw LibraryNotReadyException()
         var unmatched = 0
         var favorites = 0
         val oldCovers = coversDir().listFiles()?.toList().orEmpty()

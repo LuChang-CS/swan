@@ -5,9 +5,11 @@ import android.content.Context
 import android.provider.MediaStore
 import android.util.Log
 import androidx.room.withTransaction
+import com.luchangcs.swan.core.data.settings.LibrarySettings
 import com.luchangcs.swan.core.data.settings.SettingsRepository
 import com.luchangcs.swan.core.data.text.SortKeys
 import com.luchangcs.swan.core.database.SwanDatabase
+import com.luchangcs.swan.core.database.dao.AlbumSongPathRow
 import com.luchangcs.swan.core.database.dao.ScanIndexRow
 import com.luchangcs.swan.core.database.entity.AlbumArtistEntity
 import com.luchangcs.swan.core.database.entity.AlbumEntity
@@ -16,11 +18,14 @@ import com.luchangcs.swan.core.database.entity.GenreEntity
 import com.luchangcs.swan.core.database.entity.SongArtistEntity
 import com.luchangcs.swan.core.database.entity.SongEntity
 import com.luchangcs.swan.core.database.entity.SongGenreEntity
+import com.luchangcs.swan.core.i18n.SortKeyGenerator
+import com.luchangcs.swan.core.i18n.TextKind
 import com.luchangcs.swan.core.metadata.cue.CueParser
 import com.luchangcs.swan.core.metadata.io.FileChannelSource
-import com.luchangcs.swan.core.metadata.text.TextDecoding
+import com.luchangcs.swan.core.metadata.tags.AudioFormat
 import com.luchangcs.swan.core.metadata.tags.AudioMetadata
 import com.luchangcs.swan.core.metadata.tags.TagReader
+import com.luchangcs.swan.core.metadata.text.TextDecoding
 import com.luchangcs.swan.core.model.ArtistRole
 import com.luchangcs.swan.core.model.ScanState
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -32,7 +37,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -41,6 +48,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
@@ -66,7 +74,7 @@ class LibraryScanner @Inject constructor(
     /** Missing songs the last scan kept back until the user confirms (see [ScanState.Finished.held]). */
     @Volatile private var held: List<Long> = emptyList()
 
-    private val queued = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val queued = AtomicBoolean(false)
 
     /**
      * Starts a scan that keeps going when the screen that asked for it is closed. Requests made while one is already
@@ -80,9 +88,9 @@ class LibraryScanner @Inject constructor(
         }
     }
 
-    private val _removed = kotlinx.coroutines.flow.MutableSharedFlow<List<Long>>(extraBufferCapacity = 4)
+    private val _removed = MutableSharedFlow<List<Long>>(extraBufferCapacity = 4)
     /** Ids of songs a scan (or a confirmed removal) took out of the library, e.g. to drop them from the play queue. */
-    val removed: kotlinx.coroutines.flow.SharedFlow<List<Long>> = _removed
+    val removed: SharedFlow<List<Long>> = _removed
 
     /**
      * @param force re-read every file (used after changing separators / sort options).
@@ -129,7 +137,7 @@ class LibraryScanner @Inject constructor(
      * How many songs now in the library a scan with the folder and length filters of [next] would take out; their
      * favorites, playlist places and play counts go with them, so the user is asked first.
      */
-    suspend fun songsLeaving(next: com.luchangcs.swan.core.data.settings.LibrarySettings): Int = withContext(Dispatchers.IO) {
+    suspend fun songsLeaving(next: LibrarySettings): Int = withContext(Dispatchers.IO) {
         if (!StorageAccess.hasAudioAccess(context)) return@withContext 0
         val discovery = MediaDiscovery(context)
         val rows = dao.scanIndex()
@@ -152,7 +160,7 @@ class LibraryScanner @Inject constructor(
      * MediaStore doesn't know the length of every format (DSF, TAK…), so those pass discovery's length check; once the
      * library knows their length, they still have to meet the minimum (as when they were first read).
      */
-    private fun withinMinimum(discovered: List<DiscoveredFile>, index: Map<String, List<ScanIndexRow>>, s: com.luchangcs.swan.core.data.settings.LibrarySettings) =
+    private fun withinMinimum(discovered: List<DiscoveredFile>, index: Map<String, List<ScanIndexRow>>, s: LibrarySettings) =
         discovered.filter { f ->
             if ((f.durationMs ?: 0L) > 0) return@filter true
             val row = index[f.path]?.singleOrNull()?.takeIf { it.cue == null } ?: return@filter true
@@ -286,7 +294,7 @@ class LibraryScanner @Inject constructor(
      *   twice), they join it;
      * - else the album artist becomes the artist most tracks share, or Various Artists.
      */
-    private suspend fun consolidateAlbums(keys: com.luchangcs.swan.core.i18n.SortKeyGenerator) {
+    private suspend fun consolidateAlbums(keys: SortKeyGenerator) {
         val albums = dao.allAlbums()
         val sep = SongIndexer.GROUP_SEPARATOR
         val marker = sep + SongIndexer.FOLDER_GROUP
@@ -296,8 +304,8 @@ class LibraryScanner @Inject constructor(
         val ids = (byFolder + byFolder.flatMap { tagged[it.groupKey.substringBefore(sep)].orEmpty() }).map { it.id }.distinct()
         // Platform SQLite on older Android allows 999 parameters per query.
         val songs = ids.chunked(900).flatMap { dao.albumSongPaths(it) }.groupBy { it.albumId }
-        fun firstArtist(r: com.luchangcs.swan.core.database.dao.AlbumSongPathRow) = r.artistText.substringBefore(" / ")
-        fun fits(a: List<com.luchangcs.swan.core.database.dao.AlbumSongPathRow>, b: List<com.luchangcs.swan.core.database.dao.AlbumSongPathRow>): Boolean {
+        fun firstArtist(r: AlbumSongPathRow) = r.artistText.substringBefore(" / ")
+        fun fits(a: List<AlbumSongPathRow>, b: List<AlbumSongPathRow>): Boolean {
             val tracks = a.mapNotNull { r -> r.trackNumber?.let { (r.discNumber ?: 1) to it } }.toSet()
             // Years aren't compared: one soundtrack can gather songs from different years.
             return b.none { r -> r.trackNumber?.let { (r.discNumber ?: 1) to it } in tracks }
@@ -329,22 +337,22 @@ class LibraryScanner @Inject constructor(
             val artist = if (count * 2 > firstArtists.size) top else SongIndexer.VARIOUS_ARTISTS
             if (artist == album.artistText) continue
             val entity = dao.artistByKey(SongIndexer.nameKey(artist))
-            dao.updateAlbum(album.copy(artistText = artist, artistKey = entity?.sortKey ?: keys.generate(artist, com.luchangcs.swan.core.i18n.TextKind.NAME).key))
+            dao.updateAlbum(album.copy(artistText = artist, artistKey = entity?.sortKey ?: keys.generate(artist, TextKind.NAME).key))
             dao.clearAlbumArtists(album.id)
-            if (entity != null) dao.insertAlbumArtists(listOf(com.luchangcs.swan.core.database.entity.AlbumArtistEntity(album.id, entity.id, 0)))
+            if (entity != null) dao.insertAlbumArtists(listOf(AlbumArtistEntity(album.id, entity.id, 0)))
         }
     }
 
     /** An album for one artist's share of a folder group that turned out to be several albums. */
-    private suspend fun insertSplitAlbum(from: com.luchangcs.swan.core.database.entity.AlbumEntity, artist: String, key: String, year: Int?, keys: com.luchangcs.swan.core.i18n.SortKeyGenerator): Long {
+    private suspend fun insertSplitAlbum(from: AlbumEntity, artist: String, key: String, year: Int?, keys: SortKeyGenerator): Long {
         val entity = dao.artistByKey(SongIndexer.nameKey(artist))
         val id = dao.insertAlbum(
             from.copy(
                 id = 0, artistText = artist, groupKey = key, year = year ?: from.year,
-                artistKey = entity?.sortKey ?: keys.generate(artist, com.luchangcs.swan.core.i18n.TextKind.NAME).key,
+                artistKey = entity?.sortKey ?: keys.generate(artist, TextKind.NAME).key,
             ),
         ).takeIf { it > 0 } ?: dao.albumByKey(key)!!.id
-        if (entity != null) dao.insertAlbumArtists(listOf(com.luchangcs.swan.core.database.entity.AlbumArtistEntity(id, entity.id, 0)))
+        if (entity != null) dao.insertAlbumArtists(listOf(AlbumArtistEntity(id, entity.id, 0)))
         return id
     }
 
@@ -500,7 +508,7 @@ class LibraryScanner @Inject constructor(
                 discNumber = m.discNumber,
                 discTotal = m.discTotal,
                 durationMs = cue?.durationMs ?: a?.durationMs?.takeIf { it > 0 } ?: s.file.durationMs?.takeIf { it > 0 } ?: probed?.durationMs ?: 0,
-                format = a?.format?.takeIf { it != com.luchangcs.swan.core.metadata.tags.AudioFormat.UNKNOWN }?.label
+                format = a?.format?.takeIf { it != AudioFormat.UNKNOWN }?.label
                     ?: s.file.path.substringAfterLast('.').uppercase(),
                 sampleRate = a?.sampleRate ?: probed?.sampleRate,
                 bitDepth = a?.bitDepth,

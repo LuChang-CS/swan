@@ -23,6 +23,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -156,7 +157,7 @@ internal fun SongSwap(
 }
 
 /** True while drawing the song a swipe on the art leads to (it isn't playing yet: the record doesn't turn). */
-internal val LocalSwipePeek = androidx.compose.runtime.staticCompositionLocalOf { false }
+internal val LocalSwipePeek = staticCompositionLocalOf { false }
 
 @Composable
 private fun Swap(

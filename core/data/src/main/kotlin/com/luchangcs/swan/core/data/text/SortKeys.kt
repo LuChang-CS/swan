@@ -2,6 +2,7 @@ package com.luchangcs.swan.core.data.text
 
 import com.luchangcs.swan.core.data.settings.LibrarySettings
 import com.luchangcs.swan.core.i18n.PinyinDictionary
+import com.luchangcs.swan.core.i18n.SearchHighlighter
 import com.luchangcs.swan.core.i18n.SortKeyGenerator
 import com.luchangcs.swan.core.i18n.SortOptions
 import javax.inject.Inject
@@ -13,7 +14,7 @@ class SortKeys @Inject constructor() {
     private val dictionary by lazy { PinyinDictionary.bundled() }
 
     /** Finds what a search query matched in a displayed text (typed text, pinyin or initials). */
-    val highlighter by lazy { com.luchangcs.swan.core.i18n.SearchHighlighter(transliteration::pinyinOf) }
+    val highlighter by lazy { SearchHighlighter(transliteration::pinyinOf) }
 
     fun generator(settings: LibrarySettings) = SortKeyGenerator(
         transliteration,

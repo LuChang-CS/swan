@@ -297,11 +297,11 @@ private fun IndexBar(
     active: Boolean,
     modifier: Modifier,
 ) {
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         // Sized in dp, not scaled by the font size setting, and shrunk to fit short screens (landscape): every letter
         // must be visible and sit where the touch handling expects it.
         val slot = minOf(INDEX_SLOT, maxHeight / alphabet.size.coerceAtLeast(1))
-        val density = androidx.compose.ui.platform.LocalDensity.current
+        val density = LocalDensity.current
         val fontSize = with(density) { (slot * 0.72f).toSp() }
         Column(
             Modifier

@@ -3,9 +3,12 @@ package com.luchangcs.swan.feature.settings
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,11 +21,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -33,33 +39,30 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.SpaceBar
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SpaceBar
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Switch
-import com.luchangcs.swan.core.designsystem.component.SettingsBlock
-import com.luchangcs.swan.core.designsystem.component.SettingsGroup
-import com.luchangcs.swan.core.designsystem.component.settingFocus
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -72,10 +75,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.data.settings.AppFont
@@ -88,19 +99,27 @@ import com.luchangcs.swan.core.data.settings.MAX_NP_BUTTONS
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
 import com.luchangcs.swan.core.data.settings.NpBackground
 import com.luchangcs.swan.core.data.settings.NpButton
+import com.luchangcs.swan.core.data.settings.NpLayout
 import com.luchangcs.swan.core.data.settings.SeekBarStyle
-import com.luchangcs.swan.core.data.settings.TitleAlign
 import com.luchangcs.swan.core.data.settings.ThemeMode
+import com.luchangcs.swan.core.data.settings.TitleAlign
 import com.luchangcs.swan.core.data.settings.UiSettings
 import com.luchangcs.swan.core.data.settings.UiStyle
 import com.luchangcs.swan.core.data.settings.VisualizerStyle
+import com.luchangcs.swan.core.data.skin.Skin
+import com.luchangcs.swan.core.designsystem.component.ProvideSettingsFocus
+import com.luchangcs.swan.core.designsystem.component.SettingsBlock
+import com.luchangcs.swan.core.designsystem.component.SettingsFocusScroll
+import com.luchangcs.swan.core.designsystem.component.SettingsGroup
+import com.luchangcs.swan.core.designsystem.component.SettingsSwitch
+import com.luchangcs.swan.core.designsystem.component.SwanIcons
+import com.luchangcs.swan.core.designsystem.component.settingFocus
 import com.luchangcs.swan.core.designsystem.component.shadersSupported
 import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
+import com.luchangcs.swan.core.designsystem.theme.SwanStyle
+import com.luchangcs.swan.core.designsystem.theme.metricsFor
 import kotlin.math.roundToInt
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 
 private enum class AccentMode { COVER, WALLPAPER, CUSTOM }
 
@@ -110,7 +129,7 @@ private val Swatches = listOf(
 )
 
 /** A launcher icon variant; drawables come from the app module, which owns the manifest aliases. */
-data class AppIconOption(val id: String, val label: String, @androidx.annotation.DrawableRes val background: Int, @androidx.annotation.DrawableRes val foreground: Int)
+data class AppIconOption(val id: String, val label: String, @DrawableRes val background: Int, @DrawableRes val foreground: Int)
 
 /** Everything about how Swan looks, applied live as the user taps. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -123,7 +142,7 @@ fun AppearanceScreen(
     currentIcon: String = "default",
     onIcon: (String) -> Unit = {},
     focus: String? = null,
-) = com.luchangcs.swan.core.designsystem.component.ProvideSettingsFocus(focus) {
+) = ProvideSettingsFocus(focus) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { viewModel.importFont(context, it) } }
@@ -135,14 +154,14 @@ fun AppearanceScreen(
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back)) }
         Text(stringResource(R.string.appearance_title), style = MaterialTheme.typography.headlineSmall)
     }
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val listState = rememberLazyListState()
     val uiGroup = listOf(R.string.settings_style, R.string.settings_theme, R.string.appearance_accent, R.string.appearance_gradients, R.string.appearance_font, R.string.appearance_corner).map { stringResource(it) }
     val npGroup = listOf(
         R.string.appearance_np, R.string.settings_player_style, R.string.settings_vinyl_hole, R.string.settings_np_background, R.string.settings_full_cover_page, R.string.settings_visualizer,
         R.string.settings_seek_style, R.string.settings_lyrics_size, R.string.settings_lyrics_align, R.string.settings_title_align,
         R.string.settings_np_swipe_skip, R.string.settings_np_hide_status_bar,
     ).map { stringResource(it) }
-    com.luchangcs.swan.core.designsystem.component.SettingsFocusScroll(listState) { f ->
+    SettingsFocusScroll(listState) { f ->
         when (f) {
             in uiGroup -> 1
             in npGroup -> 2
@@ -165,7 +184,7 @@ fun AppearanceScreen(
                 Chips(ThemeMode.entries, ui.themeMode, { themeLabel(it) }) { v -> update { it.copy(themeMode = v) } }
             }
             AccentSection(ui, update)
-            com.luchangcs.swan.core.designsystem.component.SettingsSwitch(
+            SettingsSwitch(
                 stringResource(R.string.appearance_gradients), stringResource(R.string.appearance_gradients_desc), ui.gradients,
             ) { v -> update { it.copy(gradients = v) } }
             Section(stringResource(R.string.appearance_font)) {
@@ -186,7 +205,7 @@ fun AppearanceScreen(
             Section(stringResource(R.string.appearance_corner)) {
                 var scale by remember(ui.cornerScale) { mutableFloatStateOf(ui.cornerScale) }
                 val cornerLabel = stringResource(R.string.appearance_corner)
-                val m = com.luchangcs.swan.core.designsystem.theme.metricsFor(LocalSwanMetrics.current.style, scale, ui.roundArtists)
+                val m = metricsFor(LocalSwanMetrics.current.style, scale, ui.roundArtists)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Slider(
                         value = scale,
@@ -211,13 +230,13 @@ fun AppearanceScreen(
                 }
                 // Live preview: list cover, artist, card and the floating mini player.
                 val brush = if (ui.gradients) Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))
-                else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary)
+                else SolidColor(MaterialTheme.colorScheme.primary)
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(m.listCoverSize).clip(RoundedCornerShape(m.listCoverRadius)).background(brush))
                     Box(Modifier.size(m.listCoverSize).clip(m.artistShape).background(brush))
                     Box(Modifier.weight(1f).height(m.listCoverSize).clip(RoundedCornerShape(m.cardRadius)).background(MaterialTheme.colorScheme.primaryContainer))
                 }
-                if (m.style != com.luchangcs.swan.core.designsystem.theme.SwanStyle.MINIMAL) {
+                if (m.style != SwanStyle.MINIMAL) {
                     Row(
                         Modifier.padding(top = 10.dp).fillMaxWidth().height(56.dp).clip(RoundedCornerShape(m.miniPlayerRadius))
                             .background(MaterialTheme.colorScheme.primaryContainer).padding(6.dp),
@@ -230,7 +249,7 @@ fun AppearanceScreen(
                 }
                 Row(
                     Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                        .toggleable(ui.roundArtists, role = androidx.compose.ui.semantics.Role.Switch) { v -> update { it.copy(roundArtists = v) } }
+                        .toggleable(ui.roundArtists, role = Role.Switch) { v -> update { it.copy(roundArtists = v) } }
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -248,7 +267,7 @@ fun AppearanceScreen(
             Section(stringResource(R.string.settings_player_style)) {
                 Chips(NowPlayingStyle.entries, ui.nowPlayingStyle, { playerLabel(it) }) { v -> update { it.copy(nowPlayingStyle = v) } }
             }
-            com.luchangcs.swan.core.designsystem.component.SettingsSwitch(
+            SettingsSwitch(
                 stringResource(R.string.settings_vinyl_hole), stringResource(R.string.settings_vinyl_hole_desc), ui.vinylHole,
             ) { v -> update { it.copy(vinylHole = v) } }
             Section(stringResource(R.string.settings_np_background)) {
@@ -285,10 +304,10 @@ fun AppearanceScreen(
             Section(stringResource(R.string.settings_title_align)) {
                 Chips(TitleAlign.entries, ui.titleAlign, { lyricsAlignLabel(LyricsAlign.valueOf(it.name)) }) { v -> update { it.copy(titleAlign = v) } }
             }
-            com.luchangcs.swan.core.designsystem.component.SettingsSwitch(
+            SettingsSwitch(
                 stringResource(R.string.settings_np_swipe_skip), stringResource(R.string.settings_np_swipe_skip_desc), ui.npSwipeSkip,
             ) { v -> update { it.copy(npSwipeSkip = v) } }
-            com.luchangcs.swan.core.designsystem.component.SettingsSwitch(
+            SettingsSwitch(
                 stringResource(R.string.settings_np_hide_status_bar), stringResource(R.string.settings_np_hide_status_bar_desc), ui.npHideStatusBar,
             ) { v -> update { it.copy(npHideStatusBar = v) } }
             NpButtonsSection(ui.npLayout) { layout -> update { it.copy(npLayout = layout) } }
@@ -364,7 +383,7 @@ private fun hueOf(argb: Long): Float {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NpButtonsSection(layout: com.luchangcs.swan.core.data.settings.NpLayout, onLayout: (com.luchangcs.swan.core.data.settings.NpLayout) -> Unit) {
+private fun NpButtonsSection(layout: NpLayout, onLayout: (NpLayout) -> Unit) {
     val buttons = layout.bottom
     fun onChange(list: List<NpButton>) = onLayout(layout.copy(bottom = list))
     Section(stringResource(R.string.appearance_np_buttons, MAX_NP_BUTTONS)) {
@@ -398,8 +417,8 @@ private fun NpButtonsSection(layout: com.luchangcs.swan.core.data.settings.NpLay
                 }
             }
         }
-        if (layout != com.luchangcs.swan.core.data.settings.NpLayout()) {
-            OutlinedButton(onClick = { onLayout(com.luchangcs.swan.core.data.settings.NpLayout()) }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.np_buttons_reset)) }
+        if (layout != NpLayout()) {
+            OutlinedButton(onClick = { onLayout(NpLayout()) }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.np_buttons_reset)) }
         }
     }
 }
@@ -428,7 +447,7 @@ internal fun npButtonLabel(b: NpButton) = stringResource(
 )
 
 private fun npButtonIcon(b: NpButton): ImageVector = when (b) {
-    NpButton.LYRICS -> com.luchangcs.swan.core.designsystem.component.SwanIcons.Lyrics
+    NpButton.LYRICS -> SwanIcons.Lyrics
     NpButton.DEVICE -> Icons.Rounded.Speaker
     NpButton.SLEEP -> Icons.Rounded.Timer
     NpButton.QUEUE -> Icons.AutoMirrored.Rounded.QueueMusic
@@ -464,8 +483,8 @@ private fun <T> Chips(options: List<T>, selected: T, label: @Composable (T) -> S
 private fun SkinsSection(viewModel: SettingsViewModel, ui: UiSettings, currentIcon: String, onIcon: (String) -> Unit) {
     val context = LocalContext.current
     val imported by viewModel.importedSkins.collectAsStateWithLifecycle()
-    val chinese = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "zh"
-    val apply: (com.luchangcs.swan.core.data.skin.Skin) -> Unit = { skin ->
+    val chinese = LocalConfiguration.current.locales[0].language == "zh"
+    val apply: (Skin) -> Unit = { skin ->
         viewModel.applySkin(skin)
         skin.icon?.let { if (it != currentIcon) onIcon(it) }
     }
@@ -478,7 +497,7 @@ private fun SkinsSection(viewModel: SettingsViewModel, ui: UiSettings, currentIc
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
         val skinTitle = stringResource(R.string.skin_title)
         Text(skinTitle, style = MaterialTheme.typography.titleMedium, modifier = Modifier.settingFocus(skinTitle).padding(start = 16.dp, bottom = 10.dp))
-        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(viewModel.builtInSkins.size) { i ->
                 val skin = viewModel.builtInSkins[i]
                 SkinCard(skin, skin.displayName(chinese), skin.matches(ui), onClick = { apply(skin) })
@@ -497,7 +516,7 @@ private fun SkinsSection(viewModel: SettingsViewModel, ui: UiSettings, currentIc
 
 /** A tiny mock of the Now Playing card in the skin's colors and corner style. */
 @Composable
-private fun SkinCard(skin: com.luchangcs.swan.core.data.skin.Skin, name: String, selected: Boolean, onClick: () -> Unit, onDelete: (() -> Unit)? = null) {
+private fun SkinCard(skin: Skin, name: String, selected: Boolean, onClick: () -> Unit, onDelete: (() -> Unit)? = null) {
     val accent = skin.accentArgb?.let { Color(it.toInt()) } ?: when (skin.accent?.lowercase()) {
         "none" -> Color(0xFF5A5A66)
         "wallpaper" -> MaterialTheme.colorScheme.primary
@@ -506,7 +525,7 @@ private fun SkinCard(skin: com.luchangcs.swan.core.data.skin.Skin, name: String,
     val dark = when (skin.theme?.uppercase()) {
         "DARK", "BLACK" -> true
         "LIGHT" -> false
-        else -> androidx.compose.foundation.isSystemInDarkTheme()
+        else -> isSystemInDarkTheme()
     }
     val surface = when (skin.theme?.uppercase()) {
         "BLACK" -> Color.Black
@@ -525,7 +544,7 @@ private fun SkinCard(skin: com.luchangcs.swan.core.data.skin.Skin, name: String,
             Column(Modifier.fillMaxSize().padding(10.dp)) {
                 Box(
                     Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(radius))
-                        .background(Brush.linearGradient(listOf(accent, androidx.compose.ui.graphics.lerp(accent, if (dark) Color.Black else Color.White, 0.45f)))),
+                        .background(Brush.linearGradient(listOf(accent, lerp(accent, if (dark) Color.Black else Color.White, 0.45f)))),
                 )
                 Spacer(Modifier.height(8.dp))
                 Box(Modifier.fillMaxWidth(0.8f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (dark) Color.White.copy(alpha = 0.8f) else Color.Black.copy(alpha = 0.75f)))
@@ -542,14 +561,14 @@ private fun SkinCard(skin: com.luchangcs.swan.core.data.skin.Skin, name: String,
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun IconSection(icons: List<AppIconOption>, current: String, onIcon: (String) -> Unit) {
     Section(stringResource(R.string.icon_title)) {
-        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(icons.size) { i ->
                 val icon = icons[i]
                 val selected = icon.id == current
@@ -560,8 +579,8 @@ private fun IconSection(icons: List<AppIconOption>, current: String, onIcon: (St
                             .border(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(icon.background), null, Modifier.requiredSize(84.dp))
-                        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(icon.foreground), null, Modifier.requiredSize(84.dp))
+                        Image(painterResource(icon.background), null, Modifier.requiredSize(84.dp))
+                        Image(painterResource(icon.foreground), null, Modifier.requiredSize(84.dp))
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(icon.label, style = MaterialTheme.typography.labelMedium)

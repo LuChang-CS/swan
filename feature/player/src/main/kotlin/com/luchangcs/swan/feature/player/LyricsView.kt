@@ -1,67 +1,72 @@
 package com.luchangcs.swan.feature.player
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import kotlinx.coroutines.flow.first
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
-import com.luchangcs.swan.core.data.settings.LyricsAlign
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.luchangcs.swan.core.data.settings.LyricsAlign
 import com.luchangcs.swan.core.metadata.lyrics.LyricsLine
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
 /**
@@ -114,7 +119,7 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
             browsing = true
         } else if (browsing) {
             snapshotFlow { listState.isScrollInProgress }.first { !it }
-            kotlinx.coroutines.delay(BROWSE_HOLD_MS)
+            delay(BROWSE_HOLD_MS)
             browsing = false
         }
     }
@@ -125,15 +130,15 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
         state = listState,
         // Lines fade out at the top and bottom edges instead of being cut off there.
         modifier = modifier
-            .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
             .drawWithContent {
                 drawContent()
                 val fade = 28.dp.toPx() / this.size.height
                 drawRect(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                    Brush.verticalGradient(
                         0f to Color.Transparent, fade to Color.Black, (1f - fade * 1.5f) to Color.Black, 1f to Color.Transparent,
                     ),
-                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                    blendMode = BlendMode.DstIn,
                 )
             },
         contentPadding = PaddingValues(top = 24.dp, bottom = 240.dp),
@@ -216,7 +221,7 @@ internal fun NpLyricLine(c: NpCommon) {
     // Lined up like the lyrics page.
     val align = rememberLyricsAlign(ui.lyricsAlign)
     Box(
-        Modifier.fillMaxWidth().padding(top = 8.dp).height(26.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+        Modifier.fillMaxWidth().padding(top = 8.dp).height(26.dp).clip(RoundedCornerShape(6.dp))
             .combinedClickable(enabled = !c.editing, onClick = c.onLyrics, onLongClick = c.onCustomize),
         contentAlignment = align.box,
     ) {
@@ -271,7 +276,7 @@ internal fun NpLyricLines(c: NpCommon, modifier: Modifier = Modifier) {
         val align = rememberLyricsAlign(ui.lyricsAlign)
         AnimatedContent(
             targetState = songKey(c.song) to index,
-            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).clip(RoundedCornerShape(8.dp))
                 .combinedClickable(enabled = !c.editing, onClick = c.onLyrics, onLongClick = c.onCustomize),
             transitionSpec = {
                 (slideInVertically(tween(LINE_MS)) { it / count } + fadeIn(tween(LINE_MS))) togetherWith

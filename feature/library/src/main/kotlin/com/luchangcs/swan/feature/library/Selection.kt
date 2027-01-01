@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,7 +96,7 @@ class SongSelection {
 }
 
 @Composable
-fun rememberSongSelection() = androidx.compose.runtime.saveable.rememberSaveable(saver = SongSelection.Saver) { SongSelection() }
+fun rememberSongSelection() = rememberSaveable(saver = SongSelection.Saver) { SongSelection() }
 
 /**
  * Bottom bar for a selection: play, play next, add to queue, add to playlist and (in playlists) remove.

@@ -2,6 +2,8 @@ package com.luchangcs.swan.decoder
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.res.Configuration
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.text.SpannableString
@@ -9,6 +11,7 @@ import android.text.Spanned
 import android.text.method.LinkMovementMethod
 import android.text.style.URLSpan
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -28,7 +31,7 @@ class InfoActivity : Activity() {
             setPadding(pad, pad, pad, pad)
             addView(TextView(context).apply {
                 textSize = 26f
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTypeface(typeface, Typeface.BOLD)
                 text = getString(R.string.app_name)
             })
             addView(TextView(context).apply {
@@ -70,9 +73,9 @@ class InfoActivity : Activity() {
             }
         }
         setContentView(scroll)
-        val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         if (!night && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             window.insetsController?.setSystemBarsAppearance(light, light)
         }
     }

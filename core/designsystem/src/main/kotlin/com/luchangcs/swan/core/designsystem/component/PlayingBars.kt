@@ -10,6 +10,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -37,8 +38,8 @@ fun PlayingBars(active: Boolean, color: Color, modifier: Modifier = Modifier) {
     LaunchedEffect(active) {
         if (!active) return@LaunchedEffect
         val offset = time.floatValue
-        val start = androidx.compose.runtime.withFrameNanos { it }
-        while (true) androidx.compose.runtime.withFrameNanos { time.floatValue = offset + (it - start) / 1_000_000_000f }
+        val start = withFrameNanos { it }
+        while (true) withFrameNanos { time.floatValue = offset + (it - start) / 1_000_000_000f }
     }
     val motion by animateFloatAsState(if (active) 1f else 0f, tween(Motion.PLAYBACK_STATE_MS), label = "barsMotion")
     Canvas(modifier.size(22.dp)) {

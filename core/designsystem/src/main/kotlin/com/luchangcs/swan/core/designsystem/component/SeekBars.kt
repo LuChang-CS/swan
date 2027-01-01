@@ -8,11 +8,14 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -27,7 +30,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.luchangcs.swan.core.designsystem.theme.Motion
+import kotlinx.coroutines.delay
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -57,18 +62,18 @@ fun StyledSeekBar(
     var drag by remember { mutableStateOf<Float?>(null) }
     // Where the finger let go, shown until the player reports that position (it lags a moment behind the seek).
     var pending by remember { mutableStateOf<Float?>(null) }
-    androidx.compose.runtime.LaunchedEffect(progress) {
-        if (pending?.let { kotlin.math.abs(progress - it) < 0.015f } == true) pending = null
+    LaunchedEffect(progress) {
+        if (pending?.let { abs(progress - it) < 0.015f } == true) pending = null
     }
-    androidx.compose.runtime.LaunchedEffect(pending) {
+    LaunchedEffect(pending) {
         if (pending != null) {
-            kotlinx.coroutines.delay(1_500)
+            delay(1_500)
             pending = null
         }
     }
     // The gestures below are set up once: they must call the latest onSeek, which knows the current song's length (the
     // first one would seek every later song as if it were as long as the first).
-    val currentOnSeek by androidx.compose.runtime.rememberUpdatedState(onSeek)
+    val currentOnSeek by rememberUpdatedState(onSeek)
     val seek: (Float) -> Unit = {
         pending = it
         currentOnSeek(it)
@@ -81,11 +86,11 @@ fun StyledSeekBar(
     // styles: the other looks (and every look while paused) ask for no frames at all.
     val time = remember { mutableFloatStateOf(0f) }
     val animates = playing && (style == SeekStyle.SQUIGGLE || style == SeekStyle.DOTS || style == SeekStyle.GLOW)
-    androidx.compose.runtime.LaunchedEffect(animates) {
+    LaunchedEffect(animates) {
         if (!animates) return@LaunchedEffect
         var last = 0L
         while (true) {
-            androidx.compose.runtime.withFrameNanos { now ->
+            withFrameNanos { now ->
                 if (last != 0L) time.floatValue += ((now - last) / 1e9f).coerceAtMost(0.1f)
                 last = now
             }

@@ -3,6 +3,7 @@ package com.luchangcs.swan.core.designsystem.component
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -11,16 +12,21 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.random.Random
 
 /**
  * State a visual keeps while Now Playing is closed (rings in flight, particles, the drift clock…), so a paused visual
@@ -42,7 +48,7 @@ internal fun <T : Any> rememberVisualState(key: String, create: () -> T): T = re
  * across Now Playing being reopened.
  */
 @Composable
-internal fun rememberRunningClock(running: Boolean, key: String): androidx.compose.runtime.State<Float> {
+internal fun rememberRunningClock(running: Boolean, key: String): State<Float> {
     val t = rememberVisualState("clock:$key") { mutableFloatStateOf(0f) }
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
@@ -68,7 +74,7 @@ internal fun rememberWindingDown(playing: Boolean, tailMs: Long): Boolean {
         if (playing) {
             tail = true
         } else if (tail) {
-            kotlinx.coroutines.delay(tailMs)
+            delay(tailMs)
             tail = false
         }
     }
@@ -313,7 +319,7 @@ fun FlameBars(values: FloatArray, modifier: Modifier = Modifier, topRatio: Float
     val heat = rememberVisualState("flames.heat") { FloatArray(columns) }
     val sparks = rememberVisualState("flames.sparks") { ArrayList<Spark>() }
     val lastT = rememberVisualState("flames.last") { floatArrayOf(0f) }
-    val random = remember { kotlin.random.Random(7) }
+    val random = remember { Random(7) }
     // Still ticking for a while after a pause, so flames burn down and sparks finish when the music stops.
     val clock = rememberRunningClock(rememberWindingDown(playing, 3_000), "flames")
     val playingNow by rememberUpdatedState(playing)
@@ -335,13 +341,13 @@ fun FlameBars(values: FloatArray, modifier: Modifier = Modifier, topRatio: Float
             val y = bottom - h
             drawRoundRect(
                 Brush.verticalGradient(listOf(Color(0xFFFF5A00).copy(alpha = 0f), Color(0xFFFF5A00).copy(alpha = 0.28f)), startY = y - w, endY = bottom),
-                topLeft = Offset(x - w * 0.35f, y - w), size = androidx.compose.ui.geometry.Size(w * 1.7f, h + w),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w),
+                topLeft = Offset(x - w * 0.35f, y - w), size = Size(w * 1.7f, h + w),
+                cornerRadius = CornerRadius(w),
             )
             drawRoundRect(
                 Brush.verticalGradient(FlameColors, startY = y, endY = bottom),
-                topLeft = Offset(x, y), size = androidx.compose.ui.geometry.Size(w, h),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2),
+                topLeft = Offset(x, y), size = Size(w, h),
+                cornerRadius = CornerRadius(w / 2),
             )
             if (playingNow && v[c] > 0.45f && random.nextFloat() < v[c] * dt * 9f && sparks.size < 90) {
                 sparks += Spark(x + w / 2, y, (random.nextFloat() - 0.5f) * 40f * density, -(60f + random.nextFloat() * 140f) * density * (0.5f + v[c]), 1f)
@@ -451,7 +457,7 @@ fun KaleidoStrands(values: FloatArray, bass: Float, modifier: Modifier = Modifie
                 }
                 path.lineTo(px, py)
                 val color = Color.hsv(hue(tt * 40f + s * 120f), 0.65f, 1f).copy(alpha = if (trail == 0) 0.95f else 0.35f / trail)
-                val stroke = Stroke(width = (if (trail == 0) 2.6f else 1.6f) * density, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                val stroke = Stroke(width = (if (trail == 0) 2.6f else 1.6f) * density, cap = StrokeCap.Round)
                 for (i in 0 until slices) {
                     val deg = i * 360f / slices + tt * 12f
                     withTransform({ rotate(deg, center) }) {

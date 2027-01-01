@@ -1,10 +1,10 @@
 package com.luchangcs.swan.feature.library
 
-import com.luchangcs.swan.core.designsystem.component.sheetMaxHeight
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,7 +25,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -46,6 +45,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,8 @@ import com.luchangcs.swan.core.data.playlist.SmartOp
 import com.luchangcs.swan.core.data.playlist.SmartRules
 import com.luchangcs.swan.core.data.playlist.SmartSort
 import com.luchangcs.swan.core.data.playlist.SmartValueKind
+import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
+import com.luchangcs.swan.core.designsystem.component.sheetMaxHeight
 import kotlinx.coroutines.delay
 import com.luchangcs.swan.core.designsystem.R as DsR
 
@@ -90,9 +93,9 @@ fun SmartPlaylistEditor(
     onDismiss: () -> Unit,
 ) {
     // Saveable: a set of rules must survive rotation and theme / language changes.
-    var name by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialName) }
-    var rules by androidx.compose.runtime.saveable.rememberSaveable(
-        stateSaver = androidx.compose.runtime.saveable.Saver<SmartRules, String>(save = { it.encode() }, restore = { SmartRules.decode(it) }),
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    var rules by rememberSaveable(
+        stateSaver = Saver<SmartRules, String>(save = { it.encode() }, restore = { SmartRules.decode(it) }),
     ) { mutableStateOf(initial ?: SmartRules(conditions = listOf(SmartCondition(SmartField.ARTIST, SmartOp.IS, "")))) }
     var matches by remember { mutableIntStateOf(-1) }
     LaunchedEffect(rules) {
@@ -101,7 +104,7 @@ fun SmartPlaylistEditor(
     }
     val tplNames = templates.associate { it.label to stringResource(it.name) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        LazyColumn(Modifier.sheetMaxHeight().fillMaxWidth().navigationBarsPadding().imePadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp)) {
+        LazyColumn(Modifier.sheetMaxHeight().fillMaxWidth().navigationBarsPadding().imePadding(), contentPadding = PaddingValues(horizontal = 20.dp)) {
             item {
                 Text(stringResource(R.string.smart_title), style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(12.dp))
@@ -213,7 +216,7 @@ private fun <T> Picker(label: String, options: List<Pair<T, String>>, onPick: (T
             Text(label)
             Icon(Icons.Rounded.ArrowDropDown, null)
         }
-        com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        SwanDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { (value, text) -> DropdownMenuItem(text = { Text(text) }, onClick = { open = false; onPick(value) }) }
         }
     }

@@ -2,6 +2,7 @@ package com.luchangcs.swan.core.playback
 
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.pm.ApplicationInfo
 import android.database.Cursor
 import android.graphics.Bitmap
 import android.net.Uri
@@ -46,7 +47,7 @@ class ArtworkProvider : ContentProvider() {
         if (mode != "r") throw SecurityException("read-only")
         val context = context ?: throw FileNotFoundException()
         // Debug builds also answer adb's shell, for testing.
-        val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         val caller = callingPackage
         if (Binder.getCallingUid() != Process.myUid() && caller !in ALLOWED && !(debuggable && caller == "com.android.shell")) throw SecurityException("not allowed: $caller")
         val id = uri.pathSegments.getOrNull(1)?.toLongOrNull() ?: throw FileNotFoundException(uri.toString())

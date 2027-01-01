@@ -11,8 +11,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.Log
 import coil3.SingletonImageLoader
 import com.luchangcs.swan.core.data.repository.LibraryRepository
+import com.luchangcs.swan.core.data.repository.LyricsRepository
 import com.luchangcs.swan.core.data.scan.LibraryScanner
 import com.luchangcs.swan.core.metadata.tags.TagEdit
 import com.luchangcs.swan.core.metadata.tags.TagReader
@@ -24,6 +26,9 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -51,7 +56,7 @@ class TagEditorRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val library: LibraryRepository,
     private val scanner: LibraryScanner,
-    private val lyrics: com.luchangcs.swan.core.data.repository.LyricsRepository,
+    private val lyrics: LyricsRepository,
 ) {
     suspend fun load(songId: Long): EditableSong? = withContext(Dispatchers.IO) {
         val song = library.songsByIds(listOf(songId)).firstOrNull() ?: return@withContext null
@@ -129,7 +134,7 @@ class TagEditorRepository @Inject constructor(
         pending.forEach { p ->
             runCatching { finish(p) }
                 .onSuccess { mediaScan(p.path) }
-                .onFailure { android.util.Log.w("TagEditor", "could not complete ${p.path}: $it") }
+                .onFailure { Log.w("TagEditor", "could not complete ${p.path}: $it") }
         }
     }
 
@@ -140,11 +145,11 @@ class TagEditorRepository @Inject constructor(
 
     private fun <T> openForWrite(path: String, uri: Uri?, block: (TagWriter.Io) -> T): T =
         if (uri == null) {
-            java.io.RandomAccessFile(File(path), "rw").use { raf -> block(TagWriter.Io(raf.channel, raf.channel)) }
+            RandomAccessFile(File(path), "rw").use { raf -> block(TagWriter.Io(raf.channel, raf.channel)) }
         } else {
             context.contentResolver.openFileDescriptor(uri, "rw")!!.use { pfd ->
-                java.io.FileInputStream(pfd.fileDescriptor).channel.use { reader ->
-                    java.io.FileOutputStream(pfd.fileDescriptor).channel.use { writer -> block(TagWriter.Io(reader, writer)) }
+                FileInputStream(pfd.fileDescriptor).channel.use { reader ->
+                    FileOutputStream(pfd.fileDescriptor).channel.use { writer -> block(TagWriter.Io(reader, writer)) }
                 }
             }
         }
@@ -156,7 +161,7 @@ class TagEditorRepository @Inject constructor(
     private class Pending(val tail: File, val path: String, val uri: Uri?, val offset: Long) {
         private val record get() = File(tail.parentFile, tail.name + PENDING)
 
-        fun save() = java.io.FileOutputStream(record).use { out ->
+        fun save() = FileOutputStream(record).use { out ->
             out.write(listOf(tail.name, path, uri?.toString().orEmpty(), offset.toString()).joinToString("\n").toByteArray())
             out.fd.sync()
         }

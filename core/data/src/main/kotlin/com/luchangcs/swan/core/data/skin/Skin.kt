@@ -8,13 +8,14 @@ import com.luchangcs.swan.core.data.settings.LyricsSize
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
 import com.luchangcs.swan.core.data.settings.NpBackground
 import com.luchangcs.swan.core.data.settings.SeekBarStyle
-import com.luchangcs.swan.core.data.settings.TitleAlign
 import com.luchangcs.swan.core.data.settings.ThemeMode
+import com.luchangcs.swan.core.data.settings.TitleAlign
 import com.luchangcs.swan.core.data.settings.UiSettings
 import com.luchangcs.swan.core.data.settings.UiStyle
 import com.luchangcs.swan.core.data.settings.VisualizerStyle
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.util.Locale
 
 /**
  * A skin bundles Swan's appearance settings so they can be switched in one tap and shared as a `.swanskin` file
@@ -115,7 +116,7 @@ data class Skin(
             },
             gradients = ui.gradients,
             font = ui.appFont.takeIf { it != AppFont.CUSTOM }?.name,
-            corners = CornerStyle.entries.firstOrNull { it.scale == ui.cornerScale }?.name ?: "%.2f".format(java.util.Locale.ROOT, ui.cornerScale),
+            corners = CornerStyle.entries.firstOrNull { it.scale == ui.cornerScale }?.name ?: "%.2f".format(Locale.ROOT, ui.cornerScale),
             nowPlaying = ui.nowPlayingStyle.name,
             background = ui.npBackground.name,
             fullCoverPage = ui.fullCoverPage.name,

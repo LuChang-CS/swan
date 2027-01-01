@@ -1,6 +1,5 @@
 package com.luchangcs.swan.feature.library
 
-import com.luchangcs.swan.core.designsystem.component.sheetMaxHeight
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,14 +27,15 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,14 +46,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.luchangcs.swan.core.designsystem.component.CoverImage
+import com.luchangcs.swan.core.designsystem.component.sheetMaxHeight
+import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.model.Album
 import com.luchangcs.swan.core.model.Artist
 import com.luchangcs.swan.core.model.ArtworkRef
 import com.luchangcs.swan.core.model.Folder
 import com.luchangcs.swan.core.model.Genre
-import com.luchangcs.swan.core.model.Playlist
 import com.luchangcs.swan.core.model.PlayContext
 import com.luchangcs.swan.core.model.PlayContextKind
+import com.luchangcs.swan.core.model.Playlist
 import com.luchangcs.swan.core.model.Song
 
 /** What a long-press on an album, artist, playlist, genre or folder acts on. */
@@ -91,10 +92,10 @@ fun CollectionActionsSheet(target: CollectionTarget, viewModel: SongActionsViewM
         AddToPlaylistFlow(it, viewModel, onDismiss)
         return
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.sheetMaxHeight().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                val shape = if (target.context.kind == PlayContextKind.ARTIST) com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.artistShape else RoundedCornerShape(com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.listCoverRadius)
+                val shape = if (target.context.kind == PlayContextKind.ARTIST) LocalSwanMetrics.current.artistShape else RoundedCornerShape(LocalSwanMetrics.current.listCoverRadius)
                 CoverImage(target.cover, target.title, shape, Modifier.size(56.dp))
                 Spacer(Modifier.width(12.dp))
                 Column {

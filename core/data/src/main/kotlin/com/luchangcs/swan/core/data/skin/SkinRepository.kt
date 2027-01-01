@@ -8,7 +8,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.io.OutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -65,8 +67,8 @@ class SkinRepository @Inject constructor(@ApplicationContext private val context
     }
 
     /** InputStream.readNBytes needs API 33. */
-    private fun readAtMost(input: java.io.InputStream, limit: Int): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
+    private fun readAtMost(input: InputStream, limit: Int): ByteArray {
+        val out = ByteArrayOutputStream()
         val buf = ByteArray(8192)
         while (out.size() < limit) {
             val n = input.read(buf, 0, minOf(buf.size, limit - out.size()))

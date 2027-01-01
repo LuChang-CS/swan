@@ -1,57 +1,75 @@
 package com.luchangcs.swan.feature.library
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.designsystem.component.AlbumCard
 import com.luchangcs.swan.core.designsystem.component.ArtistRow
 import com.luchangcs.swan.core.designsystem.component.EmptyState
+import com.luchangcs.swan.core.designsystem.component.LocalSongRowOptions
+import com.luchangcs.swan.core.designsystem.component.LocalTextHighlighter
 import com.luchangcs.swan.core.designsystem.component.SongRow
+import com.luchangcs.swan.core.designsystem.component.rememberUndoNotice
 import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.model.Song
 
 @Composable
 fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: PaddingValues, autoFocus: Boolean = true) {
-    val queueReplaced = com.luchangcs.swan.core.designsystem.component.rememberUndoNotice(androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_queue_replaced))
+    val queueReplaced = rememberUndoNotice(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_queue_replaced))
     val query by viewModel.query.collectAsStateWithLifecycle()
     val searched by viewModel.searchResults.collectAsStateWithLifecycle()
     val results = searched.value
@@ -63,18 +81,18 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
     val settled = searched.query == query && lyricsSearched.query == query
     // The field keeps its own cursor (at the end when coming back), and follows the query when it changes elsewhere
     // (a recent search picked, cleared).
-    var field by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(query, androidx.compose.ui.text.TextRange(query.length))) }
+    var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
     // Compared with the latest query, not the collected one: while typing fast the collected value can lag a letter
     // behind, and putting it back into the field dropped the letter just typed.
     LaunchedEffect(query) {
         val latest = viewModel.query.value
-        if (latest != field.text) field = androidx.compose.ui.text.input.TextFieldValue(latest, androidx.compose.ui.text.TextRange(latest.length))
+        if (latest != field.text) field = TextFieldValue(latest, TextRange(latest.length))
     }
-    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val keyboard = LocalSoftwareKeyboardController.current
     var actions by remember { mutableStateOf<Song?>(null) }
     val focus = remember { FocusRequester() }
     // The keyboard comes up for a new search, not when coming back to results (from an album, or Now Playing on top).
-    var focusedOnce by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var focusedOnce by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (autoFocus && (!focusedOnce || query.isBlank())) runCatching { focus.requestFocus() }
         focusedOnce = true
@@ -85,13 +103,13 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
             value = field,
             onValueChange = { field = it; viewModel.query.value = it.text },
             modifier = Modifier.fillMaxWidth().padding(16.dp).focusRequester(focus),
-            placeholder = { Text(stringResource(R.string.search_hint), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+            placeholder = { Text(stringResource(R.string.search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { viewModel.query.value = "" }) { Icon(Icons.Rounded.Close, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_clear)) } },
+            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { viewModel.query.value = "" }) { Icon(Icons.Rounded.Close, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_clear)) } },
             singleLine = true,
             shape = RoundedCornerShape(50),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { viewModel.rememberQuery(); keyboard?.hide() }),
+            keyboardActions = KeyboardActions(onSearch = { viewModel.rememberQuery(); keyboard?.hide() }),
         )
         // Keep the empty state above both the keyboard and the mini player / bottom bar.
         val emptyInsets = Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets(bottom = contentPadding.calculateBottomPadding())))
@@ -105,8 +123,8 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
             query.isBlank() -> EmptyState(Icons.Rounded.Search, stringResource(R.string.search_start), stringResource(R.string.search_tip), emptyInsets)
             results.isEmpty && lyricHits.isEmpty() && settled -> EmptyState(Icons.Rounded.Search, stringResource(R.string.search_empty, query), stringResource(R.string.search_tip), emptyInsets)
             results.isEmpty && lyricHits.isEmpty() -> Spacer(Modifier.fillMaxSize())
-            else -> androidx.compose.runtime.CompositionLocalProvider(
-                com.luchangcs.swan.core.designsystem.component.LocalTextHighlighter provides remember(searched.query) { viewModel.highlighter(searched.query) },
+            else -> CompositionLocalProvider(
+                LocalTextHighlighter provides remember(searched.query) { viewModel.highlighter(searched.query) },
             ) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
                 if (results.artists.isNotEmpty()) {
                     item { SectionLabel(stringResource(R.string.search_artists)) }
@@ -126,8 +144,8 @@ fun SearchScreen(viewModel: LibraryViewModel, nav: LibraryNav, contentPadding: P
                     item { SectionLabel(stringResource(R.string.search_songs)) }
                     items(results.songs.size, key = { "s${results.songs[it].id}" }) { i ->
                         val s = results.songs[i]
-                        val highlighter = com.luchangcs.swan.core.designsystem.component.LocalTextHighlighter.current
-                        val showAlbum = com.luchangcs.swan.core.designsystem.component.LocalSongRowOptions.current.album
+                        val highlighter = LocalTextHighlighter.current
+                        val showAlbum = LocalSongRowOptions.current.album
                         val subtitle = remember(s, highlighter, showAlbum) { highlighter?.let { songSubtitle(s, showAlbum, it) } }
                         SongRow(s, playing = s.id == current, subtitle = subtitle, onClick = { viewModel.rememberQuery(); viewModel.playTapped(results.songs, i) { u -> queueReplaced { u.undo() } } }, onMore = { actions = s }, trailingEndPadding = false)
                     }
@@ -194,24 +212,24 @@ private fun excerptAt(trimmed: String, at: Int, matchEnd: Int): String {
 private const val FITS_WIDTH = 28
 private const val CONTEXT_WIDTH = 10
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RecentSearches(recent: List<String>, onPick: (String) -> Unit, onRemove: (String) -> Unit, onClear: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.search_recent), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 4.dp))
-            androidx.compose.material3.TextButton(onClick = onClear) { Text(stringResource(R.string.search_recent_clear)) }
+            TextButton(onClick = onClear) { Text(stringResource(R.string.search_recent_clear)) }
         }
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             recent.forEach { q ->
-                androidx.compose.material3.InputChip(
+                InputChip(
                     selected = false,
                     onClick = { onPick(q) },
-                    label = { Text(q, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                    label = { Text(q, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     trailingIcon = {
                         Icon(
                             Icons.Rounded.Close, stringResource(R.string.search_recent_remove, q),
-                            Modifier.size(18.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { onRemove(q) },
+                            Modifier.size(18.dp).clip(CircleShape).clickable { onRemove(q) },
                         )
                     },
                     modifier = Modifier.widthIn(max = 240.dp),

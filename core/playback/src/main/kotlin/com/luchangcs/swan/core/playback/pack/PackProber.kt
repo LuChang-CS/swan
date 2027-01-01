@@ -1,7 +1,9 @@
 package com.luchangcs.swan.core.playback.pack
 
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import com.luchangcs.swan.core.data.scan.AudioProber
+import com.luchangcs.swan.core.data.scan.LevelSampler
 import com.luchangcs.swan.core.data.scan.ProbedAudio
 import dagger.Binds
 import dagger.Module
@@ -9,7 +11,10 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import javax.inject.Inject
+import kotlin.math.sqrt
 
 /** Lets the library scanner learn durations of pack-only formats (WMA, TAK, DSD …) from the decoder pack. */
 class PackProber @Inject constructor(private val pack: DecoderPack) : AudioProber {
@@ -33,7 +38,7 @@ abstract class PackProberModule {
 }
 
 /** Waveform levels for pack-only formats: decodes a short window at each point through the pack. */
-class PackLevelSampler @Inject constructor(private val pack: DecoderPack) : com.luchangcs.swan.core.data.scan.LevelSampler {
+class PackLevelSampler @Inject constructor(private val pack: DecoderPack) : LevelSampler {
     override fun levels(path: String, durationMs: Long, points: Int): FloatArray? {
         if (!DecoderPack.needsPack(path) || durationMs <= 0) return null
         val service = pack.service() ?: return null
@@ -42,22 +47,22 @@ class PackLevelSampler @Inject constructor(private val pack: DecoderPack) : com.
         val window = ByteArray(WINDOW_FRAMES * format.channels * 4)
         return FloatArray(points) { p ->
             val startUs = durationMs * 1000 * (2 * p + 1) / (2 * points)
-            val pipe = android.os.ParcelFileDescriptor.createPipe()
+            val pipe = ParcelFileDescriptor.createPipe()
             pack.openFile(source).use { service.start(it, startUs, pipe[1]) }
             pipe[1].close()
             var read = 0
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(pipe[0]).use { input ->
+            ParcelFileDescriptor.AutoCloseInputStream(pipe[0]).use { input ->
                 while (read < window.size) {
                     val n = input.read(window, read, window.size - read)
                     if (n < 0) break
                     read += n
                 }
             }
-            val buf = java.nio.ByteBuffer.wrap(window, 0, read - read % 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+            val buf = ByteBuffer.wrap(window, 0, read - read % 4).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
             var sum = 0.0
             val count = buf.remaining()
             while (buf.hasRemaining()) { val v = buf.get(); sum += v * v }
-            if (count > 0) kotlin.math.sqrt(sum / count).toFloat() else 0f
+            if (count > 0) sqrt(sum / count).toFloat() else 0f
         }
     }
 
@@ -71,5 +76,5 @@ class PackLevelSampler @Inject constructor(private val pack: DecoderPack) : com.
 abstract class PackLevelSamplerModule {
     @Binds
     @IntoSet
-    abstract fun packSampler(sampler: PackLevelSampler): com.luchangcs.swan.core.data.scan.LevelSampler
+    abstract fun packSampler(sampler: PackLevelSampler): LevelSampler
 }

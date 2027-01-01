@@ -3,6 +3,7 @@ package com.luchangcs.swan.feature.stats
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,38 +14,45 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.TextButton
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,29 +62,42 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.luchangcs.swan.core.designsystem.component.stableStatusBars
-import kotlinx.coroutines.launch
+import com.luchangcs.swan.core.data.playlist.PlaylistRepository
+import com.luchangcs.swan.core.data.repository.Achievement
 import com.luchangcs.swan.core.data.repository.LibraryRepository
 import com.luchangcs.swan.core.data.repository.RankedItem
 import com.luchangcs.swan.core.data.repository.StatsRange
 import com.luchangcs.swan.core.data.repository.StatsRepository
 import com.luchangcs.swan.core.data.repository.StatsSummary
+import com.luchangcs.swan.core.data.repository.WrappedPeriod
+import com.luchangcs.swan.core.data.settings.SettingsRepository
 import com.luchangcs.swan.core.data.settings.StatsModule
+import com.luchangcs.swan.core.data.settings.UiSettings
 import com.luchangcs.swan.core.designsystem.component.CoverImage
 import com.luchangcs.swan.core.designsystem.component.EmptyState
 import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
+import com.luchangcs.swan.core.designsystem.component.SongInfoSheet
+import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
+import com.luchangcs.swan.core.designsystem.component.isShortScreen
+import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
+import com.luchangcs.swan.core.designsystem.theme.flatColor
 import com.luchangcs.swan.core.model.ArtworkRef
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
+import com.luchangcs.swan.core.playback.PlayerController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -85,8 +106,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.Year
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 import kotlin.math.roundToInt
@@ -106,12 +129,12 @@ data class LibraryProfile(
 class StatsViewModel @Inject constructor(
     private val stats: StatsRepository,
     library: LibraryRepository,
-    private val player: com.luchangcs.swan.core.playback.PlayerController,
-    savedState: androidx.lifecycle.SavedStateHandle,
-    private val playlists: com.luchangcs.swan.core.data.playlist.PlaylistRepository,
-    private val settings: com.luchangcs.swan.core.data.settings.SettingsRepository,
+    private val player: PlayerController,
+    savedState: SavedStateHandle,
+    private val playlists: PlaylistRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
-    val ui: StateFlow<com.luchangcs.swan.core.data.settings.UiSettings> = settings.uiState(viewModelScope)
+    val ui: StateFlow<UiSettings> = settings.uiState(viewModelScope)
 
     fun setStatsLayout(order: List<StatsModule>, hidden: Set<StatsModule>) =
         viewModelScope.launch { settings.updateUi { it.copy(statsOrder = order, statsHidden = hidden) } }
@@ -119,7 +142,7 @@ class StatsViewModel @Inject constructor(
     fun songStats(songId: Long) = stats.songStats(songId)
     fun songPlaylists(songId: Long) = playlists.playlistNamesContaining(songId)
 
-    val achievements: StateFlow<List<com.luchangcs.swan.core.data.repository.Achievement>> = stats.achievements()
+    val achievements: StateFlow<List<Achievement>> = stats.achievements()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // A top list opens on the range the Stats page was showing.
@@ -158,7 +181,7 @@ fun StatsScreen(
     viewModel: StatsViewModel,
     contentPadding: PaddingValues,
     onOpenArtist: (String) -> Unit = {},
-    onOpenWrapped: (com.luchangcs.swan.core.data.repository.WrappedPeriod) -> Unit = {},
+    onOpenWrapped: (WrappedPeriod) -> Unit = {},
     onOpenAchievements: () -> Unit = {},
     onOpenTop: (TopKind, StatsRange) -> Unit = { _, _ -> },
     onOpenAlbum: (Long) -> Unit = {},
@@ -180,7 +203,7 @@ fun StatsScreen(
     infoFor?.let { song ->
         val songStats by remember(song.id) { viewModel.songStats(song.id) }.collectAsStateWithLifecycle(null)
         val lists by remember(song.id) { viewModel.songPlaylists(song.id) }.collectAsStateWithLifecycle(null)
-        com.luchangcs.swan.core.designsystem.component.SongInfoSheet(song, songStats, lists, onDismiss = { infoFor = null })
+        SongInfoSheet(song, songStats, lists, onDismiss = { infoFor = null })
     }
 
     LazyColumn(
@@ -190,7 +213,7 @@ fun StatsScreen(
     ) {
         item {
             // Landscape phones: a one-line title, so the cards start higher up.
-            val short = com.luchangcs.swan.core.designsystem.component.isShortScreen()
+            val short = isShortScreen()
             Column(Modifier.padding(start = 4.dp, top = if (short) 0.dp else 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.stats_title), style = if (short) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
@@ -227,12 +250,12 @@ fun StatsScreen(
                 StatsModule.WRAPPED -> item(key = "wrapped") {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         WrappedBanner(
-                            stringResource(R.string.stats_wrapped_year, java.time.Year.now().toString()), stringResource(R.string.stats_wrapped_sub),
-                            listOf(Color(0xFF6750F5), Color(0xFFE5487D)), onClick = { onOpenWrapped(com.luchangcs.swan.core.data.repository.WrappedPeriod.YEAR) }, modifier = Modifier.weight(1f),
+                            stringResource(R.string.stats_wrapped_year, Year.now().toString()), stringResource(R.string.stats_wrapped_sub),
+                            listOf(Color(0xFF6750F5), Color(0xFFE5487D)), onClick = { onOpenWrapped(WrappedPeriod.YEAR) }, modifier = Modifier.weight(1f),
                         )
                         WrappedBanner(
                             stringResource(R.string.stats_wrapped_month), stringResource(R.string.stats_wrapped_sub),
-                            listOf(Color(0xFF0EA5E9), Color(0xFF10B981)), onClick = { onOpenWrapped(com.luchangcs.swan.core.data.repository.WrappedPeriod.MONTH) }, modifier = Modifier.weight(1f),
+                            listOf(Color(0xFF0EA5E9), Color(0xFF10B981)), onClick = { onOpenWrapped(WrappedPeriod.MONTH) }, modifier = Modifier.weight(1f),
                         )
                     }
                 }
@@ -282,7 +305,7 @@ fun StatsScreen(
 internal fun RangeSelector(selected: StatsRange, onSelect: (StatsRange) -> Unit) {
     val ranges = listOf(StatsRange.WEEK to R.string.stats_week, StatsRange.MONTH to R.string.stats_month, StatsRange.YEAR to R.string.stats_year, StatsRange.ALL to R.string.stats_all)
     // Scrolls instead of squeezing a label away on narrow screens or with large fonts.
-    Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(4.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(4.dp)) {
         ranges.forEach { (r, label) ->
             val sel = r == selected
             Box(
@@ -304,7 +327,7 @@ private fun HeroCard(s: StatsSummary, style: SwanStyle) {
         SwanStyle.EXPRESSIVE -> listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)
         SwanStyle.VIVID -> listOf(colors?.darkDeep ?: Color(0xFF2A2440), colors?.vibrantDeep ?: Color(0xFF6750F5))
     }
-    val bg = if (metrics.gradients) Brush.linearGradient(stops) else androidx.compose.ui.graphics.SolidColor(com.luchangcs.swan.core.designsystem.theme.flatColor(stops, if (style == SwanStyle.EXPRESSIVE) 0f else 0.5f))
+    val bg = if (metrics.gradients) Brush.linearGradient(stops) else SolidColor(flatColor(stops, if (style == SwanStyle.EXPRESSIVE) 0f else 0.5f))
     val content = if (style == SwanStyle.MINIMAL) MaterialTheme.colorScheme.onSurface else Color.White
     val minutes = s.totalPlayedMs / 60_000
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(metrics.cardRadius)).background(bg).padding(20.dp)) {
@@ -366,7 +389,7 @@ internal fun Card(style: SwanStyle, title: String, subtitle: String?, onMore: ((
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (onMore != null) {
                 Icon(
-                    androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.stats_top_more),
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.stats_top_more),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp),
                 )
             }
@@ -425,7 +448,7 @@ private fun HourBars(hourly: LongArray, peak: Int) {
 @Composable
 internal fun RankRow(
     rank: Int, title: String, subtitle: String?, cover: ArtworkRef?, plays: Int, max: Int, circle: Boolean,
-    rankWidth: androidx.compose.ui.unit.Dp = 22.dp, onClick: () -> Unit,
+    rankWidth: Dp = 22.dp, onClick: () -> Unit,
 ) {
     val metrics = LocalSwanMetrics.current
     Row(Modifier.clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
@@ -441,7 +464,7 @@ internal fun RankRow(
             }
         }
         Spacer(Modifier.width(12.dp))
-        Text(androidx.compose.ui.res.pluralStringResource(R.plurals.stats_plays_count, plays, plays), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(pluralStringResource(R.plurals.stats_plays_count, plays, plays), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -511,16 +534,16 @@ private fun StatsMenu(range: StatsRange, onClear: (StatsRange) -> Unit, onCustom
         },
     )
     Box {
-        androidx.compose.material3.IconButton(onClick = { menu = true }) {
+        IconButton(onClick = { menu = true }) {
             Icon(Icons.Rounded.MoreVert, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_more))
         }
-        com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            androidx.compose.material3.DropdownMenuItem(
+        SwanDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(
                 text = { Text(stringResource(R.string.stats_customize)) },
                 leadingIcon = { Icon(Icons.Rounded.Tune, null) },
                 onClick = { menu = false; onCustomize() },
             )
-            androidx.compose.material3.DropdownMenuItem(
+            DropdownMenuItem(
                 text = { Text(stringResource(R.string.stats_clear_menu, period)) },
                 leadingIcon = { Icon(Icons.Rounded.DeleteSweep, null) },
                 onClick = { menu = false; confirm = true },
@@ -528,41 +551,41 @@ private fun StatsMenu(range: StatsRange, onClear: (StatsRange) -> Unit, onCustom
         }
     }
     if (confirm) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text(stringResource(R.string.stats_clear_title, period)) },
             text = { Text(stringResource(R.string.stats_clear_message)) },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { confirm = false; onClear(range) }) {
+                TextButton(onClick = { confirm = false; onClear(range) }) {
                     Text(stringResource(R.string.stats_clear_confirm), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm = false }) { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_cancel)) } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_cancel)) } },
         )
     }
 }
 
 /** Which Stats cards show, and in what order: a switch and up / down buttons per card. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StatsLayoutSheet(modules: List<StatsModule>, hidden: Set<StatsModule>, onChange: (List<StatsModule>, Set<StatsModule>) -> Unit, onDismiss: () -> Unit) {
     var order by remember { mutableStateOf(modules) }
     var off by remember { mutableStateOf(hidden) }
     fun save() = onChange(order, off)
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
             Row(Modifier.padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.stats_customize), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 TextButton(onClick = { order = StatsModule.entries; off = emptySet(); save() }) { Text(stringResource(R.string.stats_customize_reset)) }
             }
             order.forEachIndexed { i, m ->
                 Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.Switch(checked = m !in off, onCheckedChange = { on -> off = if (on) off - m else off + m; save() })
+                    Switch(checked = m !in off, onCheckedChange = { on -> off = if (on) off - m else off + m; save() })
                     Text(stringResource(statsModuleLabel(m)), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(start = 16.dp))
-                    androidx.compose.material3.IconButton(enabled = i > 0, onClick = { order = order.toMutableList().also { it.add(i - 1, it.removeAt(i)) }; save() }) {
+                    IconButton(enabled = i > 0, onClick = { order = order.toMutableList().also { it.add(i - 1, it.removeAt(i)) }; save() }) {
                         Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.stats_move_up))
                     }
-                    androidx.compose.material3.IconButton(enabled = i < order.lastIndex, onClick = { order = order.toMutableList().also { it.add(i + 1, it.removeAt(i)) }; save() }) {
+                    IconButton(enabled = i < order.lastIndex, onClick = { order = order.toMutableList().also { it.add(i + 1, it.removeAt(i)) }; save() }) {
                         Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.stats_move_down))
                     }
                 }

@@ -1,7 +1,11 @@
 package com.luchangcs.swan.feature.library
 
 import android.app.Activity
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
@@ -28,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -36,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,12 +68,14 @@ import com.luchangcs.swan.core.data.tags.TagEditorRepository
 import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.metadata.tags.CoverEdit
 import com.luchangcs.swan.core.metadata.tags.TagEdit
+import com.luchangcs.swan.core.playback.PlayerController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 
 /** Text form of the editable fields; multi-valued fields are joined with "; ". */
@@ -108,7 +116,7 @@ data class TagForm(
 @HiltViewModel
 class TagEditorViewModel @Inject constructor(
     private val repository: TagEditorRepository,
-    private val player: com.luchangcs.swan.core.playback.PlayerController,
+    private val player: PlayerController,
     savedState: SavedStateHandle,
 ) : ViewModel() {
     private val songId: Long = savedState.get<String>("id")?.toLongOrNull() ?: -1
@@ -139,11 +147,11 @@ class TagEditorViewModel @Inject constructor(
     }
 
     /** Reads a picked image off the main thread; false if it couldn't be read or is unreasonably large. */
-    fun pickCover(context: android.content.Context, uri: android.net.Uri, onFailed: () -> Unit) = viewModelScope.launch {
+    fun pickCover(context: Context, uri: Uri, onFailed: () -> Unit) = viewModelScope.launch {
         val bytes = withContext(Dispatchers.IO) {
             runCatching {
                 context.contentResolver.openInputStream(uri)?.use { input ->
-                    val out = java.io.ByteArrayOutputStream()
+                    val out = ByteArrayOutputStream()
                     val buf = ByteArray(1 shl 16)
                     while (true) {
                         val n = input.read(buf)
@@ -223,13 +231,13 @@ fun TagEditorScreen(viewModel: TagEditorViewModel, onBack: () -> Unit, contentPa
     }
     var confirmDiscard by remember { mutableStateOf(false) }
     val back = { if (viewModel.dirty && !saving) confirmDiscard = true else onBack() }
-    androidx.activity.compose.BackHandler(onBack = back)
+    BackHandler(onBack = back)
     if (confirmDiscard) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text(stringResource(R.string.tags_discard_title)) },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmDiscard = false; onBack() }) { Text(stringResource(R.string.tags_discard)) } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.tags_keep_editing)) } },
+            confirmButton = { TextButton(onClick = { confirmDiscard = false; onBack() }) { Text(stringResource(R.string.tags_discard)) } },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.tags_keep_editing)) } },
         )
     }
     fun update(t: (TagForm) -> TagForm) { viewModel.form.value = t(viewModel.form.value) }
@@ -262,7 +270,7 @@ fun TagEditorScreen(viewModel: TagEditorViewModel, onBack: () -> Unit, contentPa
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val bitmap = remember(cover) { cover?.let { runCatching { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() } }
+                val bitmap = remember(cover) { cover?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() } }
                 Box(Modifier.size(120.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
                     if (bitmap != null) Image(bitmap, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     else Icon(Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(48.dp))

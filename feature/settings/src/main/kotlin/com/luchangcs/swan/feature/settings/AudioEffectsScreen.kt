@@ -1,15 +1,15 @@
 package com.luchangcs.swan.feature.settings
 
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
-import androidx.compose.foundation.gestures.verticalDrag
 import android.content.Intent
 import android.media.audiofx.AudioEffect
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,14 +37,14 @@ import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.Shuffle
-import com.luchangcs.swan.core.data.settings.NotificationButton
-import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,9 +53,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
-import com.luchangcs.swan.core.designsystem.component.SettingsGroup
-import com.luchangcs.swan.core.designsystem.component.SettingsSlider
-import com.luchangcs.swan.core.designsystem.component.SettingsSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -73,11 +71,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -85,9 +88,19 @@ import androidx.lifecycle.viewModelScope
 import com.luchangcs.swan.core.data.settings.AudioSettings
 import com.luchangcs.swan.core.data.settings.EqPresets
 import com.luchangcs.swan.core.data.settings.EqProfile
+import com.luchangcs.swan.core.data.settings.NotificationButton
 import com.luchangcs.swan.core.data.settings.ReplayGainMode
 import com.luchangcs.swan.core.data.settings.SettingsRepository
+import com.luchangcs.swan.core.designsystem.component.ProvideSettingsFocus
+import com.luchangcs.swan.core.designsystem.component.SettingsFocusScroll
+import com.luchangcs.swan.core.designsystem.component.SettingsGroup
+import com.luchangcs.swan.core.designsystem.component.SettingsItem
+import com.luchangcs.swan.core.designsystem.component.SettingsSlider
+import com.luchangcs.swan.core.designsystem.component.SettingsSwitch
+import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
+import com.luchangcs.swan.core.designsystem.component.SwanIcons
 import com.luchangcs.swan.core.designsystem.component.stableStatusBars
+import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.playback.AudioOutput
 import com.luchangcs.swan.core.playback.AudioOutputTracker
 import com.luchangcs.swan.core.playback.OutputKind
@@ -139,7 +152,7 @@ class AudioEffectsViewModel @Inject constructor(
 
 @Composable
 fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, focus: String? = null) =
-    com.luchangcs.swan.core.designsystem.component.ProvideSettingsFocus(focus) { AudioEffectsContent(viewModel, onBack, contentPadding) }
+    ProvideSettingsFocus(focus) { AudioEffectsContent(viewModel, onBack, contentPadding) }
 
 @Composable
 private fun AudioEffectsContent(viewModel: AudioEffectsViewModel, onBack: () -> Unit, contentPadding: PaddingValues) {
@@ -157,7 +170,7 @@ private fun AudioEffectsContent(viewModel: AudioEffectsViewModel, onBack: () -> 
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.settings_back)) }
         Text(stringResource(R.string.audio_title), style = MaterialTheme.typography.headlineSmall)
     }
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val listState = rememberLazyListState()
     // Which list item holds each searchable setting (by title), so the page can scroll there before it flashes.
     val groups = listOf(
         listOf(R.string.audio_per_device),
@@ -170,7 +183,7 @@ private fun AudioEffectsContent(viewModel: AudioEffectsViewModel, onBack: () -> 
         listOf(R.string.audio_focus_title, R.string.audio_resume_connect, R.string.audio_resume_interrupt, R.string.audio_resume_other_apps, R.string.audio_duck),
         listOf(R.string.notif_buttons_title),
     ).map { g -> g.map { stringResource(it) } }
-    com.luchangcs.swan.core.designsystem.component.SettingsFocusScroll(listState) { f -> groups.indexOfFirst { f in it }.takeIf { it >= 0 } }
+    SettingsFocusScroll(listState) { f -> groups.indexOfFirst { f in it }.takeIf { it >= 0 } }
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
         item { OutputCard(output, audio.perDevice) { v -> viewModel.update { it.copy(perDevice = v) } } }
 
@@ -331,10 +344,10 @@ private fun OutputCard(output: AudioOutput, perDevice: Boolean, onPerDevice: (Bo
     Column(
         Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp))
             .background(
-                if (com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.gradients) {
+                if (LocalSwanMetrics.current.gradients) {
                     Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.tertiaryContainer))
                 } else {
-                    androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primaryContainer)
+                    SolidColor(MaterialTheme.colorScheme.primaryContainer)
                 },
             )
             .padding(16.dp),
@@ -346,7 +359,7 @@ private fun OutputCard(output: AudioOutput, perDevice: Boolean, onPerDevice: (Bo
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.audio_output_now), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         Row(Modifier.padding(top = 8.dp).clickable { onPerDevice(!perDevice) }, verticalAlignment = Alignment.CenterVertically) {
@@ -386,7 +399,7 @@ private fun EqCurveEditor(gains: List<Float>, enabled: Boolean, onChange: (Int, 
                             val b = band(down.position.x)
                             // Only a touch on (or near) a band's point drags it: a swipe elsewhere on the graph scrolls
                             // the page instead of changing the band it happened to start on.
-                            if (kotlin.math.abs(yOf(currentGains[b]) - down.position.y) > grab) return@awaitEachGesture
+                            if (abs(yOf(currentGains[b]) - down.position.y) > grab) return@awaitEachGesture
                             val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
                                 ?: return@awaitEachGesture
                             active = b
@@ -458,7 +471,7 @@ private fun EqCurveEditor(gains: List<Float>, enabled: Boolean, onChange: (Int, 
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             labels.forEach { l ->
-                Text(l, style = MaterialTheme.typography.labelSmall, color = labelColor, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(l, style = MaterialTheme.typography.labelSmall, color = labelColor, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
             }
         }
     }
@@ -496,13 +509,13 @@ private fun presetLabel(id: String) = stringResource(
 private fun NotificationButtonRow(title: String, button: NotificationButton, onPick: (NotificationButton) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        com.luchangcs.swan.core.designsystem.component.SettingsItem(
+        SettingsItem(
             title, notificationButtonLabel(button), onClick = { open = true },
             leading = { Icon(notificationButtonIcon(button), null, tint = MaterialTheme.colorScheme.primary) },
         )
-        com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = open, onDismissRequest = { open = false }, offset = androidx.compose.ui.unit.DpOffset(56.dp, 0.dp)) {
+        SwanDropdownMenu(expanded = open, onDismissRequest = { open = false }, offset = DpOffset(56.dp, 0.dp)) {
             NotificationButton.entries.forEach { b ->
-                androidx.compose.material3.DropdownMenuItem(
+                DropdownMenuItem(
                     text = { Text(notificationButtonLabel(b)) },
                     leadingIcon = { Icon(notificationButtonIcon(b), null) },
                     trailingIcon = { if (b == button) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary) },
@@ -526,10 +539,10 @@ private fun notificationButtonLabel(b: NotificationButton) = stringResource(
     },
 )
 
-private fun notificationButtonIcon(b: NotificationButton): androidx.compose.ui.graphics.vector.ImageVector = when (b) {
+private fun notificationButtonIcon(b: NotificationButton): ImageVector = when (b) {
     NotificationButton.NONE -> Icons.Rounded.Block
     NotificationButton.FAVORITE -> Icons.Rounded.FavoriteBorder
-    NotificationButton.DESKTOP_LYRICS -> com.luchangcs.swan.core.designsystem.component.SwanIcons.Lyrics
+    NotificationButton.DESKTOP_LYRICS -> SwanIcons.Lyrics
     NotificationButton.SHUFFLE -> Icons.Rounded.Shuffle
     NotificationButton.REPEAT -> Icons.Rounded.Repeat
     NotificationButton.REWIND_10 -> Icons.Rounded.Replay10

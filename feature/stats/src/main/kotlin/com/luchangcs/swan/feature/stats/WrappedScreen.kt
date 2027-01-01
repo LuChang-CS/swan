@@ -1,5 +1,6 @@
 package com.luchangcs.swan.feature.stats
 
+import android.app.Activity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -11,19 +12,21 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -42,8 +45,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -57,12 +62,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -89,10 +97,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 import javax.inject.Inject
 
 @HiltViewModel
@@ -112,10 +120,10 @@ fun WrappedScreen(viewModel: WrappedViewModel, onClose: () -> Unit) {
     val wrapped by viewModel.wrapped.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     // Dark story background: light status bar icons while this screen is shown.
-    val view = androidx.compose.ui.platform.LocalView.current
-    androidx.compose.runtime.DisposableEffect(view) {
-        val window = (view.context as? android.app.Activity)?.window
-        val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = (view.context as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         val before = controller?.isAppearanceLightStatusBars
         controller?.isAppearanceLightStatusBars = false
         onDispose { if (before != null) controller.isAppearanceLightStatusBars = before }
@@ -134,7 +142,7 @@ fun WrappedScreen(viewModel: WrappedViewModel, onClose: () -> Unit) {
     if (w.isEmpty) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(c2, Color.Black))).windowInsetsPadding(stableStatusBars()), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.wrapped_empty), color = Color.White, style = MaterialTheme.typography.titleMedium)
-            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd)) { Icon(Icons.Rounded.Close, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_close), tint = Color.White) }
+            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd)) { Icon(Icons.Rounded.Close, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_close), tint = Color.White) }
         }
         return
     }
@@ -169,7 +177,7 @@ fun WrappedScreen(viewModel: WrappedViewModel, onClose: () -> Unit) {
         // Story progress segments.
         Row(
             Modifier.windowInsetsPadding(stableStatusBars())
-                .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars.union(androidx.compose.foundation.layout.WindowInsets.displayCutout).only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal))
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))
                 .padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -179,7 +187,7 @@ fun WrappedScreen(viewModel: WrappedViewModel, onClose: () -> Unit) {
                     Box(Modifier.fillMaxWidth(fill).height(3.dp).background(Color.White))
                 }
             }
-            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_close), tint = Color.White) }
+            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_close), tint = Color.White) }
         }
     }
 }
@@ -189,13 +197,13 @@ private fun periodTitle(w: Wrapped): String = when (w.period) {
     WrappedPeriod.YEAR -> stringResource(R.string.wrapped_year_title, w.label)
     WrappedPeriod.MONTH -> {
         val ym = runCatching { YearMonth.parse(w.label) }.getOrNull()
-        val label = ym?.format(DateTimeFormatter.ofPattern(if (java.util.Locale.getDefault().language == "zh") "yyyy年M月" else "MMMM yyyy")) ?: w.label
+        val label = ym?.format(DateTimeFormatter.ofPattern(if (Locale.getDefault().language == "zh") "yyyy年M月" else "MMMM yyyy")) ?: w.label
         stringResource(R.string.wrapped_month_title, label)
     }
 }
 
 @Composable
-private fun CountUp(target: Long, style: androidx.compose.ui.text.TextStyle, format: (Long) -> String = { "%,d".format(it) }) {
+private fun CountUp(target: Long, style: TextStyle, format: (Long) -> String = { "%,d".format(it) }) {
     val anim = remember(target) { Animatable(0f) }
     LaunchedEffect(target) { anim.animateTo(1f, tween(1_400)) }
     Text(format((target * anim.value).toLong()), style = style, color = Color.White, fontWeight = FontWeight.Black)
@@ -221,7 +229,7 @@ private fun BoxScope.IntroPage(w: Wrapped, title: String) {
 @Composable
 private fun BoxScope.TopArtistPage(w: Wrapped, viewModel: WrappedViewModel) {
     val artist = w.topArtists.firstOrNull() ?: return
-    val cover by androidx.compose.runtime.produceState<ArtworkRef?>(null, artist.title) { value = viewModel.artistCover(artist.title) }
+    val cover by produceState<ArtworkRef?>(null, artist.title) { value = viewModel.artistCover(artist.title) }
     Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(R.string.wrapped_top_artist), style = MaterialTheme.typography.titleLarge, color = Color.White.copy(alpha = 0.85f))
         Spacer(Modifier.height(28.dp))

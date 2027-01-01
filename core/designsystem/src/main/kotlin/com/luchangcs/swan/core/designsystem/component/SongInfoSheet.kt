@@ -1,14 +1,10 @@
 package com.luchangcs.swan.core.designsystem.component
 
 import android.text.format.DateUtils
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,18 +18,29 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -44,6 +51,8 @@ import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.SongPlayStats
 import com.luchangcs.swan.core.model.artwork
 import java.text.DateFormatSymbols
+import java.time.DayOfWeek
+import java.time.format.TextStyle
 import java.util.Calendar
 
 /**
@@ -53,7 +62,7 @@ import java.util.Calendar
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongInfoSheet(song: Song, stats: SongPlayStats?, playlists: List<String>? = null, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.sheetMaxHeight().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(12.dp), Modifier.size(56.dp))
@@ -92,7 +101,7 @@ fun SongInfoSheet(song: Song, stats: SongPlayStats?, playlists: List<String>? = 
             )
             rows.forEach { (label, value) -> InfoRow(stringResource(label), value) }
             // In playlists: folded by default (it can be long), one tap shows the names.
-            var listsOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            var listsOpen by rememberSaveable { mutableStateOf(false) }
             val count = playlists?.size
             Row(
                 Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(12.dp))
@@ -110,18 +119,18 @@ fun SongInfoSheet(song: Song, stats: SongPlayStats?, playlists: List<String>? = 
                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if ((count ?: 0) > 0) {
-                    androidx.compose.material3.Icon(
-                        if (listsOpen) androidx.compose.material.icons.Icons.Rounded.ExpandLess else androidx.compose.material.icons.Icons.Rounded.ExpandMore,
+                    Icon(
+                        if (listsOpen) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                         null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp),
                     )
                 }
             }
-            androidx.compose.animation.AnimatedVisibility(listsOpen && !playlists.isNullOrEmpty()) {
+            AnimatedVisibility(listsOpen && !playlists.isNullOrEmpty()) {
                 Column {
                     playlists.orEmpty().forEach { name ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.Icon(
-                                androidx.compose.material.icons.Icons.AutoMirrored.Rounded.QueueMusic, null,
+                            Icon(
+                                Icons.AutoMirrored.Rounded.QueueMusic, null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(10.dp))
@@ -155,8 +164,8 @@ fun SongInfoSheet(song: Song, stats: SongPlayStats?, playlists: List<String>? = 
                 SectionTitle(stringResource(R.string.ds_by_hour))
                 Bars(s.hourlyPlays, List(24) { h -> if (h % 6 == 0) h.toString() else "" })
                 SectionTitle(stringResource(R.string.ds_by_weekday))
-                val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-                Bars(s.weekdayPlays, java.time.DayOfWeek.entries.map { it.getDisplayName(java.time.format.TextStyle.NARROW, locale) })
+                val locale = LocalConfiguration.current.locales[0]
+                Bars(s.weekdayPlays, DayOfWeek.entries.map { it.getDisplayName(TextStyle.NARROW, locale) })
                 if (s.recent.isNotEmpty()) {
                     SectionTitle(stringResource(R.string.ds_recent_plays))
                     s.recent.forEach { p ->

@@ -1,11 +1,16 @@
 package com.luchangcs.swan.core.playback
 
 import com.google.common.truth.Truth.assertThat
+import com.luchangcs.swan.core.data.repository.ReplayGainInfo
+import com.luchangcs.swan.core.data.settings.AudioSettings
+import com.luchangcs.swan.core.data.settings.ReplayGainMode
 import com.luchangcs.swan.core.playback.audio.Biquad
 import com.luchangcs.swan.core.playback.audio.EffectsEngine
 import com.luchangcs.swan.core.playback.audio.EffectsParams
+import com.luchangcs.swan.core.playback.audio.ReplayGain
 import org.junit.Test
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -57,7 +62,7 @@ class EffectsEngineTest {
 
     @Test fun limiterKeepsPeaksBelowFullScale() {
         val out = run(EffectsParams(gainDb = 12f), sine(440f, 0.9f, 4_410))
-        assertThat(out.maxOf { kotlin.math.abs(it) }).isAtMost(1f)
+        assertThat(out.maxOf { abs(it) }).isAtMost(1f)
         assertThat(EffectsEngine.softLimit(0.5f)).isEqualTo(0.5f)
     }
 
@@ -79,20 +84,20 @@ class EffectsEngineTest {
 }
 
 class ReplayGainTest {
-    private val info = com.luchangcs.swan.core.data.repository.ReplayGainInfo(trackGain = -8f, trackPeak = 0.9f, albumGain = -6f, albumPeak = 1.0f, albumId = 1)
-    private val base = com.luchangcs.swan.core.data.settings.AudioSettings(replayGain = com.luchangcs.swan.core.data.settings.ReplayGainMode.TRACK)
+    private val info = ReplayGainInfo(trackGain = -8f, trackPeak = 0.9f, albumGain = -6f, albumPeak = 1.0f, albumId = 1)
+    private val base = AudioSettings(replayGain = ReplayGainMode.TRACK)
 
     @Test fun modes() {
-        val g = com.luchangcs.swan.core.playback.audio.ReplayGain
-        assertThat(g.gainDb(base.copy(replayGain = com.luchangcs.swan.core.data.settings.ReplayGainMode.OFF), info, false)).isEqualTo(0f)
+        val g = ReplayGain
+        assertThat(g.gainDb(base.copy(replayGain = ReplayGainMode.OFF), info, false)).isEqualTo(0f)
         assertThat(g.gainDb(base, info, true)).isEqualTo(-8f)
-        assertThat(g.gainDb(base.copy(replayGain = com.luchangcs.swan.core.data.settings.ReplayGainMode.ALBUM), info, false)).isEqualTo(-6f)
-        assertThat(g.gainDb(base.copy(replayGain = com.luchangcs.swan.core.data.settings.ReplayGainMode.SMART), info, true)).isEqualTo(-6f)
-        assertThat(g.gainDb(base.copy(replayGain = com.luchangcs.swan.core.data.settings.ReplayGainMode.SMART), info, false)).isEqualTo(-8f)
+        assertThat(g.gainDb(base.copy(replayGain = ReplayGainMode.ALBUM), info, false)).isEqualTo(-6f)
+        assertThat(g.gainDb(base.copy(replayGain = ReplayGainMode.SMART), info, true)).isEqualTo(-6f)
+        assertThat(g.gainDb(base.copy(replayGain = ReplayGainMode.SMART), info, false)).isEqualTo(-8f)
     }
 
     @Test fun preampClippingAndMissingTags() {
-        val g = com.luchangcs.swan.core.playback.audio.ReplayGain
+        val g = ReplayGain
         // +10 dB preamp would push a 0.9 peak over full scale: limited to −20·log10(0.9) ≈ 0.915 dB.
         assertThat(g.gainDb(base.copy(rgPreampDb = 10f), info, false)).isWithin(0.01f).of(0.915f)
         assertThat(g.gainDb(base.copy(rgPreampDb = 10f, preventClipping = false), info, false)).isEqualTo(2f)
@@ -100,7 +105,7 @@ class ReplayGainTest {
     }
 
     @Test fun garbageTagsAreIgnored() {
-        val g = com.luchangcs.swan.core.playback.audio.ReplayGain
+        val g = ReplayGain
         val bad = info.copy(trackGain = 999f, trackPeak = Float.NaN, albumGain = Float.POSITIVE_INFINITY)
         // No usable gain: treated like a song without ReplayGain tags.
         assertThat(g.gainDb(base.copy(noRgPreampDb = -3f), bad, false)).isEqualTo(-3f)

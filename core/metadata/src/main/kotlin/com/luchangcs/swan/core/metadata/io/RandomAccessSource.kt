@@ -1,6 +1,7 @@
 package com.luchangcs.swan.core.metadata.io
 
 import java.io.Closeable
+import java.io.EOFException
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -22,7 +23,7 @@ fun RandomAccessSource.readFully(position: Long, size: Int): ByteArray {
     var done = 0
     while (done < size) {
         val n = read(position + done, out, done, size - done)
-        if (n <= 0) throw java.io.EOFException("Unexpected end of file at ${position + done} (wanted $size bytes)")
+        if (n <= 0) throw EOFException("Unexpected end of file at ${position + done} (wanted $size bytes)")
         done += n
     }
     return out

@@ -28,11 +28,13 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.luchangcs.swan.core.designsystem.R
 import com.luchangcs.swan.core.model.Playlist
@@ -64,7 +67,7 @@ fun AddToPlaylistSheet(
         NameDialog(stringResource(R.string.ds_new_playlist), "", stringResource(R.string.ds_create), onConfirm = { onCreate(it); onDismiss() }, onDismiss = onDismiss)
         return
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Text(stringResource(R.string.ds_add_to_playlist), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp))
         LazyColumn(Modifier.sheetMaxHeight().fillMaxWidth().navigationBarsPadding()) {
             item {
@@ -78,7 +81,7 @@ fun AddToPlaylistSheet(
             items(playlists.filter { !it.smart }, key = { it.id }) { p ->
                 val added = p.id in containing
                 ListItem(
-                    headlineContent = { Text(p.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                    headlineContent = { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     supportingContent = { Text(if (added) stringResource(R.string.ds_in_playlist) else pluralStringResource(R.plurals.ds_songs, p.songCount, p.songCount)) },
                     leadingContent = {
                         if (p.cover != null) CoverImage(p.cover, p.name, RoundedCornerShape(10.dp), Modifier.size(48.dp))
@@ -101,7 +104,7 @@ private fun IconTile(content: @Composable () -> Unit) {
 
 @Composable
 fun NameDialog(title: String, initial: String, confirmLabel: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
-    var value by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
+    var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val valid = value.text.isNotBlank()

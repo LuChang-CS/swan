@@ -2,6 +2,8 @@ package com.luchangcs.swan.core.database
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.luchangcs.swan.core.database.dao.LibraryDao
 import com.luchangcs.swan.core.database.dao.PlaylistDao
 import com.luchangcs.swan.core.database.dao.UserDataDao
@@ -38,16 +40,16 @@ abstract class SwanDatabase : RoomDatabase() {
         const val NAME = "swan.db"
 
         /** v2: custom playlist covers. */
-        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
-            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE playlists ADD COLUMN coverSongId INTEGER")
                 db.execSQL("ALTER TABLE playlists ADD COLUMN coverFile TEXT")
             }
         }
 
         /** v3: CUE tracks — several songs can share one file, told apart by their start time. */
-        val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
-            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE songs ADD COLUMN startMs INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE songs ADD COLUMN endMs INTEGER")
                 db.execSQL("ALTER TABLE songs ADD COLUMN cue TEXT")
@@ -57,8 +59,8 @@ abstract class SwanDatabase : RoomDatabase() {
         }
 
         /** v4: lyrics full-text search index. */
-        val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
-            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `lyrics_index` (`songId` INTEGER NOT NULL, `text` TEXT NOT NULL, `stamp` INTEGER NOT NULL, " +
                         "PRIMARY KEY(`songId`), FOREIGN KEY(`songId`) REFERENCES `songs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
@@ -67,8 +69,8 @@ abstract class SwanDatabase : RoomDatabase() {
         }
 
         /** v5: hidden songs stay in the library (with their user data) instead of being removed. */
-        val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
-            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE songs ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")
             }
         }

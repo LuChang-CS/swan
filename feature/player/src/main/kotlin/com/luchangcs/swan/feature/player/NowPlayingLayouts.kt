@@ -1,110 +1,133 @@
 package com.luchangcs.swan.feature.player
 
+import android.os.Build
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.runtime.LaunchedEffect
-import com.luchangcs.swan.core.designsystem.theme.Motion
-import kotlinx.coroutines.isActive
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.basicMarquee
-import androidx.compose.material.icons.rounded.Subtitles
-import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
-import com.luchangcs.swan.core.data.settings.NpLayout
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.zIndex
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.luchangcs.swan.core.data.settings.FullCoverPage
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
 import com.luchangcs.swan.core.data.settings.NpButton
+import com.luchangcs.swan.core.data.settings.NpLayout
 import com.luchangcs.swan.core.data.settings.VisualizerStyle
+import com.luchangcs.swan.core.designsystem.component.AuroraWaves
+import com.luchangcs.swan.core.designsystem.component.BloomPetals
+import com.luchangcs.swan.core.designsystem.component.CoverImage
+import com.luchangcs.swan.core.designsystem.component.FlameBars
+import com.luchangcs.swan.core.designsystem.component.KaleidoStrands
+import com.luchangcs.swan.core.designsystem.component.LedMatrix
+import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
+import com.luchangcs.swan.core.designsystem.component.MistWaves
 import com.luchangcs.swan.core.designsystem.component.NebulaShader
 import com.luchangcs.swan.core.designsystem.component.Oscilloscope
 import com.luchangcs.swan.core.designsystem.component.ParticleField
 import com.luchangcs.swan.core.designsystem.component.ReflectedBars
-import com.luchangcs.swan.core.designsystem.component.shadersSupported
-import com.luchangcs.swan.core.designsystem.component.CoverImage
-import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
-import com.luchangcs.swan.core.designsystem.component.inkOn
 import com.luchangcs.swan.core.designsystem.component.RingSpectrum
-import com.luchangcs.swan.core.designsystem.component.SpectrumBars
-import com.luchangcs.swan.core.designsystem.component.stableStatusBars
-import com.luchangcs.swan.core.designsystem.component.BloomPetals
-import com.luchangcs.swan.core.designsystem.component.FlameBars
-import com.luchangcs.swan.core.designsystem.component.KaleidoStrands
-import com.luchangcs.swan.core.designsystem.component.MistWaves
-import com.luchangcs.swan.core.designsystem.component.AuroraWaves
 import com.luchangcs.swan.core.designsystem.component.RippleRings
-import com.luchangcs.swan.core.designsystem.component.LedMatrix
+import com.luchangcs.swan.core.designsystem.component.SpectrumBars
+import com.luchangcs.swan.core.designsystem.component.inkOn
+import com.luchangcs.swan.core.designsystem.component.shadersSupported
+import com.luchangcs.swan.core.designsystem.component.stableStatusBars
+import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
+import com.luchangcs.swan.core.designsystem.theme.Motion
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 // The Now Playing styles (card, vinyl, full-bleed cover, visualizer, lyrics) and the wide two-pane layout.
 internal val IntrinsicWidthLimit = 150.dp
@@ -112,7 +135,7 @@ internal val IntrinsicWidthLimit = 150.dp
 // ---------------- layouts ----------------
 
 @Composable
-internal fun Shell(top: @Composable () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+internal fun Shell(top: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().windowInsetsPadding(stableStatusBars()).navigationBarsPadding().padding(horizontal = 24.dp)) {
         top()
         content()
@@ -146,7 +169,7 @@ internal fun CardLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
  * large fonts so the controls below always stay visible.
  */
 @Composable
-internal fun androidx.compose.foundation.layout.ColumnScope.ArtSlot(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun ColumnScope.ArtSlot(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp, bottom = 24.dp).then(modifier), contentAlignment = Alignment.Center) { content() }
 }
 
@@ -204,7 +227,7 @@ internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1, shared: Vin
         if (key == shownKey) return@LaunchedEffect
         shownKey = key
         swapping = true
-        kotlinx.coroutines.delay(SWAP_MS.toLong())
+        delay(SWAP_MS.toLong())
         swapping = false
     }
     val armAngle = animateFloatAsState(if (playing && !swapping) 0f else -22f, tween(if (swapping) 300 else 600), label = "arm")
@@ -255,25 +278,25 @@ internal fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Col
     val lightPages = fullCoverLightPages(c)
     val target = remember(colors, lightPages, base) { colors?.page(lightPages) ?: base }
     val targetInk = remember(target) { target.inkOn() }
-    val page by androidx.compose.animation.animateColorAsState(target, tween(Motion.COLOR_BLEND_MS), label = "fullCoverPage")
-    val ink by androidx.compose.animation.animateColorAsState(targetInk, tween(Motion.COLOR_BLEND_MS), label = "fullCoverInk")
+    val page by animateColorAsState(target, tween(Motion.COLOR_BLEND_MS), label = "fullCoverPage")
+    val ink by animateColorAsState(targetInk, tween(Motion.COLOR_BLEND_MS), label = "fullCoverInk")
     // The buttons at the top are over the cover: dark (under a light haze) where its top is light, white (over a shade)
     // where it isn't.
     val topDark = lightPages && (colors?.topLuminance ?: 0f) > LIGHT_TOP
-    val topInk by androidx.compose.animation.animateColorAsState(if (topDark) DARK_TOP_INK else Color.White, tween(Motion.COLOR_BLEND_MS), label = "fullCoverTopInk")
+    val topInk by animateColorAsState(if (topDark) DARK_TOP_INK else Color.White, tween(Motion.COLOR_BLEND_MS), label = "fullCoverTopInk")
     LightBars(c, status = topDark, navigation = targetInk != Color.White)
     // Everything that depends on the cover's colors changes along with the page, not at once when they are known.
     val edgeTarget = colors?.bottomEdge ?: target
-    val edge by androidx.compose.animation.animateColorAsState(edgeTarget, tween(Motion.COLOR_BLEND_MS), label = "fullCoverEdge")
+    val edge by animateColorAsState(edgeTarget, tween(Motion.COLOR_BLEND_MS), label = "fullCoverEdge")
     // A light bottom edge fades over a longer stretch (into a dark page it has further to go).
     val fadeFrom by animateFloatAsState(0.7f - 0.25f * edgeTarget.luminance(), tween(Motion.COLOR_BLEND_MS), label = "fullCoverFade")
     // At the top: a light haze under dark buttons, or a shade under white ones, deeper the lighter the cover is there.
     // Each button and line of text also gets a soft halo of the same kind, for a busy picture behind it.
     val topLight = colors?.topLuminance ?: colors?.brightness ?: 0f
-    val shade by androidx.compose.animation.animateColorAsState(
+    val shade by animateColorAsState(
         if (topDark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.4f + 0.35f * topLight), tween(Motion.COLOR_BLEND_MS), label = "fullCoverTop",
     )
-    val glow by androidx.compose.animation.animateColorAsState(
+    val glow by animateColorAsState(
         if (topDark) Color.White.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.85f), tween(Motion.COLOR_BLEND_MS), label = "fullCoverGlow",
     )
     Box(Modifier.fillMaxSize().background(page)) {
@@ -290,7 +313,7 @@ internal fun FullBleedLayout(c: NpCommon, top: @Composable () -> Unit, base: Col
             )
             CoverFade(c, page, edge, fadeFrom, vertical = true)
         }
-        androidx.compose.runtime.CompositionLocalProvider(LocalNpInk provides ink) { FullBleedContent(c, top, topInk, glow) }
+        CompositionLocalProvider(LocalNpInk provides ink) { FullBleedContent(c, top, topInk, glow) }
     }
 }
 
@@ -304,11 +327,11 @@ internal fun FullCoverLyricsLayout(c: NpCommon, top: @Composable () -> Unit, bas
     val lightPages = fullCoverLightPages(c)
     val target = remember(colors, lightPages, base) { colors?.page(lightPages) ?: base }
     val targetInk = remember(target) { target.inkOn() }
-    val page by androidx.compose.animation.animateColorAsState(target, tween(Motion.COLOR_BLEND_MS), label = "fullCoverLyricsPage")
-    val ink by androidx.compose.animation.animateColorAsState(targetInk, tween(Motion.COLOR_BLEND_MS), label = "fullCoverLyricsInk")
+    val page by animateColorAsState(target, tween(Motion.COLOR_BLEND_MS), label = "fullCoverLyricsPage")
+    val ink by animateColorAsState(targetInk, tween(Motion.COLOR_BLEND_MS), label = "fullCoverLyricsInk")
     LightBars(c, status = targetInk != Color.White, navigation = targetInk != Color.White)
     Box(Modifier.fillMaxSize().background(page)) {
-        androidx.compose.runtime.CompositionLocalProvider(LocalNpInk provides ink) { LyricsLayout(c, top) }
+        CompositionLocalProvider(LocalNpInk provides ink) { LyricsLayout(c, top) }
     }
 }
 
@@ -319,7 +342,7 @@ private val DARK_TOP_INK = Color(0xFF16161A)
 /** Asks for dark status / navigation bar icons while this is shown; light ones again when it goes. */
 @Composable
 private fun LightBars(c: NpCommon, status: Boolean, navigation: Boolean) {
-    androidx.compose.runtime.DisposableEffect(status, navigation) {
+    DisposableEffect(status, navigation) {
         c.onLightBars(status, navigation)
         onDispose { c.onLightBars(false, false) }
     }
@@ -330,15 +353,15 @@ private fun LightBars(c: NpCommon, status: Boolean, navigation: Boolean) {
 private fun fullCoverLightPages(c: NpCommon): Boolean {
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     return when (ui.fullCoverPage) {
-        com.luchangcs.swan.core.data.settings.FullCoverPage.COVER -> true
-        com.luchangcs.swan.core.data.settings.FullCoverPage.THEME -> MaterialTheme.colorScheme.surface.luminance() > 0.5f
-        com.luchangcs.swan.core.data.settings.FullCoverPage.DARK -> false
+        FullCoverPage.COVER -> true
+        FullCoverPage.THEME -> MaterialTheme.colorScheme.surface.luminance() > 0.5f
+        FullCoverPage.DARK -> false
     }
 }
 
 @Composable
 private fun FullBleedContent(c: NpCommon, top: @Composable () -> Unit, topInk: Color, glow: Color) {
-    Shell({ androidx.compose.runtime.CompositionLocalProvider(LocalNpInk provides topInk, LocalNpGlow provides glow) { top() } }) {
+    Shell({ CompositionLocalProvider(LocalNpInk provides topInk, LocalNpGlow provides glow) { top() } }) {
         Spacer(Modifier.weight(1f))
         // Same title and artist as the other layouts (tap the artist, long titles scroll).
         NpInfo(c)
@@ -385,10 +408,10 @@ internal fun VisualizerStage(c: NpCommon, modifier: Modifier, small: Boolean = f
     val styles = remember { VisualizerStyle.entries.filter { it != VisualizerStyle.NEBULA || shadersSupported } }
     val vis = ui.visualizerStyle.takeIf { it in styles } ?: VisualizerStyle.RING
     var labelShown by remember { mutableStateOf(false) }
-    LaunchedEffect(vis, labelShown) { if (labelShown) { kotlinx.coroutines.delay(1400); labelShown = false } }
+    LaunchedEffect(vis, labelShown) { if (labelShown) { delay(1400); labelShown = false } }
     BoxWithConstraints(
         modifier.clickable(
-            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
+            interactionSource = remember { MutableInteractionSource() }, indication = null,
         ) {
             val next = styles[(styles.indexOf(vis) + 1) % styles.size]
             c.viewModel.updateUi { it.copy(visualizerStyle = next) }
@@ -447,7 +470,7 @@ internal fun VisualizerStage(c: NpCommon, modifier: Modifier, small: Boolean = f
             }
         }
         // Top left corner: the one spot no effect draws into (spectrum styles fill the bottom, round ones the middle).
-        androidx.compose.animation.AnimatedVisibility(labelShown, Modifier.align(Alignment.TopStart).padding(8.dp), enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+        AnimatedVisibility(labelShown, Modifier.align(Alignment.TopStart).padding(8.dp), enter = fadeIn(), exit = fadeOut()) {
             Text(
                 visualizerLabel(vis), style = MaterialTheme.typography.labelLarge, color = Color.White,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 14.dp, vertical = 6.dp),
@@ -481,7 +504,7 @@ internal fun FloatArray.avg(from: Int, to: Int): Float {
  * the few lines grow into the full lyrics. [compact]: a short screen (a phone on its side), where the art and the
  * controls beside the lyrics are made smaller to fit.
  */
-@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlayingStyle, lyrics: Boolean, compact: Boolean, base: Color) {
     val fullCover = style == NowPlayingStyle.FULLBLEED
@@ -491,19 +514,19 @@ internal fun WideLayout(c: NpCommon, top: @Composable () -> Unit, style: NowPlay
     val lightPages = fullCoverLightPages(c)
     val target = remember(colors, lightPages, base) { colors?.page(lightPages) ?: base }
     val targetInk = remember(target, fullCover) { if (fullCover) target.inkOn() else Color.White }
-    val page by androidx.compose.animation.animateColorAsState(target, tween(Motion.COLOR_BLEND_MS), label = "wideCoverPage")
-    val ink by androidx.compose.animation.animateColorAsState(targetInk, tween(Motion.COLOR_BLEND_MS), label = "wideCoverInk")
+    val page by animateColorAsState(target, tween(Motion.COLOR_BLEND_MS), label = "wideCoverPage")
+    val ink by animateColorAsState(targetInk, tween(Motion.COLOR_BLEND_MS), label = "wideCoverInk")
     // The status bar and the navigation bar are over the page (only the clock is over the cover, under a haze).
     LightBars(c, status = targetInk != Color.White, navigation = targetInk != Color.White)
     // The full-cover style lays out its header itself: beside the cover (which fills the height), or across the top with
     // the lyrics.
     val ownHeader = fullCover && !c.editing
-    androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize().then(if (fullCover) Modifier.background(page) else Modifier)) {
+    SharedTransitionLayout(Modifier.fillMaxSize().then(if (fullCover) Modifier.background(page) else Modifier)) {
         // Every wide header's buttons are the size of those beside the full cover, so they don't jump in size when the
         // lyrics open or the style changes.
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val headerButton = wideCoverColumn(c, maxWidth, maxHeight).buttonSize
-            androidx.compose.runtime.CompositionLocalProvider(LocalNpInk provides ink) {
+            CompositionLocalProvider(LocalNpInk provides ink) {
                 Column(Modifier.fillMaxSize()) {
                     if (!ownHeader) {
                         // Above the content: lyrics scrolled past the top would otherwise cover its buttons for TalkBack.
@@ -542,10 +565,10 @@ private data class WideContent(val lyrics: Boolean, val style: NowPlayingStyle, 
 private const val WIDE_SWAP_MS = 420
 
 /** Moves an element to its place in the other arrangement of the wide layout instead of fading it out and in. */
-@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class)
 internal class WideMotion(
-    private val shared: androidx.compose.animation.SharedTransitionScope,
-    private val visibility: androidx.compose.animation.AnimatedVisibilityScope,
+    private val shared: SharedTransitionScope,
+    private val visibility: AnimatedVisibilityScope,
 ) {
     /** The same thing in both places (the art), at another size. */
     @Composable
@@ -557,8 +580,8 @@ internal class WideMotion(
     @Composable
     fun Modifier.movingBounds(
         key: String,
-        enter: androidx.compose.animation.EnterTransition = fadeIn(),
-        exit: androidx.compose.animation.ExitTransition = fadeOut(),
+        enter: EnterTransition = fadeIn(),
+        exit: ExitTransition = fadeOut(),
     ): Modifier = with(shared) {
         this@movingBounds.sharedBounds(rememberSharedContentState(key), visibility, enter = enter, exit = exit, boundsTransform = { _, _ -> tween(WIDE_SWAP_MS) })
     }
@@ -599,7 +622,7 @@ private fun WidePlayer(c: NpCommon, motion: WideMotion, modifier: Modifier) {
 
 /** The art of the wide layout: the cover, the record or the visualizer, [side] wide; tapping the cover shows the lyrics. */
 @Composable
-private fun WideArt(c: NpCommon, style: NowPlayingStyle, side: androidx.compose.ui.unit.Dp, motion: WideMotion) {
+private fun WideArt(c: NpCommon, style: NowPlayingStyle, side: Dp, motion: WideMotion) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
     val moving = with(motion) { if (style == NowPlayingStyle.FULLBLEED) Modifier.movingCover() else Modifier.movingElement("art") }
     Box(moving.size(side).scaledFrom(side).swipeToSkip(LocalSwipeSkip.current), contentAlignment = Alignment.Center) {
@@ -637,7 +660,7 @@ private fun WideFullCover(c: NpCommon, motion: WideMotion, page: Color, pageTarg
                 .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                 .padding(bottom = 8.dp),
         ) {
-            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides size) {
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides size) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     c.header?.let { NpCollapseButton(it.onCollapse, with(motion) { Modifier.movingElement("collapse") }, size) }
                     Spacer(Modifier.weight(1f))
@@ -662,12 +685,12 @@ private data class WideCoverColumn(val start: Dp, val end: Dp, val buttonSize: D
 @Composable
 private fun wideCoverColumn(c: NpCommon, width: Dp, height: Dp): WideCoverColumn {
     // The system bars and the camera cutout at the sides (the cover goes under them, the controls don't).
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
     val sides = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
     val left = with(density) { sides.getLeft(density, direction).toDp() }
     val right = with(density) { sides.getRight(density, direction).toDp() }
-    val ltr = direction == androidx.compose.ui.unit.LayoutDirection.Ltr
+    val ltr = direction == LayoutDirection.Ltr
     val buttons = wideHeaderButtonCount(c)
     val cover = height
     val end = width - (if (ltr) right else left) - WIDE_END_PADDING
@@ -704,11 +727,11 @@ private fun WideCover(c: NpCommon, page: Color, pageTarget: Color, lightPage: Bo
     val light = colors?.brightness ?: 0f
     // Everything that depends on the cover's colors changes along with the page, not at once when they are known.
     val edgeTarget = colors?.rightEdge ?: colors?.bottomEdge ?: pageTarget
-    val edge by androidx.compose.animation.animateColorAsState(edgeTarget, tween(Motion.COLOR_BLEND_MS), label = "wideCoverEdge")
+    val edge by animateColorAsState(edgeTarget, tween(Motion.COLOR_BLEND_MS), label = "wideCoverEdge")
     // A light edge fades over a longer stretch (into a dark page it has further to go).
     val fadeFrom by animateFloatAsState(0.65f - 0.2f * edgeTarget.luminance(), tween(Motion.COLOR_BLEND_MS), label = "wideCoverFade")
     // Just enough shade at the top for the status bar's clock over the cover: a haze of the page for dark icons.
-    val top by androidx.compose.animation.animateColorAsState(
+    val top by animateColorAsState(
         if (lightPage) pageTarget.copy(alpha = 0.7f) else Color.Black.copy(alpha = 0.2f + 0.25f * light), tween(Motion.COLOR_BLEND_MS), label = "wideCoverTop",
     )
     // Becomes the cover beside the lyrics when they open, fades and all.
@@ -739,7 +762,7 @@ private fun CoverFade(c: NpCommon, page: Color, edge: Color?, fadeFrom: Float, v
     }
     val blurMask = remember(vertical) { eased(BLUR_FROM, BLUR_TO) { Color.Black.copy(alpha = it) } }
     // Blurred by the GPU where it can (Android 12); a small decode stretched up is soft enough before that.
-    val blurred = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+    val blurred = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     SongSwap(
         c.song, c.skipDirection,
         Modifier.fillMaxSize().clipToBounds().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -787,9 +810,9 @@ private const val SHADE_LEAD = 0.3f
  * is given its animated size, but the record, the visualizer and the cover inside it keep the size they settle at
  * (their layouts look ahead to it), so it would jump to the new size and only then move.
  */
-private fun Modifier.scaledFrom(side: androidx.compose.ui.unit.Dp) = layout { measurable, constraints ->
+private fun Modifier.scaledFrom(side: Dp) = layout { measurable, constraints ->
     val px = side.roundToPx()
-    val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(px, px))
+    val placeable = measurable.measure(Constraints.fixed(px, px))
     val w = if (constraints.hasFixedWidth) constraints.maxWidth else px
     val h = if (constraints.hasFixedHeight) constraints.maxHeight else px
     layout(w, h) {
@@ -860,7 +883,7 @@ private fun WideEditing(c: NpCommon, style: NowPlayingStyle, motion: WideMotion)
  */
 @Composable
 private fun WideHeader(c: NpCommon, lyrics: Boolean, motion: WideMotion? = null, buttonSize: Dp = WIDE_HEADER_BUTTON) {
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides buttonSize) {
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides buttonSize) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             c.header?.let { NpCollapseButton(it.onCollapse, motion?.let { m -> with(m) { Modifier.movingElement("collapse") } } ?: Modifier, buttonSize) }
             WideTitle(c, Modifier.weight(1f).padding(start = 4.dp).then(motion?.let { m -> with(m) { Modifier.movingBounds("title") } } ?: Modifier), large = false)
@@ -886,12 +909,12 @@ private fun WideTitle(c: NpCommon, modifier: Modifier, large: Boolean) {
         Row(
             Modifier.fillMaxWidth().padding(top = if (large) 2.dp else 0.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = when (align.text) {
-                androidx.compose.ui.text.style.TextAlign.Center -> Arrangement.Center
-                androidx.compose.ui.text.style.TextAlign.End -> Arrangement.End
+                TextAlign.Center -> Arrangement.Center
+                TextAlign.End -> Arrangement.End
                 else -> Arrangement.Start
             },
         ) {
-            val small = MaterialTheme.typography.bodySmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(if (large) 14f else 13f, androidx.compose.ui.unit.TextUnitType.Sp))
+            val small = MaterialTheme.typography.bodySmall.copy(fontSize = TextUnit(if (large) 14f else 13f, TextUnitType.Sp))
             // The names give way (they are cut short) before the queue position does.
             // Lined up on the text's baseline: the names and the smaller queue position sit on one line.
             SongSwap(
@@ -926,7 +949,7 @@ private fun WideTitle(c: NpCommon, modifier: Modifier, large: Boolean) {
  * floating lyrics, the title button and the menu.
  */
 @Composable
-private fun WideHeaderButtons(c: NpCommon, lyrics: Boolean, modifier: Modifier, buttonSize: androidx.compose.ui.unit.Dp = 48.dp, leaveOut: Int = 0) {
+private fun WideHeaderButtons(c: NpCommon, lyrics: Boolean, modifier: Modifier, buttonSize: Dp = 48.dp, leaveOut: Int = 0) {
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     val ab by c.viewModel.abRepeat.collectAsStateWithLifecycle()
     val icon = (buttonSize / 2).coerceAtLeast(20.dp)

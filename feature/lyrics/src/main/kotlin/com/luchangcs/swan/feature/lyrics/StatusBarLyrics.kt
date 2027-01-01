@@ -2,18 +2,20 @@ package com.luchangcs.swan.feature.lyrics
 
 import android.Manifest
 import android.app.NotificationChannel
-import android.widget.Toast
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
-import com.luchangcs.swan.core.data.text.inAppLanguage
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.luchangcs.swan.core.data.settings.SettingsRepository
+import com.luchangcs.swan.core.data.text.inAppLanguage
 import com.luchangcs.swan.core.playback.PlaybackPlugin
+import com.luchangcs.swan.core.playback.PlaybackService
+import com.luchangcs.swan.core.playback.appLaunchIntent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -92,7 +94,7 @@ class StatusBarLyricsController @Inject constructor(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
-        val open = PendingIntent.getActivity(context, 1, com.luchangcs.swan.core.playback.appLaunchIntent(context), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(context, 1, appLaunchIntent(context), PendingIntent.FLAG_IMMUTABLE)
         val builder = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(com.luchangcs.swan.core.playback.R.drawable.ic_notification_lyrics)
             .setContentTitle(line)
@@ -119,9 +121,9 @@ class StatusBarLyricsController @Inject constructor(
 
     private fun turnOffIntent(context: Context): PendingIntent = PendingIntent.getService(
         context, 2,
-        Intent(context, com.luchangcs.swan.core.playback.PlaybackService::class.java)
-            .setAction(com.luchangcs.swan.core.playback.PlaybackService.ACTION_PLUGIN_COMMAND)
-            .putExtra(com.luchangcs.swan.core.playback.PlaybackService.EXTRA_COMMAND, ACTION_OFF),
+        Intent(context, PlaybackService::class.java)
+            .setAction(PlaybackService.ACTION_PLUGIN_COMMAND)
+            .putExtra(PlaybackService.EXTRA_COMMAND, ACTION_OFF),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 

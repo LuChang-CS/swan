@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -61,6 +62,6 @@ fun Modifier.settingFocus(key: String?): Modifier {
     // Drawn over the content: a group's card would otherwise hide a highlight drawn behind it.
     return bringIntoViewRequester(requester).drawWithContent {
         drawContent()
-        drawRoundRect(color.copy(alpha = 0.16f * flash.value), cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()))
+        drawRoundRect(color.copy(alpha = 0.16f * flash.value), cornerRadius = CornerRadius(16.dp.toPx()))
     }
 }

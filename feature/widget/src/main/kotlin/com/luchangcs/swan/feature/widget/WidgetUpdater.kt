@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.service.quicksettings.TileService
 import com.luchangcs.swan.core.data.repository.LibraryRepository
+import com.luchangcs.swan.core.data.settings.SettingsRepository
 import com.luchangcs.swan.core.playback.PlaybackPlugin
 import com.luchangcs.swan.core.playback.PlayerController
 import dagger.Binds
@@ -33,7 +34,7 @@ import javax.inject.Singleton
 class WidgetUpdater @Inject constructor(
     private val controller: PlayerController,
     private val library: LibraryRepository,
-    private val settings: com.luchangcs.swan.core.data.settings.SettingsRepository,
+    private val settings: SettingsRepository,
 ) : PlaybackPlugin {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null

@@ -1,10 +1,11 @@
 package com.luchangcs.swan.feature.player
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import com.luchangcs.swan.core.designsystem.theme.Motion
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -16,33 +17,50 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.drawBehind
-import com.luchangcs.swan.core.data.settings.NpLayout
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
 import com.luchangcs.swan.core.data.settings.NpBackground
-import com.luchangcs.swan.core.designsystem.component.FlowBackground
+import com.luchangcs.swan.core.data.settings.NpLayout
+import com.luchangcs.swan.core.designsystem.component.AddToPlaylistSheet
 import com.luchangcs.swan.core.designsystem.component.CoverImage
+import com.luchangcs.swan.core.designsystem.component.FlowBackground
 import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
+import com.luchangcs.swan.core.designsystem.component.PrefetchCoverColors
+import com.luchangcs.swan.core.designsystem.component.PrefetchCovers
+import com.luchangcs.swan.core.designsystem.component.ShareLine
+import com.luchangcs.swan.core.designsystem.component.SongInfoSheet
+import com.luchangcs.swan.core.designsystem.component.SongShareSheet
+import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.designsystem.component.withMaxLuminance
+import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
+import com.luchangcs.swan.core.designsystem.theme.Motion
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
+import kotlinx.coroutines.launch
 
 internal enum class Sheet { NONE, QUEUE, SLEEP, SPEED, INFO, LYRICS_OFFSET, ADD_TO_PLAYLIST, LYRICS_EDITOR, LOOK, SHARE, CUSTOMIZE, QUALITY, OUTPUT }
 
@@ -88,7 +106,7 @@ fun NowPlayingScreen(
     val neighbours = remember(state.currentIndex, state.queue) {
         listOf(state.currentIndex + 1, state.currentIndex - 1).mapNotNull { state.queue.getOrNull(it)?.song?.takeIf { s -> s.hasArt }?.artwork }
     }
-    com.luchangcs.swan.core.designsystem.component.PrefetchCovers(
+    PrefetchCovers(
         neighbours,
         when (style) {
             NowPlayingStyle.VISUALIZER -> listOf(800, 600)
@@ -96,7 +114,7 @@ fun NowPlayingScreen(
             else -> listOf(1080)
         } + if (ui.npBackground == NpBackground.BLUR) listOf(200) else emptyList(),
     )
-    com.luchangcs.swan.core.designsystem.component.PrefetchCoverColors(neighbours)
+    PrefetchCoverColors(neighbours)
     // The record keeps turning (rather than starting over) when it moves to the other layout.
     val vinylTurn = remember { VinylTurn() }
     // Back leaves the inline lyrics view before collapsing the player.
@@ -110,7 +128,7 @@ fun NowPlayingScreen(
     val base = colors?.darkDeep ?: Color(0xFF1B1B21)
     // Dark status and navigation bar icons over a light full-screen cover or page (light icons otherwise).
     var lightBars by remember { mutableStateOf(false to false) }
-    androidx.compose.runtime.LaunchedEffect(lightBars) { onLightSystemBars(lightBars.first, lightBars.second) }
+    LaunchedEffect(lightBars) { onLightSystemBars(lightBars.first, lightBars.second) }
     DisposableEffect(Unit) { onDispose { onLightSystemBars(false, false) } }
     // PCM analysis runs only while something on screen reacts to the music (not while a page covers Now Playing).
     val analyze = !covered && (style == NowPlayingStyle.VISUALIZER || (ui.npBackground == NpBackground.FLOW && style != NowPlayingStyle.FULLBLEED))
@@ -121,18 +139,18 @@ fun NowPlayingScreen(
 
     // Swiping down drags the whole page with the finger; let go past a fifth of the screen (or flick) to close it,
     // otherwise it springs back.
-    val dragY = remember { androidx.compose.animation.core.Animatable(0f) }
-    val dragScope = androidx.compose.runtime.rememberCoroutineScope()
+    val dragY = remember { Animatable(0f) }
+    val dragScope = rememberCoroutineScope()
     // With the status bar hidden, a swipe down from the top edge brings it back for a moment: that one doesn't drag
     // the page (it starts within the bar's room, give or take the distance the finger goes before a drag counts).
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val barRoom = com.luchangcs.swan.core.designsystem.component.stableStatusBars().getTop(density) + with(density) { STATUS_SWIPE_MARGIN.roundToPx() }
-    val topEdge by androidx.compose.runtime.rememberUpdatedState(if (ui.npHideStatusBar) barRoom else 0)
+    val density = LocalDensity.current
+    val barRoom = stableStatusBars().getTop(density) + with(density) { STATUS_SWIPE_MARGIN.roundToPx() }
+    val topEdge by rememberUpdatedState(if (ui.npHideStatusBar) barRoom else 0)
     Box(
         Modifier.fillMaxSize()
             // Gesture before the offset, so the finger is measured on the screen, not on the moving page.
             .pointerInput(Unit) {
-                val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                val tracker = VelocityTracker()
                 var fromEdge = false
                 detectVerticalDragGestures(
                     onDragStart = { start ->
@@ -142,9 +160,9 @@ fun NowPlayingScreen(
                     onDragEnd = {
                         val velocity = tracker.calculateVelocity().y
                         if (!fromEdge && (dragY.value > size.height * 0.2f || (velocity > 1600f && dragY.value > 0f))) onCollapse()
-                        else dragScope.launch { dragY.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 500f, visibilityThreshold = 0.5f)) }
+                        else dragScope.launch { dragY.animateTo(0f, spring(stiffness = 500f, visibilityThreshold = 0.5f)) }
                     },
-                    onDragCancel = { dragScope.launch { dragY.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 500f, visibilityThreshold = 0.5f)) } },
+                    onDragCancel = { dragScope.launch { dragY.animateTo(0f, spring(stiffness = 500f, visibilityThreshold = 0.5f)) } },
                 ) { change, dy ->
                     if (fromEdge) return@detectVerticalDragGestures
                     tracker.addPosition(change.uptimeMillis, change.position)
@@ -193,8 +211,8 @@ fun NowPlayingScreen(
                 }
                 NpBackground.SOLID -> {
                     // The color covering most of the cover (not its darkest tone), blending into the next song's.
-                    val solid = androidx.compose.animation.animateColorAsState(colors?.backdrop?.withMaxLuminance(0.26f) ?: base, tween(Motion.COLOR_BLEND_MS), label = "solidBg")
-                    val gradients = com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.gradients
+                    val solid = animateColorAsState(colors?.backdrop?.withMaxLuminance(0.26f) ?: base, tween(Motion.COLOR_BLEND_MS), label = "solidBg")
+                    val gradients = LocalSwanMetrics.current.gradients
                     Box(
                         Modifier.fillMaxSize().drawBehind {
                             if (gradients) drawRect(Brush.verticalGradient(listOf(lerp(solid.value, Color.White, 0.06f), lerp(solid.value, Color.Black, 0.35f))))
@@ -256,7 +274,7 @@ fun NowPlayingScreen(
             vinylTurn = vinylTurn,
         )
         val swipe = rememberSwipeSkip(common)
-        androidx.compose.runtime.CompositionLocalProvider(LocalSwipeSkip provides swipe) {
+        CompositionLocalProvider(LocalSwipeSkip provides swipe) {
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 // Landscape phones, tablets and unfolded foldables get a two-pane player.
                 if (maxWidth > maxHeight && maxWidth >= 560.dp) {
@@ -297,7 +315,7 @@ fun NowPlayingScreen(
         Sheet.INFO -> {
             val stats by remember(song.id) { viewModel.songStats(song.id) }.collectAsStateWithLifecycle(null)
             val lists by remember(song.id) { viewModel.songPlaylists(song.id) }.collectAsStateWithLifecycle(null)
-            com.luchangcs.swan.core.designsystem.component.SongInfoSheet(song, stats, lists, onDismiss = { sheet = Sheet.NONE })
+            SongInfoSheet(song, stats, lists, onDismiss = { sheet = Sheet.NONE })
         }
         Sheet.LYRICS_OFFSET -> LyricsOffsetSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.LYRICS_EDITOR -> LyricsEditorDialog(viewModel, onDismiss = { sheet = Sheet.NONE })
@@ -309,7 +327,7 @@ fun NowPlayingScreen(
             val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()
             val position by viewModel.collectPosition()
             val ready = lyricsState as? LyricsState.Ready
-            val lines = remember(ready) { ready?.lyrics?.lines?.map { com.luchangcs.swan.core.designsystem.component.ShareLine(it.text, it.translation) } }
+            val lines = remember(ready) { ready?.lyrics?.lines?.map { ShareLine(it.text, it.translation) } }
             val initial = remember(ready) {
                 when {
                     shareLine >= 0 -> setOf(shareLine)
@@ -317,25 +335,25 @@ fun NowPlayingScreen(
                     else -> emptySet()
                 }
             }
-            com.luchangcs.swan.core.designsystem.component.SongShareSheet(song, lines, initial, onDismiss = { sheet = Sheet.NONE })
+            SongShareSheet(song, lines, initial, onDismiss = { sheet = Sheet.NONE })
         }
         Sheet.ADD_TO_PLAYLIST -> {
-            val context = androidx.compose.ui.platform.LocalContext.current
+            val context = LocalContext.current
             val playlists by viewModel.playlists.collectAsStateWithLifecycle()
             val containing by remember(song.id) { viewModel.playlistsContaining(song.id) }.collectAsStateWithLifecycle(emptySet())
-            com.luchangcs.swan.core.designsystem.component.AddToPlaylistSheet(
+            AddToPlaylistSheet(
                 playlists = playlists,
                 containing = containing,
                 onPick = { p ->
                     viewModel.addCurrentToPlaylist(p.id) { added ->
                         val res = com.luchangcs.swan.core.designsystem.R.string.ds_already_in
                         val msg = if (added == 0) context.getString(res, p.name) else context.getString(com.luchangcs.swan.core.designsystem.R.string.ds_added_to, added, p.name)
-                        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     }
                 },
                 onCreate = { name ->
                     viewModel.createPlaylistWithCurrent(name) {
-                        android.widget.Toast.makeText(context, context.getString(com.luchangcs.swan.core.designsystem.R.string.ds_added_to, 1, name), android.widget.Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(com.luchangcs.swan.core.designsystem.R.string.ds_added_to, 1, name), Toast.LENGTH_SHORT).show()
                     }
                 },
                 onDismiss = { sheet = Sheet.NONE },

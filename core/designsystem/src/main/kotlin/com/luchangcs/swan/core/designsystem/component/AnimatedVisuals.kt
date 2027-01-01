@@ -3,6 +3,8 @@ package com.luchangcs.swan.core.designsystem.component
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -13,11 +15,12 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
-import com.luchangcs.swan.core.designsystem.theme.Motion
-import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -29,7 +32,10 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
+import com.luchangcs.swan.core.designsystem.theme.Motion
+import kotlinx.coroutines.flow.first
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
@@ -58,8 +64,8 @@ fun FlowBackground(colors: CoverColors?, energy: Float, modifier: Modifier = Mod
         }
     }
     // A new song's colors blend in over a moment instead of switching in one frame (read while drawing only).
-    val baseAnim = androidx.compose.animation.animateColorAsState(base, tween(Motion.COLOR_BLEND_MS), label = "flowBase")
-    val animated = palette.mapIndexed { i, c -> androidx.compose.animation.animateColorAsState(c, tween(Motion.COLOR_BLEND_MS), label = "flow$i") }
+    val baseAnim = animateColorAsState(base, tween(Motion.COLOR_BLEND_MS), label = "flowBase")
+    val animated = palette.mapIndexed { i, c -> animateColorAsState(c, tween(Motion.COLOR_BLEND_MS), label = "flow$i") }
     // The blobs drift while music plays and rest while paused (a full-screen redraw every frame otherwise).
     val clock = rememberRunningClock(playing, "flow")
     val pulse = rememberSmoothed(energy)
@@ -92,7 +98,7 @@ fun FlowBackground(colors: CoverColors?, energy: Float, modifier: Modifier = Mod
 fun Oscilloscope(samples: FloatArray, color: Color, modifier: Modifier = Modifier) {
     val path = remember { Path() }
     // Auto gain so quiet passages still draw a lively line (capped so silence stays flat).
-    val peak = samples.maxOfOrNull { kotlin.math.abs(it) } ?: 0f
+    val peak = samples.maxOfOrNull { abs(it) } ?: 0f
     val gain = rememberSmoothed((0.85f / peak.coerceAtLeast(0.12f)).coerceAtMost(6f), attack = 0.2f, release = 0.05f)
     Canvas(modifier) {
         if (samples.isEmpty()) return@Canvas
@@ -119,7 +125,7 @@ private class Particle(var x: Float, var y: Float, var vx: Float, var vy: Float,
 fun ParticleField(bass: Float, treble: Float, colors: List<Color>, modifier: Modifier = Modifier, innerRatio: Float = 0.3f, playing: Boolean = true) {
     val particles = rememberVisualState("particles") { ArrayList<Particle>(MAX_PARTICLES) }
     // Paused: the stream slows to a standstill (and picks up again on play) instead of carrying on by itself.
-    val motion = androidx.compose.animation.core.animateFloatAsState(if (playing) 1f else 0f, androidx.compose.animation.core.tween(700), label = "particles")
+    val motion = animateFloatAsState(if (playing) 1f else 0f, tween(700), label = "particles")
     var frame by remember { mutableLongStateOf(0L) }
     val bassNow by rememberUpdatedState(bass)
     val trebleNow by rememberUpdatedState(treble)
@@ -192,9 +198,9 @@ fun rememberSmoothed(value: Float, attack: Float = 0.35f, release: Float = 0.06f
     LaunchedEffect(Unit) {
         while (true) {
             // Settled: wait for the value to move instead of asking for every frame.
-            if (kotlin.math.abs(target - smooth) < SETTLED) {
+            if (abs(target - smooth) < SETTLED) {
                 smooth = target
-                androidx.compose.runtime.snapshotFlow { target }.first { kotlin.math.abs(it - smooth) >= SETTLED }
+                snapshotFlow { target }.first { abs(it - smooth) >= SETTLED }
             }
             withFrameNanos {
                 val k = if (target > smooth) attack else release
@@ -248,7 +254,7 @@ fun NebulaShader(bass: Float, mid: Float, treble: Float, colors: List<Color>, mo
     val brush = remember(shader) { ShaderBrush(shader) }
     var time by rememberVisualState("nebula") { mutableFloatStateOf(0f) }
     // Drifts to a stop while paused.
-    val motion = androidx.compose.animation.core.animateFloatAsState(if (playing) 1f else 0f, androidx.compose.animation.core.tween(900), label = "nebula")
+    val motion = animateFloatAsState(if (playing) 1f else 0f, tween(900), label = "nebula")
     LaunchedEffect(playing) {
         var last = withFrameNanos { it }
         while (playing || motion.value > 0f) withFrameNanos {
@@ -290,14 +296,14 @@ fun ReflectedBars(values: FloatArray, color: Color, modifier: Modifier = Modifie
             val x = i * (w + gap)
             drawRoundRect(
                 Brush.verticalGradient(listOf(Color.White, color), startY = base - h, endY = base),
-                topLeft = Offset(x, base - h), size = androidx.compose.ui.geometry.Size(w, h),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2),
+                topLeft = Offset(x, base - h), size = Size(w, h),
+                cornerRadius = CornerRadius(w / 2),
             )
             val rh = h * 0.42f
             drawRoundRect(
                 Brush.verticalGradient(listOf(color.copy(alpha = 0.35f), Color.Transparent), startY = base + gap, endY = base + gap + rh),
-                topLeft = Offset(x, base + gap), size = androidx.compose.ui.geometry.Size(w, rh),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2),
+                topLeft = Offset(x, base + gap), size = Size(w, rh),
+                cornerRadius = CornerRadius(w / 2),
             )
         }
     }

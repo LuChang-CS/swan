@@ -2,6 +2,7 @@ package com.luchangcs.swan.core.playback
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
@@ -51,9 +52,9 @@ internal class AudioFocusHandler(
 
     private fun buildRequest(pauseForShortSounds: Boolean) = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(
-            android.media.AudioAttributes.Builder()
-                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                 .build(),
         )
         .setWillPauseWhenDucked(pauseForShortSounds)
@@ -160,7 +161,7 @@ internal class AudioFocusHandler(
             audioManager.mode != AudioManager.MODE_NORMAL ||
             runCatching { audioManager.activeRecordingConfigurations.isNotEmpty() }.getOrDefault(false) ||
             runCatching {
-                audioManager.activePlaybackConfigurations.any { it.audioAttributes.usage == android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION }
+                audioManager.activePlaybackConfigurations.any { it.audioAttributes.usage == AudioAttributes.USAGE_VOICE_COMMUNICATION }
             }.getOrDefault(false)
 
     private fun stopQuietWatch() {

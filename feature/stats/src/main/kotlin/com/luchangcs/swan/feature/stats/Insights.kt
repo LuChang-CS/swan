@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,9 +36,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -48,6 +49,7 @@ import com.luchangcs.swan.core.data.repository.Achievement
 import com.luchangcs.swan.core.data.repository.Insights
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
+import com.luchangcs.swan.core.designsystem.theme.flatColor
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
@@ -61,7 +63,7 @@ internal fun durationText(ms: Long): String {
 
 @Composable
 internal fun InsightsCard(i: Insights, style: SwanStyle) {
-    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val locale = LocalConfiguration.current.locales[0]
     val lines = buildList<Triple<ImageVector, Color, String>> {
         val pct = { f: Float -> (f * 100).roundToInt() }
         when {
@@ -98,7 +100,7 @@ internal fun InsightsCard(i: Insights, style: SwanStyle) {
 internal fun WrappedBanner(title: String, subtitle: String, colors: List<Color>, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier.clip(RoundedCornerShape(LocalSwanMetrics.current.cardRadius))
-            .background(if (LocalSwanMetrics.current.gradients) Brush.linearGradient(colors) else androidx.compose.ui.graphics.SolidColor(com.luchangcs.swan.core.designsystem.theme.flatColor(colors)))
+            .background(if (LocalSwanMetrics.current.gradients) Brush.linearGradient(colors) else SolidColor(flatColor(colors)))
             .clickable(onClick = onClick).padding(18.dp),
     ) {
         Icon(Icons.Rounded.AutoAwesome, null, tint = Color.White)

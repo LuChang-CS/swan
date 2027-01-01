@@ -7,6 +7,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import android.util.LruCache
+import com.luchangcs.swan.core.data.scan.LevelSampler
 import com.luchangcs.swan.core.model.Song
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +32,7 @@ import kotlin.math.sqrt
 @Singleton
 class WaveformRepository @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val samplers: Set<@JvmSuppressWildcards com.luchangcs.swan.core.data.scan.LevelSampler>,
+    private val samplers: Set<@JvmSuppressWildcards LevelSampler>,
 ) {
     private val memory = LruCache<String, FloatArray>(48)
     private val decodeLock = Mutex()

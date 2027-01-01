@@ -2,6 +2,8 @@ package com.luchangcs.swan.core.metadata.tags
 
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -95,7 +97,7 @@ object TagWriter {
      * (see [complete]). Until then the file may be damaged, so [tail] must be kept.
      */
     class InterruptedWriteException(val tail: File, val offset: Long, cause: Throwable) :
-        java.io.IOException("Writing tags was interrupted: ${cause.message}", cause)
+        IOException("Writing tags was interrupted: ${cause.message}", cause)
 
     /** Finishes an [InterruptedWriteException]: copies [tail] into the file at [offset] and cuts it there. */
     fun complete(io: Io, tail: File, offset: Long) {
@@ -196,7 +198,7 @@ object TagWriter {
         (edit.cover as? CoverEdit.Replace)?.let { out += Block(PICTURE, flacPicture(it)) }
 
         // A metadata block's length field has 24 bits.
-        out.forEach { if (it.body.size > MAX_FLAC_BLOCK) throw java.io.IOException("A FLAC metadata block can't exceed 16 MB") }
+        out.forEach { if (it.body.size > MAX_FLAC_BLOCK) throw IOException("A FLAC metadata block can't exceed 16 MB") }
         val needed = out.sumOf { 4L + it.body.size }
         val available = metadataEnd - (start + 4)
         // Reuse the space when it fits; leftover space larger than one padding block can hold means rewriting instead.
@@ -365,11 +367,11 @@ object TagWriter {
         }
         tempDir.mkdirs()
         val tailSize = data.size + (io.length - to)
-        if (tempDir.usableSpace in 1 until tailSize + (1 shl 20)) throw java.io.IOException("Not enough free space")
+        if (tempDir.usableSpace in 1 until tailSize + (1 shl 20)) throw IOException("Not enough free space")
         val tail = File.createTempFile("swan-tag", ".tmp", tempDir)
         try {
             val buf = ByteArray(1 shl 16)
-            java.io.FileOutputStream(tail).use { out ->
+            FileOutputStream(tail).use { out ->
                 out.write(data)
                 var p = to
                 while (true) {

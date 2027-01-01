@@ -2,9 +2,11 @@ package com.luchangcs.swan.core.playback
 
 import android.net.Uri
 import androidx.core.os.bundleOf
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.luchangcs.swan.core.model.Song
+import com.luchangcs.swan.core.playback.pack.DecoderPack
 
 object MediaItems {
     const val ART_SCHEME = "swan-art"
@@ -12,7 +14,7 @@ object MediaItems {
     fun fromSong(song: Song): MediaItem = MediaItem.Builder()
         .setMediaId(song.id.toString())
         // Formats ExoPlayer can't decode go through the optional decoder pack app.
-        .setUri(if (com.luchangcs.swan.core.playback.pack.DecoderPack.needsPack(song.path)) com.luchangcs.swan.core.playback.pack.DecoderPack.wrap(song.uri) else android.net.Uri.parse(song.uri))
+        .setUri(if (DecoderPack.needsPack(song.path)) DecoderPack.wrap(song.uri) else Uri.parse(song.uri))
         .setMediaMetadata(metadata(song))
         .apply {
             // A CUE track plays its slice of the shared file.
@@ -20,7 +22,7 @@ object MediaItems {
                 setClippingConfiguration(
                     MediaItem.ClippingConfiguration.Builder()
                         .setStartPositionMs(song.startMs)
-                        .setEndPositionMs(song.endMs ?: androidx.media3.common.C.TIME_END_OF_SOURCE)
+                        .setEndPositionMs(song.endMs ?: C.TIME_END_OF_SOURCE)
                         .build(),
                 )
             }

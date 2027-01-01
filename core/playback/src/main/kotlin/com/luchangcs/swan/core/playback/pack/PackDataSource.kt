@@ -1,5 +1,6 @@
 package com.luchangcs.swan.core.playback.pack
 
+import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.media3.common.C
@@ -11,6 +12,7 @@ import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.TransferListener
+import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -85,7 +87,7 @@ internal class PackDataSource(private val pack: DecoderPack) : BaseDataSource(/*
             if (r < 0) {
                 // Much of a known length missing and the pack gone: an error, not the end of the song (which
                 // would skip ahead silently and count as a full play).
-                if (remaining > earlyEndTolerance && !pack.isConnected) throw java.io.IOException("The decoder pack stopped")
+                if (remaining > earlyEndTolerance && !pack.isConnected) throw IOException("The decoder pack stopped")
                 return C.RESULT_END_OF_INPUT
             }
             r
@@ -157,7 +159,7 @@ internal class RoutingDataSource(private val pack: PackDataSource, private val d
         }
     }
 
-    class Factory(private val context: android.content.Context, private val pack: DecoderPack) : DataSource.Factory {
+    class Factory(private val context: Context, private val pack: DecoderPack) : DataSource.Factory {
         private val defaults = DefaultDataSource.Factory(context)
         override fun createDataSource(): DataSource = RoutingDataSource(PackDataSource(pack), defaults.createDataSource())
     }

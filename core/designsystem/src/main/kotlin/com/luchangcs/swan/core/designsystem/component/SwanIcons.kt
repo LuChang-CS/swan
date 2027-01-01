@@ -1,6 +1,7 @@
 package com.luchangcs.swan.core.designsystem.component
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
@@ -21,7 +22,7 @@ object SwanIcons {
                         "M17,7v4.27c-0.29,-0.17 -0.64,-0.27 -1,-0.27c-1.1,0 -2,0.9 -2,2s0.9,2 2,2s2,-0.9 2,-2V9h1.5V7H17z",
                 ).toNodes(),
                 fill = SolidColor(Color.Black),
-                pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd,
+                pathFillType = PathFillType.EvenOdd,
             )
             .build()
     }

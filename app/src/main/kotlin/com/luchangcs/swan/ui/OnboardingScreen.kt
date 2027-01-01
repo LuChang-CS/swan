@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import com.luchangcs.swan.core.data.scan.StorageAccess
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,7 +53,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.luchangcs.swan.R
+import com.luchangcs.swan.core.data.scan.StorageAccess
 import com.luchangcs.swan.core.designsystem.component.stableStatusBars
+import com.luchangcs.swan.feature.library.openAppSettings
 
 private val AUDIO_PERMISSION =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -72,12 +74,12 @@ fun OnboardingScreen(onDone: () -> Unit) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         refresh++
         // Denied instantly = "don't ask again" earlier: only Swan's system settings page can grant it now.
-        if (result.values.any { !it } && android.os.SystemClock.elapsedRealtime() - launchedAt[0] < 400) {
-            com.luchangcs.swan.feature.library.openAppSettings(context)
+        if (result.values.any { !it } && SystemClock.elapsedRealtime() - launchedAt[0] < 400) {
+            openAppSettings(context)
         }
     }
     fun request(vararg p: String) {
-        launchedAt[0] = android.os.SystemClock.elapsedRealtime()
+        launchedAt[0] = SystemClock.elapsedRealtime()
         launcher.launch(arrayOf(*p))
     }
 

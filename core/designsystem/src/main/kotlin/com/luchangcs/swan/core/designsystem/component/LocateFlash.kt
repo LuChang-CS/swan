@@ -1,5 +1,6 @@
 package com.luchangcs.swan.core.designsystem.component
 
+import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +32,7 @@ class LocateFlash {
 
     fun flash(key: Any) {
         this.key = key
-        at = android.os.SystemClock.uptimeMillis()
+        at = SystemClock.uptimeMillis()
         seq++
     }
 }
@@ -48,7 +49,7 @@ fun Modifier.locateFlash(key: Any, start: Dp = 12.dp, end: Dp = 12.dp): Modifier
     val color = MaterialTheme.colorScheme.primary
     val radius = LocalSwanMetrics.current.cardRadius / 1.6f
     LaunchedEffect(flash.seq) {
-        if (flash.seq == 0 || flash.key != key || android.os.SystemClock.uptimeMillis() - flash.at > FLASH_WINDOW_MS) return@LaunchedEffect
+        if (flash.seq == 0 || flash.key != key || SystemClock.uptimeMillis() - flash.at > FLASH_WINDOW_MS) return@LaunchedEffect
         alpha.snapTo(0f)
         alpha.animateTo(0.26f, tween(220))
         delay(450)

@@ -10,10 +10,13 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.room.withTransaction
+import com.luchangcs.swan.core.data.scan.LibraryScanner
+import com.luchangcs.swan.core.data.settings.SettingsRepository
 import com.luchangcs.swan.core.database.SwanDatabase
 import com.luchangcs.swan.core.model.Song
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -32,8 +35,8 @@ sealed interface DeleteResult {
 class SongFiles @Inject constructor(
     @ApplicationContext private val context: Context,
     private val db: SwanDatabase,
-    private val settings: com.luchangcs.swan.core.data.settings.SettingsRepository,
-    private val scanner: com.luchangcs.swan.core.data.scan.LibraryScanner,
+    private val settings: SettingsRepository,
+    private val scanner: LibraryScanner,
 ) {
     private val dao = db.libraryDao()
 
@@ -54,7 +57,7 @@ class SongFiles @Inject constructor(
     }
 
     /** Hidden songs' (title, artist) by path. */
-    fun hiddenSongTitles(): kotlinx.coroutines.flow.Flow<Map<String, Pair<String, String>>> =
+    fun hiddenSongTitles(): Flow<Map<String, Pair<String, String>>> =
         dao.observeHiddenSongs().map { rows -> rows.associate { it.path to (it.title to it.artistText) } }
 
     suspend fun delete(song: Song): DeleteResult = withContext(Dispatchers.IO) {

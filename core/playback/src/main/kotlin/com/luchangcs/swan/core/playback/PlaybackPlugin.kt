@@ -7,6 +7,8 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.Multibinds
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /** A notification button contributed by a plugin. */
 data class PluginCommand(val action: String, @StringRes val label: Int, @DrawableRes val icon: Int) {
@@ -25,7 +27,7 @@ interface PlaybackPlugin {
     fun commands(): List<PluginCommand> = emptyList()
 
     /** The same buttons as they change (e.g. an icon that shows a state); defaults to [commands] once. */
-    fun commandsFlow(): kotlinx.coroutines.flow.Flow<List<PluginCommand>> = kotlinx.coroutines.flow.flowOf(commands())
+    fun commandsFlow(): Flow<List<PluginCommand>> = flowOf(commands())
 
     /** Called when the playback service starts. */
     fun onServiceStarted(context: Context) {}

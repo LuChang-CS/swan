@@ -1,8 +1,13 @@
 package com.luchangcs.swan.feature.library
 
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
+import android.app.Activity
+import android.content.Context
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,34 +17,36 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import kotlinx.coroutines.flow.flatMapLatest
-import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.RingVolume
-import androidx.compose.ui.draw.clip
-import com.luchangcs.swan.core.designsystem.component.sheetMaxHeight
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlaylistRemove
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.RingVolume
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,7 +54,11 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -59,61 +70,82 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import android.widget.Toast
-import com.luchangcs.swan.core.designsystem.R as DsR
-import com.luchangcs.swan.core.designsystem.component.AddToPlaylistSheet
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.luchangcs.swan.core.designsystem.component.notify
+import com.luchangcs.swan.core.data.files.DeleteResult
+import com.luchangcs.swan.core.data.files.Ringtones
+import com.luchangcs.swan.core.data.files.SongFiles
+import com.luchangcs.swan.core.data.history.RecentPlaysRepository
+import com.luchangcs.swan.core.data.playlist.PlaylistRepository
 import com.luchangcs.swan.core.data.repository.LibraryRepository
+import com.luchangcs.swan.core.data.repository.LyricsRepository
+import com.luchangcs.swan.core.data.repository.StatsRepository
+import com.luchangcs.swan.core.designsystem.component.AddToPlaylistSheet
 import com.luchangcs.swan.core.designsystem.component.AlbumCard
 import com.luchangcs.swan.core.designsystem.component.CoverImage
 import com.luchangcs.swan.core.designsystem.component.IndexHeader
+import com.luchangcs.swan.core.designsystem.component.LocalSnackbarHost
+import com.luchangcs.swan.core.designsystem.component.ShareLine
+import com.luchangcs.swan.core.designsystem.component.SongInfoSheet
 import com.luchangcs.swan.core.designsystem.component.SongRow
+import com.luchangcs.swan.core.designsystem.component.SongShareSheet
+import com.luchangcs.swan.core.designsystem.component.artistDisplayName
 import com.luchangcs.swan.core.designsystem.component.formatDuration
+import com.luchangcs.swan.core.designsystem.component.notify
+import com.luchangcs.swan.core.designsystem.component.rememberUndoNotice
+import com.luchangcs.swan.core.designsystem.component.sheetMaxHeight
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.model.Album
 import com.luchangcs.swan.core.model.ArtistRole
 import com.luchangcs.swan.core.model.ArtworkRef
+import com.luchangcs.swan.core.model.PlayContext
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
 import com.luchangcs.swan.core.playback.PlayerController
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.luchangcs.swan.core.designsystem.R as DsR
 /** Detail screens share one ViewModel; the route decides what is loaded. */
 @HiltViewModel
 class CollectionViewModel @Inject constructor(
     library: LibraryRepository,
     player: PlayerController,
     savedState: SavedStateHandle,
-    playlistRepository: com.luchangcs.swan.core.data.playlist.PlaylistRepository,
-    lyricsRepository: com.luchangcs.swan.core.data.repository.LyricsRepository,
-    statsRepository: com.luchangcs.swan.core.data.repository.StatsRepository,
-    recents: com.luchangcs.swan.core.data.history.RecentPlaysRepository,
+    playlistRepository: PlaylistRepository,
+    lyricsRepository: LyricsRepository,
+    statsRepository: StatsRepository,
+    recents: RecentPlaysRepository,
 ) : SongActionsViewModel(library, player, playlistRepository, lyricsRepository, statsRepository, recents) {
     val kind: String = savedState["kind"] ?: "album"
     private val id: Long = savedState.get<String>("id")?.toLongOrNull() ?: -1
     val key: String = savedState["key"] ?: ""
 
-    override val playContext: com.luchangcs.swan.core.model.PlayContext? = when (kind) {
-        "album" -> com.luchangcs.swan.core.model.PlayContext.album(id)
-        "artist" -> com.luchangcs.swan.core.model.PlayContext.artist(id)
-        "genre" -> com.luchangcs.swan.core.model.PlayContext.genre(id)
-        "folder" -> com.luchangcs.swan.core.model.PlayContext.folder(key)
+    override val playContext: PlayContext? = when (kind) {
+        "album" -> PlayContext.album(id)
+        "artist" -> PlayContext.artist(id)
+        "genre" -> PlayContext.genre(id)
+        "folder" -> PlayContext.folder(key)
         else -> null
     }
 
@@ -140,22 +172,22 @@ class CollectionViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** The picture picked for this artist, if any. */
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val artistImage: StateFlow<ArtworkRef?> = artistName.flatMapLatest { name -> name?.let(library::artistImage) ?: kotlinx.coroutines.flow.flowOf(null) }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val artistImage: StateFlow<ArtworkRef?> = artistName.flatMapLatest { name -> name?.let(library::artistImage) ?: flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun setArtistImage(context: android.content.Context, uri: android.net.Uri) = viewModelScope.launch {
+    fun setArtistImage(context: Context, uri: Uri) = viewModelScope.launch {
         val name = artistName.value ?: return@launch
-        if (!library.setArtistImage(name, uri)) android.widget.Toast.makeText(context, R.string.playlist_cover_failed, android.widget.Toast.LENGTH_SHORT).show()
+        if (!library.setArtistImage(name, uri)) Toast.makeText(context, R.string.playlist_cover_failed, Toast.LENGTH_SHORT).show()
     }
 
     /** What the artist list shows for this artist too: the picked picture, else the same song cover. */
     val artistCover: StateFlow<ArtworkRef?> = (if (kind == "artist") library.artistCover(id, ArtistRole.entries.firstOrNull { it.name == key } ?: ArtistRole.ARTIST) else emptyFlow())
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun setArtistImageFrom(context: android.content.Context, art: ArtworkRef) = viewModelScope.launch {
+    fun setArtistImageFrom(context: Context, art: ArtworkRef) = viewModelScope.launch {
         val name = artistName.value ?: return@launch
-        if (!library.setArtistImageFrom(name, art)) android.widget.Toast.makeText(context, R.string.playlist_cover_failed, android.widget.Toast.LENGTH_SHORT).show()
+        if (!library.setArtistImageFrom(name, art)) Toast.makeText(context, R.string.playlist_cover_failed, Toast.LENGTH_SHORT).show()
     }
 
     fun clearArtistImage() = viewModelScope.launch { artistName.value?.let { library.clearArtistImage(it) } }
@@ -163,7 +195,7 @@ class CollectionViewModel @Inject constructor(
 
 @Composable
 fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: String, onBack: () -> Unit, contentPadding: PaddingValues) {
-    val queueReplaced = com.luchangcs.swan.core.designsystem.component.rememberUndoNotice(androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_queue_replaced))
+    val queueReplaced = rememberUndoNotice(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_queue_replaced))
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val album by viewModel.album.collectAsStateWithLifecycle()
     val artistName by viewModel.artistName.collectAsStateWithLifecycle()
@@ -177,20 +209,20 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
     var addAll by remember { mutableStateOf(false) }
     val selection = rememberSongSelection()
     // An album / artist / genre / folder whose songs are all gone (rescan, deleted files, stale link): leave.
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     LaunchedEffect(songs) {
         if (songs?.isEmpty() == true && viewModel.kind in setOf("album", "artist", "genre", "folder")) {
-            android.widget.Toast.makeText(context, R.string.collection_gone, android.widget.Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, R.string.collection_gone, Toast.LENGTH_SHORT).show()
             onBack()
         }
     }
     val headerTitle = when (viewModel.kind) {
         "album" -> album?.title ?: title
-        "artist" -> (artistName ?: title).let { com.luchangcs.swan.core.designsystem.component.artistDisplayName(it) }
+        "artist" -> (artistName ?: title).let { artistDisplayName(it) }
         else -> title
     }
     val subtitle = when (viewModel.kind) {
-        "album" -> listOfNotNull(album?.artist?.ifBlank { null }?.let { com.luchangcs.swan.core.designsystem.component.artistDisplayName(it) }, album?.year?.toString(), pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, list.size, list.size), formatDuration(list.sumOf { it.durationMs })).joinToString(" · ")
+        "album" -> listOfNotNull(album?.artist?.ifBlank { null }?.let { artistDisplayName(it) }, album?.year?.toString(), pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, list.size, list.size), formatDuration(list.sumOf { it.durationMs })).joinToString(" · ")
         "artist" -> "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_albums, albums.size, albums.size)} · ${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, list.size, list.size)}"
         else -> "${pluralStringResource(com.luchangcs.swan.core.designsystem.R.plurals.ds_songs, list.size, list.size)} · ${formatDuration(list.sumOf { it.durationMs })}"
     }
@@ -202,7 +234,7 @@ fun CollectionScreen(viewModel: CollectionViewModel, nav: LibraryNav, title: Str
     }
     val multiDisc = viewModel.kind == "album" && list.mapNotNull { it.discNumber }.distinct().size > 1
 
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val listState = rememberLazyListState()
     ProvideCollectionMenu(viewModel, nav) {
     CollectionScaffold(
                 title = headerTitle,
@@ -303,8 +335,8 @@ fun SongActionsSheet(
     val favorite by viewModel.isFavorite(song.id).collectAsState(initial = false)
     var addTo by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val fileActions: DeleteSongViewModel = androidx.hilt.navigation.compose.hiltViewModel()
-    val snackbar = com.luchangcs.swan.core.designsystem.component.LocalSnackbarHost.current
+    val fileActions: DeleteSongViewModel = hiltViewModel()
+    val snackbar = LocalSnackbarHost.current
     val context = LocalContext.current
     if (confirmDelete) {
         DeleteSongDialog(song, onDone = onDismiss)
@@ -324,15 +356,15 @@ fun SongActionsSheet(
     if (info) {
         val stats by remember(song.id) { viewModel.songStats(song.id) }.collectAsState(initial = null)
         val lists by remember(song.id) { viewModel.songPlaylists(song.id) }.collectAsState(initial = null)
-        com.luchangcs.swan.core.designsystem.component.SongInfoSheet(song, stats, lists, onDismiss = onDismiss)
+        SongInfoSheet(song, stats, lists, onDismiss = onDismiss)
         return
     }
     if (share) {
-        val lines by produceState<List<com.luchangcs.swan.core.designsystem.component.ShareLine>?>(null, song.id) { value = viewModel.shareLines(song) }
-        com.luchangcs.swan.core.designsystem.component.SongShareSheet(song, lines, onDismiss = onDismiss)
+        val lines by produceState<List<ShareLine>?>(null, song.id) { value = viewModel.shareLines(song) }
+        SongShareSheet(song, lines, onDismiss = onDismiss)
         return
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
       Column(Modifier.sheetMaxHeight().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(LocalSwanMetrics.current.listCoverRadius), Modifier.size(56.dp))
@@ -388,7 +420,7 @@ fun AddToPlaylistFlow(songs: List<Song>, viewModel: SongActionsViewModel, onDism
     val context = LocalContext.current
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val containing by remember(songs) {
-        songs.singleOrNull()?.let { viewModel.playlistsContaining(it.id) } ?: kotlinx.coroutines.flow.flowOf(emptySet())
+        songs.singleOrNull()?.let { viewModel.playlistsContaining(it.id) } ?: flowOf(emptySet())
     }.collectAsState(initial = emptySet())
     AddToPlaylistSheet(
         playlists = playlists,
@@ -406,19 +438,19 @@ fun AddToPlaylistFlow(songs: List<Song>, viewModel: SongActionsViewModel, onDism
     )
 }
 
-@dagger.hilt.android.lifecycle.HiltViewModel
-class DeleteSongViewModel @javax.inject.Inject constructor(
-    private val files: com.luchangcs.swan.core.data.files.SongFiles,
-    private val player: com.luchangcs.swan.core.playback.PlayerController,
-) : androidx.lifecycle.ViewModel() {
-    fun delete(song: Song, onResult: (com.luchangcs.swan.core.data.files.DeleteResult) -> Unit) = viewModelScope.launch {
+@HiltViewModel
+class DeleteSongViewModel @Inject constructor(
+    private val files: SongFiles,
+    private val player: PlayerController,
+) : ViewModel() {
+    fun delete(song: Song, onResult: (DeleteResult) -> Unit) = viewModelScope.launch {
         val r = files.delete(song)
-        if (r is com.luchangcs.swan.core.data.files.DeleteResult.Deleted) player.removeSong(song.id)
+        if (r is DeleteResult.Deleted) player.removeSong(song.id)
         onResult(r)
     }
 
     /** Hides the song and offers to undo it (the notice outlives the menu, so it runs in this screen's scope). */
-    fun hide(song: Song, snackbar: androidx.compose.material3.SnackbarHostState?, context: android.content.Context) {
+    fun hide(song: Song, snackbar: SnackbarHostState?, context: Context) {
         viewModelScope.launch {
             files.hide(song)
             player.removeSong(song.id)
@@ -431,8 +463,8 @@ class DeleteSongViewModel @javax.inject.Inject constructor(
         }
     }
 
-    fun setRingtone(song: Song, kind: com.luchangcs.swan.core.data.files.Ringtones.Kind, label: String, context: android.content.Context) = viewModelScope.launch {
-        val ok = com.luchangcs.swan.core.data.files.Ringtones.set(context.applicationContext, song, kind)
+    fun setRingtone(song: Song, kind: Ringtones.Kind, label: String, context: Context) = viewModelScope.launch {
+        val ok = Ringtones.set(context.applicationContext, song, kind)
         Toast.makeText(context, if (ok) context.getString(R.string.ringtone_done, label) else context.getString(R.string.ringtone_failed), Toast.LENGTH_SHORT).show()
     }
 
@@ -448,7 +480,7 @@ class DeleteSongViewModel @javax.inject.Inject constructor(
 @Composable
 private fun RingtoneDialog(song: Song, vm: DeleteSongViewModel, onDone: () -> Unit) {
     val context = LocalContext.current
-    val kinds = com.luchangcs.swan.core.data.files.Ringtones.Kind.entries
+    val kinds = Ringtones.Kind.entries
     val labels = listOf(R.string.ringtone_call, R.string.ringtone_notification, R.string.ringtone_alarm).map { stringResource(it) }
     var kind by remember { mutableStateOf(kinds.first()) }
     var needsAccess by remember { mutableStateOf(false) }
@@ -456,10 +488,10 @@ private fun RingtoneDialog(song: Song, vm: DeleteSongViewModel, onDone: () -> Un
         vm.setRingtone(song, kind, labels[kinds.indexOf(kind)], context)
         onDone()
     }
-    val settings = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) {
-        if (com.luchangcs.swan.core.data.files.Ringtones.canWrite(context)) apply()
+    val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (Ringtones.canWrite(context)) apply()
     }
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
         onDismissRequest = onDone,
         title = { Text(stringResource(R.string.ringtone_title, song.title), maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
@@ -472,7 +504,7 @@ private fun RingtoneDialog(song: Song, vm: DeleteSongViewModel, onDone: () -> Un
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { kind = k }.padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            androidx.compose.material3.RadioButton(selected = kind == k, onClick = { kind = k })
+                            RadioButton(selected = kind == k, onClick = { kind = k })
                             Text(labels[i])
                         }
                     }
@@ -480,16 +512,16 @@ private fun RingtoneDialog(song: Song, vm: DeleteSongViewModel, onDone: () -> Un
             }
         },
         confirmButton = {
-            androidx.compose.material3.TextButton(onClick = {
+            TextButton(onClick = {
                 when {
-                    com.luchangcs.swan.core.data.files.Ringtones.canWrite(context) -> apply()
-                    needsAccess -> runCatching { settings.launch(com.luchangcs.swan.core.data.files.Ringtones.permissionIntent(context)) }
+                    Ringtones.canWrite(context) -> apply()
+                    needsAccess -> runCatching { settings.launch(Ringtones.permissionIntent(context)) }
                     else -> needsAccess = true
                 }
             }) { Text(stringResource(if (needsAccess) R.string.ringtone_grant else R.string.ringtone_set)) }
         },
         dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDone) { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_cancel)) }
+            TextButton(onClick = onDone) { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_cancel)) }
         },
     )
 }
@@ -497,24 +529,24 @@ private fun RingtoneDialog(song: Song, vm: DeleteSongViewModel, onDone: () -> Un
 /** Confirms, then deletes the song's file (going through Android's own confirmation where required). */
 @Composable
 private fun DeleteSongDialog(song: Song, onDone: () -> Unit) {
-    val vm: DeleteSongViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val vm: DeleteSongViewModel = hiltViewModel()
     val context = LocalContext.current
     fun deleted() = Toast.makeText(context, context.getString(R.string.delete_done, song.title), Toast.LENGTH_SHORT).show()
-    val system = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) { r ->
-        if (r.resultCode == android.app.Activity.RESULT_OK) vm.finish(song) { deleted(); onDone() } else onDone()
+    val system = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        if (r.resultCode == Activity.RESULT_OK) vm.finish(song) { deleted(); onDone() } else onDone()
     }
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
         onDismissRequest = onDone,
         title = { Text(stringResource(R.string.delete_title)) },
         text = { Text(stringResource(R.string.delete_text, song.title, song.path)) },
         confirmButton = {
-            androidx.compose.material3.TextButton(onClick = {
+            TextButton(onClick = {
                 vm.delete(song) { r ->
                     when (r) {
-                        com.luchangcs.swan.core.data.files.DeleteResult.Deleted -> { deleted(); onDone() }
-                        is com.luchangcs.swan.core.data.files.DeleteResult.NeedsPermission ->
-                            system.launch(androidx.activity.result.IntentSenderRequest.Builder(r.intentSender).build())
-                        is com.luchangcs.swan.core.data.files.DeleteResult.Failed -> {
+                        DeleteResult.Deleted -> { deleted(); onDone() }
+                        is DeleteResult.NeedsPermission ->
+                            system.launch(IntentSenderRequest.Builder(r.intentSender).build())
+                        is DeleteResult.Failed -> {
                             Toast.makeText(context, context.getString(R.string.delete_failed, r.message), Toast.LENGTH_LONG).show()
                             onDone()
                         }
@@ -522,7 +554,7 @@ private fun DeleteSongDialog(song: Song, onDone: () -> Unit) {
                 }
             }) { Text(stringResource(R.string.action_delete_file), color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDone) { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_cancel)) } },
+        dismissButton = { TextButton(onClick = onDone) { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_cancel)) } },
     )
 }
 
@@ -533,13 +565,13 @@ private fun ArtistImageSheet(
     hasCustom: Boolean,
     covers: List<Pair<String, ArtworkRef>>,
     onCover: (ArtworkRef) -> Unit,
-    onImage: (android.net.Uri) -> Unit,
+    onImage: (Uri) -> Unit,
     onReset: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     // The system photo picker needs no storage permission.
-    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(onImage) }
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(onImage) }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(stringResource(R.string.artist_image_change), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             if (covers.isNotEmpty()) {
@@ -547,32 +579,32 @@ private fun ArtistImageSheet(
                     stringResource(R.string.artist_image_from_albums), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 8.dp),
                 )
-                androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(covers) { (title, art) ->
                         Column(Modifier.width(96.dp).clip(RoundedCornerShape(LocalSwanMetrics.current.listCoverRadius)).clickable { onCover(art) }) {
                             CoverImage(art, title, LocalSwanMetrics.current.artistShape, Modifier.size(96.dp), sizePx = 240)
                             Text(
                                 title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                             )
                         }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
             }
-            androidx.compose.material3.ListItem(
+            ListItem(
                 headlineContent = { Text(stringResource(R.string.playlist_cover_gallery)) },
                 leadingContent = { Icon(Icons.Rounded.Image, null) },
-                colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.clickable {
-                    picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
             )
             if (hasCustom) {
-                androidx.compose.material3.ListItem(
+                ListItem(
                     headlineContent = { Text(stringResource(R.string.artist_image_reset)) },
                     leadingContent = { Icon(Icons.Rounded.Restore, null) },
-                    colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable(onClick = onReset),
                 )
             }

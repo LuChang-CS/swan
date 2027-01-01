@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.luchangcs.swan.core.data.repository.Achievement
 import com.luchangcs.swan.core.data.repository.AchievementId
 import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import java.time.Instant
@@ -76,7 +77,7 @@ internal fun achievementMeta(id: AchievementId): AchievementMeta = when (id) {
 @Composable
 fun AchievementsScreen(viewModel: StatsViewModel, onBack: () -> Unit, contentPadding: PaddingValues) {
     val list by viewModel.achievements.collectAsStateWithLifecycle()
-    val sorted = list.sortedWith(compareByDescending<com.luchangcs.swan.core.data.repository.Achievement> { it.unlocked }.thenByDescending { it.fraction })
+    val sorted = list.sortedWith(compareByDescending<Achievement> { it.unlocked }.thenByDescending { it.fraction })
     val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
     LazyVerticalGrid(
         GridCells.Fixed(3),

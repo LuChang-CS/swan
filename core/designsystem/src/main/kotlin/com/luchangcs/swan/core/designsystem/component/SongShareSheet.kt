@@ -6,13 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +28,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -65,13 +65,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -197,7 +198,7 @@ fun SongShareSheet(
                     val checked = i in selection
                     Row(
                         // Toggleable (not just clickable) so screen readers announce each line as checked or not.
-                        Modifier.fillMaxWidth().toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Checkbox) {
+                        Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Checkbox) {
                             selection = when {
                                 checked -> selection - i
                                 style == ShareCardStyle.POLAROID -> setOf(i)
@@ -258,7 +259,7 @@ private fun CoverCard(song: Song, top: Color, bottom: Color) {
 private fun LyricsCard(song: Song, lines: List<ShareLine>, dark: Color, vibrant: Color) {
     Box(Modifier.fillMaxSize().background(lerp(dark, Color.Black, 0.3f))) {
         // Modifier.blur needs RenderEffect (Android 12+); an unblurred cover would be too busy behind text.
-        if (android.os.Build.VERSION.SDK_INT >= 31) {
+        if (Build.VERSION.SDK_INT >= 31) {
             CoverImage(song.artwork, song.album ?: song.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize().blur(60.dp).graphicsLayer { alpha = 0.75f }, sizePx = 200)
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.1f), Color.Black.copy(alpha = 0.5f)))))

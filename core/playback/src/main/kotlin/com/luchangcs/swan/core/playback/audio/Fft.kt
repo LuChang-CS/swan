@@ -3,6 +3,7 @@ package com.luchangcs.swan.core.playback.audio
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** In-place iterative radix-2 FFT for power-of-two sizes. */
 internal class Fft(private val n: Int) {
@@ -48,6 +49,6 @@ internal class Fft(private val n: Int) {
             }
             len = len shl 1
         }
-        for (k in 0 until n / 2) out[k] = kotlin.math.sqrt(re[k] * re[k] + im[k] * im[k]).toFloat() / (n / 2)
+        for (k in 0 until n / 2) out[k] = sqrt(re[k] * re[k] + im[k] * im[k]).toFloat() / (n / 2)
     }
 }

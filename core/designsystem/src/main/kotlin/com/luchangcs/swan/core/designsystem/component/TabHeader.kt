@@ -1,5 +1,7 @@
 package com.luchangcs.swan.core.designsystem.component
 
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,8 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -19,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
@@ -101,7 +106,7 @@ class CollapsingHeaderState {
             null -> if (-from / heightPx < 0.5f) 0f else -heightPx
         }
         if (from == to) return
-        androidx.compose.animation.core.animate(from, to, animationSpec = androidx.compose.animation.core.tween(Motion.SHORT_MS)) { v, _ -> offsetPx = v }
+        animate(from, to, animationSpec = tween(Motion.SHORT_MS)) { v, _ -> offsetPx = v }
     }
 
     /** Whether the header is (partly) folded away. */
@@ -113,19 +118,19 @@ class CollapsingHeaderState {
 
 /** Saved, so coming back to a list that is still scrolled down (from search, an album…) keeps the title folded. */
 @Composable
-fun rememberCollapsingHeaderState(): CollapsingHeaderState = androidx.compose.runtime.saveable.rememberSaveable(
-    saver = androidx.compose.runtime.saveable.Saver(save = { it.offsetPx }, restore = { CollapsingHeaderState().apply { offsetPx = it } }),
+fun rememberCollapsingHeaderState(): CollapsingHeaderState = rememberSaveable(
+    saver = Saver(save = { it.offsetPx }, restore = { CollapsingHeaderState().apply { offsetPx = it } }),
 ) { CollapsingHeaderState() }
 
 /** True on short screens (a phone in landscape), where big titles start folded or shrink to one line. */
 @Composable
-fun isShortScreen(): Boolean = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480
+fun isShortScreen(): Boolean = LocalConfiguration.current.screenHeightDp < 480
 
 /** The collapsing header above the current page, if any. */
-val LocalCollapsingHeader = androidx.compose.runtime.staticCompositionLocalOf<CollapsingHeaderState?> { null }
+val LocalCollapsingHeader = staticCompositionLocalOf<CollapsingHeaderState?> { null }
 
 /** Brings back the bottom bar hidden while scrolling, after a list jumps to its top without a scroll gesture. */
-val LocalRevealNavBar = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }
+val LocalRevealNavBar = staticCompositionLocalOf<() -> Unit> { {} }
 
 /** Lays [content] out at its full height, then shows only what [state] leaves of it (sliding up as it folds). */
 fun Modifier.collapsing(state: CollapsingHeaderState): Modifier = this.clipToBounds().layout { measurable, constraints ->

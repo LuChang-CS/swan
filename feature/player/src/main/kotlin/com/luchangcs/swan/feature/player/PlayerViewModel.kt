@@ -1,18 +1,36 @@
 package com.luchangcs.swan.feature.player
 
+import android.content.Context
+import android.media.AudioDeviceInfo
+import android.widget.Toast
+import androidx.annotation.OptIn
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.util.UnstableApi
+import com.luchangcs.swan.core.data.playlist.PlaylistRepository
 import com.luchangcs.swan.core.data.repository.LibraryRepository
 import com.luchangcs.swan.core.data.repository.LoadedLyrics
 import com.luchangcs.swan.core.data.repository.LyricsRepository
+import com.luchangcs.swan.core.data.repository.LyricsSource
+import com.luchangcs.swan.core.data.repository.StatsRepository
+import com.luchangcs.swan.core.data.repository.WaveformRepository
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
 import com.luchangcs.swan.core.data.settings.SettingsRepository
 import com.luchangcs.swan.core.data.settings.UiSettings
 import com.luchangcs.swan.core.metadata.lyrics.Lyrics
+import com.luchangcs.swan.core.model.ArtworkRef
+import com.luchangcs.swan.core.model.Playlist
+import com.luchangcs.swan.core.playback.AudioOutput
+import com.luchangcs.swan.core.playback.AudioOutputTracker
+import com.luchangcs.swan.core.playback.OutputChoice
 import com.luchangcs.swan.core.playback.PlayerController
 import com.luchangcs.swan.core.playback.PlayerState
+import com.luchangcs.swan.core.playback.QueueUndo
+import com.luchangcs.swan.core.playback.RepeatMode
 import com.luchangcs.swan.core.playback.SleepTimer
+import com.luchangcs.swan.core.playback.audio.SpectrumAnalyzer
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -21,6 +39,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -31,19 +50,19 @@ sealed interface LyricsState {
     data class Ready(val lyrics: Lyrics, val offsetMs: Long, val source: LoadedLyrics) : LyricsState
 }
 
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@OptIn(UnstableApi::class)
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
     private val controller: PlayerController,
     private val library: LibraryRepository,
     private val lyricsRepository: LyricsRepository,
     private val settings: SettingsRepository,
-    private val spectrum: com.luchangcs.swan.core.playback.audio.SpectrumAnalyzer,
-    private val playlistRepository: com.luchangcs.swan.core.data.playlist.PlaylistRepository,
-    private val waveforms: com.luchangcs.swan.core.data.repository.WaveformRepository,
-    private val stats: com.luchangcs.swan.core.data.repository.StatsRepository,
-    private val outputs: com.luchangcs.swan.core.playback.AudioOutputTracker,
-    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
+    private val spectrum: SpectrumAnalyzer,
+    private val playlistRepository: PlaylistRepository,
+    private val waveforms: WaveformRepository,
+    private val stats: StatsRepository,
+    private val outputs: AudioOutputTracker,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
     fun songStats(songId: Long) = stats.songStats(songId)
     fun songPlaylists(songId: Long) = playlistRepository.playlistNamesContaining(songId)
@@ -55,7 +74,7 @@ class PlayerViewModel @Inject constructor(
     val state: StateFlow<PlayerState> = controller.state
 
     /** Polled 5× a second, and read again the moment the song changes so the old song's time isn't shown with the new one. */
-    val position: StateFlow<Long> = kotlinx.coroutines.flow.merge(
+    val position: StateFlow<Long> = merge(
         controller.positionUpdates(200),
         controller.state.map { it.current?.id }.distinctUntilChanged().map { controller.currentPosition },
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), 0L)
@@ -66,12 +85,12 @@ class PlayerViewModel @Inject constructor(
     val sleepTimer: StateFlow<SleepTimer?> = controller.sleepTimer
 
     /** The device Swan plays on, and the ones it could play on instead (the output sheet). */
-    val output: StateFlow<com.luchangcs.swan.core.playback.AudioOutput> = outputs.output
-    val outputChoices: StateFlow<List<com.luchangcs.swan.core.playback.OutputChoice>> = outputs.choices
-    fun selectOutput(device: android.media.AudioDeviceInfo) = outputs.select(device)
+    val output: StateFlow<AudioOutput> = outputs.output
+    val outputChoices: StateFlow<List<OutputChoice>> = outputs.choices
+    fun selectOutput(device: AudioDeviceInfo) = outputs.select(device)
     /** Whether a device is picked in the output sheet (rather than following the system), and where the system plays. */
     val outputPinned: StateFlow<Boolean> = outputs.pick.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
-    val systemOutput: StateFlow<com.luchangcs.swan.core.playback.AudioOutput> = outputs.system
+    val systemOutput: StateFlow<AudioOutput> = outputs.system
     fun followSystemOutput() = outputs.followSystem()
     fun refreshOutputs() = outputs.refresh()
     val issues = controller.issues
@@ -79,7 +98,7 @@ class PlayerViewModel @Inject constructor(
     val ui: StateFlow<UiSettings> = settings.uiState(viewModelScope)
 
     /** Artist pictures by name (picked, else the artist list's song cover), for the "which artist" menus. */
-    val artistCover: StateFlow<(String) -> com.luchangcs.swan.core.model.ArtworkRef?> = library.artistCoverLookup
+    val artistCover: StateFlow<(String) -> ArtworkRef?> = library.artistCoverLookup
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000)) { _ -> null }
 
     /** Floating lyrics are switched on (they show outside Now Playing). */
@@ -103,7 +122,7 @@ class PlayerViewModel @Inject constructor(
             if (song == null || song.path.isEmpty()) {
                 flowOf(LyricsState.None)
             } else {
-                val loaded = kotlinx.coroutines.flow.merge(flowOf(null), lyricsRepository.observe(song).map { it ?: NONE })
+                val loaded = merge(flowOf(null), lyricsRepository.observe(song).map { it ?: NONE })
                 combine(loaded, lyricsRepository.offset(song.id)) { l, offset ->
                     when (l) {
                         null -> LyricsState.Loading
@@ -117,7 +136,7 @@ class PlayerViewModel @Inject constructor(
 
     /** Real loudness envelope of the current song (null while loading or when the format can't be decoded). */
     val waveform: StateFlow<FloatArray?> = state.map { it.current }.distinctUntilChanged { a, b -> a?.id == b?.id }
-        .flatMapLatest { song -> kotlinx.coroutines.flow.flow { emit(null); if (song != null) emit(waveforms.load(song)) } }
+        .flatMapLatest { song -> flow { emit(null); if (song != null) emit(waveforms.load(song)) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val spectrumBands: StateFlow<FloatArray> = spectrum.bands
@@ -135,7 +154,7 @@ class PlayerViewModel @Inject constructor(
     fun next() {
         val s = state.value
         // At the end of the queue (unless repeating all), Next would silently do nothing.
-        if (s.repeat != com.luchangcs.swan.core.playback.RepeatMode.ALL && s.queue.isNotEmpty() && s.currentIndex >= s.queue.lastIndex) {
+        if (s.repeat != RepeatMode.ALL && s.queue.isNotEmpty() && s.currentIndex >= s.queue.lastIndex) {
             notice(R.string.player_queue_end)
             return
         }
@@ -156,25 +175,25 @@ class PlayerViewModel @Inject constructor(
 
     fun cycleRepeat() {
         val next = when (state.value.repeat) {
-            com.luchangcs.swan.core.playback.RepeatMode.OFF -> R.string.player_mode_repeat_all
-            com.luchangcs.swan.core.playback.RepeatMode.ALL -> R.string.player_mode_repeat_one
-            com.luchangcs.swan.core.playback.RepeatMode.ONE -> R.string.player_mode_repeat_off
+            RepeatMode.OFF -> R.string.player_mode_repeat_all
+            RepeatMode.ALL -> R.string.player_mode_repeat_one
+            RepeatMode.ONE -> R.string.player_mode_repeat_off
         }
         controller.cycleRepeat()
         notice(next)
     }
 
-    private var lastNotice: android.widget.Toast? = null
+    private var lastNotice: Toast? = null
 
     private fun notice(text: Int) {
         // Replaces the previous one, so tapping through the repeat modes doesn't queue up messages.
         lastNotice?.cancel()
-        lastNotice = android.widget.Toast.makeText(appContext, text, android.widget.Toast.LENGTH_SHORT).also { it.show() }
+        lastNotice = Toast.makeText(appContext, text, Toast.LENGTH_SHORT).also { it.show() }
     }
     fun skipTo(index: Int) = controller.skipTo(index)
     fun moveQueueItem(from: Int, to: Int) = controller.moveQueueItem(from, to)
-    fun removeQueueItem(index: Int, onDone: (com.luchangcs.swan.core.playback.QueueUndo) -> Unit) = controller.removeQueueItem(index, onDone)
-    fun clearUpcoming(onDone: (com.luchangcs.swan.core.playback.QueueUndo) -> Unit) = controller.clearQueueExceptCurrent(onDone)
+    fun removeQueueItem(index: Int, onDone: (QueueUndo) -> Unit) = controller.removeQueueItem(index, onDone)
+    fun clearUpcoming(onDone: (QueueUndo) -> Unit) = controller.clearQueueExceptCurrent(onDone)
     fun setSleepTimer(minutes: Int?, finishSong: Boolean) = controller.setSleepTimer(minutes, finishSong)
     fun setPlaybackParameters(speed: Float, pitch: Float) = controller.setPlaybackParameters(speed, pitch)
 
@@ -194,7 +213,7 @@ class PlayerViewModel @Inject constructor(
     fun cycleAbRepeat() = controller.cycleAbRepeat()
     fun clearAbRepeat() = controller.clearAbRepeat()
 
-    val playlists: StateFlow<List<com.luchangcs.swan.core.model.Playlist>> = playlistRepository.playlists()
+    val playlists: StateFlow<List<Playlist>> = playlistRepository.playlists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun playlistsContaining(songId: Long) = playlistRepository.playlistsContaining(songId)
@@ -245,6 +264,6 @@ class PlayerViewModel @Inject constructor(
 
     private companion object {
         /** Marker for "looked, found nothing". */
-        val NONE = LoadedLyrics(Lyrics(emptyList(), false), com.luchangcs.swan.core.data.repository.LyricsSource.FILE, null)
+        val NONE = LoadedLyrics(Lyrics(emptyList(), false), LyricsSource.FILE, null)
     }
 }

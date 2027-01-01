@@ -1,42 +1,60 @@
 package com.luchangcs.swan.feature.library
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.luchangcs.swan.core.data.history.RecentPlaysRepository
+import com.luchangcs.swan.core.data.playlist.M3uImportResult
 import com.luchangcs.swan.core.data.playlist.PlaylistRepository
+import com.luchangcs.swan.core.data.playlist.SmartRules
 import com.luchangcs.swan.core.data.repository.LibraryRepository
+import com.luchangcs.swan.core.data.repository.LyricsMatch
+import com.luchangcs.swan.core.data.repository.LyricsRepository
+import com.luchangcs.swan.core.data.repository.LyricsSearch
 import com.luchangcs.swan.core.data.repository.SearchResults
 import com.luchangcs.swan.core.data.repository.SongItem
+import com.luchangcs.swan.core.data.repository.StatsRepository
 import com.luchangcs.swan.core.data.scan.LibraryScanner
 import com.luchangcs.swan.core.data.settings.SettingsRepository
-import com.luchangcs.swan.core.model.PlayContext
 import com.luchangcs.swan.core.data.settings.UiSettings
+import com.luchangcs.swan.core.data.text.SortKeys
+import com.luchangcs.swan.core.designsystem.component.ShareLine
+import com.luchangcs.swan.core.i18n.SearchMatcher
 import com.luchangcs.swan.core.model.Album
 import com.luchangcs.swan.core.model.AlbumSort
+import com.luchangcs.swan.core.model.AlbumSortField
 import com.luchangcs.swan.core.model.Artist
 import com.luchangcs.swan.core.model.ArtistRole
 import com.luchangcs.swan.core.model.ArtistSort
+import com.luchangcs.swan.core.model.ArtistSortField
 import com.luchangcs.swan.core.model.Folder
 import com.luchangcs.swan.core.model.Genre
+import com.luchangcs.swan.core.model.PlayContext
 import com.luchangcs.swan.core.model.Playlist
 import com.luchangcs.swan.core.model.ScanState
-import com.luchangcs.swan.core.model.SortDirection
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.SongSort
+import com.luchangcs.swan.core.model.SongSortField
+import com.luchangcs.swan.core.model.SortDirection
 import com.luchangcs.swan.core.playback.PlayerController
+import com.luchangcs.swan.core.playback.QueueUndo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -48,9 +66,9 @@ abstract class SongActionsViewModel(
     protected val library: LibraryRepository,
     protected val player: PlayerController,
     protected val playlistRepository: PlaylistRepository,
-    private val lyricsRepository: com.luchangcs.swan.core.data.repository.LyricsRepository,
-    private val statsRepository: com.luchangcs.swan.core.data.repository.StatsRepository,
-    protected val recents: com.luchangcs.swan.core.data.history.RecentPlaysRepository,
+    private val lyricsRepository: LyricsRepository,
+    private val statsRepository: StatsRepository,
+    protected val recents: RecentPlaysRepository,
 ) : ViewModel() {
     fun songStats(songId: Long) = statsRepository.songStats(songId)
     fun songPlaylists(songId: Long) = playlistRepository.playlistNamesContaining(songId)
@@ -65,10 +83,10 @@ abstract class SongActionsViewModel(
     /** The song playing now (for the mini player's locate button). */
     fun currentSong(): Song? = player.state.value.current
 
-    private val _locate = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val _locate = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     /** The mini player's locate button: the library page on screen scrolls to what's playing. */
-    val locateRequests: kotlinx.coroutines.flow.SharedFlow<Unit> = _locate
+    val locateRequests: SharedFlow<Unit> = _locate
 
     fun locateCurrent() {
         _locate.tryEmit(Unit)
@@ -83,7 +101,7 @@ abstract class SongActionsViewModel(
     }
 
     /** A song row was tapped: plays as chosen in Settings; [onReplaced] offers to undo replacing an edited queue. */
-    fun playTapped(songs: List<Song>, index: Int, onReplaced: (com.luchangcs.swan.core.playback.QueueUndo) -> Unit) {
+    fun playTapped(songs: List<Song>, index: Int, onReplaced: (QueueUndo) -> Unit) {
         player.playTapped(songs, index, onReplaced)
         playContext?.let { viewModelScope.launch { recents.note(it) } }
     }
@@ -121,9 +139,9 @@ abstract class SongActionsViewModel(
         viewModelScope.launch { library.artistIdByName(name)?.let(open) }
     }
 
-    suspend fun shareLines(song: Song): List<com.luchangcs.swan.core.designsystem.component.ShareLine>? =
+    suspend fun shareLines(song: Song): List<ShareLine>? =
         if (song.path.isEmpty()) null
-        else lyricsRepository.load(song)?.lyrics?.lines?.map { com.luchangcs.swan.core.designsystem.component.ShareLine(it.text, it.translation) }?.takeIf { it.isNotEmpty() }
+        else lyricsRepository.load(song)?.lyrics?.lines?.map { ShareLine(it.text, it.translation) }?.takeIf { it.isNotEmpty() }
 
     val playlists: StateFlow<List<Playlist>> = playlistRepository.playlists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -150,17 +168,17 @@ class LibraryViewModel @Inject constructor(
     player: PlayerController,
     private val scanner: LibraryScanner,
     private val settings: SettingsRepository,
-    private val lyricsSearch: com.luchangcs.swan.core.data.repository.LyricsSearch,
+    private val lyricsSearch: LyricsSearch,
     private val savedState: SavedStateHandle,
     playlistRepository: PlaylistRepository,
-    lyricsRepository: com.luchangcs.swan.core.data.repository.LyricsRepository,
-    statsRepository: com.luchangcs.swan.core.data.repository.StatsRepository,
-    recents: com.luchangcs.swan.core.data.history.RecentPlaysRepository,
-    private val sortKeys: com.luchangcs.swan.core.data.text.SortKeys,
+    lyricsRepository: LyricsRepository,
+    statsRepository: StatsRepository,
+    recents: RecentPlaysRepository,
+    private val sortKeys: SortKeys,
 ) : SongActionsViewModel(library, player, playlistRepository, lyricsRepository, statsRepository, recents) {
     val songSort = MutableStateFlow(SongSort())
     /** Folders tab shows every folder in one list instead of the tree; kept while the library page is rebuilt. */
-    val foldersFlat = androidx.compose.runtime.mutableStateOf(false)
+    val foldersFlat = mutableStateOf(false)
     val albumSort = MutableStateFlow(AlbumSort())
     val artistSort = MutableStateFlow(ArtistSort())
     val artistMode = MutableStateFlow(ArtistListMode.ARTISTS)
@@ -180,8 +198,8 @@ class LibraryViewModel @Inject constructor(
                 folderSort.value = s.folders
             }
             sortsLoaded.value = true
-            kotlinx.coroutines.flow.combine(
-                kotlinx.coroutines.flow.combine(songSort, albumSort, artistSort, artistMode) { a, b, c, d -> LibrarySorts(a, b, c, d) },
+            combine(
+                combine(songSort, albumSort, artistSort, artistMode) { a, b, c, d -> LibrarySorts(a, b, c, d) },
                 genreSort, folderSort,
             ) { s, g, f -> s.copy(genres = g, folders = f) }
                 .drop(1)
@@ -196,7 +214,7 @@ class LibraryViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val albums: StateFlow<List<Album>?> = sortsLoaded.filter { it }.flatMapLatest { albumSort }.flatMapLatest { library.albums(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    val artists: StateFlow<List<Artist>?> = sortsLoaded.filter { it }.flatMapLatest { kotlinx.coroutines.flow.combine(artistMode, artistSort) { m, s -> m to s } }
+    val artists: StateFlow<List<Artist>?> = sortsLoaded.filter { it }.flatMapLatest { combine(artistMode, artistSort) { m, s -> m to s } }
         .flatMapLatest { (mode, sort) ->
             val role = when (mode) {
                 ArtistListMode.ARTISTS -> ArtistRole.ARTIST
@@ -232,15 +250,15 @@ class LibraryViewModel @Inject constructor(
         get() = savedState["tab"] ?: 0
         set(value) { savedState["tab"] = value }
 
-    fun importM3u(name: String, bytes: ByteArray, baseDir: String?, onResult: (com.luchangcs.swan.core.data.playlist.M3uImportResult) -> Unit) {
+    fun importM3u(name: String, bytes: ByteArray, baseDir: String?, onResult: (M3uImportResult) -> Unit) {
         viewModelScope.launch { onResult(playlistRepository.importM3u(name, bytes, baseDir)) }
     }
 
-    fun createSmartPlaylist(name: String, rules: com.luchangcs.swan.core.data.playlist.SmartRules, onCreated: (Long) -> Unit) {
+    fun createSmartPlaylist(name: String, rules: SmartRules, onCreated: (Long) -> Unit) {
         viewModelScope.launch { onCreated(playlistRepository.create(name, rules = rules)) }
     }
 
-    suspend fun previewRules(rules: com.luchangcs.swan.core.data.playlist.SmartRules): Int = playlistRepository.preview(rules)
+    suspend fun previewRules(rules: SmartRules): Int = playlistRepository.preview(rules)
 
     /** Albums in random order, each played through in track order. */
     fun shuffleAlbums(albums: List<Album>) {
@@ -266,11 +284,11 @@ class LibraryViewModel @Inject constructor(
     /** Songs whose lyrics contain the query (one Chinese / Japanese / Korean character, or two of anything else). */
     /** Emphasizes what [query] matched in result rows. */
     fun highlighter(query: String): (String) -> List<IntRange> {
-        val q = com.luchangcs.swan.core.i18n.SearchMatcher.prepare(query)
+        val q = SearchMatcher.prepare(query)
         return { text -> runCatching { sortKeys.highlighter.ranges(text, q) }.getOrDefault(emptyList()) }
     }
 
-    val lyricsResults: StateFlow<Searched<List<com.luchangcs.swan.core.data.repository.LyricsMatch>>> = query.debounce(250).distinctUntilChanged()
+    val lyricsResults: StateFlow<Searched<List<LyricsMatch>>> = query.debounce(250).distinctUntilChanged()
         .mapLatest { q -> Searched(q, if (q.isBlank()) emptyList() else runCatching { lyricsSearch.search(q) }.getOrDefault(emptyList())) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Searched("", emptyList()))
 
@@ -314,9 +332,9 @@ internal data class LibrarySorts(
         fun decode(text: String): LibrarySorts? = runCatching {
             val p = text.split(',')
             LibrarySorts(
-                SongSort(com.luchangcs.swan.core.model.SongSortField.valueOf(p[0]), SortDirection.valueOf(p[1])),
-                AlbumSort(com.luchangcs.swan.core.model.AlbumSortField.valueOf(p[2]), SortDirection.valueOf(p[3])),
-                ArtistSort(com.luchangcs.swan.core.model.ArtistSortField.valueOf(p[4]), SortDirection.valueOf(p[5])),
+                SongSort(SongSortField.valueOf(p[0]), SortDirection.valueOf(p[1])),
+                AlbumSort(AlbumSortField.valueOf(p[2]), SortDirection.valueOf(p[3])),
+                ArtistSort(ArtistSortField.valueOf(p[4]), SortDirection.valueOf(p[5])),
                 ArtistListMode.valueOf(p[6]),
                 // Added later: older saved values don't have these.
                 collectionSort(p, 7),

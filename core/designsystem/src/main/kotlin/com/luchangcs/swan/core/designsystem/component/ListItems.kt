@@ -22,23 +22,27 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import com.luchangcs.swan.core.designsystem.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.luchangcs.swan.core.designsystem.R
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
 import com.luchangcs.swan.core.model.Album
@@ -81,7 +85,7 @@ fun SongRow(
     val options = LocalSongRowOptions.current
     val secondLine = subtitle ?: listOf(song.artist, song.album.orEmpty().takeIf { options.album }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
     // Compact: the cover is exactly as tall as the two text lines (24 + 20), so their edges line up.
-    val coverSize = if (options.compact) with(androidx.compose.ui.platform.LocalDensity.current) { 44.sp.toDp() }.coerceAtMost(60.dp) else metrics.listCoverSize
+    val coverSize = if (options.compact) with(LocalDensity.current) { 44.sp.toDp() }.coerceAtMost(60.dp) else metrics.listCoverSize
     Column(modifier) {
         Row(
             Modifier
@@ -152,7 +156,7 @@ fun SongRow(
                 }
             }
             when {
-                selected != null -> androidx.compose.material3.Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(horizontal = 12.dp))
+                selected != null -> Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(horizontal = 12.dp))
                 trailing != null -> trailing()
                 playing -> PlayingBars(LocalPlaybackActive.current, MaterialTheme.colorScheme.primary, Modifier.padding(horizontal = 13.dp).size(20.dp))
                 style == SwanStyle.MINIMAL -> Text(
@@ -195,7 +199,7 @@ data class SongRowOptions(
     val duration: Boolean = false,
 )
 
-val LocalSongRowOptions = androidx.compose.runtime.staticCompositionLocalOf { SongRowOptions() }
+val LocalSongRowOptions = staticCompositionLocalOf { SongRowOptions() }
 
 @Composable
 fun IndexHeader(label: String, modifier: Modifier = Modifier) {
@@ -254,7 +258,7 @@ fun ArtistCard(artist: Artist, subtitle: String, onClick: () -> Unit, modifier: 
     ) {
         CoverImage(artist.cover, artist.name, LocalSwanMetrics.current.artistShape, Modifier.fillMaxWidth().aspectRatio(1f), sizePx = 320)
         Spacer(Modifier.height(8.dp))
-        Text(artistDisplayName(artist.name), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(artistDisplayName(artist.name), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -284,9 +288,9 @@ fun ArtistRow(artist: Artist, subtitle: String, onClick: () -> Unit, modifier: M
 /** Songs without an artist tag are grouped under an internal placeholder name; show it in the user's language. */
 @Composable
 fun artistDisplayName(name: String): String = when (name) {
-    "<unknown>" -> androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_unknown_artist)
+    "<unknown>" -> stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_unknown_artist)
     // Album artist of compilations and of albums whose tracks have different artists.
-    "Various Artists" -> androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_various_artists)
+    "Various Artists" -> stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_various_artists)
     else -> name
 }
 
@@ -344,9 +348,9 @@ fun EmptyState(icon: ImageVector, title: String, message: String, modifier: Modi
             Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(40.dp))
         }
         Spacer(Modifier.height(16.dp))
-        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
-        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (action != null) {
             Spacer(Modifier.height(16.dp))
             action()

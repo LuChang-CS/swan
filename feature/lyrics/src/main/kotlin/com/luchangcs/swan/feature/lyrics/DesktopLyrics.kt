@@ -1,7 +1,10 @@
 package com.luchangcs.swan.feature.lyrics
 
+import android.app.Activity
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
-import com.luchangcs.swan.core.data.text.inAppLanguage
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.net.Uri
@@ -43,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.text.TextStyle
@@ -51,7 +55,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -66,6 +72,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.luchangcs.swan.core.data.settings.LyricsDisplaySettings
 import com.luchangcs.swan.core.data.settings.SettingsRepository
+import com.luchangcs.swan.core.data.text.inAppLanguage
 import com.luchangcs.swan.core.playback.PlaybackPlugin
 import com.luchangcs.swan.core.playback.PlayerController
 import com.luchangcs.swan.core.playback.PluginCommand
@@ -78,15 +85,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -129,7 +136,7 @@ class DesktopLyricsController @Inject constructor(
         appContext = context.applicationContext
         if (observeJob != null) return
         ProcessLifecycleOwner.get().lifecycle.addObserver(
-            androidx.lifecycle.LifecycleEventObserver { source, _ ->
+            LifecycleEventObserver { source, _ ->
                 appInForeground.value = source.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             },
         )
@@ -193,16 +200,16 @@ class DesktopLyricsController @Inject constructor(
 
     fun requestPermission(context: Context) {
         val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (context is android.app.Activity) {
+        if (context is Activity) {
             Toast.makeText(context, R.string.lyrics_overlay_permission, Toast.LENGTH_LONG).show()
             context.startActivity(intent)
             return
         }
         // From the media notification Android doesn't allow opening a screen directly: offer a tappable notice instead.
-        val nm = context.getSystemService(android.app.NotificationManager::class.java)
-        nm.createNotificationChannel(android.app.NotificationChannel(HINT_CHANNEL, context.inAppLanguage().getString(R.string.lyrics_desktop), android.app.NotificationManager.IMPORTANCE_DEFAULT))
-        val pending = android.app.PendingIntent.getActivity(context, 0, intent, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = androidx.core.app.NotificationCompat.Builder(context, HINT_CHANNEL)
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(HINT_CHANNEL, context.inAppLanguage().getString(R.string.lyrics_desktop), NotificationManager.IMPORTANCE_DEFAULT))
+        val pending = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = NotificationCompat.Builder(context, HINT_CHANNEL)
             .setSmallIcon(com.luchangcs.swan.core.playback.R.drawable.ic_notification_lyrics)
             .setContentTitle(context.inAppLanguage().getString(R.string.lyrics_desktop))
             .setContentText(context.inAppLanguage().getString(R.string.lyrics_overlay_permission))
@@ -284,7 +291,7 @@ class DesktopLyricsController @Inject constructor(
     internal fun update(transform: (LyricsDisplaySettings) -> LyricsDisplaySettings) = scope.launch { settings.updateLyricsDisplay(transform) }
 
     companion object {
-        const val ACTION_TOGGLE = com.luchangcs.swan.core.playback.PluginCommand.DESKTOP_LYRICS
+        const val ACTION_TOGGLE = PluginCommand.DESKTOP_LYRICS
         private const val HIDE_AFTER_PAUSE_MS = 3_000L
         private const val HINT_CHANNEL = "swan_hints"
         private const val HINT_NOTIFICATION_ID = 7342
@@ -368,7 +375,7 @@ private fun DesktopLyricsContent(controller: DesktopLyricsController, onDrag: (F
 }
 
 @Composable
-private fun Ctl(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+private fun Ctl(icon: ImageVector, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(40.dp)) { Icon(icon, null, tint = Color.White) }
 }
 

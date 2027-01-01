@@ -1,11 +1,14 @@
 package com.luchangcs.swan.feature.player
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.runtime.LaunchedEffect
-import com.luchangcs.swan.core.designsystem.theme.Motion
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,71 +26,96 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.basicMarquee
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.unit.Dp
-import androidx.compose.material.icons.rounded.Add
-import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
-import com.luchangcs.swan.core.data.settings.NpLayout
-import com.luchangcs.swan.core.data.settings.QualityField
-import com.luchangcs.swan.core.data.settings.MAX_NP_BUTTONS
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.luchangcs.swan.core.data.repository.WaveformRepository
+import com.luchangcs.swan.core.data.settings.LyricsAlign
+import com.luchangcs.swan.core.data.settings.MAX_NP_BUTTONS
 import com.luchangcs.swan.core.data.settings.NpButton
+import com.luchangcs.swan.core.data.settings.NpLayout
+import com.luchangcs.swan.core.data.settings.QualityField
+import com.luchangcs.swan.core.data.settings.SeekBarStyle
 import com.luchangcs.swan.core.designsystem.component.CoverImage
 import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
+import com.luchangcs.swan.core.designsystem.component.MenuDivider
 import com.luchangcs.swan.core.designsystem.component.SeekStyle
 import com.luchangcs.swan.core.designsystem.component.StyledSeekBar
+import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
+import com.luchangcs.swan.core.designsystem.component.SwanIcons
 import com.luchangcs.swan.core.designsystem.component.formatDuration
+import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
+import com.luchangcs.swan.core.designsystem.theme.Motion
+import com.luchangcs.swan.core.model.ArtworkRef
+import com.luchangcs.swan.core.model.Song
+import com.luchangcs.swan.core.playback.AbRepeat
 import com.luchangcs.swan.core.playback.RepeatMode
+import com.luchangcs.swan.core.playback.SleepTimer
+import kotlinx.coroutines.delay
 
 // Pieces of Now Playing shared by its layouts: top bar, title, seek bar, controls, the customisable button rows.
 
@@ -95,7 +123,7 @@ import com.luchangcs.swan.core.playback.RepeatMode
  * The color of Now Playing's text and icons (dimmed parts use it with less alpha): white, or dark on the light page of
  * a full-screen cover.
  */
-internal val LocalNpInk = androidx.compose.runtime.compositionLocalOf { Color.White }
+internal val LocalNpInk = compositionLocalOf { Color.White }
 
 /** [LocalNpInk] is dark: the page under it is light. */
 @Composable
@@ -105,21 +133,21 @@ internal fun npInkIsDark() = LocalNpInk.current.luminance() < 0.5f
  * A soft halo behind the text and icons of Now Playing's top bar where it's laid over a full-screen cover, in a color
  * that sets them off from whatever part of the picture is behind them (null: none).
  */
-internal val LocalNpGlow = androidx.compose.runtime.compositionLocalOf<Color?> { null }
+internal val LocalNpGlow = compositionLocalOf<Color?> { null }
 
 /** [style] with the [LocalNpGlow] halo, if any. */
 @Composable
-internal fun glowing(style: androidx.compose.ui.text.TextStyle): androidx.compose.ui.text.TextStyle =
-    LocalNpGlow.current?.let { style.copy(shadow = androidx.compose.ui.graphics.Shadow(it, Offset.Zero, blurRadius = 22f)) } ?: style
+internal fun glowing(style: TextStyle): TextStyle =
+    LocalNpGlow.current?.let { style.copy(shadow = Shadow(it, Offset.Zero, blurRadius = 22f)) } ?: style
 
 /** An icon with the [LocalNpGlow] halo behind it (blurred by the GPU, so from Android 12; the shade alone before). */
 @Composable
-internal fun NpGlowIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String?, tint: Color, modifier: Modifier = Modifier) {
+internal fun NpGlowIcon(icon: ImageVector, description: String?, tint: Color, modifier: Modifier = Modifier) {
     val glow = LocalNpGlow.current
     Box(contentAlignment = Alignment.Center) {
-        if (glow != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        if (glow != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // Twice: once is too faint around thin strokes.
-            repeat(2) { Icon(icon, null, tint = glow, modifier = modifier.blur(5.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)) }
+            repeat(2) { Icon(icon, null, tint = glow, modifier = modifier.blur(5.dp, BlurredEdgeTreatment.Unbounded)) }
         }
         Icon(icon, description, tint = tint, modifier = modifier)
     }
@@ -129,7 +157,7 @@ internal fun NpGlowIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, d
 @Composable
 internal fun rememberTitleAlign(c: NpCommon): LyricsAlignment {
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
-    return rememberLyricsAlign(com.luchangcs.swan.core.data.settings.LyricsAlign.valueOf(ui.titleAlign.name))
+    return rememberLyricsAlign(LyricsAlign.valueOf(ui.titleAlign.name))
 }
 
 /** The amber of a button that is on (sleep timer, speed, floating lyrics), deeper on a light page. */
@@ -145,8 +173,8 @@ internal fun NpEditBar(onReset: () -> Unit, onDone: () -> Unit) {
                 stringResource(R.string.np_edit_layout), style = MaterialTheme.typography.titleMedium, color = LocalNpInk.current,
                 modifier = Modifier.weight(1f).padding(start = 8.dp),
             )
-            androidx.compose.material3.TextButton(onClick = onReset) { Text(stringResource(R.string.np_customize_reset), color = LocalNpInk.current) }
-            androidx.compose.material3.FilledTonalButton(onClick = onDone) { Text(stringResource(R.string.np_edit_done)) }
+            TextButton(onClick = onReset) { Text(stringResource(R.string.np_customize_reset), color = LocalNpInk.current) }
+            FilledTonalButton(onClick = onDone) { Text(stringResource(R.string.np_edit_done)) }
         }
         Text(
             stringResource(R.string.np_edit_hint), style = MaterialTheme.typography.bodySmall, color = LocalNpInk.current.copy(alpha = 0.7f),
@@ -188,7 +216,7 @@ internal fun EditFrame(onClick: () -> Unit, modifier: Modifier = Modifier, conte
                 topLeft = Offset(w / 2, w / 2),
                 size = Size(size.width - w, size.height - w),
                 cornerRadius = CornerRadius(14.dp.toPx()),
-                style = Stroke(width = w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+                style = Stroke(width = w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
             )
         }.padding(2.dp),
         contentAlignment = Alignment.Center,
@@ -204,13 +232,13 @@ internal fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modi
     val sleep by c.viewModel.sleepTimer.collectAsStateWithLifecycle()
     val state by c.viewModel.state.collectAsStateWithLifecycle()
     val ab by c.viewModel.abRepeat.collectAsStateWithLifecycle()
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val dim = LocalNpInk.current.copy(alpha = 0.8f)
     val on = npOnColor()
     val long = c.onEditLayout
 
     @Composable
-    fun button(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: Color, onClick: () -> Unit) =
+    fun button(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) =
         NpIconButton(onClick = onClick, onLongClick = long, modifier = modifier, size = buttonSize) { Icon(icon, label, tint = tint, modifier = Modifier.size(iconSize)) }
 
     when (b) {
@@ -224,7 +252,7 @@ internal fun NpAction(c: NpCommon, b: NpButton, compact: Boolean, modifier: Modi
                 Modifier.size(iconSize + 16.dp).clip(CircleShape).then(if (lyricsActive) Modifier.background(ink.copy(alpha = 0.22f)) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(com.luchangcs.swan.core.designsystem.component.SwanIcons.Lyrics, stringResource(R.string.player_lyrics), tint = if (lyricsActive) ink else dim, modifier = Modifier.size(iconSize))
+                Icon(SwanIcons.Lyrics, stringResource(R.string.player_lyrics), tint = if (lyricsActive) ink else dim, modifier = Modifier.size(iconSize))
             }
         }
         // An icon like the other buttons (headphones, Bluetooth, USB or speaker); the name can go in the audio info line.
@@ -291,12 +319,12 @@ internal fun NpTopBar(
     album: String?,
     queuePosition: String?,
     onCollapse: () -> Unit,
-    ab: com.luchangcs.swan.core.playback.AbRepeat?,
+    ab: AbRepeat?,
     onAb: () -> Unit,
     onAbClear: () -> Unit,
     onAlbum: (() -> Unit)?,
     more: @Composable () -> Unit,
-    song: com.luchangcs.swan.core.model.Song? = null,
+    song: Song? = null,
     direction: Int = 1,
 ) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -344,7 +372,7 @@ internal fun NpCollapseButton(onCollapse: () -> Unit, modifier: Modifier = Modif
 
 /** The A-B loop being set or played: tap moves it on (set B, clear), × clears it. */
 @Composable
-internal fun AbRepeatChip(ab: com.luchangcs.swan.core.playback.AbRepeat, onAb: () -> Unit, onAbClear: () -> Unit) {
+internal fun AbRepeatChip(ab: AbRepeat, onAb: () -> Unit, onAbClear: () -> Unit) {
     Row(
         Modifier.clip(RoundedCornerShape(50)).background(LocalNpInk.current.copy(alpha = 0.18f)).clickable(onClick = onAb).padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -374,7 +402,7 @@ internal fun NpMoreMenu(
     onAddToPlaylist: (() -> Unit)?,
     onAudioEffects: () -> Unit,
     onEditTags: (() -> Unit)?,
-    ab: com.luchangcs.swan.core.playback.AbRepeat?,
+    ab: AbRepeat?,
     onAb: () -> Unit,
     onAlbum: (() -> Unit)?,
     onArtist: (() -> Unit)?,
@@ -384,9 +412,9 @@ internal fun NpMoreMenu(
     val desktop = rememberDesktopLyricsToggle(viewModel)
     Box {
         IconButton(onClick = { menu = true }) { NpGlowIcon(Icons.Rounded.MoreVert, stringResource(R.string.player_more), tint = LocalNpInk.current) }
-        com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        SwanDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.player_look)) }, onClick = { menu = false; onLook() })
-            com.luchangcs.swan.core.designsystem.component.MenuDivider()
+            MenuDivider()
             DropdownMenuItem(text = { Text(stringResource(R.string.player_queue)) }, onClick = { menu = false; onQueue() })
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.player_sleep_timer)) },
@@ -409,15 +437,15 @@ internal fun NpMoreMenu(
                 },
                 onClick = { menu = false; onAb() },
             )
-            com.luchangcs.swan.core.designsystem.component.MenuDivider()
+            MenuDivider()
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.player_desktop_lyrics)) },
-                trailingIcon = { androidx.compose.material3.Switch(checked = desktop.on, onCheckedChange = null, modifier = Modifier.scale(0.8f)) },
+                trailingIcon = { Switch(checked = desktop.on, onCheckedChange = null, modifier = Modifier.scale(0.8f)) },
                 onClick = { menu = false; desktop.toggle() },
             )
             onLyricsOffset?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_lyrics_offset_menu)) }, onClick = { menu = false; it() }) }
             onEditLyrics?.let { DropdownMenuItem(text = { Text(stringResource(R.string.lyrics_editor_menu)) }, onClick = { menu = false; it() }) }
-            com.luchangcs.swan.core.designsystem.component.MenuDivider()
+            MenuDivider()
             onAddToPlaylist?.let { DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist)) }, onClick = { menu = false; it() }) }
             DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_share)) }, onClick = { menu = false; onShare() })
             DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_song_info)) }, onClick = { menu = false; onInfo() })
@@ -432,12 +460,12 @@ internal fun NpMoreMenu(
 internal fun NpInfo(c: NpCommon) {
     val align = rememberTitleAlign(c)
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
-    val end = align.text == androidx.compose.ui.text.style.TextAlign.End
+    val end = align.text == TextAlign.End
     Row(verticalAlignment = Alignment.CenterVertically) {
         // Lined up at the end, the title button moves to the start; centered, the title stays in the middle of the page.
         if (end) {
             NpSlotView(c, NpLayout.Slot.Title, iconSize = 28.dp)
-        } else if (align.text == androidx.compose.ui.text.style.TextAlign.Center && (c.editing || ui.npLayout[NpLayout.Slot.Title] != null)) {
+        } else if (align.text == TextAlign.Center && (c.editing || ui.npLayout[NpLayout.Slot.Title] != null)) {
             Spacer(Modifier.size(48.dp))
         }
         SongSwap(c.song, c.skipDirection, Modifier.weight(1f), shift = 0.15f, enterScale = 1f, exitScale = 1f, contentAlignment = align.box, follow = SwipeFollow.TEXT) { song ->
@@ -457,7 +485,7 @@ internal fun NpInfo(c: NpCommon) {
 
 /** The song's artist: tap to open their page; with several artists, pick one. */
 @Composable
-internal fun NpArtist(c: NpCommon, song: com.luchangcs.swan.core.model.Song, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier) {
+internal fun NpArtist(c: NpCommon, song: Song, style: TextStyle, modifier: Modifier = Modifier) {
     val artists = remember(song.artist) { song.artist.split(" / ").map { it.trim() }.filter { it.isNotEmpty() && it != "<unknown>" } }
     var pick by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -470,10 +498,10 @@ internal fun NpArtist(c: NpCommon, song: com.luchangcs.swan.core.model.Song, sty
                 onLongClick = c.onCustomize,
             ),
         )
-        com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
+        SwanDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
             val artistCover by c.viewModel.artistCover.collectAsStateWithLifecycle()
             artists.forEach { name ->
-                androidx.compose.material3.DropdownMenuItem(
+                DropdownMenuItem(
                     text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { ArtistAvatar(artistCover(name), name) },
                     onClick = { pick = false; c.onOpenArtist(name) },
@@ -485,9 +513,9 @@ internal fun NpArtist(c: NpCommon, song: com.luchangcs.swan.core.model.Song, sty
 
 /** Icon button that also opens the "what to show" sheet on long-press. */
 @Composable
-internal fun NpIconButton(onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 48.dp, content: @Composable () -> Unit) {
+internal fun NpIconButton(onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 48.dp, content: @Composable () -> Unit) {
     Box(
-        modifier.size(size).clip(CircleShape).combinedClickable(onClick = onClick, onLongClick = onLongClick, role = androidx.compose.ui.semantics.Role.Button),
+        modifier.size(size).clip(CircleShape).combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -501,7 +529,7 @@ internal fun NpSeek(c: NpCommon, modifier: Modifier = Modifier, compact: Boolean
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     val real by c.viewModel.waveform.collectAsStateWithLifecycle()
     // Low placeholder bars rise into the real envelope once it has been computed (cached after the first play).
-    val placeholder = remember { FloatArray(com.luchangcs.swan.core.data.repository.WaveformRepository.POINTS) { 0.12f } }
+    val placeholder = remember { FloatArray(WaveformRepository.POINTS) { 0.12f } }
     val mix = remember(c.song.id) { Animatable(0f) }
     LaunchedEffect(c.song.id, real) { if (real != null) mix.animateTo(1f, tween(Motion.COLOR_BLEND_MS)) }
     val target = real
@@ -516,7 +544,7 @@ internal fun NpSeek(c: NpCommon, modifier: Modifier = Modifier, compact: Boolean
             onSeek = { c.viewModel.seekTo((it * duration).toLong()) },
             playing = state.isPlaying,
             height = if (compact) 32.dp else 40.dp,
-            playedColor = if (ui.seekBarStyle == com.luchangcs.swan.core.data.settings.SeekBarStyle.GLOW && accent != null) lerp(accent, LocalNpInk.current, 0.35f) else LocalNpInk.current,
+            playedColor = if (ui.seekBarStyle == SeekBarStyle.GLOW && accent != null) lerp(accent, LocalNpInk.current, 0.35f) else LocalNpInk.current,
             remainingColor = LocalNpInk.current.copy(alpha = 0.28f),
         )
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
@@ -632,26 +660,26 @@ internal class DesktopLyricsToggle(val on: Boolean, val toggle: () -> Unit)
 @Composable
 internal fun rememberDesktopLyricsToggle(viewModel: PlayerViewModel): DesktopLyricsToggle {
     val on by viewModel.desktopLyrics.collectAsStateWithLifecycle()
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     return DesktopLyricsToggle(on) {
         when {
             on -> {
                 viewModel.setDesktopLyrics(false)
-                android.widget.Toast.makeText(context, R.string.player_desktop_off, android.widget.Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, R.string.player_desktop_off, Toast.LENGTH_SHORT).show()
             }
             !android.provider.Settings.canDrawOverlays(context) -> {
                 // Switched on now (as in Settings), so they appear as soon as the permission is granted.
                 viewModel.setDesktopLyrics(true)
-                android.widget.Toast.makeText(context, R.string.player_overlay_permission, android.widget.Toast.LENGTH_LONG).show()
+                Toast.makeText(context, R.string.player_overlay_permission, Toast.LENGTH_LONG).show()
                 runCatching {
                     context.startActivity(
-                        android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${context.packageName}")),
+                        Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")),
                     )
                 }
             }
             else -> {
                 viewModel.setDesktopLyrics(true)
-                android.widget.Toast.makeText(context, R.string.player_desktop_on, android.widget.Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, R.string.player_desktop_on, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -659,12 +687,12 @@ internal fun rememberDesktopLyricsToggle(viewModel: PlayerViewModel): DesktopLyr
 
 /** Time left on the sleep timer, ticking each second. */
 @Composable
-internal fun SleepRemaining(timer: com.luchangcs.swan.core.playback.SleepTimer) {
+internal fun SleepRemaining(timer: SleepTimer) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(timer) {
         while (true) {
             now = System.currentTimeMillis()
-            kotlinx.coroutines.delay(1_000)
+            delay(1_000)
         }
     }
     Text(formatDuration((timer.endsAt - now).coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
@@ -672,9 +700,9 @@ internal fun SleepRemaining(timer: com.luchangcs.swan.core.playback.SleepTimer) 
 
 /** Small artist picture for menus that list several artists, so they can be told apart at a glance. */
 @Composable
-internal fun ArtistAvatar(cover: com.luchangcs.swan.core.model.ArtworkRef?, name: String) {
-    com.luchangcs.swan.core.designsystem.component.CoverImage(
-        cover, name, com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.artistShape, Modifier.size(28.dp), sizePx = 96,
+internal fun ArtistAvatar(cover: ArtworkRef?, name: String) {
+    CoverImage(
+        cover, name, LocalSwanMetrics.current.artistShape, Modifier.size(28.dp), sizePx = 96,
     )
 }
 
@@ -683,7 +711,7 @@ internal fun ArtistAvatar(cover: com.luchangcs.swan.core.model.ArtworkRef?, name
  * value (0 on a cold start) for the first frames, which made the time and the seek bar jump once.
  */
 @Composable
-internal fun PlayerViewModel.collectPosition(): androidx.compose.runtime.State<Long> {
+internal fun PlayerViewModel.collectPosition(): State<Long> {
     val initial = remember { positionNow() }
     return position.collectAsStateWithLifecycle(initialValue = initial)
 }

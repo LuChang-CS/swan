@@ -2,34 +2,39 @@ package com.luchangcs.swan.core.data.settings
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import com.luchangcs.swan.core.model.PlayContext
-import com.luchangcs.swan.core.model.PlayContextKind
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.luchangcs.swan.core.model.PlayContext
+import com.luchangcs.swan.core.model.PlayContextKind
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
 // A corrupt settings file (power loss mid-write) resets to defaults instead of crashing every launch.
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
     name = "settings",
-    corruptionHandler = androidx.datastore.core.handlers.ReplaceFileCorruptionHandler { androidx.datastore.preferences.core.emptyPreferences() },
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
 const val MAX_RECENT_SEARCHES = 10
@@ -70,7 +75,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         val fullCoverPage = stringPreferencesKey("np_full_cover_page")
         val npBlur = intPreferencesKey("np_blur")
         val corner = stringPreferencesKey("corner_style")
-        val cornerScale = androidx.datastore.preferences.core.floatPreferencesKey("corner_scale")
+        val cornerScale = floatPreferencesKey("corner_scale")
         val roundArtists = booleanPreferencesKey("round_artists")
         val font = stringPreferencesKey("app_font")
         val npButtons = stringPreferencesKey("np_buttons")
@@ -107,7 +112,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         val recentSearches = stringPreferencesKey("recent_searches")
         val recentContexts = stringPreferencesKey("recent_contexts")
         val librarySorts = stringPreferencesKey("library_sorts")
-        val libraryIndexVersion = androidx.datastore.preferences.core.intPreferencesKey("library_index_version")
+        val libraryIndexVersion = intPreferencesKey("library_index_version")
     }
 
     // Lists are stored as text with one entry per line (entries may contain any symbol but newlines).
@@ -284,9 +289,9 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         }
     }
 
-    private val _fontVersion = kotlinx.coroutines.flow.MutableStateFlow(0)
+    private val _fontVersion = MutableStateFlow(0)
     /** Bumped after a custom font file is imported so the theme reloads it. */
-    val fontVersion: kotlinx.coroutines.flow.StateFlow<Int> = _fontVersion
+    val fontVersion: StateFlow<Int> = _fontVersion
 
     fun notifyFontChanged() { _fontVersion.value++ }
 
@@ -331,11 +336,11 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
                     "b" -> if (first != null) p[booleanPreferencesKey(e.key)] = first.toBoolean()
                     "i" -> first?.toIntOrNull()?.let { p[intPreferencesKey(e.key)] = it }
                     "l" -> first?.toLongOrNull()?.let { p[longPreferencesKey(e.key)] = it }
-                    "f" -> first?.toFloatOrNull()?.let { p[androidx.datastore.preferences.core.floatPreferencesKey(e.key)] = it }
+                    "f" -> first?.toFloatOrNull()?.let { p[floatPreferencesKey(e.key)] = it }
                     "set" -> {
                         // Folder lists from another phone would hide the whole library here.
                         val folders = e.key == Keys.excluded.name || e.key == Keys.included.name
-                        val values = if (folders) e.values.filter { java.io.File(it).isDirectory } else e.values
+                        val values = if (folders) e.values.filter { File(it).isDirectory } else e.values
                         if (!folders || values.isNotEmpty() || e.values.isEmpty()) p[stringSetPreferencesKey(e.key)] = values.toSet()
                     }
                 }

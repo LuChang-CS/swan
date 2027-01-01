@@ -1,39 +1,81 @@
 package com.luchangcs.swan.core.playback
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
-import com.luchangcs.swan.core.data.text.inAppLanguage
+import android.content.pm.ServiceInfo
+import android.media.audiofx.AudioEffect
 import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
+import androidx.core.app.NotificationCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.FlagSet
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.CacheBitmapLoader
+import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.luchangcs.swan.core.data.playlist.PlaylistRepository
 import com.luchangcs.swan.core.data.repository.LibraryRepository
+import com.luchangcs.swan.core.data.repository.ReplayGainInfo
 import com.luchangcs.swan.core.data.repository.StatsRepository
+import com.luchangcs.swan.core.data.scan.LibraryScanner
+import com.luchangcs.swan.core.data.settings.AudioSettings
+import com.luchangcs.swan.core.data.settings.NotificationButton
+import com.luchangcs.swan.core.data.settings.SettingsRepository
+import com.luchangcs.swan.core.data.text.inAppLanguage
 import com.luchangcs.swan.core.model.Song
+import com.luchangcs.swan.core.playback.audio.AudioEffects
+import com.luchangcs.swan.core.playback.audio.EffectsParams
+import com.luchangcs.swan.core.playback.audio.ReplayGain
+import com.luchangcs.swan.core.playback.audio.SpectrumAnalyzer
+import com.luchangcs.swan.core.playback.pack.DecoderPack
+import com.luchangcs.swan.core.playback.pack.PackMissingException
+import com.luchangcs.swan.core.playback.pack.RoutingDataSource
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.CopyOnWriteArraySet
 import javax.inject.Inject
 
 /**
@@ -47,16 +89,16 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var stats: StatsRepository
     @Inject lateinit var queueStore: QueueStore
     @Inject lateinit var shared: SharedPlaybackState
-    @Inject lateinit var spectrum: com.luchangcs.swan.core.playback.audio.SpectrumAnalyzer
+    @Inject lateinit var spectrum: SpectrumAnalyzer
     @Inject lateinit var plugins: Set<@JvmSuppressWildcards PlaybackPlugin>
     @Inject lateinit var titleOverride: SessionTitleOverride
-    @Inject lateinit var effects: com.luchangcs.swan.core.playback.audio.AudioEffects
+    @Inject lateinit var effects: AudioEffects
     @Inject lateinit var outputs: AudioOutputTracker
-    @Inject lateinit var settings: com.luchangcs.swan.core.data.settings.SettingsRepository
+    @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var longPositions: LongAudioPositions
-    @Inject lateinit var decoderPack: com.luchangcs.swan.core.playback.pack.DecoderPack
-    @Inject lateinit var scanner: com.luchangcs.swan.core.data.scan.LibraryScanner
-    @Inject lateinit var playlistRepository: com.luchangcs.swan.core.data.playlist.PlaylistRepository
+    @Inject lateinit var decoderPack: DecoderPack
+    @Inject lateinit var scanner: LibraryScanner
+    @Inject lateinit var playlistRepository: PlaylistRepository
     private val browse by lazy { BrowseTree(library, playlistRepository) }
     // Lazy: shuffle from the notification reorders the queue the same way the app does.
     @Inject lateinit var controller: dagger.Lazy<PlayerController>
@@ -64,7 +106,7 @@ class PlaybackService : MediaLibraryService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     /** Saves (statistics, audiobook positions) that must finish even while the service is being destroyed. */
     private val persistScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val restoredSignal = kotlinx.coroutines.CompletableDeferred<Unit>()
+    private val restoredSignal = CompletableDeferred<Unit>()
     private lateinit var player: ExoPlayer
     private lateinit var session: MediaLibrarySession
     private lateinit var statsTracker: PlayStatsTracker
@@ -73,8 +115,8 @@ class PlaybackService : MediaLibraryService() {
     private var keepSavedWhileEmpty = false
     private var sleepJob: Job? = null
     private var pauseAtTransition = false
-    private var audioSettings = com.luchangcs.swan.core.data.settings.AudioSettings()
-    private val replayGainSource = kotlinx.coroutines.flow.MutableStateFlow<Pair<com.luchangcs.swan.core.data.repository.ReplayGainInfo?, Boolean>>(null to false)
+    private var audioSettings = AudioSettings()
+    private val replayGainSource = MutableStateFlow<Pair<ReplayGainInfo?, Boolean>>(null to false)
     private var fadeJob: Job? = null
     private lateinit var crossfader: Crossfader
     private var eqPreampDb = 0f
@@ -84,20 +126,20 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
-        val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
+        val renderers = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
-                context: android.content.Context,
+                context: Context,
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
-            ): androidx.media3.exoplayer.audio.AudioSink =
-                androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+            ): AudioSink =
+                DefaultAudioSink.Builder(context)
                     .setAudioProcessors(arrayOf(effects.processor, spectrum.processor))
                     .setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .build()
         }.setEnableDecoderFallback(true)
-        val mediaSources = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
-            com.luchangcs.swan.core.playback.pack.RoutingDataSource.Factory(this, decoderPack),
+        val mediaSources = DefaultMediaSourceFactory(
+            RoutingDataSource.Factory(this, decoderPack),
             NoPictureExtractorsFactory(),
         )
         player = ExoPlayer.Builder(this, renderers)
@@ -113,16 +155,16 @@ class PlaybackService : MediaLibraryService() {
         shared.audioSessionId = player.audioSessionId
         // Lets system and third-party equalizers attach to Swan's session.
         sendBroadcast(
-            Intent(android.media.audiofx.AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
-                .putExtra(android.media.audiofx.AudioEffect.EXTRA_AUDIO_SESSION, player.audioSessionId)
-                .putExtra(android.media.audiofx.AudioEffect.EXTRA_PACKAGE_NAME, packageName)
-                .putExtra(android.media.audiofx.AudioEffect.EXTRA_CONTENT_TYPE, android.media.audiofx.AudioEffect.CONTENT_TYPE_MUSIC),
+            Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
+                .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, player.audioSessionId)
+                .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
+                .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC),
         )
         crossfader = Crossfader(
             context = this, main = player, scope = scope,
             mediaSourceFactory = {
-                androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
-                    com.luchangcs.swan.core.playback.pack.RoutingDataSource.Factory(this, decoderPack),
+                DefaultMediaSourceFactory(
+                    RoutingDataSource.Factory(this, decoderPack),
                     NoPictureExtractorsFactory(),
                 )
             },
@@ -135,7 +177,7 @@ class PlaybackService : MediaLibraryService() {
             },
             paramsFor = { item ->
                 val info = MediaItems.songId(item)?.let { library.replayGain(it) }
-                effects.params.copy(gainDb = eqPreampDb + com.luchangcs.swan.core.playback.audio.ReplayGain.gainDb(audioSettings, info, false))
+                effects.params.copy(gainDb = eqPreampDb + ReplayGain.gainDb(audioSettings, info, false))
             },
             isSameAlbumInOrder = { a, b ->
                 val album = a.mediaMetadata.albumTitle?.toString()
@@ -159,7 +201,7 @@ class PlaybackService : MediaLibraryService() {
         val builder = MediaLibrarySession.Builder(this, FadingPlayer(player), LibraryCallback())
             // Cached: the notification is rebuilt on every metadata change (each lyric line with car lyrics on), which
             // would otherwise re-read and decode the embedded cover every time.
-            .setBitmapLoader(androidx.media3.session.CacheBitmapLoader(ArtworkBitmapLoader(this)))
+            .setBitmapLoader(CacheBitmapLoader(ArtworkBitmapLoader(this)))
         builder.setSessionActivity(PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         session = builder.build()
 
@@ -239,17 +281,17 @@ class PlaybackService : MediaLibraryService() {
             restoredSignal.await()
             delay(FOREGROUND_GRACE_MS)
             if (foregroundServiceType != 0 || player.playWhenReady && player.mediaItemCount > 0) return@launch
-            val nm = getSystemService(android.app.NotificationManager::class.java)
+            val nm = getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(
-                android.app.NotificationChannel(IDLE_CHANNEL, inAppLanguage().getString(R.string.playback_idle_channel), android.app.NotificationManager.IMPORTANCE_MIN),
+                NotificationChannel(IDLE_CHANNEL, inAppLanguage().getString(R.string.playback_idle_channel), NotificationManager.IMPORTANCE_MIN),
             )
-            val n = androidx.core.app.NotificationCompat.Builder(this@PlaybackService, IDLE_CHANNEL)
+            val n = NotificationCompat.Builder(this@PlaybackService, IDLE_CHANNEL)
                 .setSmallIcon(androidx.media3.session.R.drawable.media3_notification_small_icon)
                 .setContentTitle(inAppLanguage().getString(R.string.playback_idle_channel))
-                .setPriority(androidx.core.app.NotificationCompat.PRIORITY_MIN)
+                .setPriority(NotificationCompat.PRIORITY_MIN)
                 .build()
             runCatching {
-                startForeground(IDLE_NOTIFICATION_ID, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                startForeground(IDLE_NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
                 stopForeground(STOP_FOREGROUND_REMOVE)
             }
             if (!player.playWhenReady) stopSelf()
@@ -266,9 +308,9 @@ class PlaybackService : MediaLibraryService() {
         snapshotQueue()?.let { queue -> persistScope.launch { writeQueue(queue) } }
         saveLongAudioPosition()
         sendBroadcast(
-            Intent(android.media.audiofx.AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
-                .putExtra(android.media.audiofx.AudioEffect.EXTRA_AUDIO_SESSION, player.audioSessionId)
-                .putExtra(android.media.audiofx.AudioEffect.EXTRA_PACKAGE_NAME, packageName),
+            Intent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
+                .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, player.audioSessionId)
+                .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName),
         )
         plugins.forEach { it.onServiceStopped() }
         headsetResume.stop()
@@ -299,7 +341,7 @@ class PlaybackService : MediaLibraryService() {
             if (goneWhilePlaying.isNotEmpty()) scope.launch(Dispatchers.Main) { dropFinishedGoneSongs() }
         }
 
-        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
             updateReplayGainSource()
         }
 
@@ -313,9 +355,9 @@ class PlaybackService : MediaLibraryService() {
             if (playbackState == Player.STATE_READY) consecutiveErrors = 0
         }
 
-        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+        override fun onPlayerError(error: PlaybackException) {
             val title = player.currentMediaItem?.mediaMetadata?.title?.toString().orEmpty()
-            val needsPack = generateSequence<Throwable>(error) { it.cause }.any { it is com.luchangcs.swan.core.playback.pack.PackMissingException }
+            val needsPack = generateSequence<Throwable>(error) { it.cause }.any { it is PackMissingException }
             shared.report(PlaybackIssue(title, if (needsPack) PlaybackIssue.Kind.NEEDS_DECODER_PACK else PlaybackIssue.Kind.FAILED))
             // Skip the broken song, but don't spin through a whole queue of unplayable files, and never come back round
             // to one that already failed (with repeat all, a one-song queue would fail again and again).
@@ -364,10 +406,10 @@ class PlaybackService : MediaLibraryService() {
     private suspend fun writeQueue(queue: SavedQueue) {
         try {
             queueStore.save(queue)
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            android.util.Log.w("PlaybackService", "saving the queue failed", e)
+            Log.w("PlaybackService", "saving the queue failed", e)
         }
     }
 
@@ -396,7 +438,7 @@ class PlaybackService : MediaLibraryService() {
             }
             keepSavedWhileEmpty = saved.songIds.isNotEmpty() && player.mediaItemCount == 0
         } catch (e: Exception) {
-            android.util.Log.w("PlaybackService", "restoring the queue failed", e)
+            Log.w("PlaybackService", "restoring the queue failed", e)
             keepSavedWhileEmpty = true
         } finally {
             restored = true
@@ -409,7 +451,7 @@ class PlaybackService : MediaLibraryService() {
      * Where to resume in a restored queue whose deleted songs were dropped: the saved song if it's still there
      * (with its position), otherwise the song that followed it, from the start.
      */
-    private fun restoredIndex(saved: SavedQueue, songs: List<com.luchangcs.swan.core.model.Song>): Pair<Int, Long> {
+    private fun restoredIndex(saved: SavedQueue, songs: List<Song>): Pair<Int, Long> {
         val currentId = saved.songIds.getOrNull(saved.index)
         val present = songs.mapTo(HashSet()) { it.id }
         if (currentId != null && currentId in present) {
@@ -424,14 +466,14 @@ class PlaybackService : MediaLibraryService() {
     // ---------- audio effects ----------
 
     private suspend fun applyAudioSettings() {
-        kotlinx.coroutines.flow.combine(settings.audio, outputs.output, replayGainSource) { a, out, rg -> Triple(a, out, rg) }
+        combine(settings.audio, outputs.output, replayGainSource) { a, out, rg -> Triple(a, out, rg) }
             .collect { (a, out, rg) ->
                 audioSettings = a
                 val eq = a.profileFor(out.key)
                 eqPreampDb = if (eq.enabled) eq.preampDb else 0f
-                effects.params = com.luchangcs.swan.core.playback.audio.EffectsParams(
+                effects.params = EffectsParams(
                     eqGainsDb = if (eq.enabled) eq.gainsDb.toFloatArray() else null,
-                    gainDb = (if (eq.enabled) eq.preampDb else 0f) + com.luchangcs.swan.core.playback.audio.ReplayGain.gainDb(a, rg.first, rg.second),
+                    gainDb = (if (eq.enabled) eq.preampDb else 0f) + ReplayGain.gainDb(a, rg.first, rg.second),
                     balance = a.balance,
                     mono = a.mono,
                 )
@@ -457,7 +499,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** Pause / resume with a short volume ramp (Settings › Audio). */
-    private inner class FadingPlayer(private val exo: ExoPlayer) : androidx.media3.common.ForwardingPlayer(exo) {
+    private inner class FadingPlayer(private val exo: ExoPlayer) : ForwardingPlayer(exo) {
         private fun fadeMs(): Int = if (audioSettings.fadeOnPause) audioSettings.fadeMs else 0
 
         // Every "previous" (app, notification, headset, car) comes through here; the user can turn off going back
@@ -467,14 +509,14 @@ class PlaybackService : MediaLibraryService() {
         }
 
         // ---- car lyrics: report the current lyric line as the title, "Title · Artist" as the artist ----
-        private val listeners = java.util.concurrent.CopyOnWriteArraySet<androidx.media3.common.Player.Listener>()
+        private val listeners = CopyOnWriteArraySet<Player.Listener>()
 
         init {
             scope.launch {
                 titleOverride.title.collect {
                     val metadata = mediaMetadata
-                    val events = androidx.media3.common.Player.Events(
-                        androidx.media3.common.FlagSet.Builder().add(androidx.media3.common.Player.EVENT_MEDIA_METADATA_CHANGED).build(),
+                    val events = Player.Events(
+                        FlagSet.Builder().add(Player.EVENT_MEDIA_METADATA_CHANGED).build(),
                     )
                     listeners.forEach { l ->
                         l.onMediaMetadataChanged(metadata)
@@ -484,12 +526,12 @@ class PlaybackService : MediaLibraryService() {
             }
         }
 
-        override fun addListener(listener: androidx.media3.common.Player.Listener) {
+        override fun addListener(listener: Player.Listener) {
             listeners += listener
             super.addListener(listener)
         }
 
-        override fun removeListener(listener: androidx.media3.common.Player.Listener) {
+        override fun removeListener(listener: Player.Listener) {
             listeners -= listener
             super.removeListener(listener)
         }
@@ -514,11 +556,11 @@ class PlaybackService : MediaLibraryService() {
         private fun setFadingOut(value: Boolean) {
             if (fadingOut == value) return
             fadingOut = value
-            val reason = androidx.media3.common.Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
-            val events = androidx.media3.common.Player.Events(
-                androidx.media3.common.FlagSet.Builder()
-                    .add(androidx.media3.common.Player.EVENT_PLAY_WHEN_READY_CHANGED)
-                    .add(androidx.media3.common.Player.EVENT_IS_PLAYING_CHANGED)
+            val reason = Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
+            val events = Player.Events(
+                FlagSet.Builder()
+                    .add(Player.EVENT_PLAY_WHEN_READY_CHANGED)
+                    .add(Player.EVENT_IS_PLAYING_CHANGED)
                     .build(),
             )
             listeners.forEach { l ->
@@ -569,9 +611,9 @@ class PlaybackService : MediaLibraryService() {
          * step's delay runs long, which stretched a 300 ms fade to two seconds of music played after "pause".
          */
         private suspend fun ramp(from: Float, to: Float, ms: Int) {
-            val start = android.os.SystemClock.elapsedRealtime()
+            val start = SystemClock.elapsedRealtime()
             while (true) {
-                val t = ((android.os.SystemClock.elapsedRealtime() - start).toFloat() / ms).coerceIn(0f, 1f)
+                val t = ((SystemClock.elapsedRealtime() - start).toFloat() / ms).coerceIn(0f, 1f)
                 exo.volume = from + (to - from) * t
                 if (t >= 1f) return
                 delay(RAMP_STEP_MS)
@@ -642,10 +684,10 @@ class PlaybackService : MediaLibraryService() {
     // ---------- notification buttons ----------
 
     private var favoriteJob: Job? = null
-    private val repeatMode = kotlinx.coroutines.flow.MutableStateFlow(Player.REPEAT_MODE_OFF)
+    private val repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
 
     private class ButtonState(
-        val chosen: List<com.luchangcs.swan.core.data.settings.NotificationButton>,
+        val chosen: List<NotificationButton>,
         val favorite: Boolean,
         val plugins: List<PluginCommand>,
         val shuffled: Boolean,
@@ -657,49 +699,49 @@ class PlaybackService : MediaLibraryService() {
         favoriteJob?.cancel()
         val id = MediaItems.songId(player.currentMediaItem)
         favoriteJob = scope.launch {
-            val favorite = if (id != null) library.isFavorite(id) else kotlinx.coroutines.flow.flowOf(false)
-            val pluginButtons = if (plugins.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList())
-            else kotlinx.coroutines.flow.combine(plugins.map { it.commandsFlow() }) { lists -> lists.flatMap { it } }
+            val favorite = if (id != null) library.isFavorite(id) else flowOf(false)
+            val pluginButtons = if (plugins.isEmpty()) flowOf(emptyList())
+            else combine(plugins.map { it.commandsFlow() }) { lists -> lists.flatMap { it } }
             val chosen = settings.audio.map { it.notificationButtons }.distinctUntilChanged()
-            kotlinx.coroutines.flow.combine(chosen, favorite, pluginButtons, shared.shuffledState, repeatMode) { c, f, p, s, r -> ButtonState(c, f, p, s, r) }
+            combine(chosen, favorite, pluginButtons, shared.shuffledState, repeatMode) { c, f, p, s, r -> ButtonState(c, f, p, s, r) }
                 .collect { s -> session.setMediaButtonPreferences(s.chosen.mapNotNull { button(it, s) }) }
         }
     }
 
-    private fun button(kind: com.luchangcs.swan.core.data.settings.NotificationButton, s: ButtonState): androidx.media3.session.CommandButton? {
+    private fun button(kind: NotificationButton, s: ButtonState): CommandButton? {
         val text = inAppLanguage()
         // Overflow slot: a ±10 s icon would otherwise take the place of previous / next (also on the lock screen and in cars).
-        fun make(icon: Int, label: Int, action: String) = androidx.media3.session.CommandButton.Builder(icon)
+        fun make(icon: Int, label: Int, action: String) = CommandButton.Builder(icon)
             .setDisplayName(text.getString(label))
-            .setSessionCommand(androidx.media3.session.SessionCommand(action, Bundle.EMPTY))
-            .setSlots(androidx.media3.session.CommandButton.SLOT_OVERFLOW)
+            .setSessionCommand(SessionCommand(action, Bundle.EMPTY))
+            .setSlots(CommandButton.SLOT_OVERFLOW)
             .build()
         return when (kind) {
-            com.luchangcs.swan.core.data.settings.NotificationButton.NONE -> null
-            com.luchangcs.swan.core.data.settings.NotificationButton.FAVORITE ->
+            NotificationButton.NONE -> null
+            NotificationButton.FAVORITE ->
                 make(
-                    if (s.favorite) androidx.media3.session.CommandButton.ICON_HEART_FILLED else androidx.media3.session.CommandButton.ICON_HEART_UNFILLED,
+                    if (s.favorite) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED,
                     if (s.favorite) R.string.playback_unfavorite else R.string.playback_favorite, ACTION_FAVORITE,
                 )
-            com.luchangcs.swan.core.data.settings.NotificationButton.DESKTOP_LYRICS -> s.plugins.firstOrNull { it.action == PluginCommand.DESKTOP_LYRICS }?.let { c ->
-                androidx.media3.session.CommandButton.Builder(androidx.media3.session.CommandButton.ICON_UNDEFINED)
+            NotificationButton.DESKTOP_LYRICS -> s.plugins.firstOrNull { it.action == PluginCommand.DESKTOP_LYRICS }?.let { c ->
+                CommandButton.Builder(CommandButton.ICON_UNDEFINED)
                     .setCustomIconResId(c.icon)
                     .setDisplayName(text.getString(c.label))
-                    .setSessionCommand(androidx.media3.session.SessionCommand(c.action, Bundle.EMPTY))
-                    .setSlots(androidx.media3.session.CommandButton.SLOT_OVERFLOW)
+                    .setSessionCommand(SessionCommand(c.action, Bundle.EMPTY))
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build()
             }
-            com.luchangcs.swan.core.data.settings.NotificationButton.SHUFFLE -> make(
-                if (s.shuffled) androidx.media3.session.CommandButton.ICON_SHUFFLE_ON else androidx.media3.session.CommandButton.ICON_SHUFFLE_OFF,
+            NotificationButton.SHUFFLE -> make(
+                if (s.shuffled) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF,
                 if (s.shuffled) R.string.playback_shuffle_on else R.string.playback_shuffle_off, ACTION_SHUFFLE,
             )
-            com.luchangcs.swan.core.data.settings.NotificationButton.REPEAT -> when (s.repeat) {
-                Player.REPEAT_MODE_ALL -> make(androidx.media3.session.CommandButton.ICON_REPEAT_ALL, R.string.playback_repeat_all, ACTION_REPEAT)
-                Player.REPEAT_MODE_ONE -> make(androidx.media3.session.CommandButton.ICON_REPEAT_ONE, R.string.playback_repeat_one, ACTION_REPEAT)
-                else -> make(androidx.media3.session.CommandButton.ICON_REPEAT_OFF, R.string.playback_repeat_off, ACTION_REPEAT)
+            NotificationButton.REPEAT -> when (s.repeat) {
+                Player.REPEAT_MODE_ALL -> make(CommandButton.ICON_REPEAT_ALL, R.string.playback_repeat_all, ACTION_REPEAT)
+                Player.REPEAT_MODE_ONE -> make(CommandButton.ICON_REPEAT_ONE, R.string.playback_repeat_one, ACTION_REPEAT)
+                else -> make(CommandButton.ICON_REPEAT_OFF, R.string.playback_repeat_off, ACTION_REPEAT)
             }
-            com.luchangcs.swan.core.data.settings.NotificationButton.REWIND_10 -> make(androidx.media3.session.CommandButton.ICON_SKIP_BACK_10, R.string.playback_rewind_10, ACTION_REWIND)
-            com.luchangcs.swan.core.data.settings.NotificationButton.FORWARD_10 -> make(androidx.media3.session.CommandButton.ICON_SKIP_FORWARD_10, R.string.playback_forward_10, ACTION_FORWARD)
+            NotificationButton.REWIND_10 -> make(CommandButton.ICON_SKIP_BACK_10, R.string.playback_rewind_10, ACTION_REWIND)
+            NotificationButton.FORWARD_10 -> make(CommandButton.ICON_SKIP_FORWARD_10, R.string.playback_forward_10, ACTION_FORWARD)
         }
     }
 
@@ -768,10 +810,10 @@ class PlaybackService : MediaLibraryService() {
 
     private inner class LibraryCallback : MediaLibrarySession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            val commands = androidx.media3.session.MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
-                .add(androidx.media3.session.SessionCommand(ACTION_FAVORITE, Bundle.EMPTY))
-                .apply { listOf(ACTION_SHUFFLE, ACTION_REPEAT, ACTION_REWIND, ACTION_FORWARD).forEach { add(androidx.media3.session.SessionCommand(it, Bundle.EMPTY)) } }
-                .apply { plugins.flatMap { it.commands() }.forEach { add(androidx.media3.session.SessionCommand(it.action, Bundle.EMPTY)) } }
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                .add(SessionCommand(ACTION_FAVORITE, Bundle.EMPTY))
+                .apply { listOf(ACTION_SHUFFLE, ACTION_REPEAT, ACTION_REWIND, ACTION_FORWARD).forEach { add(SessionCommand(it, Bundle.EMPTY)) } }
+                .apply { plugins.flatMap { it.commands() }.forEach { add(SessionCommand(it.action, Bundle.EMPTY)) } }
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(commands).build()
         }
@@ -779,11 +821,11 @@ class PlaybackService : MediaLibraryService() {
         override fun onCustomCommand(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
-            customCommand: androidx.media3.session.SessionCommand,
+            customCommand: SessionCommand,
             args: Bundle,
-        ): ListenableFuture<androidx.media3.session.SessionResult> {
+        ): ListenableFuture<SessionResult> {
             handleCustomCommand(customCommand.customAction)
-            return com.google.common.util.concurrent.Futures.immediateFuture(androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS))
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
 
         override fun onGetLibraryRoot(
@@ -793,16 +835,16 @@ class PlaybackService : MediaLibraryService() {
         ): ListenableFuture<LibraryResult<MediaItem>> {
             // Lists by default; the albums tab asks for a grid of covers itself.
             val extras = Bundle().apply {
-                putInt(androidx.media3.session.MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, androidx.media3.session.MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
-                putInt(androidx.media3.session.MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, androidx.media3.session.MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+                putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+                putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
             }
-            return com.google.common.util.concurrent.Futures.immediateFuture(LibraryResult.ofItem(browse.root(), LibraryParams.Builder().setExtras(extras).build()))
+            return Futures.immediateFuture(LibraryResult.ofItem(browse.root(), LibraryParams.Builder().setExtras(extras).build()))
         }
 
         override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> =
             scope.future {
                 val song = BrowseTree.songId(mediaId)?.let { library.songsByIds(listOf(it)).firstOrNull() }
-                if (song != null) LibraryResult.ofItem(MediaItems.fromSong(song), null) else LibraryResult.ofError(androidx.media3.session.SessionError.ERROR_BAD_VALUE)
+                if (song != null) LibraryResult.ofItem(MediaItems.fromSong(song), null) else LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
             }
 
         override fun onGetChildren(
@@ -888,7 +930,7 @@ class PlaybackService : MediaLibraryService() {
                     val song = id?.let { library.songsByIds(listOf(it)).firstOrNull() }
                     MediaSession.MediaItemsWithStartPosition(listOfNotNull(song?.let(MediaItems::fromSong)), 0, 0)
                 } else {
-                    MediaSession.MediaItemsWithStartPosition(songs.map(MediaItems::fromSong), index, if (startPositionMs == androidx.media3.common.C.TIME_UNSET) 0 else startPositionMs)
+                    MediaSession.MediaItemsWithStartPosition(songs.map(MediaItems::fromSong), index, if (startPositionMs == C.TIME_UNSET) 0 else startPositionMs)
                 }
             }
         }

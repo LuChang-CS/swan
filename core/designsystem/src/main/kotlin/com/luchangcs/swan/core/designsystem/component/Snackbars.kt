@@ -3,7 +3,11 @@ package com.luchangcs.swan.core.designsystem.component
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -20,10 +24,10 @@ fun SnackbarHostState.notify(scope: CoroutineScope, message: String, actionLabel
 }
 
 /** Shows [message] with "Undo" in the app's snackbar; returns the function to call with the undo action. */
-@androidx.compose.runtime.Composable
+@Composable
 fun rememberUndoNotice(message: String): (onUndo: () -> Unit) -> Unit {
     val host = LocalSnackbarHost.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val label = androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_undo)
-    return androidx.compose.runtime.remember(host, message, label) { { onUndo -> host?.notify(scope, message, label, onUndo) } }
+    val scope = rememberCoroutineScope()
+    val label = stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_undo)
+    return remember(host, message, label) { { onUndo -> host?.notify(scope, message, label, onUndo) } }
 }

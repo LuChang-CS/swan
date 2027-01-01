@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.database.ContentObserver
 import android.media.AudioManager
+import android.media.MediaRouter2
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -211,7 +212,7 @@ private const val VOLUME_CHANGED_ACTION = "android.media.VOLUME_CHANGED_ACTION"
 
 /** Opens the system output picker (Android 14+ API, SystemUI dialog on 11–13, Bluetooth settings otherwise). */
 fun showOutputSwitcher(context: Context) {
-    if (Build.VERSION.SDK_INT >= 34 && runCatching { android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher() }.getOrDefault(false)) return
+    if (Build.VERSION.SDK_INT >= 34 && runCatching { MediaRouter2.getInstance(context).showSystemOutputSwitcher() }.getOrDefault(false)) return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         val sent = runCatching {
             context.sendBroadcast(

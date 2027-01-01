@@ -8,10 +8,17 @@ import com.luchangcs.swan.core.metadata.tags.TagEdit
 import com.luchangcs.swan.core.metadata.tags.TagReader
 import com.luchangcs.swan.core.metadata.tags.TagWriter
 import com.luchangcs.swan.core.metadata.tags.UnsupportedTagFormatException
+import org.junit.Assume
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.channels.ReadableByteChannel
+import java.nio.channels.WritableByteChannel
 
 class TagWriterTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -105,29 +112,29 @@ class TagWriterTest {
 
     /** A channel that fails after [budget] written bytes, like a storage device that fills up. */
     private class FailingChannel(
-        private val d: java.nio.channels.FileChannel,
+        private val d: FileChannel,
         private var budget: Long,
-        private val failure: () -> Throwable = { java.io.IOException("No space left on device") },
-    ) : java.nio.channels.FileChannel() {
+        private val failure: () -> Throwable = { IOException("No space left on device") },
+    ) : FileChannel() {
         private fun spend(n: Int) { budget -= n; if (budget < 0) throw failure() }
-        override fun write(src: java.nio.ByteBuffer, position: Long): Int {
+        override fun write(src: ByteBuffer, position: Long): Int {
             val n = minOf(src.remaining().toLong(), maxOf(budget, 1)).toInt()
             val slice = src.duplicate().apply { limit(position() + n) }
             spend(n)
             return d.write(slice, position).also { src.position(src.position() + it) }
         }
-        override fun read(dst: java.nio.ByteBuffer) = d.read(dst)
-        override fun read(dsts: Array<out java.nio.ByteBuffer>, offset: Int, length: Int) = d.read(dsts, offset, length)
-        override fun write(src: java.nio.ByteBuffer) = d.write(src)
-        override fun write(srcs: Array<out java.nio.ByteBuffer>, offset: Int, length: Int) = d.write(srcs, offset, length)
+        override fun read(dst: ByteBuffer) = d.read(dst)
+        override fun read(dsts: Array<out ByteBuffer>, offset: Int, length: Int) = d.read(dsts, offset, length)
+        override fun write(src: ByteBuffer) = d.write(src)
+        override fun write(srcs: Array<out ByteBuffer>, offset: Int, length: Int) = d.write(srcs, offset, length)
         override fun position() = d.position()
-        override fun position(newPosition: Long): java.nio.channels.FileChannel = apply { d.position(newPosition) }
+        override fun position(newPosition: Long): FileChannel = apply { d.position(newPosition) }
         override fun size() = d.size()
-        override fun truncate(size: Long): java.nio.channels.FileChannel = apply { d.truncate(size) }
+        override fun truncate(size: Long): FileChannel = apply { d.truncate(size) }
         override fun force(metaData: Boolean) = d.force(metaData)
-        override fun transferTo(position: Long, count: Long, target: java.nio.channels.WritableByteChannel) = d.transferTo(position, count, target)
-        override fun transferFrom(src: java.nio.channels.ReadableByteChannel, position: Long, count: Long) = d.transferFrom(src, position, count)
-        override fun read(dst: java.nio.ByteBuffer, position: Long) = d.read(dst, position)
+        override fun transferTo(position: Long, count: Long, target: WritableByteChannel) = d.transferTo(position, count, target)
+        override fun transferFrom(src: ReadableByteChannel, position: Long, count: Long) = d.transferFrom(src, position, count)
+        override fun read(dst: ByteBuffer, position: Long) = d.read(dst, position)
         override fun map(mode: MapMode, position: Long, size: Long) = d.map(mode, position, size)
         override fun lock(position: Long, size: Long, shared: Boolean) = d.lock(position, size, shared)
         override fun tryLock(position: Long, size: Long, shared: Boolean) = d.tryLock(position, size, shared)
@@ -139,7 +146,7 @@ class TagWriterTest {
         val expected = file("expected.flac", original).also { TagWriter.write(it, edit, tmp.newFolder()) }.readBytes()
         val f = file("c.flac", original)
         val temp = tmp.newFolder("tagwriter")
-        val error = java.io.RandomAccessFile(f, "rw").use { raf ->
+        val error = RandomAccessFile(f, "rw").use { raf ->
             val io = TagWriter.Io(raf.channel, FailingChannel(raf.channel, budget = 100))
             runCatching { TagWriter.write(io, edit, temp) }.exceptionOrNull()
         }
@@ -147,7 +154,7 @@ class TagWriterTest {
         val e = error as TagWriter.InterruptedWriteException
         assertThat(e.tail.isFile).isTrue()
         assertThat(f.readBytes()).isNotEqualTo(expected)
-        java.io.RandomAccessFile(f, "rw").use { raf -> TagWriter.complete(TagWriter.Io(raf.channel, raf.channel), e.tail, e.offset) }
+        RandomAccessFile(f, "rw").use { raf -> TagWriter.complete(TagWriter.Io(raf.channel, raf.channel), e.tail, e.offset) }
         assertThat(f.readBytes()).isEqualTo(expected)
         assertEdited(f)
     }
@@ -160,7 +167,7 @@ class TagWriterTest {
         val expected = file("expected.flac", original).also { TagWriter.write(it, edit, tmp.newFolder()) }.readBytes()
         val f = file("d.flac", original)
         var handedOver: Pair<File, Long>? = null
-        val error = java.io.RandomAccessFile(f, "rw").use { raf ->
+        val error = RandomAccessFile(f, "rw").use { raf ->
             val io = TagWriter.Io(raf.channel, FailingChannel(raf.channel, budget = 100, failure = ::Killed))
             runCatching {
                 TagWriter.write(io, edit, tmp.newFolder("tagwriter")) { tail, offset ->
@@ -173,7 +180,7 @@ class TagWriterTest {
         assertThat(f.readBytes()).isNotEqualTo(expected)
         val (tail, offset) = handedOver!!
         assertThat(tail.isFile).isTrue()
-        java.io.RandomAccessFile(f, "rw").use { raf -> TagWriter.complete(TagWriter.Io(raf.channel, raf.channel), tail, offset) }
+        RandomAccessFile(f, "rw").use { raf -> TagWriter.complete(TagWriter.Io(raf.channel, raf.channel), tail, offset) }
         assertThat(f.readBytes()).isEqualTo(expected)
         assertEdited(f)
     }
@@ -186,7 +193,7 @@ class TagWriterTest {
 class TagWriterRealLibraryTest {
     @Test fun editCopiesOfRealFiles() {
         val library = System.getenv("SWAN_REAL_LIBRARY")?.let(::File)
-        org.junit.Assume.assumeTrue(library?.isDirectory == true)
+        Assume.assumeTrue(library?.isDirectory == true)
         library!!
         val out = File("/tmp/swan-tagwriter-real").apply { deleteRecursively(); mkdirs() }
         val files = (library.listFiles { f -> f.extension.lowercase() in setOf("flac", "mp3") }?.sortedBy { it.name } ?: emptyList())

@@ -5,10 +5,12 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 import com.luchangcs.swan.core.database.entity.AlbumArtistEntity
 import com.luchangcs.swan.core.database.entity.AlbumEntity
 import com.luchangcs.swan.core.database.entity.ArtistEntity
 import com.luchangcs.swan.core.database.entity.GenreEntity
+import com.luchangcs.swan.core.database.entity.LyricsIndexEntity
 import com.luchangcs.swan.core.database.entity.SongArtistEntity
 import com.luchangcs.swan.core.database.entity.SongEntity
 import com.luchangcs.swan.core.database.entity.SongGenreEntity
@@ -62,8 +64,8 @@ interface LibraryDao {
     @Query("UPDATE lyrics_index SET stamp = -1")
     suspend fun invalidateLyricsIndex()
 
-    @androidx.room.Upsert
-    suspend fun upsertLyrics(entries: List<com.luchangcs.swan.core.database.entity.LyricsIndexEntity>)
+    @Upsert
+    suspend fun upsertLyrics(entries: List<LyricsIndexEntity>)
 
     @Query("SELECT songId, text FROM lyrics_index WHERE text LIKE '%' || :escaped || '%' ESCAPE '\\' LIMIT :limit")
     suspend fun searchLyrics(escaped: String, limit: Int): List<LyricsHitRow>

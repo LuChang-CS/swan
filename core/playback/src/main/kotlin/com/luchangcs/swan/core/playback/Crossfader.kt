@@ -1,12 +1,17 @@
 package com.luchangcs.swan.core.playback
 
 import android.content.Context
+import android.media.AudioDeviceInfo
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.source.MediaSource
 import com.luchangcs.swan.core.playback.audio.AudioEffects
 import com.luchangcs.swan.core.playback.audio.EffectsParams
 import kotlinx.coroutines.CoroutineScope
@@ -38,7 +43,7 @@ internal class Crossfader(
     private val context: Context,
     private val main: ExoPlayer,
     private val scope: CoroutineScope,
-    private val mediaSourceFactory: () -> androidx.media3.exoplayer.source.MediaSource.Factory,
+    private val mediaSourceFactory: () -> MediaSource.Factory,
     private val config: () -> CrossfadeConfig,
     /** DSP settings for the incoming track (EQ of the current output + that track's ReplayGain). */
     private val paramsFor: suspend (MediaItem) -> EffectsParams,
@@ -54,7 +59,7 @@ internal class Crossfader(
     private var ownSeek = false
 
     /** Kept the same as the main player's so the overlap plays on the same device. */
-    var preferredAudioDevice: android.media.AudioDeviceInfo? = null
+    var preferredAudioDevice: AudioDeviceInfo? = null
         set(value) {
             field = value
             incoming?.setPreferredAudioDevice(value)
@@ -73,13 +78,13 @@ internal class Crossfader(
     }
 
     private fun incomingPlayer(): ExoPlayer = incoming ?: run {
-        val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(context) {
+        val renderers = object : DefaultRenderersFactory(context) {
             override fun buildAudioSink(
                 context: Context,
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
-            ): androidx.media3.exoplayer.audio.AudioSink =
-                androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+            ): AudioSink =
+                DefaultAudioSink.Builder(context)
                     .setAudioProcessors(arrayOf(incomingEffects.processor))
                     .setEnableFloatOutput(enableFloatOutput)
                     .build()

@@ -1,6 +1,9 @@
 package com.luchangcs.swan.core.data.playlist
 
+import android.content.Context
+import android.net.Uri
 import androidx.room.withTransaction
+import com.luchangcs.swan.core.data.files.ImageFiles
 import com.luchangcs.swan.core.data.repository.LibraryRepository
 import com.luchangcs.swan.core.data.settings.SettingsRepository
 import com.luchangcs.swan.core.data.text.SortKeys
@@ -12,8 +15,10 @@ import com.luchangcs.swan.core.database.entity.PlaylistEntryEntity
 import com.luchangcs.swan.core.metadata.playlist.M3u
 import com.luchangcs.swan.core.metadata.playlist.M3uEntry
 import com.luchangcs.swan.core.metadata.playlist.M3uPlaylist
+import com.luchangcs.swan.core.model.ArtworkRef
 import com.luchangcs.swan.core.model.Playlist
 import com.luchangcs.swan.core.model.PlaylistSong
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -37,7 +42,7 @@ data class M3uImportResult(val playlistId: Long, val matched: Int, val missing: 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 class PlaylistRepository @Inject constructor(
-    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
+    @ApplicationContext private val context: Context,
     private val db: SwanDatabase,
     private val sortKeys: SortKeys,
     private val settings: SettingsRepository,
@@ -71,9 +76,9 @@ class PlaylistRepository @Inject constructor(
     }
 
     /** Copies (and downsizes) a picked image into app storage and uses it as the cover. */
-    suspend fun setCoverImage(id: Long, image: android.net.Uri): Boolean = withContext(Dispatchers.IO) {
+    suspend fun setCoverImage(id: Long, image: Uri): Boolean = withContext(Dispatchers.IO) {
         val name = "$id-${System.currentTimeMillis()}.jpg"
-        val ok = com.luchangcs.swan.core.data.files.ImageFiles.importScaled(context, image, File(coversDir(), name), COVER_MAX_PX)
+        val ok = ImageFiles.importScaled(context, image, File(coversDir(), name), COVER_MAX_PX)
         if (ok) {
             dao.playlist(id)?.coverFile?.let { File(coversDir(), it).delete() }
             dao.setCover(id, null, name)
@@ -88,8 +93,8 @@ class PlaylistRepository @Inject constructor(
 
     fun coversDir(): File = File(context.filesDir, "playlist_covers").apply { mkdirs() }
 
-    private fun customImage(id: Long, file: String?): com.luchangcs.swan.core.model.ArtworkRef? =
-        file?.let { com.luchangcs.swan.core.model.ArtworkRef(-id, File(coversDir(), it).path, "", isImage = true) }
+    private fun customImage(id: Long, file: String?): ArtworkRef? =
+        file?.let { ArtworkRef(-id, File(coversDir(), it).path, "", isImage = true) }
 
     fun songs(id: Long): Flow<List<PlaylistSong>> = dao.observePlaylist(id).flatMapLatest { p ->
         val rules = SmartRules.decode(p?.smartRules)
@@ -111,7 +116,7 @@ class PlaylistRepository @Inject constructor(
 
     /** Names of the user's own (non-smart) playlists that contain [songId], for the song info sheet. */
     fun playlistNamesContaining(songId: Long): Flow<List<String>> =
-        kotlinx.coroutines.flow.combine(dao.observePlaylistsContaining(songId), dao.observePlaylists()) { ids, rows ->
+        combine(dao.observePlaylistsContaining(songId), dao.observePlaylists()) { ids, rows ->
             val set = ids.toSet()
             rows.filter { it.id in set && it.smartRules == null }.map { it.name }
         }

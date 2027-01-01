@@ -1,65 +1,95 @@
 package com.luchangcs.swan.feature.settings
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
-import com.luchangcs.swan.core.designsystem.component.LocalSettingsFocus
-import com.luchangcs.swan.core.designsystem.component.SettingsGroup
-import com.luchangcs.swan.core.designsystem.component.settingFocus
-import com.luchangcs.swan.core.designsystem.component.SettingsItem
-import com.luchangcs.swan.core.designsystem.component.SettingsSwitch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.luchangcs.swan.core.data.backup.BackupManager
+import com.luchangcs.swan.core.data.backup.CrashLog
+import com.luchangcs.swan.core.data.backup.LibraryNotReadyException
+import com.luchangcs.swan.core.data.files.SongFiles
+import com.luchangcs.swan.core.data.repository.StatsRepository
 import com.luchangcs.swan.core.data.scan.LibraryScanner
+import com.luchangcs.swan.core.data.scan.StorageAccess
+import com.luchangcs.swan.core.data.settings.AppFont
+import com.luchangcs.swan.core.data.settings.CustomFont
+import com.luchangcs.swan.core.data.settings.FullCoverPage
 import com.luchangcs.swan.core.data.settings.LibrarySettings
+import com.luchangcs.swan.core.data.settings.LyricsAlign
+import com.luchangcs.swan.core.data.settings.LyricsSize
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
+import com.luchangcs.swan.core.data.settings.NpBackground
 import com.luchangcs.swan.core.data.settings.ScrollerBubble
+import com.luchangcs.swan.core.data.settings.SeekBarStyle
 import com.luchangcs.swan.core.data.settings.SettingsRepository
+import com.luchangcs.swan.core.data.settings.StartPage
+import com.luchangcs.swan.core.data.settings.TapToPlay
 import com.luchangcs.swan.core.data.settings.ThemeMode
 import com.luchangcs.swan.core.data.settings.UiSettings
 import com.luchangcs.swan.core.data.settings.UiStyle
+import com.luchangcs.swan.core.data.settings.VisualizerStyle
+import com.luchangcs.swan.core.data.skin.Skin
+import com.luchangcs.swan.core.data.skin.SkinRepository
+import com.luchangcs.swan.core.designsystem.component.LocalSettingsFocus
+import com.luchangcs.swan.core.designsystem.component.SettingsGroup
+import com.luchangcs.swan.core.designsystem.component.SettingsItem
+import com.luchangcs.swan.core.designsystem.component.SettingsSwitch
+import com.luchangcs.swan.core.designsystem.component.settingFocus
+import com.luchangcs.swan.core.designsystem.component.shareFile
 import com.luchangcs.swan.core.designsystem.component.stableStatusBars
+import com.luchangcs.swan.core.playback.pack.DecoderPack
+import com.luchangcs.swan.core.playback.pack.PackStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -72,75 +102,75 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val scanner: LibraryScanner,
-    private val backup: com.luchangcs.swan.core.data.backup.BackupManager,
-    private val decoderPack: com.luchangcs.swan.core.playback.pack.DecoderPack,
-    private val skinRepository: com.luchangcs.swan.core.data.skin.SkinRepository,
-    private val stats: com.luchangcs.swan.core.data.repository.StatsRepository,
-    private val songFiles: com.luchangcs.swan.core.data.files.SongFiles,
+    private val backup: BackupManager,
+    private val decoderPack: DecoderPack,
+    private val skinRepository: SkinRepository,
+    private val stats: StatsRepository,
+    private val songFiles: SongFiles,
 ) : ViewModel() {
     fun unhide(paths: List<String>) = viewModelScope.launch { songFiles.unhide(paths) }
     /** Titles of hidden songs by path (files hidden by older versions may have none yet). */
-    val hiddenTitles: kotlinx.coroutines.flow.StateFlow<Map<String, Pair<String, String>>> = songFiles.hiddenSongTitles()
-        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), emptyMap())
+    val hiddenTitles: StateFlow<Map<String, Pair<String, String>>> = songFiles.hiddenSongTitles()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** Forgets listening history and statistics; favorites and playlists stay. */
-    fun clearHistory(context: android.content.Context) = viewModelScope.launch {
+    fun clearHistory(context: Context) = viewModelScope.launch {
         stats.clearHistory()
         settings.clearRecentContexts()
-        android.widget.Toast.makeText(context, R.string.settings_clear_history_done, android.widget.Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, R.string.settings_clear_history_done, Toast.LENGTH_SHORT).show()
     }
 
     val builtInSkins = skinRepository.builtIn
-    val importedSkins: StateFlow<List<com.luchangcs.swan.core.data.skin.Skin>> =
+    val importedSkins: StateFlow<List<Skin>> =
         skinRepository.imported.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    fun applySkin(skin: com.luchangcs.swan.core.data.skin.Skin) = updateUi { skin.applyTo(it) }
+    fun applySkin(skin: Skin) = updateUi { skin.applyTo(it) }
 
-    fun importSkin(context: android.content.Context, uri: android.net.Uri, onImported: (com.luchangcs.swan.core.data.skin.Skin) -> Unit) = viewModelScope.launch {
+    fun importSkin(context: Context, uri: Uri, onImported: (Skin) -> Unit) = viewModelScope.launch {
         skinRepository.import(uri).fold(
             onSuccess = onImported,
-            onFailure = { android.widget.Toast.makeText(context, R.string.skin_import_failed, android.widget.Toast.LENGTH_LONG).show() },
+            onFailure = { Toast.makeText(context, R.string.skin_import_failed, Toast.LENGTH_LONG).show() },
         )
     }
 
-    fun exportSkin(context: android.content.Context, uri: android.net.Uri, icon: String) = viewModelScope.launch {
+    fun exportSkin(context: Context, uri: Uri, icon: String) = viewModelScope.launch {
         // The file name the user chose names the skin; a unique id keeps several exported skins apart when imported.
         val fileName = runCatching {
-            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
         }.getOrNull()?.substringBeforeLast('.')?.trim()?.takeIf { it.isNotEmpty() && it != "my-skin" }
-        val skin = com.luchangcs.swan.core.data.skin.Skin.from(ui.value, "skin-${System.currentTimeMillis()}", fileName ?: context.getString(R.string.skin_my_skin), icon)
+        val skin = Skin.from(ui.value, "skin-${System.currentTimeMillis()}", fileName ?: context.getString(R.string.skin_my_skin), icon)
         val ok = runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { skinRepository.export(it, skin) } }.isSuccess
-        android.widget.Toast.makeText(context, if (ok) R.string.skin_exported else R.string.skin_export_failed, android.widget.Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, if (ok) R.string.skin_exported else R.string.skin_export_failed, Toast.LENGTH_SHORT).show()
     }
 
     fun deleteSkin(id: String) = viewModelScope.launch { skinRepository.delete(id) }
 
-    val packStatus = kotlinx.coroutines.flow.MutableStateFlow<com.luchangcs.swan.core.playback.pack.PackStatus?>(null)
+    val packStatus = MutableStateFlow<PackStatus?>(null)
 
     fun refreshPack() = viewModelScope.launch { packStatus.value = decoderPack.status() }
 
-    fun backup(context: android.content.Context, uri: android.net.Uri, version: String) {
+    fun backup(context: Context, uri: Uri, version: String) {
         val app = context.applicationContext
         backup.runDetached({ app.contentResolver.openOutputStream(uri, "wt")!!.use { backup.export(it, version) } }) { r ->
             val msg = r.fold(
                 { app.getString(R.string.settings_backup_done, it.favorites, it.playlists, it.events) },
                 { app.getString(R.string.settings_backup_failed, it.message ?: it.javaClass.simpleName) },
             )
-            android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_LONG).show()
+            Toast.makeText(app, msg, Toast.LENGTH_LONG).show()
         }
     }
 
-    fun restore(context: android.content.Context, uri: android.net.Uri) {
+    fun restore(context: Context, uri: Uri) {
         val app = context.applicationContext
         backup.runDetached({ app.contentResolver.openInputStream(uri)!!.use { backup.restore(it) } }) { r ->
             val msg = r.fold(
                 { app.getString(R.string.settings_restore_done, it.favorites, it.playlists, it.events, it.unmatched) },
                 {
-                    if (it is com.luchangcs.swan.core.data.backup.LibraryNotReadyException) app.getString(R.string.settings_restore_not_ready)
+                    if (it is LibraryNotReadyException) app.getString(R.string.settings_restore_not_ready)
                     else app.getString(R.string.settings_backup_failed, it.message ?: it.javaClass.simpleName)
                 },
             )
-            android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_LONG).show()
+            Toast.makeText(app, msg, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -151,12 +181,12 @@ class SettingsViewModel @Inject constructor(
 
     fun updateUi(transform: (UiSettings) -> UiSettings) = viewModelScope.launch { settings.updateUi(transform) }
 
-    fun importFont(context: android.content.Context, uri: android.net.Uri) = viewModelScope.launch {
-        if (com.luchangcs.swan.core.data.settings.CustomFont.import(context, uri)) {
+    fun importFont(context: Context, uri: Uri) = viewModelScope.launch {
+        if (CustomFont.import(context, uri)) {
             settings.notifyFontChanged()
-            settings.updateUi { it.copy(appFont = com.luchangcs.swan.core.data.settings.AppFont.CUSTOM) }
+            settings.updateUi { it.copy(appFont = AppFont.CUSTOM) }
         } else {
-            android.widget.Toast.makeText(context, R.string.appearance_font_invalid, android.widget.Toast.LENGTH_LONG).show()
+            Toast.makeText(context, R.string.appearance_font_invalid, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -200,11 +230,11 @@ fun SettingsScreen(
     val context = LocalContext.current
     var picker by rememberSaveable { mutableStateOf(Picker.NONE) }
     val languageTag = AppCompatDelegate.getApplicationLocales().toLanguageTags()
-    val backupLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         uri?.let { viewModel.backup(context, it, versionName) }
     }
-    var restoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var restoreUri by remember { mutableStateOf<Uri?>(null) }
+    val scope = rememberCoroutineScope()
     var pendingFilter by remember { mutableStateOf<Pair<(LibrarySettings) -> LibrarySettings, Int>?>(null) }
     fun changeFilters(transform: (LibrarySettings) -> LibrarySettings) {
         scope.launch {
@@ -226,8 +256,8 @@ fun SettingsScreen(
             dismissButton = { TextButton(onClick = { confirmClearHistory = false }) { Text(stringResource(R.string.settings_cancel)) } },
         )
     }
-    val restoreLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> restoreUri = uri }
-    var crashes by remember { mutableStateOf(com.luchangcs.swan.core.data.backup.CrashLog.list(context)) }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoreUri = uri }
+    var crashes by remember { mutableStateOf(CrashLog.list(context)) }
     var showPackInfo by remember { mutableStateOf(false) }
     // Highlighted once; coming back to this page later doesn't flash it again.
     val pendingFocus = rememberSaveable { mutableStateOf(focus) }
@@ -241,7 +271,7 @@ fun SettingsScreen(
             SettingsHome(versionName, contentPadding.calculateBottomPadding(), onOpenCategory)
             return@Column
         }
-        androidx.compose.runtime.CompositionLocalProvider(LocalSettingsFocus provides pendingFocus) {
+        CompositionLocalProvider(LocalSettingsFocus provides pendingFocus) {
         Column(
             // The viewport ends above the mini player, so a highlighted setting is scrolled fully into sight.
             Modifier.fillMaxSize().padding(bottom = contentPadding.calculateBottomPadding())
@@ -268,8 +298,8 @@ fun SettingsScreen(
                         key = "rescan",
                     ) { viewModel.scan(false) }
                     Entry(stringResource(R.string.settings_full_rescan), stringResource(R.string.settings_full_rescan_desc), key = "full_rescan") { viewModel.scan(true) }
-                    if (com.luchangcs.swan.core.data.scan.StorageAccess.canRequestAllFiles) {
-                        val granted = com.luchangcs.swan.core.data.scan.StorageAccess.hasAllFiles()
+                    if (StorageAccess.canRequestAllFiles) {
+                        val granted = StorageAccess.hasAllFiles()
                         Entry(stringResource(R.string.settings_all_files), stringResource(if (granted) R.string.settings_all_files_on else R.string.settings_all_files_off), key = "all_files") {
                             runCatching {
                                 context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}")))
@@ -286,7 +316,7 @@ fun SettingsScreen(
                     Entry(
                         stringResource(R.string.settings_hidden),
                         if (lib.hiddenFiles.isEmpty()) stringResource(R.string.settings_hidden_none)
-                        else androidx.compose.ui.res.pluralStringResource(R.plurals.settings_hidden_count, lib.hiddenFiles.size, lib.hiddenFiles.size),
+                        else pluralStringResource(R.plurals.settings_hidden_count, lib.hiddenFiles.size, lib.hiddenFiles.size),
                         key = "hidden",
                     ) { if (lib.hiddenFiles.isNotEmpty()) picker = Picker.HIDDEN }
                     }
@@ -298,7 +328,7 @@ fun SettingsScreen(
                     }
                     SettingsGroup(stringResource(R.string.settings_formats)) {
                     val pack by viewModel.packStatus.collectAsStateWithLifecycle()
-                    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                    LifecycleResumeEffect(Unit) {
                         viewModel.refreshPack()
                         onPauseOrDispose { }
                     }
@@ -326,10 +356,10 @@ fun SettingsScreen(
                         if (crashes.isEmpty()) stringResource(R.string.settings_crash_none) else stringResource(R.string.settings_crash_logs_desc, crashes.size),
                         key = "crash_logs",
                     ) {
-                        crashes.firstOrNull()?.let { com.luchangcs.swan.core.designsystem.component.shareFile(context, it, "text/plain", context.getString(R.string.settings_crash_logs)) }
+                        crashes.firstOrNull()?.let { shareFile(context, it, "text/plain", context.getString(R.string.settings_crash_logs)) }
                     }
                     if (crashes.isNotEmpty()) {
-                        Entry(stringResource(R.string.settings_crash_clear), "") { com.luchangcs.swan.core.data.backup.CrashLog.clear(context); crashes = emptyList() }
+                        Entry(stringResource(R.string.settings_crash_clear), "") { CrashLog.clear(context); crashes = emptyList() }
                     }
                     }
                 }
@@ -370,7 +400,7 @@ fun SettingsScreen(
     pendingFilter?.let { (transform, leaving) ->
         AlertDialog(
             onDismissRequest = { pendingFilter = null },
-            title = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.settings_filter_title, leaving, leaving)) },
+            title = { Text(pluralStringResource(R.plurals.settings_filter_title, leaving, leaving)) },
             text = { Text(stringResource(R.string.settings_filter_body)) },
             confirmButton = {
                 TextButton(onClick = {
@@ -405,7 +435,7 @@ fun SettingsScreen(
             accept = { p ->
                 // Excluding a whole storage volume would empty the library in one go.
                 val whole = p in setOf("", "/storage", "/storage/emulated", "/storage/emulated/0", "/sdcard") || Regex("^/storage/[^/]+$").matches(p)
-                if (whole) android.widget.Toast.makeText(context, R.string.settings_excluded_root, android.widget.Toast.LENGTH_LONG).show()
+                if (whole) Toast.makeText(context, R.string.settings_excluded_root, Toast.LENGTH_LONG).show()
                 !whole
             },
         ) { on, off ->
@@ -416,57 +446,57 @@ fun SettingsScreen(
             val titles by viewModel.hiddenTitles.collectAsStateWithLifecycle()
             HiddenSongsDialog(lib.hiddenFiles.sortedBy { titles[it]?.first ?: it.substringAfterLast('/') }, titles, onDismiss = { picker = Picker.NONE }, onRestore = viewModel::unhide)
         }
-        Picker.START_PAGE -> Choice(stringResource(R.string.settings_start_page), com.luchangcs.swan.core.data.settings.StartPage.entries, ui.startPage, { startPageLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(startPage = v) } }
-        Picker.TAP -> Choice(stringResource(R.string.settings_tap), com.luchangcs.swan.core.data.settings.TapToPlay.entries, ui.tapToPlay, { tapLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(tapToPlay = v) } }
+        Picker.START_PAGE -> Choice(stringResource(R.string.settings_start_page), StartPage.entries, ui.startPage, { startPageLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(startPage = v) } }
+        Picker.TAP -> Choice(stringResource(R.string.settings_tap), TapToPlay.entries, ui.tapToPlay, { tapLabel(it) }, { picker = Picker.NONE }) { v -> viewModel.updateUi { it.copy(tapToPlay = v) } }
         Picker.NONE -> Unit
     }
 }
 
 @Composable
-private fun tapLabel(t: com.luchangcs.swan.core.data.settings.TapToPlay) = stringResource(
+private fun tapLabel(t: TapToPlay) = stringResource(
     when (t) {
-        com.luchangcs.swan.core.data.settings.TapToPlay.LIST -> R.string.settings_tap_list
-        com.luchangcs.swan.core.data.settings.TapToPlay.SONG -> R.string.settings_tap_song
-        com.luchangcs.swan.core.data.settings.TapToPlay.INSERT -> R.string.settings_tap_insert
+        TapToPlay.LIST -> R.string.settings_tap_list
+        TapToPlay.SONG -> R.string.settings_tap_song
+        TapToPlay.INSERT -> R.string.settings_tap_insert
     },
 )
 
 @Composable
-internal fun seekLabel(s: com.luchangcs.swan.core.data.settings.SeekBarStyle) = stringResource(
+internal fun seekLabel(s: SeekBarStyle) = stringResource(
     when (s) {
-        com.luchangcs.swan.core.data.settings.SeekBarStyle.WAVEFORM -> R.string.settings_seek_waveform
-        com.luchangcs.swan.core.data.settings.SeekBarStyle.CLASSIC -> R.string.settings_seek_classic
-        com.luchangcs.swan.core.data.settings.SeekBarStyle.SQUIGGLE -> R.string.settings_seek_squiggle
-        com.luchangcs.swan.core.data.settings.SeekBarStyle.PILL -> R.string.settings_seek_pill
-        com.luchangcs.swan.core.data.settings.SeekBarStyle.DOTS -> R.string.settings_seek_dots
-        com.luchangcs.swan.core.data.settings.SeekBarStyle.GLOW -> R.string.settings_seek_glow
+        SeekBarStyle.WAVEFORM -> R.string.settings_seek_waveform
+        SeekBarStyle.CLASSIC -> R.string.settings_seek_classic
+        SeekBarStyle.SQUIGGLE -> R.string.settings_seek_squiggle
+        SeekBarStyle.PILL -> R.string.settings_seek_pill
+        SeekBarStyle.DOTS -> R.string.settings_seek_dots
+        SeekBarStyle.GLOW -> R.string.settings_seek_glow
     },
 )
 
 @Composable
-internal fun fullCoverPageLabel(p: com.luchangcs.swan.core.data.settings.FullCoverPage) = stringResource(
+internal fun fullCoverPageLabel(p: FullCoverPage) = stringResource(
     when (p) {
-        com.luchangcs.swan.core.data.settings.FullCoverPage.COVER -> R.string.settings_full_cover_page_cover
-        com.luchangcs.swan.core.data.settings.FullCoverPage.THEME -> R.string.settings_full_cover_page_theme
-        com.luchangcs.swan.core.data.settings.FullCoverPage.DARK -> R.string.settings_full_cover_page_dark
+        FullCoverPage.COVER -> R.string.settings_full_cover_page_cover
+        FullCoverPage.THEME -> R.string.settings_full_cover_page_theme
+        FullCoverPage.DARK -> R.string.settings_full_cover_page_dark
     },
 )
 
 @Composable
-internal fun lyricsAlignLabel(a: com.luchangcs.swan.core.data.settings.LyricsAlign) = stringResource(
+internal fun lyricsAlignLabel(a: LyricsAlign) = stringResource(
     when (a) {
-        com.luchangcs.swan.core.data.settings.LyricsAlign.START -> R.string.settings_lyrics_align_start
-        com.luchangcs.swan.core.data.settings.LyricsAlign.CENTER -> R.string.settings_lyrics_align_center
-        com.luchangcs.swan.core.data.settings.LyricsAlign.END -> R.string.settings_lyrics_align_end
+        LyricsAlign.START -> R.string.settings_lyrics_align_start
+        LyricsAlign.CENTER -> R.string.settings_lyrics_align_center
+        LyricsAlign.END -> R.string.settings_lyrics_align_end
     },
 )
 
 @Composable
-internal fun lyricsSizeLabel(s: com.luchangcs.swan.core.data.settings.LyricsSize) = stringResource(
+internal fun lyricsSizeLabel(s: LyricsSize) = stringResource(
     when (s) {
-        com.luchangcs.swan.core.data.settings.LyricsSize.SMALL -> R.string.settings_lyrics_small
-        com.luchangcs.swan.core.data.settings.LyricsSize.MEDIUM -> R.string.settings_lyrics_medium
-        com.luchangcs.swan.core.data.settings.LyricsSize.LARGE -> R.string.settings_lyrics_large
+        LyricsSize.SMALL -> R.string.settings_lyrics_small
+        LyricsSize.MEDIUM -> R.string.settings_lyrics_medium
+        LyricsSize.LARGE -> R.string.settings_lyrics_large
     },
 )
 
@@ -549,7 +579,7 @@ private fun <T> Choice(title: String, options: List<T>, selected: T, label: @Com
 
 @Composable
 private fun ListEditor(title: String, values: List<String>, onDismiss: () -> Unit, onSave: (List<String>) -> Unit) {
-    var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(values.joinToString("\n")) }
+    var text by rememberSaveable { mutableStateOf(values.joinToString("\n")) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -571,40 +601,40 @@ private fun ListEditor(title: String, values: List<String>, onDismiss: () -> Uni
 }
 
 @Composable
-internal fun npBackgroundLabel(b: com.luchangcs.swan.core.data.settings.NpBackground) = stringResource(
+internal fun npBackgroundLabel(b: NpBackground) = stringResource(
     when (b) {
-        com.luchangcs.swan.core.data.settings.NpBackground.FLOW -> R.string.settings_bg_flow
-        com.luchangcs.swan.core.data.settings.NpBackground.BLUR -> R.string.settings_bg_blur
-        com.luchangcs.swan.core.data.settings.NpBackground.SOLID -> R.string.settings_bg_solid
+        NpBackground.FLOW -> R.string.settings_bg_flow
+        NpBackground.BLUR -> R.string.settings_bg_blur
+        NpBackground.SOLID -> R.string.settings_bg_solid
     },
 )
 
 @Composable
-internal fun visualizerLabel(v: com.luchangcs.swan.core.data.settings.VisualizerStyle) = stringResource(
+internal fun visualizerLabel(v: VisualizerStyle) = stringResource(
     when (v) {
-        com.luchangcs.swan.core.data.settings.VisualizerStyle.RING -> R.string.settings_vis_ring
-        com.luchangcs.swan.core.data.settings.VisualizerStyle.BARS -> R.string.settings_vis_bars
-        com.luchangcs.swan.core.data.settings.VisualizerStyle.SCOPE -> R.string.settings_vis_scope
-        com.luchangcs.swan.core.data.settings.VisualizerStyle.PARTICLES -> R.string.settings_vis_particles
-        com.luchangcs.swan.core.data.settings.VisualizerStyle.NEBULA -> R.string.settings_vis_nebula
-        com.luchangcs.swan.core.data.settings.VisualizerStyle.DOTS -> R.string.settings_vis_dots
-        com.luchangcs.swan.core.data.settings.VisualizerStyle.RIPPLE -> R.string.settings_vis_ripple
-        com.luchangcs.swan.core.data.settings.VisualizerStyle.AURORA -> R.string.settings_vis_aurora
-        com.luchangcs.swan.core.data.settings.VisualizerStyle.BLOOM -> R.string.settings_vis_bloom
-        com.luchangcs.swan.core.data.settings.VisualizerStyle.FLAMES -> R.string.settings_vis_flames
-        com.luchangcs.swan.core.data.settings.VisualizerStyle.MIST -> R.string.settings_vis_mist
-        com.luchangcs.swan.core.data.settings.VisualizerStyle.KALEIDO -> R.string.settings_vis_kaleido
+        VisualizerStyle.RING -> R.string.settings_vis_ring
+        VisualizerStyle.BARS -> R.string.settings_vis_bars
+        VisualizerStyle.SCOPE -> R.string.settings_vis_scope
+        VisualizerStyle.PARTICLES -> R.string.settings_vis_particles
+        VisualizerStyle.NEBULA -> R.string.settings_vis_nebula
+        VisualizerStyle.DOTS -> R.string.settings_vis_dots
+        VisualizerStyle.RIPPLE -> R.string.settings_vis_ripple
+        VisualizerStyle.AURORA -> R.string.settings_vis_aurora
+        VisualizerStyle.BLOOM -> R.string.settings_vis_bloom
+        VisualizerStyle.FLAMES -> R.string.settings_vis_flames
+        VisualizerStyle.MIST -> R.string.settings_vis_mist
+        VisualizerStyle.KALEIDO -> R.string.settings_vis_kaleido
     },
 )
 
 @Composable
-private fun startPageLabel(p: com.luchangcs.swan.core.data.settings.StartPage) = stringResource(
+private fun startPageLabel(p: StartPage) = stringResource(
     when (p) {
-        com.luchangcs.swan.core.data.settings.StartPage.HOME -> R.string.settings_start_home
-        com.luchangcs.swan.core.data.settings.StartPage.SONGS -> R.string.settings_start_songs
-        com.luchangcs.swan.core.data.settings.StartPage.PLAYLISTS -> R.string.settings_start_playlists
-        com.luchangcs.swan.core.data.settings.StartPage.SEARCH -> R.string.settings_start_search
-        com.luchangcs.swan.core.data.settings.StartPage.STATS -> R.string.settings_start_stats
+        StartPage.HOME -> R.string.settings_start_home
+        StartPage.SONGS -> R.string.settings_start_songs
+        StartPage.PLAYLISTS -> R.string.settings_start_playlists
+        StartPage.SEARCH -> R.string.settings_start_search
+        StartPage.STATS -> R.string.settings_start_stats
     },
 )
 
@@ -612,9 +642,9 @@ private fun startPageLabel(p: com.luchangcs.swan.core.data.settings.StartPage) =
  * File path of a folder picked with the system folder picker (external storage provider), e.g.
  * `primary:Music/Live` -> `/storage/emulated/0/Music/Live`, `1A2B-3C4D:Music` -> `/storage/1A2B-3C4D/Music`.
  */
-internal fun treeUriToPath(uri: android.net.Uri): String? {
+internal fun treeUriToPath(uri: Uri): String? {
     if (uri.authority != "com.android.externalstorage.documents") return null
-    val id = runCatching { android.provider.DocumentsContract.getTreeDocumentId(uri) }.getOrNull() ?: return null
+    val id = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull() ?: return null
     val volume = id.substringBefore(':')
     val rel = id.substringAfter(':', "").trim('/')
     val root = if (volume.equals("primary", ignoreCase = true)) "/storage/emulated/0" else "/storage/$volume"
@@ -629,16 +659,16 @@ private fun HiddenSongsDialog(paths: List<String>, titles: Map<String, Pair<Stri
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_hidden)) },
         text = {
-            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
                 items(left.size) { i ->
                     val p = left[i]
-                    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
                             val t = titles[p]
-                            Text(t?.first ?: p.substringAfterLast('/'), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(t?.first ?: p.substringAfterLast('/'), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 listOfNotNull(t?.second?.takeIf { it.isNotBlank() }, p.substringAfterLast('/').takeIf { t != null } ?: p.substringBeforeLast('/')).joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
                         TextButton(onClick = { onRestore(listOf(p)); left = left - p; if (left.isEmpty()) onDismiss() }) { Text(stringResource(R.string.settings_hidden_restore)) }

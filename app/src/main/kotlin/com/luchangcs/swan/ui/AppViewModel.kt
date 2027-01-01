@@ -2,10 +2,14 @@ package com.luchangcs.swan.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.luchangcs.swan.core.data.repository.LyricsSearch
 import com.luchangcs.swan.core.data.scan.LibraryScanner
 import com.luchangcs.swan.core.data.settings.SettingsRepository
 import com.luchangcs.swan.core.data.settings.UiSettings
+import com.luchangcs.swan.core.data.tags.TagEditorRepository
+import com.luchangcs.swan.core.model.ScanState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -18,8 +22,8 @@ import javax.inject.Inject
 class AppViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val scanner: LibraryScanner,
-    lyricsSearch: com.luchangcs.swan.core.data.repository.LyricsSearch,
-    tagEditor: com.luchangcs.swan.core.data.tags.TagEditorRepository,
+    lyricsSearch: LyricsSearch,
+    tagEditor: TagEditorRepository,
 ) : ViewModel() {
     /** null until read from disk, so the first frame already uses the user's theme. */
     val ui: StateFlow<UiSettings?> = settings.uiLoaded
@@ -40,7 +44,7 @@ class AppViewModel @Inject constructor(
         // Incremental scan on every start once the user has been onboarded, after the first screens have drawn.
         viewModelScope.launch {
             if (settings.onboarded.first()) {
-                kotlinx.coroutines.delay(STARTUP_SCAN_DELAY_MS)
+                delay(STARTUP_SCAN_DELAY_MS)
                 scanner.scanInBackground()
             }
         }
@@ -63,10 +67,10 @@ class AppViewModel @Inject constructor(
 
     fun keepMissing() = scanner.keepHeld()
 
-    private var noticed: com.luchangcs.swan.core.model.ScanState.Finished? = null
+    private var noticed: ScanState.Finished? = null
 
     /** True if [s] was already announced (the screen was recreated, e.g. on rotation). */
-    fun consumeNotice(s: com.luchangcs.swan.core.model.ScanState.Finished): Boolean {
+    fun consumeNotice(s: ScanState.Finished): Boolean {
         // held / removed may change afterwards (the user answered a prompt); it's still the same scan.
         val seen = noticed
         if (seen != null && seen.durationMs == s.durationMs && seen.added == s.added && seen.total == s.total) return true

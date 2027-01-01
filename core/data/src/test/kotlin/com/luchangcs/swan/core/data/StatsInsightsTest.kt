@@ -10,6 +10,7 @@ import com.luchangcs.swan.core.data.repository.WrappedPeriod
 import com.luchangcs.swan.core.database.entity.PlayEventEntity
 import org.junit.Test
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -28,7 +29,7 @@ class StatsInsightsTest {
             play(at(2026, 12, 22, 1), 2, "B / C"), play(at(2026, 12, 23, 7), 3, ms = 20_000, counted = false),
         )
         val earlier = listOf(play(at(2026, 11, 1, 12), 2, "B / C"))
-        val i = StatsCalculator.insights(events, earlier + events, (earlier + events).map { LocalDate.ofInstant(java.time.Instant.ofEpochMilli(it.startedAt), zone) }.toSet(), zone)
+        val i = StatsCalculator.insights(events, earlier + events, (earlier + events).map { LocalDate.ofInstant(Instant.ofEpochMilli(it.startedAt), zone) }.toSet(), zone)
         assertThat(i.nightShare).isGreaterThan(0.9f)
         assertThat(i.busiestWeekday).isEqualTo(DayOfWeek.MONDAY)
         assertThat(i.activeDays).isEqualTo(3)

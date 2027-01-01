@@ -1,7 +1,5 @@
 package com.luchangcs.swan.feature.settings
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -16,8 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,9 +35,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -58,8 +50,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
+import com.luchangcs.swan.core.designsystem.component.SwanIcons
 
 /** Settings pages. The first three have their own screens; the rest are pages of [SettingsScreen]. */
 enum class SettingsCategory { APPEARANCE, PLAYBACK, LYRICS, LIBRARY, GENERAL, DATA, ABOUT }
@@ -69,7 +62,7 @@ private data class CategoryInfo(val category: SettingsCategory, val icon: ImageV
 private val Categories = listOf(
     CategoryInfo(SettingsCategory.APPEARANCE, Icons.Rounded.Palette, R.string.settings_cat_appearance, R.string.settings_cat_appearance_items, Color(0xFF8B5CF6)),
     CategoryInfo(SettingsCategory.PLAYBACK, Icons.Rounded.GraphicEq, R.string.settings_cat_playback, R.string.settings_cat_playback_items, Color(0xFF3B82F6)),
-    CategoryInfo(SettingsCategory.LYRICS, com.luchangcs.swan.core.designsystem.component.SwanIcons.Lyrics, R.string.settings_cat_lyrics, R.string.settings_cat_lyrics_items, Color(0xFFE5487D)),
+    CategoryInfo(SettingsCategory.LYRICS, SwanIcons.Lyrics, R.string.settings_cat_lyrics, R.string.settings_cat_lyrics_items, Color(0xFFE5487D)),
     CategoryInfo(SettingsCategory.LIBRARY, Icons.Rounded.LibraryMusic, R.string.settings_cat_library, R.string.settings_cat_library_items, Color(0xFF10B981)),
     CategoryInfo(SettingsCategory.GENERAL, Icons.Rounded.TouchApp, R.string.settings_cat_general, R.string.settings_cat_general_items, Color(0xFFF97316)),
     CategoryInfo(SettingsCategory.DATA, Icons.Rounded.Backup, R.string.settings_cat_data, R.string.settings_cat_data_items, Color(0xFF0EA5E9)),
@@ -152,7 +145,7 @@ private val SearchIndex = listOf(
 
 /** The first settings page: a search field and the categories, each listing its main items. */
 @Composable
-internal fun SettingsHome(versionName: String, bottomPadding: androidx.compose.ui.unit.Dp, onOpen: (SettingsCategory, String?) -> Unit) {
+internal fun SettingsHome(versionName: String, bottomPadding: Dp, onOpen: (SettingsCategory, String?) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current

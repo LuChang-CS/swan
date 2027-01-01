@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.R
 import com.luchangcs.swan.core.data.scan.StorageAccess
 import com.luchangcs.swan.core.model.ScanState
+import com.luchangcs.swan.feature.library.rememberPermissionRequest
 
 /**
  * Two safety prompts over the whole app: the music permission was revoked (the library is kept, nothing plays until
@@ -42,7 +43,7 @@ fun LibraryGuards(appVm: AppViewModel) {
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    val request = com.luchangcs.swan.feature.library.rememberPermissionRequest(context, StorageAccess.audioPermission)
+    val request = rememberPermissionRequest(context, StorageAccess.audioPermission)
     if (!hasAccess && !dismissed) {
         AlertDialog(
             onDismissRequest = { dismissed = true },

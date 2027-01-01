@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -46,12 +47,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.metadata.lyrics.EditableLine
 import com.luchangcs.swan.core.metadata.lyrics.LrcWriter
@@ -87,7 +92,7 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
         if (changed) confirmDiscard = true else onDismiss()
     }
     if (confirmDiscard) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text(stringResource(R.string.lyrics_editor_discard_title)) },
             confirmButton = { TextButton(onClick = { confirmDiscard = false; onDismiss() }) { Text(stringResource(R.string.lyrics_editor_discard)) } },
@@ -100,10 +105,10 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
         onDismiss()
     }
     if (confirmDrop > 0) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { confirmDrop = 0 },
             title = { Text(stringResource(R.string.lyrics_editor_unsynced_title)) },
-            text = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.lyrics_editor_unsynced, confirmDrop, confirmDrop)) },
+            text = { Text(pluralStringResource(R.plurals.lyrics_editor_unsynced, confirmDrop, confirmDrop)) },
             confirmButton = {
                 TextButton(onClick = { confirmDrop = 0; save(if (tab == 1) LrcWriter.fromText(text) else lines) }) { Text(stringResource(R.string.lyrics_editor_save_anyway)) }
             },
@@ -112,11 +117,11 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
     }
 
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val dialogView = androidx.compose.ui.platform.LocalView.current
+        val dialogView = LocalView.current
         val lightBars = MaterialTheme.colorScheme.surface.luminance() > 0.5f
         LaunchedEffect(lightBars) {
-            (dialogView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
-                androidx.core.view.WindowCompat.getInsetsController(w, dialogView).apply {
+            (dialogView.parent as? DialogWindowProvider)?.window?.let { w ->
+                WindowCompat.getInsetsController(w, dialogView).apply {
                     isAppearanceLightStatusBars = lightBars
                     isAppearanceLightNavigationBars = lightBars
                 }
@@ -125,7 +130,7 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = close) { Icon(Icons.Rounded.Close, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_close)) }
+                    IconButton(onClick = close) { Icon(Icons.Rounded.Close, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_close)) }
                     Text(stringResource(R.string.lyrics_editor_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     if (userEdited) TextButton(onClick = { viewModel.resetLyrics(songId!!); onDismiss() }) { Text(stringResource(R.string.lyrics_editor_reset)) }
                     Button(onClick = {
@@ -190,7 +195,7 @@ fun LyricsEditorDialog(viewModel: PlayerViewModel, onDismiss: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(LrcWriter.timestamp(position), style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace), modifier = Modifier.weight(1f))
                         TextButton(onClick = { viewModel.seekTo((position - 3_000).coerceAtLeast(0)) }) { Text(stringResource(R.string.lyrics_editor_back3)) }
-                        IconButton(onClick = viewModel::togglePlay) { Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_pause).takeIf { state.isPlaying } ?: androidx.compose.ui.res.stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_play)) }
+                        IconButton(onClick = viewModel::togglePlay) { Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_pause).takeIf { state.isPlaying } ?: stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_play)) }
                     }
                     // Stamps would take another song's times: pause stamping and say where saving goes.
                     if (sameSong) Text(stringResource(R.string.lyrics_editor_tap), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

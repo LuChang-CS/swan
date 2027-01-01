@@ -1,6 +1,7 @@
 package com.luchangcs.swan.feature.player
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MyLocation
@@ -33,17 +33,19 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.designsystem.component.CoverImage
 import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
+import com.luchangcs.swan.core.designsystem.component.PrefetchCovers
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
 import com.luchangcs.swan.core.model.Song
@@ -94,10 +97,10 @@ fun MiniPlayer(
         )
     }
 
-    val neighbours = androidx.compose.runtime.remember(state.currentIndex, state.queue) {
+    val neighbours = remember(state.currentIndex, state.queue) {
         listOf(state.currentIndex + 1, state.currentIndex - 1).mapNotNull { state.queue.getOrNull(it)?.song?.takeIf { s -> s.hasArt }?.artwork }
     }
-    com.luchangcs.swan.core.designsystem.component.PrefetchCovers(neighbours, listOf(256))
+    PrefetchCovers(neighbours, listOf(256))
     val metrics = LocalSwanMetrics.current
     val outer = RoundedCornerShape(metrics.miniPlayerRadius)
     // The cover keeps the same curve as the card around it (outer radius minus the 6dp gap), short of a circle.
@@ -129,7 +132,7 @@ fun MiniPlayer(
                     .clip(outer)
                     .background(
                         if (LocalSwanMetrics.current.gradients) Brush.horizontalGradient(listOf(a, lerp(a, b, 0.55f)))
-                        else androidx.compose.ui.graphics.SolidColor(lerp(a, b, 0.28f)),
+                        else SolidColor(lerp(a, b, 0.28f)),
                     )
                     .clickable(onClick = onExpand),
             ) {
@@ -161,7 +164,7 @@ private fun MiniRow(song: Song, playing: Boolean, progress: (() -> Float)?, fg: 
         }
         // Locate and next are as wide as each other around the 48 dp play button, so their centres sit the same
         // distance (46 dp) either side of it.
-        androidx.compose.animation.AnimatedVisibility(onLocate != null, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+        AnimatedVisibility(onLocate != null, enter = fadeIn(), exit = fadeOut()) {
             IconButton(onClick = { onLocate?.invoke() }, modifier = Modifier.size(width = SIDE_BUTTON_WIDTH, height = 48.dp)) {
                 Icon(Icons.Rounded.MyLocation, stringResource(R.string.player_locate), tint = fg.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
             }

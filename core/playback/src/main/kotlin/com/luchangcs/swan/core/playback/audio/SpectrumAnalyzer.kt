@@ -16,8 +16,10 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Arrays
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.pow
 
@@ -145,12 +147,12 @@ class SpectrumAnalyzer @Inject constructor() {
             }
             lastNanos = now
             // Nothing new to play (paused or stopped): fall quietly to zero.
-            if (starvedFrames > 2) java.util.Arrays.fill(window, 0f)
+            if (starvedFrames > 2) Arrays.fill(window, 0f)
             // Already at rest: publish nothing (each new array would redraw the visuals) and look less often.
-            if (starvedFrames > 2 && smooth.all { it < REST } && waveSmooth.all { kotlin.math.abs(it) < REST }) {
+            if (starvedFrames > 2 && smooth.all { it < REST } && waveSmooth.all { abs(it) < REST }) {
                 if (_bands.value.any { it != 0f } || _bass.value != 0f || _wave.value.any { it != 0f }) {
-                    java.util.Arrays.fill(smooth, 0f)
-                    java.util.Arrays.fill(waveSmooth, 0f)
+                    Arrays.fill(smooth, 0f)
+                    Arrays.fill(waveSmooth, 0f)
                     _bands.value = FloatArray(BANDS)
                     _bass.value = 0f
                     _wave.value = FloatArray(WAVE_POINTS)

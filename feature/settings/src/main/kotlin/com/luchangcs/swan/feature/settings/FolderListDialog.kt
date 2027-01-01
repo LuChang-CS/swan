@@ -1,5 +1,6 @@
 package com.luchangcs.swan.feature.settings
 
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -58,7 +59,7 @@ internal fun FolderListDialog(
         val path = uri?.let(::treeUriToPath)?.trimEnd('/')
         when {
             uri == null -> Unit
-            path.isNullOrEmpty() -> android.widget.Toast.makeText(context, R.string.settings_folder_unsupported, android.widget.Toast.LENGTH_LONG).show()
+            path.isNullOrEmpty() -> Toast.makeText(context, R.string.settings_folder_unsupported, Toast.LENGTH_LONG).show()
             !accept(path) -> Unit
             else -> {
                 if (path !in folders) folders = (folders + path).sorted()

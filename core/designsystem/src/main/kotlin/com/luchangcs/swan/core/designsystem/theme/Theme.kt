@@ -17,15 +17,18 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.materialkolor.PaletteStyle
 
 /** Visual families offered in the UI prototype; the chosen one becomes the default look. */
 enum class SwanStyle { EXPRESSIVE, MINIMAL, VIVID }
@@ -62,7 +65,7 @@ fun flatColor(colors: List<Color>, at: Float = 0.5f): Color = when (colors.size)
     else -> {
         val x = at.coerceIn(0f, 1f) * (colors.size - 1)
         val i = x.toInt().coerceAtMost(colors.size - 2)
-        androidx.compose.ui.graphics.lerp(colors[i], colors[i + 1], x - i)
+        lerp(colors[i], colors[i + 1], x - i)
     }
 }
 
@@ -185,9 +188,9 @@ fun SwanTheme(
             isDark = dark,
             isAmoled = darkMode == DarkMode.BLACK,
             style = when {
-                monochromeSeed -> com.materialkolor.PaletteStyle.Monochrome
-                style == SwanStyle.VIVID -> com.materialkolor.PaletteStyle.Vibrant
-                else -> com.materialkolor.PaletteStyle.TonalSpot
+                monochromeSeed -> PaletteStyle.Monochrome
+                style == SwanStyle.VIVID -> PaletteStyle.Vibrant
+                else -> PaletteStyle.TonalSpot
             },
         )
         style == SwanStyle.MINIMAL -> if (dark) minimalDark() else minimalLight()
@@ -227,7 +230,7 @@ fun SwanTheme(
             extraLarge = RoundedCornerShape(36.dp * k),
         )
     }
-    val typography = androidx.compose.runtime.remember(fontFamily) { swanTypography(fontFamily) }
+    val typography = remember(fontFamily) { swanTypography(fontFamily) }
     CompositionLocalProvider(LocalSwanMetrics provides metrics) {
         MaterialExpressiveTheme(
             colorScheme = scheme,

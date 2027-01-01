@@ -5,6 +5,7 @@ import com.luchangcs.swan.core.database.SwanDatabase
 import com.luchangcs.swan.core.database.entity.PlayEventEntity
 import com.luchangcs.swan.core.database.entity.SongStatsEntity
 import com.luchangcs.swan.core.model.Song
+import com.luchangcs.swan.core.model.SongPlayStats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -86,8 +87,8 @@ class StatsRepository @Inject constructor(private val db: SwanDatabase) {
     }
 
     /** Listening history of one song for the song info sheet. */
-    fun songStats(songId: Long): Flow<com.luchangcs.swan.core.model.SongPlayStats> =
-        kotlinx.coroutines.flow.combine(dao.observeStats(songId), dao.observeSongEvents(songId)) { stats, events -> stats to events }
+    fun songStats(songId: Long): Flow<SongPlayStats> =
+        combine(dao.observeStats(songId), dao.observeSongEvents(songId)) { stats, events -> stats to events }
             .map { (stats, events) ->
                 SongStats.build(
                     plays = events.map { SongPlay(it.startedAt, it.counted, it.skipped, it.playedMs, it.durationMs) },
@@ -98,7 +99,7 @@ class StatsRepository @Inject constructor(private val db: SwanDatabase) {
                     lastPlayedAt = stats?.lastPlayedAt,
                     rank = stats?.playCount?.takeIf { it > 0 }?.let { dao.rankFor(it) },
                     now = System.currentTimeMillis(),
-                    zone = java.time.ZoneId.systemDefault(),
+                    zone = ZoneId.systemDefault(),
                 )
             }
 

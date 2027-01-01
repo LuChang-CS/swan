@@ -1,12 +1,13 @@
 package com.luchangcs.swan.feature.stats
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -16,8 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.data.repository.RankedItem
 import com.luchangcs.swan.core.designsystem.component.EmptyState
+import com.luchangcs.swan.core.designsystem.component.SongInfoSheet
 import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
@@ -64,7 +66,7 @@ fun TopListScreen(
     infoFor?.let { song ->
         val songStats by remember(song.id) { viewModel.songStats(song.id) }.collectAsStateWithLifecycle(null)
         val lists by remember(song.id) { viewModel.songPlaylists(song.id) }.collectAsStateWithLifecycle(null)
-        com.luchangcs.swan.core.designsystem.component.SongInfoSheet(song, songStats, lists, onDismiss = { infoFor = null })
+        SongInfoSheet(song, songStats, lists, onDismiss = { infoFor = null })
     }
     val all: List<RankedItem> = when (kind) {
         TopKind.SONGS -> summary?.topSongs
@@ -141,8 +143,8 @@ fun TopListScreen(
             }
             if (summary != null && all.isEmpty()) {
                 item(key = "empty") {
-                    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(top = 48.dp)) {
-                        EmptyState(androidx.compose.material.icons.Icons.Rounded.PlayArrow, stringResource(R.string.stats_empty_title), stringResource(R.string.stats_empty_message))
+                    Box(Modifier.fillMaxWidth().padding(top = 48.dp)) {
+                        EmptyState(Icons.Rounded.PlayArrow, stringResource(R.string.stats_empty_title), stringResource(R.string.stats_empty_message))
                     }
                 }
             }

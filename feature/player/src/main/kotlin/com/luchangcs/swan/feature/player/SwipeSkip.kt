@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -30,13 +31,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.playback.RepeatMode
-import kotlin.math.abs
-import kotlin.math.sign
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
+import kotlin.math.sign
 
 /**
  * Swiping the art on Now Playing sideways skips songs (a setting, on by default). The art follows the finger while the
@@ -130,7 +131,7 @@ internal class SwipeSkipState(private val scope: CoroutineScope) {
 }
 
 /** Now Playing's [SwipeSkipState], for the art of whichever layout is showing and for [SongSwap]. */
-internal val LocalSwipeSkip = androidx.compose.runtime.staticCompositionLocalOf<SwipeSkipState?> { null }
+internal val LocalSwipeSkip = staticCompositionLocalOf<SwipeSkipState?> { null }
 
 @Composable
 internal fun rememberSwipeSkip(c: NpCommon): SwipeSkipState {

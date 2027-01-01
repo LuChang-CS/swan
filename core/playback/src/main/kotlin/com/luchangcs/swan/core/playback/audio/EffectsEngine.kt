@@ -3,8 +3,10 @@ package com.luchangcs.swan.core.playback.audio
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.math.tanh
 
 /** What the DSP should do; immutable so it can be swapped atomically from any thread. */
@@ -73,7 +75,7 @@ class EffectsEngine {
         val targetLeft = if (channels >= 2) (1f - p.balance).coerceIn(0f, 1f) else 1f
         val targetRight = if (channels >= 2) (1f + p.balance).coerceIn(0f, 1f) else 1f
         // Reach the target within ~20 ms.
-        val ramp = 1f - kotlin.math.exp(-1f / (0.02f * sampleRate))
+        val ramp = 1f - exp(-1f / (0.02f * sampleRate))
         val ch = channels
         var i = 0
         for (f in 0 until frames) {
@@ -139,7 +141,7 @@ class Biquad(private val b0: Float, private val b1: Float, private val b2: Float
         val cos1 = cos(w); val sin1 = sin(w); val cos2 = cos(2 * w); val sin2 = sin(2 * w)
         val nr = b0 + b1 * cos1 + b2 * cos2; val ni = -(b1 * sin1 + b2 * sin2)
         val dr = 1 + a1 * cos1 + a2 * cos2; val di = -(a1 * sin1 + a2 * sin2)
-        return kotlin.math.sqrt((nr * nr + ni * ni) / (dr * dr + di * di))
+        return sqrt((nr * nr + ni * ni) / (dr * dr + di * di))
     }
 
     companion object {

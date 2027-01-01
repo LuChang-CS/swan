@@ -1,33 +1,48 @@
 package com.luchangcs.swan.ui
 
+import android.app.Activity
+import android.graphics.Typeface
+import android.os.SystemClock
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,17 +50,35 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
@@ -54,31 +87,62 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.luchangcs.swan.R
+import com.luchangcs.swan.core.data.settings.AppFont
+import com.luchangcs.swan.core.data.settings.CustomFont
+import com.luchangcs.swan.core.data.settings.SongRowStyle
+import com.luchangcs.swan.core.data.settings.StartPage
 import com.luchangcs.swan.core.data.settings.ThemeMode
 import com.luchangcs.swan.core.data.settings.UiStyle
 import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
+import com.luchangcs.swan.core.designsystem.component.LocalPlaybackActive
+import com.luchangcs.swan.core.designsystem.component.LocalRevealBottomBar
+import com.luchangcs.swan.core.designsystem.component.LocalRevealNavBar
+import com.luchangcs.swan.core.designsystem.component.LocalSnackbarHost
+import com.luchangcs.swan.core.designsystem.component.LocalSongRowOptions
+import com.luchangcs.swan.core.designsystem.component.SongRowOptions
 import com.luchangcs.swan.core.designsystem.component.rememberCoverColors
 import com.luchangcs.swan.core.designsystem.theme.DarkMode
+import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.designsystem.theme.Motion
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
 import com.luchangcs.swan.core.designsystem.theme.SwanTheme
+import com.luchangcs.swan.core.model.ScanState
+import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
+import com.luchangcs.swan.core.playback.PlaybackIssue
 import com.luchangcs.swan.feature.home.HomeNav
 import com.luchangcs.swan.feature.home.HomeScreen
+import com.luchangcs.swan.feature.library.CollectionActionsSheet
 import com.luchangcs.swan.feature.library.CollectionScreen
+import com.luchangcs.swan.feature.library.CollectionTarget
 import com.luchangcs.swan.feature.library.LibraryNav
 import com.luchangcs.swan.feature.library.LibraryScreen
 import com.luchangcs.swan.feature.library.LibraryViewModel
+import com.luchangcs.swan.feature.library.PlaylistScreen
+import com.luchangcs.swan.feature.library.PlaylistsScreen
 import com.luchangcs.swan.feature.library.SearchScreen
+import com.luchangcs.swan.feature.library.SongActionsSheet
+import com.luchangcs.swan.feature.library.TagEditorScreen
+import com.luchangcs.swan.feature.library.open
+import com.luchangcs.swan.feature.lyrics.LyricsSettingsScreen
 import com.luchangcs.swan.feature.player.MiniPlayer
 import com.luchangcs.swan.feature.player.NowPlayingScreen
 import com.luchangcs.swan.feature.player.PlayerViewModel
+import com.luchangcs.swan.feature.settings.AppearanceScreen
+import com.luchangcs.swan.feature.settings.AudioEffectsScreen
+import com.luchangcs.swan.feature.settings.HelpScreen
+import com.luchangcs.swan.feature.settings.SettingsCategory
 import com.luchangcs.swan.feature.settings.SettingsScreen
+import com.luchangcs.swan.feature.settings.ThanksScreen
+import com.luchangcs.swan.feature.stats.AchievementsScreen
 import com.luchangcs.swan.feature.stats.StatsScreen
+import com.luchangcs.swan.feature.stats.TopKind
+import com.luchangcs.swan.feature.stats.TopListScreen
+import com.luchangcs.swan.feature.stats.WrappedScreen
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import androidx.compose.ui.zIndex
-import com.luchangcs.swan.feature.library.open
+import kotlin.coroutines.cancellation.CancellationException
 @Composable
 fun SwanApp(openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) {
     val appVm: AppViewModel = hiltViewModel()
@@ -115,15 +179,15 @@ fun SwanApp(openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) 
         gradients = ui.gradients,
         fontFamily = rememberAppFont(ui.appFont, appVm.fontVersion.collectAsStateWithLifecycle().value),
     ) {
-        val rowOptions = com.luchangcs.swan.core.designsystem.component.SongRowOptions(
-            compact = ui.songRowStyle == com.luchangcs.swan.core.data.settings.SongRowStyle.COMPACT,
-            cover = ui.songRowStyle != com.luchangcs.swan.core.data.settings.SongRowStyle.NO_COVER,
+        val rowOptions = SongRowOptions(
+            compact = ui.songRowStyle == SongRowStyle.COMPACT,
+            cover = ui.songRowStyle != SongRowStyle.NO_COVER,
             album = ui.songRowAlbum, quality = ui.songRowQuality, format = ui.songRowFormat, duration = ui.songRowDuration,
         )
         CompositionLocalProvider(
             LocalCoverColors provides coverColors,
             LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-            com.luchangcs.swan.core.designsystem.component.LocalSongRowOptions provides rowOptions,
+            LocalSongRowOptions provides rowOptions,
         ) {
             when (onboarded) {
                 null -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
@@ -143,7 +207,7 @@ private fun MainScaffold(
     playerVm: PlayerViewModel,
     openPlayerRequests: StateFlow<Boolean>,
     onPlayerOpened: () -> Unit,
-    startPage: com.luchangcs.swan.core.data.settings.StartPage,
+    startPage: StartPage,
     hideNavOnScroll: Boolean,
     npHideStatusBar: Boolean,
 ) {
@@ -151,11 +215,11 @@ private fun MainScaffold(
     // Read once: changing the setting applies from the next launch instead of rebuilding the graph under the user.
     val startRoute = rememberSaveable {
         when (startPage) {
-            com.luchangcs.swan.core.data.settings.StartPage.SONGS -> Routes.LIBRARY
-            com.luchangcs.swan.core.data.settings.StartPage.PLAYLISTS -> Routes.PLAYLISTS
-            com.luchangcs.swan.core.data.settings.StartPage.SEARCH -> Routes.SEARCH
-            com.luchangcs.swan.core.data.settings.StartPage.STATS -> Routes.STATS
-            com.luchangcs.swan.core.data.settings.StartPage.HOME -> Routes.HOME
+            StartPage.SONGS -> Routes.LIBRARY
+            StartPage.PLAYLISTS -> Routes.PLAYLISTS
+            StartPage.SEARCH -> Routes.SEARCH
+            StartPage.STATS -> Routes.STATS
+            StartPage.HOME -> Routes.HOME
         }
     }
     // Opened from a widget / the notification: Now Playing is shown straight away, without sliding up over the
@@ -163,10 +227,10 @@ private fun MainScaffold(
     var playerOpen by rememberSaveable { mutableStateOf(openPlayerRequests.value) }
     // Still on the page Swan opened on: no tab has been picked yet.
     var onStartPage by rememberSaveable { mutableStateOf(true) }
-    var openInstantly by androidx.compose.runtime.remember { mutableStateOf(openPlayerRequests.value) }
+    var openInstantly by remember { mutableStateOf(openPlayerRequests.value) }
     // A text field under the player (e.g. search) must not keep the keyboard up over Now Playing.
-    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(playerOpen) {
         if (playerOpen) {
             focusManager.clearFocus()
@@ -183,7 +247,7 @@ private fun MainScaffold(
     var playerCovered by rememberSaveable { mutableStateOf(false) }
     var belowPage by rememberSaveable { mutableStateOf<String?>(null) }
     // The last registered back handler wins; bumped to register Now Playing's handlers again (see below).
-    var playerBackOrder by androidx.compose.runtime.remember { mutableStateOf(0) }
+    var playerBackOrder by remember { mutableStateOf(0) }
     LaunchedEffect(openRequest) {
         if (openRequest) {
             openInstantly = true
@@ -218,7 +282,7 @@ private fun MainScaffold(
                     returnToPlayerAt = null
                     playerBackOrder++
                     launch {
-                        kotlinx.coroutines.delay(Motion.PAGE_POP_MS + 20L)
+                        delay(Motion.PAGE_POP_MS + 20L)
                         if (belowPage == target) belowPage = null
                     }
                 } else {
@@ -236,7 +300,7 @@ private fun MainScaffold(
     }
     val playerOnTop = playerOpen && !playerCovered && belowPage == null
     // Dark status / navigation bar icons that Now Playing asked for (it's light behind them).
-    var playerLightBars by androidx.compose.runtime.remember { mutableStateOf(false to false) }
+    var playerLightBars by remember { mutableStateOf(false to false) }
     // Floating lyrics step aside over Now Playing, which shows the lyrics itself.
     LaunchedEffect(playerOnTop, playerState.current != null) { playerVm.setPlayerScreenVisible(playerOnTop && playerState.current != null) }
     val libraryVm: LibraryViewModel = hiltViewModel()
@@ -261,26 +325,26 @@ private fun MainScaffold(
     val bg = MaterialTheme.colorScheme.surface
     val tint = LocalCoverColors.current?.vibrant ?: MaterialTheme.colorScheme.primary
     // Tablets, landscape phones and unfolded foldables use a side rail instead of the bottom bar.
-    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
     val currentEntry = nav.currentBackStackEntryAsState().value
     val route = currentEntry?.destination?.route
     val context = LocalContext.current
     // Back on a tab with nothing above it leaves Swan but keeps it as it was (the Android 12+ behaviour for apps opened
     // from the launcher). The system finishes the activity instead, because the launcher entry is an icon alias rather
     // than MainActivity itself, so the next launch started over on the start page.
-    androidx.activity.compose.BackHandler(enabled = currentEntry != null && route in TabRoutes && nav.previousBackStackEntry == null && !playerOpen) {
-        (context as? android.app.Activity)?.moveTaskToBack(true)
+    BackHandler(enabled = currentEntry != null && route in TabRoutes && nav.previousBackStackEntry == null && !playerOpen) {
+        (context as? Activity)?.moveTaskToBack(true)
     }
     LaunchedEffect(Unit) {
         // A queue of unplayable files fails in quick succession: fold those into one updating message.
-        var toast: android.widget.Toast? = null
+        var toast: Toast? = null
         var count = 0
         var lastAt = 0L
         playerVm.issues.collect { issue ->
-            val now = android.os.SystemClock.elapsedRealtime()
+            val now = SystemClock.elapsedRealtime()
             count = if (now - lastAt < 4_000) count + 1 else 1
             lastAt = now
-            val pack = issue.kind == com.luchangcs.swan.core.playback.PlaybackIssue.Kind.NEEDS_DECODER_PACK
+            val pack = issue.kind == PlaybackIssue.Kind.NEEDS_DECODER_PACK
             val text = when {
                 count > 1 && pack -> context.resources.getQuantityString(R.plurals.playback_needs_pack_many, count, count)
                 count > 1 -> context.resources.getQuantityString(R.plurals.playback_failed_many, count, count)
@@ -288,19 +352,19 @@ private fun MainScaffold(
                 else -> context.getString(R.string.playback_failed, issue.title)
             }
             toast?.cancel()
-            toast = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).also { it.show() }
+            toast = Toast.makeText(context, text, Toast.LENGTH_LONG).also { it.show() }
         }
     }
     // System bar icons follow Swan's theme (not the system's); over the player they are light, unless it asks for dark
     // ones (a light full-screen cover or page behind them).
-    val view = androidx.compose.ui.platform.LocalView.current
+    val view = LocalView.current
     val playerShowing = playerOnTop && playerState.current != null
     val themeLight = MaterialTheme.colorScheme.surface.luminance() > 0.5f && route != Routes.WRAPPED
     val lightStatus = if (playerShowing) playerLightBars.first else themeLight
     val lightNavigation = if (playerShowing) playerLightBars.second else themeLight
     LaunchedEffect(lightStatus, lightNavigation) {
-        val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
-        androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+        val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, view).apply {
             isAppearanceLightStatusBars = lightStatus
             isAppearanceLightNavigationBars = lightNavigation
         }
@@ -310,57 +374,57 @@ private fun MainScaffold(
     // nothing moves.
     val hideStatusBar = playerShowing && npHideStatusBar
     LaunchedEffect(hideStatusBar) {
-        val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
-        val controller = androidx.core.view.WindowCompat.getInsetsController(window, view)
-        val bar = androidx.core.view.WindowInsetsCompat.Type.statusBars()
+        val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        val bar = WindowInsetsCompat.Type.statusBars()
         if (hideStatusBar) {
-            controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(bar)
         } else {
             controller.show(bar)
         }
     }
     // The bottom bar tucks away while a list scrolls down and comes back on scrolling up (or on another page).
-    var navShown by androidx.compose.runtime.remember { mutableStateOf(true) }
+    var navShown by remember { mutableStateOf(true) }
     LaunchedEffect(route, hideNavOnScroll) { navShown = true }
-    val navScroll = androidx.compose.runtime.remember {
-        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+    val navScroll = remember {
+        object : NestedScrollConnection {
             // Any pull downwards brings it back, even at the top of a list that can't scroll further (a short list
             // could otherwise lose its bottom bar for good); it hides only when content really scrolled up.
             override fun onPreScroll(
-                available: androidx.compose.ui.geometry.Offset,
-                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
-            ): androidx.compose.ui.geometry.Offset {
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
                 if (available.y > NAV_HIDE_SLOP) navShown = true
-                return androidx.compose.ui.geometry.Offset.Zero
+                return Offset.Zero
             }
 
             override fun onPostScroll(
-                consumed: androidx.compose.ui.geometry.Offset,
-                available: androidx.compose.ui.geometry.Offset,
-                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
-            ): androidx.compose.ui.geometry.Offset {
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
                 if (consumed.y < -NAV_HIDE_SLOP) navShown = false
-                return androidx.compose.ui.geometry.Offset.Zero
+                return Offset.Zero
             }
         }
     }
     // Kept as one instance: a new lambda on every recomposition would refresh everything reading the local.
-    val revealNav: () -> Unit = androidx.compose.runtime.remember { { navShown = true } }
-    val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+    val revealNav: () -> Unit = remember { { navShown = true } }
+    val snackbar = remember { SnackbarHostState() }
     NewSongsNotice(snackbar, onShow = { nav.navigate(Routes.collection("added")) })
     CompositionLocalProvider(
-        com.luchangcs.swan.core.designsystem.component.LocalSnackbarHost provides snackbar,
-        com.luchangcs.swan.core.designsystem.component.LocalPlaybackActive provides playerState.isPlaying,
-        com.luchangcs.swan.core.designsystem.component.LocalRevealBottomBar provides revealNav,
+        LocalSnackbarHost provides snackbar,
+        LocalPlaybackActive provides playerState.isPlaying,
+        LocalRevealBottomBar provides revealNav,
     ) {
     Box(Modifier.fillMaxSize()) {
         // Blends into the next song's colors (read while drawing, so the fade doesn't recompose the app).
-        val bgAnim = androidx.compose.animation.animateColorAsState(bg, tween(Motion.COLOR_BLEND_MS), label = "appBg")
-        val tintAnim = androidx.compose.animation.animateColorAsState(tint, tween(Motion.COLOR_BLEND_MS), label = "appTint")
+        val bgAnim = animateColorAsState(bg, tween(Motion.COLOR_BLEND_MS), label = "appBg")
+        val tintAnim = animateColorAsState(tint, tween(Motion.COLOR_BLEND_MS), label = "appTint")
         val vivid = style == SwanStyle.VIVID
-        val gradients = com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics.current.gradients
-        val appBackground: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = androidx.compose.runtime.remember(vivid, gradients) {
+        val gradients = LocalSwanMetrics.current.gradients
+        val appBackground: DrawScope.() -> Unit = remember(vivid, gradients) {
             {
                 val b = bgAnim.value
                 when {
@@ -376,8 +440,8 @@ private fun MainScaffold(
         val playerBelow = belowPage != null
         // On its side, the phone's buttons (and the camera) are at a side: the pages and the rail keep clear of them, the
         // backdrop doesn't. Wrapped is a full-screen story that keeps clear of them itself.
-        val sides = androidx.compose.foundation.layout.WindowInsets.navigationBars.union(androidx.compose.foundation.layout.WindowInsets.displayCutout)
-            .only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal)
+        val sides = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+            .only(WindowInsetsSides.Horizontal)
         Row(
             Modifier.fillMaxSize().drawBehind { if (!playerBelow) appBackground() }
                 .then(if (route == Routes.WRAPPED) Modifier else Modifier.windowInsetsPadding(sides)),
@@ -397,7 +461,7 @@ private fun MainScaffold(
             Scaffold(
                 modifier = Modifier.weight(1f),
                 containerColor = Color.Transparent,
-                snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
+                snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
                     if (route == Routes.WRAPPED || playerBelow) return@Scaffold
                     Column(
@@ -413,8 +477,8 @@ private fun MainScaffold(
                         if (!wide) {
                             AnimatedVisibility(
                                 visible = navShown || !hideNavOnScroll,
-                                enter = androidx.compose.animation.expandVertically(tween(Motion.SHORT_MS)),
-                                exit = androidx.compose.animation.shrinkVertically(tween(Motion.SHORT_MS)),
+                                enter = expandVertically(tween(Motion.SHORT_MS)),
+                                exit = shrinkVertically(tween(Motion.SHORT_MS)),
                             ) { BottomBar(nav, style, startRoute, selectTab) }
                         }
                     }
@@ -426,7 +490,7 @@ private fun MainScaffold(
                     // The page under Now Playing hides at once (before the new page's slide even starts) and stays
                     // hidden until Now Playing is back on top: what shows around the sliding page is Now Playing.
                     LocalHiddenPage provides { belowPage },
-                    com.luchangcs.swan.core.designsystem.component.LocalRevealNavBar provides { navShown = true },
+                    LocalRevealNavBar provides { navShown = true },
                 ) {
                 NavHost(
                     nav, startDestination = startRoute,
@@ -469,8 +533,8 @@ private fun MainScaffold(
                     },
                 ) {
                     page(Routes.HOME) {
-                        var homeActions by androidx.compose.runtime.remember { mutableStateOf<com.luchangcs.swan.core.model.Song?>(null) }
-                        var homeCollection by androidx.compose.runtime.remember { mutableStateOf<com.luchangcs.swan.feature.library.CollectionTarget?>(null) }
+                        var homeActions by remember { mutableStateOf<Song?>(null) }
+                        var homeCollection by remember { mutableStateOf<CollectionTarget?>(null) }
                         HomeScreen(
                             hiltViewModel(),
                             HomeNav(
@@ -484,19 +548,19 @@ private fun MainScaffold(
                                 openPlayer = { playerOpen = true },
                                 songActions = { homeActions = it },
                                 openContext = { ctx, title ->
-                                    libraryNav.open(com.luchangcs.swan.feature.library.CollectionTarget(ctx, title, null, null))
+                                    libraryNav.open(CollectionTarget(ctx, title, null, null))
                                 },
                                 collectionMenu = { ctx, title, subtitle, cover ->
-                                    homeCollection = com.luchangcs.swan.feature.library.CollectionTarget(ctx, title, subtitle, cover)
+                                    homeCollection = CollectionTarget(ctx, title, subtitle, cover)
                                 },
                             ),
                             padding,
                         )
-                        homeActions?.let { song -> com.luchangcs.swan.feature.library.SongActionsSheet(song, libraryVm, libraryNav, onDismiss = { homeActions = null }) }
-                        homeCollection?.let { t -> com.luchangcs.swan.feature.library.CollectionActionsSheet(t, libraryVm, libraryNav, onDismiss = { homeCollection = null }) }
+                        homeActions?.let { song -> SongActionsSheet(song, libraryVm, libraryNav, onDismiss = { homeActions = null }) }
+                        homeCollection?.let { t -> CollectionActionsSheet(t, libraryVm, libraryNav, onDismiss = { homeCollection = null }) }
                     }
                     page(Routes.LIBRARY) { LibraryScreen(libraryVm, libraryNav, padding) }
-                    page(Routes.PLAYLISTS) { com.luchangcs.swan.feature.library.PlaylistsScreen(libraryVm, libraryNav, padding) }
+                    page(Routes.PLAYLISTS) { PlaylistsScreen(libraryVm, libraryNav, padding) }
                     // No keyboard popping up when Search is the page Swan opens on (until another tab was visited).
                     page(Routes.SEARCH) { SearchScreen(libraryVm, libraryNav, padding, autoFocus = !(onStartPage && startRoute == Routes.SEARCH && nav.previousBackStackEntry == null)) }
                     page(Routes.STATS) {
@@ -516,21 +580,21 @@ private fun MainScaffold(
                         ),
                     ) { entry ->
                         val kind = entry.arguments?.getString("kind")
-                            ?.let { k -> com.luchangcs.swan.feature.stats.TopKind.entries.firstOrNull { it.name == k } }
-                            ?: com.luchangcs.swan.feature.stats.TopKind.SONGS
-                        com.luchangcs.swan.feature.stats.TopListScreen(
+                            ?.let { k -> TopKind.entries.firstOrNull { it.name == k } }
+                            ?: TopKind.SONGS
+                        TopListScreen(
                             hiltViewModel(), kind, padding, onBack = { nav.popBackStack() },
                             onOpenArtist = openArtistByName, onOpenAlbum = libraryNav.openAlbum,
                         )
                     }
                     page(Routes.WRAPPED, arguments = listOf(navArgument("period") { type = NavType.StringType })) {
-                        com.luchangcs.swan.feature.stats.WrappedScreen(hiltViewModel(), onClose = { nav.popBackStack() })
+                        WrappedScreen(hiltViewModel(), onClose = { nav.popBackStack() })
                     }
                     page(Routes.TAGS, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
-                        com.luchangcs.swan.feature.library.TagEditorScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
+                        TagEditorScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
                     }
                     page(Routes.ACHIEVEMENTS) {
-                        com.luchangcs.swan.feature.stats.AchievementsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
+                        AchievementsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding)
                     }
                     page(Routes.SETTINGS) {
                         SettingsScreen(
@@ -548,8 +612,8 @@ private fun MainScaffold(
                         ),
                     ) { entry ->
                         val category = entry.arguments?.getString("category")
-                            ?.let { c -> com.luchangcs.swan.feature.settings.SettingsCategory.entries.firstOrNull { it.name == c } }
-                            ?: com.luchangcs.swan.feature.settings.SettingsCategory.GENERAL
+                            ?.let { c -> SettingsCategory.entries.firstOrNull { it.name == c } }
+                            ?: SettingsCategory.GENERAL
                         SettingsScreen(
                             hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, versionName = versionName(),
                             category = category, focus = entry.arguments?.getString("focus"),
@@ -560,30 +624,30 @@ private fun MainScaffold(
                     }
                     page(Routes.APPEARANCE + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
                         val context = LocalContext.current
-                        var icon by androidx.compose.runtime.remember { mutableStateOf(AppIcons.current(context)) }
-                        com.luchangcs.swan.feature.settings.AppearanceScreen(
+                        var icon by remember { mutableStateOf(AppIcons.current(context)) }
+                        AppearanceScreen(
                             hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding,
-                            icons = androidx.compose.runtime.remember { AppIcons.options(context) },
+                            icons = remember { AppIcons.options(context) },
                             currentIcon = icon,
                             onIcon = { AppIcons.set(context, it); icon = AppIcons.current(context) },
                             focus = entry.arguments?.getString("focus"),
                         )
                     }
                     page(Routes.HELP) {
-                        com.luchangcs.swan.feature.settings.HelpScreen(
+                        HelpScreen(
                             onBack = { nav.popBackStack() }, contentPadding = padding,
                             onOpenSettings = { c, focus -> nav.openSettings(c, focus) },
                             onRescan = { libraryVm.scan() },
                         )
                     }
                     page(Routes.THANKS) {
-                        com.luchangcs.swan.feature.settings.ThanksScreen(onBack = { nav.popBackStack() }, contentPadding = padding)
+                        ThanksScreen(onBack = { nav.popBackStack() }, contentPadding = padding)
                     }
                     page(Routes.AUDIO_SETTINGS + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
-                        com.luchangcs.swan.feature.settings.AudioEffectsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"))
+                        AudioEffectsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"))
                     }
                     page(Routes.LYRICS_SETTINGS + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
-                        com.luchangcs.swan.feature.lyrics.LyricsSettingsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"))
+                        LyricsSettingsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"))
                     }
                     page(
                         Routes.COLLECTION,
@@ -608,7 +672,7 @@ private fun MainScaffold(
                         CollectionScreen(hiltViewModel(), libraryNav, title, onBack = { nav.popBackStack() }, contentPadding = padding)
                     }
                     page(Routes.PLAYLIST, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
-                        com.luchangcs.swan.feature.library.PlaylistScreen(hiltViewModel(), libraryNav, onBack = { nav.popBackStack() }, contentPadding = padding)
+                        PlaylistScreen(hiltViewModel(), libraryNav, onBack = { nav.popBackStack() }, contentPadding = padding)
                     }
                 }
                 }
@@ -616,14 +680,14 @@ private fun MainScaffold(
         }
         // Back gesture over the player: it shrinks a little and lowers with the finger, then slides away (or springs
         // back if the gesture is cancelled). The player's own handlers (lyrics, layout editing) come first.
-        val backProgress = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+        val backProgress = remember { Animatable(0f) }
         // The last registered back handler wins. When the activity is recreated (rotation) with the player open, the
         // player composes before the NavHost, which registers later inside the Scaffold's subcomposition and would
         // take Back away from the player; so the player's handlers register again one frame later.
-        val playerOpenAtStart = androidx.compose.runtime.remember { playerOpen }
+        val playerOpenAtStart = remember { playerOpen }
         if (playerOpenAtStart) {
             LaunchedEffect(Unit) {
-                androidx.compose.runtime.withFrameNanos { }
+                withFrameNanos { }
                 playerBackOrder++
             }
         }
@@ -631,24 +695,24 @@ private fun MainScaffold(
         val playerShown = playerOpen && playerState.current != null
         LaunchedEffect(playerShown) {
             if (playerShown && openInstantly) {
-                kotlinx.coroutines.delay(500)
+                delay(500)
                 openInstantly = false
             }
         }
         // Covered by a page opened from it, Now Playing sits under the app and leaves Back to that page.
         AnimatedVisibility(
             visible = playerShown,
-            enter = if (openInstantly) androidx.compose.animation.EnterTransition.None else slideInVertically(tween(Motion.PLAYER_OPEN_MS)) { it } + fadeIn(),
+            enter = if (openInstantly) EnterTransition.None else slideInVertically(tween(Motion.PLAYER_OPEN_MS)) { it } + fadeIn(),
             exit = slideOutVertically(tween(Motion.PLAYER_CLOSE_MS)) { it } + fadeOut(),
             modifier = Modifier.zIndex(if (playerBelow) -1f else 0f),
         ) {
             // Keyed: a new key registers the handler again, making it the newest (Now Playing's own state is kept).
             androidx.compose.runtime.key(playerBackOrder) {
-                androidx.activity.compose.PredictiveBackHandler(enabled = playerOpen && !playerCovered) { events ->
+                PredictiveBackHandler(enabled = playerOpen && !playerCovered) { events ->
                     try {
                         events.collect { backProgress.snapTo(it.progress) }
                         playerOpen = false
-                    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                    } catch (e: CancellationException) {
                         scope.launch { backProgress.animateTo(0f) }
                         throw e
                     }
@@ -660,7 +724,7 @@ private fun MainScaffold(
                     scaleX = 1f - 0.08f * p
                     scaleY = 1f - 0.08f * p
                     translationY = p * 48.dp.toPx()
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp * p)
+                    shape = RoundedCornerShape(32.dp * p)
                     clip = p > 0f
                 },
                 // Transparent: dragging the player down or the back gesture shows the app underneath.
@@ -698,20 +762,20 @@ private fun MainScaffold(
  * The play queue isn't changed: it's what the user chose to play.
  */
 @Composable
-private fun NewSongsNotice(snackbar: androidx.compose.material3.SnackbarHostState, onShow: () -> Unit) {
+private fun NewSongsNotice(snackbar: SnackbarHostState, onShow: () -> Unit) {
     val appVm: AppViewModel = hiltViewModel()
     val context = LocalContext.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
     val scan by appVm.scanState.collectAsStateWithLifecycle()
     LaunchedEffect(scan) {
-        val s = scan as? com.luchangcs.swan.core.model.ScanState.Finished ?: return@LaunchedEffect
+        val s = scan as? ScanState.Finished ?: return@LaunchedEffect
         // The first scan of an empty library isn't news.
         if (s.added == 0 || s.firstScan || s.added >= s.total || appVm.consumeNotice(s)) return@LaunchedEffect
         snackbar.currentSnackbarData?.dismiss()
         val text = context.resources.getQuantityString(R.plurals.new_songs, s.added, s.added)
         scope.launch {
-            val r = snackbar.showSnackbar(text, context.getString(R.string.new_songs_show), duration = androidx.compose.material3.SnackbarDuration.Long)
-            if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) onShow()
+            val r = snackbar.showSnackbar(text, context.getString(R.string.new_songs_show), duration = SnackbarDuration.Long)
+            if (r == SnackbarResult.ActionPerformed) onShow()
         }
     }
 }
@@ -726,16 +790,16 @@ private fun versionName(): String {
 private const val NAV_HIDE_SLOP = 4f
 
 @Composable
-private fun rememberAppFont(font: com.luchangcs.swan.core.data.settings.AppFont, version: Int): androidx.compose.ui.text.font.FontFamily? {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    return androidx.compose.runtime.remember(font, version) {
+private fun rememberAppFont(font: AppFont, version: Int): FontFamily? {
+    val context = LocalContext.current
+    return remember(font, version) {
         when (font) {
-            com.luchangcs.swan.core.data.settings.AppFont.SYSTEM -> null
-            com.luchangcs.swan.core.data.settings.AppFont.SERIF -> androidx.compose.ui.text.font.FontFamily.Serif
-            com.luchangcs.swan.core.data.settings.AppFont.CUSTOM -> com.luchangcs.swan.core.data.settings.CustomFont.file(context)
+            AppFont.SYSTEM -> null
+            AppFont.SERIF -> FontFamily.Serif
+            AppFont.CUSTOM -> CustomFont.file(context)
                 .takeIf { it.length() > 0 }
-                ?.let { f -> runCatching { android.graphics.Typeface.createFromFile(f) }.getOrNull() }
-                ?.let { androidx.compose.ui.text.font.FontFamily(it) }
+                ?.let { f -> runCatching { Typeface.createFromFile(f) }.getOrNull() }
+                ?.let { FontFamily(it) }
         }
     }
 }

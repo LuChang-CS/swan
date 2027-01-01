@@ -13,6 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.hypot
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -143,7 +144,7 @@ class CoverColorsTest {
 
     private fun lab(c: Color) = DoubleArray(3).also { ColorUtils.colorToLAB(c.toArgb(), it) }
 
-    private fun chroma(c: Color) = lab(c).let { kotlin.math.hypot(it[1], it[2]) }
+    private fun chroma(c: Color) = lab(c).let { hypot(it[1], it[2]) }
 
     /** A 160 px cover made of horizontal bands of [parts] (color to share of the picture). */
     private fun cover(vararg parts: Pair<Long, Float>): Bitmap {

@@ -1,5 +1,6 @@
 package com.luchangcs.swan.core.designsystem.component
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
@@ -7,9 +8,7 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -32,18 +31,18 @@ fun AppOverflowMenu(onRescan: () -> Unit, onAudioEffects: () -> Unit, onSettings
     val context = LocalContext.current
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.ds_more)) }
-        com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        SwanDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.ds_rescan)) },
                 leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
                 onClick = {
                     open = false
                     onRescan()
-                    android.widget.Toast.makeText(context, R.string.ds_rescan_started, android.widget.Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, R.string.ds_rescan_started, Toast.LENGTH_SHORT).show()
                 },
             )
             DropdownMenuItem(text = { Text(stringResource(R.string.ds_audio_effects)) }, leadingIcon = { Icon(Icons.Rounded.Equalizer, null) }, onClick = { open = false; onAudioEffects() })
-            com.luchangcs.swan.core.designsystem.component.MenuDivider()
+            MenuDivider()
             DropdownMenuItem(text = { Text(stringResource(R.string.ds_settings)) }, leadingIcon = { Icon(Icons.Rounded.Settings, null) }, onClick = { open = false; onSettings() })
             DropdownMenuItem(text = { Text(stringResource(R.string.ds_help)) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.HelpOutline, null) }, onClick = { open = false; onHelp() })
         }

@@ -2,13 +2,28 @@ package com.luchangcs.swan.core.playback
 
 import android.content.ComponentName
 import android.content.Context
+import android.net.Uri
+import android.os.Bundle
+import android.os.SystemClock
+import android.webkit.MimeTypeMap
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.util.Util
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.luchangcs.swan.core.data.repository.LibraryRepository
+import com.luchangcs.swan.core.data.settings.SettingsRepository
+import com.luchangcs.swan.core.data.settings.TapToPlay
+import com.luchangcs.swan.core.metadata.artists.ArtistSplitter
+import com.luchangcs.swan.core.metadata.io.FileChannelSource
+import com.luchangcs.swan.core.metadata.tags.AudioFormat
+import com.luchangcs.swan.core.metadata.tags.TagReader
 import com.luchangcs.swan.core.model.Song
+import com.luchangcs.swan.core.playback.pack.DecoderPack
+import com.luchangcs.swan.decoder.api.DecoderContract
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +31,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -24,6 +40,10 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.io.FileInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -54,7 +74,7 @@ class PlayerController @Inject constructor(
     @ApplicationContext private val context: Context,
     private val library: LibraryRepository,
     private val shared: SharedPlaybackState,
-    private val settings: com.luchangcs.swan.core.data.settings.SettingsRepository,
+    private val settings: SettingsRepository,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val connectMutex = Mutex()
@@ -68,7 +88,7 @@ class PlayerController @Inject constructor(
 
     /** Now Playing is on screen (set by the app), so floating lyrics needn't repeat what it shows. */
     val playerScreenVisible = MutableStateFlow(false)
-    val issues: kotlinx.coroutines.flow.SharedFlow<PlaybackIssue> = shared.issues
+    val issues: SharedFlow<PlaybackIssue> = shared.issues
 
     /** Current position, emitted every [intervalMs] while connected. */
     fun positionUpdates(intervalMs: Long = 250): Flow<Long> = flow {
@@ -144,9 +164,9 @@ class PlayerController @Inject constructor(
      * the service is still catching up.
      */
     private fun shownPlaying(c: Player): Boolean {
-        val actual = !androidx.media3.common.util.Util.shouldShowPlayButton(c)
+        val actual = !Util.shouldShowPlayButton(c)
         val expected = expectedPlaying ?: return actual
-        if (expected == actual || android.os.SystemClock.elapsedRealtime() > expectedUntil) {
+        if (expected == actual || SystemClock.elapsedRealtime() > expectedUntil) {
             expectedPlaying = null
             return actual
         }
@@ -155,7 +175,7 @@ class PlayerController @Inject constructor(
 
     private fun expectPlaying(play: Boolean) {
         expectedPlaying = play
-        expectedUntil = android.os.SystemClock.elapsedRealtime() + EXPECT_MS
+        expectedUntil = SystemClock.elapsedRealtime() + EXPECT_MS
         _state.value = _state.value.copy(isPlaying = play)
         // Falls back to the real state if the player never confirms (e.g. playback failed).
         scope.launch {
@@ -187,7 +207,7 @@ class PlayerController @Inject constructor(
             lossless = extras?.getBoolean(MediaItems.EXTRA_LOSSLESS) ?: false,
             hasArt = true, addedAt = 0, folder = "", sortBucket = "",
             startMs = clip.startPositionMs,
-            endMs = clip.endPositionMs.takeIf { it != androidx.media3.common.C.TIME_END_OF_SOURCE },
+            endMs = clip.endPositionMs.takeIf { it != C.TIME_END_OF_SOURCE },
         )
     }
 
@@ -222,7 +242,7 @@ class PlayerController @Inject constructor(
         if (index !in songs.indices) return@command
         val song = songs[index]
         val behavior = settings.ui.first().tapToPlay
-        if (behavior == com.luchangcs.swan.core.data.settings.TapToPlay.INSERT && c.mediaItemCount > 0) {
+        if (behavior == TapToPlay.INSERT && c.mediaItemCount > 0) {
             cache(listOf(song))
             val at = c.currentMediaItemIndex + 1
             c.addMediaItem(at, MediaItems.fromSong(song))
@@ -234,7 +254,7 @@ class PlayerController @Inject constructor(
             return@command
         }
         val undo = if (shared.queueEdited && c.mediaItemCount > 0) snapshot(c) else null
-        if (behavior == com.luchangcs.swan.core.data.settings.TapToPlay.SONG) {
+        if (behavior == TapToPlay.SONG) {
             // One song has nothing to shuffle, but the mode stays on for what is played next.
             val shuffled = shared.shuffled
             playNow(c, listOf(song), 0, false)
@@ -302,11 +322,11 @@ class PlayerController @Inject constructor(
         shared.shuffled = false
         val name = fileName.substringAfterLast('/')
         val extension = name.substringAfterLast('.', "").lowercase().ifEmpty { mimeType?.let(::extensionForMime).orEmpty() }
-        val viaPack = extension in com.luchangcs.swan.decoder.api.DecoderContract.PACK_EXTENSIONS
-        val metadata = kotlinx.coroutines.withContext(Dispatchers.IO) { externalMetadata(uri, name, extension) }
+        val viaPack = extension in DecoderContract.PACK_EXTENSIONS
+        val metadata = withContext(Dispatchers.IO) { externalMetadata(uri, name, extension) }
         val item = MediaItem.Builder()
             .setMediaId("uri:$uri")
-            .setUri(if (viaPack) com.luchangcs.swan.core.playback.pack.DecoderPack.wrap(uri) else android.net.Uri.parse(uri))
+            .setUri(if (viaPack) DecoderPack.wrap(uri) else Uri.parse(uri))
             .setMediaMetadata(metadata)
             .build()
         c.setMediaItem(item)
@@ -319,23 +339,23 @@ class PlayerController @Inject constructor(
      * audio details) read the same way the library reads them, and its embedded cover. The player can't supply them
      * itself for formats played through the decoder pack, and doesn't hand them to Swan's own screens for the others.
      */
-    private suspend fun externalMetadata(uri: String, name: String, extension: String): androidx.media3.common.MediaMetadata {
+    private suspend fun externalMetadata(uri: String, name: String, extension: String): MediaMetadata {
         val meta = runCatching {
-            val u = android.net.Uri.parse(uri)
+            val u = Uri.parse(uri)
             if (u.scheme == "file") {
-                com.luchangcs.swan.core.metadata.tags.TagReader.read(java.io.File(u.path.orEmpty()))
+                TagReader.read(File(u.path.orEmpty()))
             } else {
                 context.contentResolver.openFileDescriptor(u, "r")?.use { pfd ->
-                    java.io.FileInputStream(pfd.fileDescriptor).use {
-                        com.luchangcs.swan.core.metadata.tags.TagReader.read(com.luchangcs.swan.core.metadata.io.FileChannelSource(it.channel) {}, extensionHint = extension)
+                    FileInputStream(pfd.fileDescriptor).use {
+                        TagReader.read(FileChannelSource(it.channel) {}, extensionHint = extension)
                     }
                 }
             }
         }.getOrNull()
         val library = settings.library.first()
-        val splitter = com.luchangcs.swan.core.metadata.artists.ArtistSplitter(library.artistSeparators, library.artistExceptions)
+        val splitter = ArtistSplitter(library.artistSeparators, library.artistExceptions)
         val audio = meta?.audio
-        return androidx.media3.common.MediaMetadata.Builder()
+        return MediaMetadata.Builder()
             .setTitle(meta?.title?.takeIf { it.isNotBlank() } ?: name.substringBeforeLast('.').ifBlank { name })
             .setArtist(meta?.let { splitter.split(it.artists).joinToString(" / ") }?.ifEmpty { null })
             .setAlbumTitle(meta?.album?.trim()?.ifEmpty { null })
@@ -348,8 +368,8 @@ class PlayerController @Inject constructor(
             // Carries the file's own URI for its cover (what is played may be a decoder stream instead).
             .setArtworkUri(MediaItems.artworkUri(-1, "", uri))
             .setExtras(
-                android.os.Bundle().apply {
-                    audio?.format?.takeIf { it != com.luchangcs.swan.core.metadata.tags.AudioFormat.UNKNOWN }?.let { putString(MediaItems.EXTRA_FORMAT, it.label) }
+                Bundle().apply {
+                    audio?.format?.takeIf { it != AudioFormat.UNKNOWN }?.let { putString(MediaItems.EXTRA_FORMAT, it.label) }
                         ?: extension.takeIf { it.isNotEmpty() }?.let { putString(MediaItems.EXTRA_FORMAT, it.uppercase()) }
                     audio?.sampleRate?.let { putInt(MediaItems.EXTRA_SAMPLE_RATE, it) }
                     audio?.bitDepth?.let { putInt(MediaItems.EXTRA_BIT_DEPTH, it) }
@@ -361,7 +381,7 @@ class PlayerController @Inject constructor(
     }
 
     private fun extensionForMime(mime: String): String? =
-        android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: PACK_MIME_TYPES[mime.lowercase()]
+        MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: PACK_MIME_TYPES[mime.lowercase()]
 
     fun playNext(songs: List<Song>) = command { c ->
         if (songs.isEmpty()) return@command
@@ -561,7 +581,7 @@ class PlayerController @Inject constructor(
     private fun transport(block: suspend (MediaController) -> Unit) {
         scope.launch {
             val c = ensureController()
-            kotlinx.coroutines.withTimeoutOrNull(RESTORE_WAIT_MS) { shared.queueRestored.first { it } }
+            withTimeoutOrNull(RESTORE_WAIT_MS) { shared.queueRestored.first { it } }
             block(c)
         }
     }
