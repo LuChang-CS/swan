@@ -61,9 +61,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -127,7 +129,7 @@ import com.luchangcs.swan.core.designsystem.theme.Motion
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.collectLatest
 
 // The Now Playing styles (card, vinyl, full-bleed cover, visualizer, lyrics) and the wide two-pane layout.
 
@@ -209,6 +211,8 @@ private val VINYL_REFERENCE_WIDTH = 360.dp
  */
 internal class VinylTurn {
     val spin = Animatable(0f)
+    /** The records on screen, newest last: the newest turns it (both show while one layout turns into the other). */
+    val copies = mutableStateListOf<Any>()
     val starts: MutableMap<String, Float> = object : LinkedHashMap<String, Float>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Float>?) = size > 8
     }
@@ -219,11 +223,20 @@ internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1, shared: Vin
     val own = remember { VinylTurn() }
     val turn = shared ?: own
     val spin = turn.spin
-    // While the record moves to the other layout both copies run this: the newer one takes over the turning.
-    LaunchedEffect(playing) {
-        while (playing && isActive) {
-            spin.animateTo(spin.value + 360f, tween(24_000, easing = LinearEasing))
-            spin.snapTo(spin.value % 360f)
+    // While the record moves to the other layout there are two copies: the newest one turns it, and when it goes the
+    // one that stays takes over (a quick change back and forth used to leave the record standing still).
+    val me = remember { Any() }
+    DisposableEffect(turn) {
+        turn.copies += me
+        onDispose { turn.copies -= me }
+    }
+    LaunchedEffect(playing, turn) {
+        if (!playing) return@LaunchedEffect
+        snapshotFlow { turn.copies.lastOrNull() === me }.collectLatest { driving ->
+            while (driving) {
+                spin.animateTo(spin.value + 360f, tween(24_000, easing = LinearEasing))
+                spin.snapTo(spin.value % 360f)
+            }
         }
     }
     // The arm lifts off while one record is swapped for the next, then sets down again.
