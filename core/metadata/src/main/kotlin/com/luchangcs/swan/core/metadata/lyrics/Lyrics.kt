@@ -46,6 +46,29 @@ private const val TITLE_PAUSE_MS = 5_000L
 /** Title lines are at most this long (a long one names a featured artist and the recording). */
 private const val HEADER_MAX_LENGTH = 160
 
+private val BRACKETED = Regex("""\([^)]*\)|（[^）]*）|\[[^\]]*\]|【[^】]*】|《[^》]*》|「[^」]*」""")
+private val SEPARATORS = Regex("""[\s\-–—_~·•|/\\:：,，.。、&＆]*""")
+
+private fun withoutBrackets(s: String) = s.replace(BRACKETED, "").trim().takeIf { it.isNotEmpty() }
+
+/**
+ * True when [text] is made of [names] (title, artist) and nothing else but separators and bracketed extras:
+ * "Title", "Artist - Title", "琴师-音频怪物", "Title (Live) - Artist". A sung line that merely contains the title
+ * ("Yesterday, all my troubles…") is not.
+ */
+private fun namesOnly(text: String, names: List<String>): Boolean {
+    var rest = text
+    var found = false
+    names.filter { it.isNotBlank() }.distinct().sortedByDescending { it.length }.forEach { name ->
+        val i = rest.indexOf(name, ignoreCase = true)
+        if (i >= 0) {
+            rest = rest.removeRange(i, i + name.length)
+            found = true
+        }
+    }
+    return found && SEPARATORS.matches(rest.replace(BRACKETED, ""))
+}
+
 data class Lyrics(
     val lines: List<LyricsLine>,
     /** False for plain text lyrics without timestamps. */
@@ -84,7 +107,7 @@ data class Lyrics(
         fun LyricsLine.isTitleLine(): Boolean {
             if (startMs >= 15_000 || text.length > HEADER_MAX_LENGTH) return false
             val next = lines.getOrNull(1)
-            if (title != null && text.contains(title, ignoreCase = true) || artist != null && text.contains(artist, ignoreCase = true)) return true
+            if (namesOnly(text, listOfNotNull(title, title?.let(::withoutBrackets), artist))) return true
             return " - " in text && next != null && next.startMs - startMs >= TITLE_PAUSE_MS
         }
         val firstCredit = (0..minOf(2, lines.lastIndex)).firstOrNull { lines[it].isEdgeCredit() }

@@ -258,6 +258,36 @@ class LyricsParserTest {
     }
 
     @Test
+    fun `a sung first line that contains the title is kept`() {
+        val l = LyricsParser.parse(
+            """
+            [ti:Yesterday]
+            [ar:The Beatles]
+            [00:01.00]Yesterday, all my troubles seemed so far away
+            [00:06.00]Now it looks as though they're here to stay
+            """.trimIndent(),
+        )
+        assertThat(l.sungRange()).isEqualTo(0..1)
+    }
+
+    @Test
+    fun `a title line made of the tags is dropped however it is joined`() {
+        fun sung(header: String) = LyricsParser.parse(
+            """
+            [ti:琴师]
+            [ar:音频怪物]
+            [00:00.00]$header
+            [00:01.50]君若无意
+            """.trimIndent(),
+        ).withoutCredits().lines.map { it.text }
+        assertThat(sung("琴师-音频怪物")).containsExactly("君若无意")
+        assertThat(sung("音频怪物 — 琴师")).containsExactly("君若无意")
+        assertThat(sung("琴师 (Live) - 音频怪物")).containsExactly("君若无意")
+        assertThat(sung("琴师")).containsExactly("君若无意")
+        assertThat(sung("琴师弹起一首歌")).containsExactly("琴师弹起一首歌", "君若无意")
+    }
+
+    @Test
     fun `a sung line with a dash at the start is kept`() {
         val l = LyricsParser.parse(
             """
