@@ -167,8 +167,10 @@ fun SettingsItem(
 
 @Composable
 fun SettingsSwitch(title: String, summary: String?, checked: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    // Greyed out as part of [SettingsDependents], the switch keeps showing its value; it just can't be changed.
+    val active = LocalSettingsEnabled.current
     SettingsItem(title, summary, modifier, enabled, onClick = { onChange(!checked) }) {
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled && LocalSettingsEnabled.current)
+        Switch(checked = checked, onCheckedChange = onChange.takeIf { active }, enabled = enabled)
     }
 }
 
@@ -206,8 +208,9 @@ fun SettingsSlider(
     onChangeFinished: (() -> Unit)? = null,
     onChange: (Float) -> Unit,
 ) {
+    val active = LocalSettingsEnabled.current
     SettingsBlock(title, modifier, summary, valueLabel, enabled) {
-        Slider(value = value, onValueChange = onChange, valueRange = range, enabled = enabled && LocalSettingsEnabled.current, onValueChangeFinished = onChangeFinished)
+        Slider(value = value, onValueChange = { if (active) onChange(it) }, valueRange = range, enabled = enabled, onValueChangeFinished = onChangeFinished)
     }
 }
 

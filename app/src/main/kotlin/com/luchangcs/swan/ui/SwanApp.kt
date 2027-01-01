@@ -124,6 +124,7 @@ import com.luchangcs.swan.feature.library.SearchScreen
 import com.luchangcs.swan.feature.library.SongActionsSheet
 import com.luchangcs.swan.feature.library.TagEditorScreen
 import com.luchangcs.swan.feature.library.open
+import com.luchangcs.swan.feature.lyrics.DesktopLyricsSettingsScreen
 import com.luchangcs.swan.feature.lyrics.LyricsSettingsScreen
 import com.luchangcs.swan.feature.player.MiniPlayer
 import com.luchangcs.swan.feature.player.NowPlayingScreen
@@ -653,7 +654,13 @@ private fun MainScaffold(
                         AudioEffectsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"))
                     }
                     page(Routes.LYRICS_SETTINGS + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
-                        LyricsSettingsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"))
+                        LyricsSettingsScreen(
+                            hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"),
+                            onOpenDesktop = { nav.openSettings(SettingsPage.DESKTOP_LYRICS) },
+                        )
+                    }
+                    page(Routes.DESKTOP_LYRICS + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+                        DesktopLyricsSettingsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"))
                     }
                     page(
                         Routes.COLLECTION,

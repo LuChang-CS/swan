@@ -43,7 +43,12 @@
     <string name="lyrics_source_embedded">The embedded lyrics</string>
     <string name="lyrics_desktop_show">Show desktop lyrics</string>
     <string name="lyrics_group_style">Style</string>
-    <string name="lyrics_group_more">Status bar &amp; car</string>
     <string name="lyrics_group_source">Lyrics sources</string>
     <string name="lyrics_size">Text size</string>
+    <string name="lyrics_group_where">Where lyrics show</string>
+    <string name="lyrics_group_behavior">Behavior</string>
+    <string name="lyrics_state_on">On</string>
+    <string name="lyrics_state_off">Off</string>
+    <string name="lyrics_locked_short">Locked</string>
+    <string name="lyrics_two_lines_short">Two lines</string>
 </resources>

@@ -60,12 +60,18 @@ import com.luchangcs.swan.core.data.settings.LyricsPreference
 import com.luchangcs.swan.core.data.settings.SettingsRepository
 import com.luchangcs.swan.core.designsystem.component.ProvideSettingsFocus
 import com.luchangcs.swan.core.designsystem.component.SettingsBlock
+import com.luchangcs.swan.core.designsystem.component.SettingsDependents
 import com.luchangcs.swan.core.designsystem.component.SettingsDivider
 import com.luchangcs.swan.core.designsystem.component.SettingsFocusScroll
 import com.luchangcs.swan.core.designsystem.component.SettingsGroup
 import com.luchangcs.swan.core.designsystem.component.SettingsItem
+import com.luchangcs.swan.core.designsystem.component.SettingsMainSwitch
+import com.luchangcs.swan.core.designsystem.component.SettingsPageScaffold
 import com.luchangcs.swan.core.designsystem.component.SettingsSlider
 import com.luchangcs.swan.core.designsystem.component.SettingsSwitch
+import com.luchangcs.swan.core.designsystem.component.SettingsSwitchEntry
+import com.luchangcs.swan.core.designsystem.component.rememberBlockedHint
+import com.luchangcs.swan.core.designsystem.component.rememberSettingsMainSwitchState
 import com.luchangcs.swan.core.designsystem.component.settingFocus
 import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -94,11 +100,64 @@ class LyricsSettingsViewModel @Inject constructor(
 private val Swatches = listOf(0xFFFFC857, 0xFFFF5C8A, 0xFF7DD3FC, 0xFF86EFAC, 0xFFC4B5FD, 0xFFFFFFFF, 0xFF111111)
 
 @Composable
-fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, focus: String? = null) =
-    ProvideSettingsFocus(focus) { LyricsSettingsContent(viewModel, onBack, contentPadding) }
+fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, focus: String? = null, onOpenDesktop: () -> Unit = {}) =
+    ProvideSettingsFocus(focus) { LyricsSettingsContent(viewModel, onBack, contentPadding, onOpenDesktop) }
+
+/** Turns floating lyrics on or off, asking first for the permission to draw over other apps. */
+@Composable
+private fun rememberDesktopToggle(viewModel: LyricsSettingsViewModel): (Boolean) -> Unit {
+    val context = LocalContext.current
+    return { v ->
+        if (v && !Settings.canDrawOverlays(context)) viewModel.desktop.requestPermission(context)
+        viewModel.update { it.copy(desktopEnabled = v) }
+    }
+}
+
+/** Settings › Lyrics › Floating lyrics: its main switch, a preview, and its settings (greyed out while it's off). */
+@Composable
+fun DesktopLyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, focus: String? = null) = ProvideSettingsFocus(focus) {
+    val s by viewModel.state.collectAsStateWithLifecycle()
+    val toggle = rememberDesktopToggle(viewModel)
+    val main = rememberSettingsMainSwitchState()
+    val mainTitle = stringResource(R.string.lyrics_desktop_show)
+    val blocked = rememberBlockedHint(mainTitle, main)
+    SettingsPageScaffold(stringResource(R.string.lyrics_desktop), onBack, contentPadding) {
+        SettingsMainSwitch(mainTitle, s.desktopEnabled, toggle, Modifier.settingFocus("lyrics_desktop"), main)
+        SettingsDependents(s.desktopEnabled, blocked) {
+            Preview(s)
+            SettingsGroup(stringResource(R.string.lyrics_group_behavior)) {
+                Toggle(stringResource(R.string.lyrics_lock), stringResource(R.string.lyrics_unlock_hint), s.desktopLocked) { v -> viewModel.update { it.copy(desktopLocked = v) } }
+                Toggle(stringResource(R.string.lyrics_hide_paused), stringResource(R.string.lyrics_hide_paused_desc), s.desktopHideWhenPaused) { v -> viewModel.update { it.copy(desktopHideWhenPaused = v) } }
+            }
+            SettingsGroup(stringResource(R.string.lyrics_group_style), Modifier.settingFocus("lyrics_style")) {
+                Toggle(stringResource(R.string.lyrics_two_lines), "", s.twoLines) { v -> viewModel.update { it.copy(twoLines = v) } }
+                Toggle(stringResource(R.string.lyrics_translation), "", s.showTranslation) { v -> viewModel.update { it.copy(showTranslation = v) } }
+                Toggle(stringResource(R.string.lyrics_karaoke), "", s.karaoke) { v -> viewModel.update { it.copy(karaoke = v) } }
+                Toggle(stringResource(R.string.lyrics_stroke), "", s.stroke) { v -> viewModel.update { it.copy(stroke = v) } }
+                SettingsSlider(stringResource(R.string.lyrics_size), s.fontSizeSp.toFloat(), 12f..40f, "${s.fontSizeSp} sp") { v -> viewModel.update { it.copy(fontSizeSp = v.toInt()) } }
+                SettingsSlider(stringResource(R.string.lyrics_background), s.backgroundAlpha, 0f..0.9f, "${(s.backgroundAlpha * 100).roundToInt()}%") { v -> viewModel.update { it.copy(backgroundAlpha = v) } }
+                SettingsBlock(stringResource(R.string.lyrics_played_color)) { ColorRow(s.playedColor) { c -> viewModel.update { it.copy(playedColor = c) } } }
+                SettingsBlock(stringResource(R.string.lyrics_unplayed_color)) { ColorRow(s.unplayedColor) { c -> viewModel.update { it.copy(unplayedColor = c) } } }
+            }
+        }
+        Text(
+            stringResource(R.string.lyrics_desktop_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
+        )
+    }
+}
+
+/** What the floating lyrics row says: off, or how they look. */
+@Composable
+private fun desktopSummary(s: LyricsDisplaySettings): String = if (!s.desktopEnabled) stringResource(R.string.lyrics_state_off) else listOfNotNull(
+    stringResource(R.string.lyrics_state_on),
+    stringResource(R.string.lyrics_locked_short).takeIf { s.desktopLocked },
+    stringResource(R.string.lyrics_two_lines_short).takeIf { s.twoLines },
+    "${s.fontSizeSp} sp",
+).joinToString(" · ")
 
 @Composable
-private fun LyricsSettingsContent(viewModel: LyricsSettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues) {
+private fun LyricsSettingsContent(viewModel: LyricsSettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, onOpenDesktop: () -> Unit) {
     val s by viewModel.state.collectAsStateWithLifecycle()
     val folders by viewModel.folders.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -120,44 +179,20 @@ private fun LyricsSettingsContent(viewModel: LyricsSettingsViewModel, onBack: ()
         Text(stringResource(R.string.lyrics_settings_title), style = MaterialTheme.typography.headlineSmall)
     }
     val listState = rememberLazyListState()
-    // Settings search points here by key ("lyrics_desktop", "lyrics_style") or by a setting's title.
-    val more = listOf(stringResource(R.string.lyrics_status_bar), stringResource(R.string.lyrics_car))
+    // Settings search points here by a setting's title.
     val folderTitle = stringResource(R.string.lyrics_folders)
     SettingsFocusScroll(listState) { f ->
         when (f) {
-            "lyrics_desktop" -> 1
-            "lyrics_style" -> 2
-            in more -> 3
-            folderTitle -> 4
+            folderTitle -> 1
             else -> null
         }
     }
+    val toggleDesktop = rememberDesktopToggle(viewModel)
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
-        item { Preview(s) }
         item {
-            SettingsGroup(stringResource(R.string.lyrics_desktop), Modifier.settingFocus("lyrics_desktop")) {
-                Toggle(stringResource(R.string.lyrics_desktop_show), stringResource(R.string.lyrics_desktop_desc), s.desktopEnabled) { v ->
-                    if (v && !Settings.canDrawOverlays(context)) viewModel.desktop.requestPermission(context)
-                    viewModel.update { it.copy(desktopEnabled = v) }
-                }
-                Toggle(stringResource(R.string.lyrics_lock), stringResource(R.string.lyrics_unlock_hint), s.desktopLocked) { v -> viewModel.update { it.copy(desktopLocked = v) } }
-                Toggle(stringResource(R.string.lyrics_hide_paused), stringResource(R.string.lyrics_hide_paused_desc), s.desktopHideWhenPaused) { v -> viewModel.update { it.copy(desktopHideWhenPaused = v) } }
-            }
-        }
-        item {
-            SettingsGroup(stringResource(R.string.lyrics_group_style), Modifier.settingFocus("lyrics_style")) {
-                Toggle(stringResource(R.string.lyrics_two_lines), "", s.twoLines) { v -> viewModel.update { it.copy(twoLines = v) } }
-                Toggle(stringResource(R.string.lyrics_translation), "", s.showTranslation) { v -> viewModel.update { it.copy(showTranslation = v) } }
-                Toggle(stringResource(R.string.lyrics_karaoke), "", s.karaoke) { v -> viewModel.update { it.copy(karaoke = v) } }
-                Toggle(stringResource(R.string.lyrics_stroke), "", s.stroke) { v -> viewModel.update { it.copy(stroke = v) } }
-                SettingsSlider(stringResource(R.string.lyrics_size), s.fontSizeSp.toFloat(), 12f..40f, "${s.fontSizeSp} sp") { v -> viewModel.update { it.copy(fontSizeSp = v.toInt()) } }
-                SettingsSlider(stringResource(R.string.lyrics_background), s.backgroundAlpha, 0f..0.9f, "${(s.backgroundAlpha * 100).roundToInt()}%") { v -> viewModel.update { it.copy(backgroundAlpha = v) } }
-                SettingsBlock(stringResource(R.string.lyrics_played_color)) { ColorRow(s.playedColor) { c -> viewModel.update { it.copy(playedColor = c) } } }
-                SettingsBlock(stringResource(R.string.lyrics_unplayed_color)) { ColorRow(s.unplayedColor) { c -> viewModel.update { it.copy(unplayedColor = c) } } }
-            }
-        }
-        item {
-            SettingsGroup(stringResource(R.string.lyrics_group_more)) {
+            SettingsGroup(stringResource(R.string.lyrics_group_where)) {
+                // Floating lyrics have a page of their own; the switch beside the row turns them on or off from here.
+                SettingsSwitchEntry(stringResource(R.string.lyrics_desktop), desktopSummary(s), s.desktopEnabled, toggleDesktop, onClick = onOpenDesktop)
                 Toggle(stringResource(R.string.lyrics_status_bar), stringResource(R.string.lyrics_status_bar_desc), s.statusBarEnabled) { v ->
                     val needsPermission = Build.VERSION.SDK_INT >= 33 &&
                         ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
