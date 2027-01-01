@@ -5,6 +5,8 @@ plugins {
 
 android {
     namespace = "com.luchangcs.swan.core.database"
+    // The exported schemas, for the migration tests.
+    sourceSets.getByName("test").assets.directories.add("$projectDir/schemas")
 }
 
 dependencies {
