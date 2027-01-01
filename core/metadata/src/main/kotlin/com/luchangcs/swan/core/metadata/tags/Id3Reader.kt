@@ -55,7 +55,9 @@ internal object Id3Reader {
             val frameFlags = if (major >= 3) (body.u8(p + 8) shl 8) or body.u8(p + 9) else 0
             val start = p + headLen
             if (size <= 0 || start + size > body.size) break
-            val decoded = decodeFrameFlags(major, frameFlags, body.copyOfRange(start, start + size))
+            // In v2.4 the tag's unsynchronisation flag means every frame is unsynchronised, whatever its own flag says.
+            val unsynced = major == 4 && flags and 0x80 != 0
+            val decoded = decodeFrameFlags(major, frameFlags or (if (unsynced) 0x0002 else 0), body.copyOfRange(start, start + size))
             if (decoded != null) frame(normalizeId(id), decoded, builder, readPictures)
             p = start + size
         }

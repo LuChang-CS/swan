@@ -12,6 +12,7 @@ import org.junit.Assume
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -95,6 +96,38 @@ class TagWriterTest {
         assertThat(m.pictures.single().data.size).isEqualTo(4000)
         assertThat(m.audio?.durationMs).isGreaterThan(0L)
         assertThat(f.readBytes().takeLast(audio.size)).isEqualTo(audio.toList())
+    }
+
+    @Test fun mp3UpgradeRenamesV23FramesThatHaveAV24Name() {
+        val tag = Fixtures.id3(3, textFrame(3, "TORY", 0, "1985"), textFrame(3, "IPLS", 0, "producer\u0000Someone"))
+        val f = file("e.mp3", bytes(tag, Fixtures.mp3Frames(10)))
+        TagWriter.write(f, edit, tmp.root)
+        val written = String(f.readBytes(), Charsets.ISO_8859_1)
+        assertThat(written).contains("TDOR")
+        assertThat(written).contains("1985")
+        assertThat(written).contains("TIPL")
+        assertThat(written).contains("producer\u0000Someone")
+        assertThat(written).doesNotContain("TORY")
+    }
+
+    @Test fun v24TagWideUnsynchronisationSurvivesAnEdit() {
+        // A UTF-16 TXXX frame, unsynchronised only through the tag header's flag: FF FE becomes FF 00 FE.
+        fun utf16(s: String) = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + s.toByteArray(Charsets.UTF_16LE)
+        val plain = bytes(byteArrayOf(1), utf16("REPLAYGAIN_TRACK_GAIN"), byteArrayOf(0, 0), utf16("-3.20 dB"))
+        val unsynced = ByteArrayOutputStream().apply {
+            plain.forEachIndexed { i, b ->
+                write(b.toInt())
+                val next = plain.getOrNull(i + 1)?.toInt()?.and(0xFF)
+                if (b == 0xFF.toByte() && (next == null || next == 0 || next >= 0xE0)) write(0)
+            }
+        }.toByteArray()
+        val frames = bytes(Fixtures.id3Frame(4, "TXXX", unsynced), ByteArray(64))
+        val tag = bytes("ID3".toByteArray(), byteArrayOf(4, 0, 0x80.toByte()), Fixtures.synchsafe(frames.size), frames)
+        val f = file("f.mp3", bytes(tag, Fixtures.mp3Frames(10)))
+        assertThat(TagReader.read(f).replayGain?.trackGainDb).isWithin(0.01f).of(-3.2f)
+        TagWriter.write(f, edit, tmp.root)
+        assertEdited(f)
+        assertThat(TagReader.read(f).replayGain?.trackGainDb).isWithin(0.01f).of(-3.2f)
     }
 
     @Test fun mp3WithoutTagGetsOne() {

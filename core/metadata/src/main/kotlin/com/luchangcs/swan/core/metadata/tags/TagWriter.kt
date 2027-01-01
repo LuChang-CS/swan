@@ -281,8 +281,10 @@ object TagWriter {
     // ------------------------------------------------------------------ MP3 / ID3v2.4
 
     private val ID3_MANAGED = setOf("TIT2", "TPE1", "TALB", "TPE2", "TYER", "TDAT", "TIME", "TDRC", "TRCK", "TPOS", "TCON", "TCOM", "TEXT", "COMM", "USLT")
-    /** v2.3 frames that do not exist in v2.4. */
-    private val V23_ONLY = setOf("TYER", "TDAT", "TIME", "TRDA", "TORY", "TSIZ", "EQUA", "RVAD", "IPLS")
+    /** v2.3 frames that do not exist in v2.4 (the date ones are rewritten from the edit's date). */
+    private val V23_ONLY = setOf("TYER", "TDAT", "TIME", "TRDA", "TSIZ", "EQUA", "RVAD")
+    /** v2.3 frames kept under their v2.4 name: same content, new id. */
+    private val V23_RENAMED = mapOf("TORY" to "TDOR", "IPLS" to "TIPL")
 
     private fun writeMp3(io: Io, edit: TagEdit, tempDir: File, beforeOverwrite: (File, Long) -> Unit) {
         val head = ByteArray(10)
@@ -307,7 +309,10 @@ object TagWriter {
                 // Frames with compression / encryption / grouping flags are rewritten only when they are untouched v2.4 frames.
                 val formatFlags = frameFlags and 0x00FF
                 if (!managed && (formatFlags == 0 || major == 4)) {
-                    keptFrames.write(frame(id, body.copyOfRange(p + 10, p + 10 + size), if (major == 4) frameFlags else 0))
+                    // The new tag header drops the v2.4 tag-wide unsynchronisation flag, so each frame says it instead.
+                    val keptFlags = if (major == 4) frameFlags or (if (flags and 0x80 != 0) 0x0002 else 0) else 0
+                    val keptId = if (major == 3) V23_RENAMED[id] ?: id else id
+                    keptFrames.write(frame(keptId, body.copyOfRange(p + 10, p + 10 + size), keptFlags))
                 }
                 p += 10 + size
             }
