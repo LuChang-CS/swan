@@ -178,6 +178,8 @@ data class UiSettings(
     val lyricsAlign: LyricsAlign = LyricsAlign.START,
     val titleAlign: TitleAlign = TitleAlign.START,
     val titleSize: TitleSize = TitleSize.MEDIUM,
+    /** Word-timed lyrics on Now Playing light up word by word; off, the whole line lights at once. */
+    val lyricsWordByWord: Boolean = true,
     val visualizerStyle: VisualizerStyle = VisualizerStyle.RING,
     val npBackground: NpBackground = NpBackground.FLOW,
     val fullCoverPage: FullCoverPage = FullCoverPage.COVER,

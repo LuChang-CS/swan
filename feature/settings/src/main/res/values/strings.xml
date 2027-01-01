@@ -241,6 +241,8 @@ Install it from the same place you got Swan (F-Droid or the project’s releases
     <string name="search_lyrics_desktop">Floating lyrics</string>
     <string name="search_lyrics_status">Status bar lyrics</string>
     <string name="search_lyrics_car">Bluetooth / car lyrics</string>
+    <string name="search_lyrics_word_by_word">Word-by-word highlight</string>
+    <string name="search_lyrics_word_by_word_desc">Lyrics on Now Playing light up word by word</string>
     <string name="search_lyrics_style">Lyrics colors, size, outline, translation, karaoke</string>
     <string name="search_lyrics_folders">Lyrics folders</string>
     <string name="audio_focus_title">Headphones, Bluetooth &amp; interruptions</string>

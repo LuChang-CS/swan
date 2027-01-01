@@ -26,28 +26,7 @@ data class LyricsFrame(
     val next: LyricsLine? get() = lyrics?.lines?.getOrNull(index + 1)
 
     /** 0..1 progress through the current line (word timing aware). */
-    val lineProgress: Float
-        get() {
-            val l = line ?: return 0f
-            if (l.words.isNotEmpty()) {
-                val total = l.text.length.coerceAtLeast(1)
-                var done = l.text.length - l.words.sumOf { it.text.length }
-                for (w in l.words) {
-                    val end = w.endMs ?: (w.startMs + 400)
-                    when {
-                        positionMs >= end -> done += w.text.length
-                        positionMs > w.startMs -> {
-                            done += (w.text.length * (positionMs - w.startMs).toFloat() / (end - w.startMs)).toInt()
-                            return done.toFloat() / total
-                        }
-                        else -> return done.toFloat() / total
-                    }
-                }
-                return done.toFloat() / total
-            }
-            val end = l.endMs ?: return 1f
-            return ((positionMs - l.startMs).toFloat() / (end - l.startMs).coerceAtLeast(1)).coerceIn(0f, 1f)
-        }
+    val lineProgress: Float get() = lyrics?.sungFraction(index, positionMs) ?: 0f
 }
 
 @Singleton

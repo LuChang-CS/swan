@@ -297,4 +297,38 @@ class LyricsParserTest {
         )
         assertThat(l.withoutCredits().lines).hasSize(2)
     }
+
+    @Test
+    fun `a line timed as a whole is swept over its time, but not through a long gap after it`() {
+        val l = LyricsParser.parse(
+            """
+            [00:10.00]一二三四五六七八
+            [00:14.00]Slow line
+            [00:16.00]
+            [00:40.00]After the break
+            """.trimIndent(),
+        )
+        // Up to the next line: spread over those 4 s.
+        assertThat(l.sungFraction(0, 12_000)).isWithin(0.01f).of(0.5f)
+        // An empty line marks where it ends: 2 s, whatever follows.
+        assertThat(l.sungFraction(1, 15_000)).isWithin(0.01f).of(0.5f)
+        // Nothing marks the end of the last line: done in the time such a short line takes, not at the song's end.
+        assertThat(l.sungFraction(2, 43_000)).isEqualTo(1f)
+    }
+
+    @Test
+    fun `a long gap before the next line doesn't stretch the sweep`() {
+        val l = LyricsParser.parse("[00:00.00]四个汉字\n[00:30.00]Next")
+        // Four syllables take a few seconds at most: lit well before the next line 30 s later.
+        assertThat(l.sungFraction(0, 5_000)).isEqualTo(1f)
+        assertThat(l.sungFraction(0, 1_000)).isGreaterThan(0f)
+    }
+
+    @Test
+    fun `word timing sweeps word by word`() {
+        val l = LyricsParser.parse("[00:01.00]<00:01.00>ab<00:02.00>cd<00:03.00>")
+        assertThat(l.sungFraction(0, 1_500)).isWithin(0.01f).of(0.25f)
+        assertThat(l.sungFraction(0, 2_000)).isWithin(0.01f).of(0.5f)
+        assertThat(l.sungFraction(0, 3_000)).isEqualTo(1f)
+    }
 }

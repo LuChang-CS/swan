@@ -46,6 +46,8 @@
     <string name="lyrics_group_source">Lyrics sources</string>
     <string name="lyrics_size">Text size</string>
     <string name="lyrics_group_where">Where lyrics show</string>
+    <string name="lyrics_group_in_app">Lyrics on Now Playing</string>
+    <string name="lyrics_in_app_karaoke_desc">The line being sung lights up as it\'s sung, spread over the line\'s time when the lyrics aren\'t timed word by word; off, the whole line lights at once</string>
     <string name="lyrics_group_behavior">Behavior</string>
     <string name="lyrics_state_on">On</string>
     <string name="lyrics_state_off">Off</string>

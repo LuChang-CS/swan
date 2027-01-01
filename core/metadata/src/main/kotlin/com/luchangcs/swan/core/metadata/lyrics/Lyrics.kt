@@ -51,6 +51,28 @@ private val SEPARATORS = Regex("""[\s\-–—_~·•|/\\:：,，.。、&＆]*"""
 
 private fun withoutBrackets(s: String) = s.replace(BRACKETED, "").trim().takeIf { it.isNotEmpty() }
 
+/** About the longest a syllable is held in a line (a CJK character, or a word in other scripts). */
+private const val SYLLABLE_MS = 700L
+
+/** The least time a line is taken to be sung in. */
+private const val MIN_LINE_MS = 3_000L
+
+/** About how long [text] takes to sing at most, counting a syllable for each CJK character and each other word. */
+private fun likelySungMs(text: String): Long {
+    var syllables = 0
+    var inWord = false
+    for (c in text) {
+        val script = Character.UnicodeScript.of(c.code)
+        when {
+            script == Character.UnicodeScript.HAN || script == Character.UnicodeScript.HIRAGANA ||
+                script == Character.UnicodeScript.KATAKANA || script == Character.UnicodeScript.HANGUL -> { syllables++; inWord = false }
+            c.isLetterOrDigit() -> { if (!inWord) syllables++; inWord = true }
+            else -> inWord = false
+        }
+    }
+    return maxOf(MIN_LINE_MS, syllables * SYLLABLE_MS)
+}
+
 /**
  * True when [text] is made of [names] (title, artist) and nothing else but separators and bracketed extras:
  * "Title", "Artist - Title", "琴师-音频怪物", "Title (Live) - Artist". A sung line that merely contains the title
@@ -132,6 +154,39 @@ data class Lyrics(
         val sung = if (range.isEmpty()) emptyList() else lines.subList(range.first, range.last + 1)
         val kept = sung.filterNot { it.isSpeaker }
         return if (kept.size == lines.size) this else copy(lines = kept)
+    }
+
+    /**
+     * How much of line [index] has been sung at [positionMs], as a share (0..1) of its characters, for a karaoke sweep.
+     * Word timing gives it word by word; a line timed as a whole is swept over its time. When that time only runs to
+     * where the next line starts it may hold an instrumental gap too, so then the sweep takes no longer than the line
+     * is likely sung in, instead of crawling through the gap.
+     */
+    fun sungFraction(index: Int, positionMs: Long): Float {
+        val line = lines.getOrNull(index) ?: return 0f
+        val total = line.text.length
+        if (total == 0) return 1f
+        if (line.words.isNotEmpty()) {
+            var done = total - line.words.sumOf { it.text.length }
+            for (w in line.words) {
+                val end = w.endMs ?: (w.startMs + 400)
+                when {
+                    positionMs >= end -> done += w.text.length
+                    positionMs > w.startMs -> return (done + w.text.length * (positionMs - w.startMs).toFloat() / (end - w.startMs)) / total
+                    else -> return done.toFloat() / total
+                }
+            }
+            return done.toFloat() / total
+        }
+        val end = line.endMs
+        val next = lines.getOrNull(index + 1)?.startMs
+        val likely = likelySungMs(line.text)
+        val span = when {
+            end == null -> likely
+            end == next -> minOf(end - line.startMs, likely)
+            else -> end - line.startMs
+        }
+        return ((positionMs - line.startMs).toFloat() / span.coerceAtLeast(1)).coerceIn(0f, 1f)
     }
 
     fun shifted(offsetMs: Long): Lyrics = if (offsetMs == 0L) this else copy(

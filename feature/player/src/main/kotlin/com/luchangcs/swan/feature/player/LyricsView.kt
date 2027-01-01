@@ -65,7 +65,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.data.settings.LyricsAlign
-import com.luchangcs.swan.core.metadata.lyrics.LyricsLine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
@@ -105,9 +104,10 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
         end != null && next != null && next - end >= BREAK_MS && position >= end
     } == true
     val player by viewModel.state.collectAsStateWithLifecycle()
-    // Word-timed lines are lit character by character: follow the clock every frame between the 200 ms position updates.
-    val wordTimed = lyrics.lines.getOrNull(current)?.words?.isNotEmpty() == true
-    val wordPosition = smoothPosition(position, wordTimed && player.isPlaying, player.speed)
+    // The line being sung lights up character by character: follow the clock every frame between the 200 ms position
+    // updates.
+    val lit = ui.lyricsWordByWord && lyrics.synced && lyrics.lines.getOrNull(current)?.text?.isNotBlank() == true
+    val wordPosition = smoothPosition(position, lit && player.isPlaying && !inBreak, player.speed)
     val sung = remember(lyrics) { lyrics.sungRange() }
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
@@ -180,7 +180,7 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
                 horizontalAlignment = align.horizontal,
             ) {
                 Text(
-                    text = if (active && line.words.isNotEmpty()) karaoke(line, wordPosition.value, LocalNpInk.current) else AnnotatedString(line.text),
+                    text = if (active && lit) karaoke(line.text, lyrics.sungFraction(i, wordPosition.value), LocalNpInk.current) else AnnotatedString(line.text),
                     fontSize = size.sp,
                     lineHeight = (size * 1.32f).sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -218,7 +218,7 @@ internal fun NpLyricLine(c: NpCommon) {
         l.text.isNotBlank() && !(end != null && next != null && next - end >= BREAK_MS && position >= end)
     }
     val player by c.viewModel.state.collectAsStateWithLifecycle()
-    val wordPosition = smoothPosition(position, line?.words?.isNotEmpty() == true && player.isPlaying, player.speed)
+    val wordPosition = smoothPosition(position, ui.lyricsWordByWord && line != null && player.isPlaying, player.speed)
     // Lined up like the lyrics page.
     val align = rememberLyricsAlign(ui.lyricsAlign)
     Box(
@@ -234,10 +234,12 @@ internal fun NpLyricLine(c: NpCommon) {
                     (slideOutVertically(tween(LINE_MS)) { -it } + fadeOut(tween(LINE_MS / 2)))
             },
             label = "lyricLine",
-        ) { (_, _, l) ->
+        ) { (_, i, l) ->
             if (l != null) {
                 BasicText(
-                    if (l.words.isNotEmpty()) karaoke(l, wordPosition.value, LocalNpInk.current) else AnnotatedString(l.text),
+                    // The line on its way out after a song change isn't in the new lyrics: it's shown as it was, lit.
+                    if (ui.lyricsWordByWord && lyrics != null && lyrics.lines.getOrNull(i) === l) karaoke(l.text, lyrics.sungFraction(i, wordPosition.value), LocalNpInk.current)
+                    else AnnotatedString(l.text),
                     style = TextStyle(color = LocalNpInk.current.copy(alpha = 0.92f), fontWeight = FontWeight.SemiBold, textAlign = align.text),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -272,8 +274,8 @@ internal fun NpLyricLines(c: NpCommon, modifier: Modifier = Modifier) {
             end != null && next != null && next - end >= BREAK_MS && position >= end
         } == true
         val player by c.viewModel.state.collectAsStateWithLifecycle()
-        val wordTimed = lyrics.lines.getOrNull(index)?.words?.isNotEmpty() == true
-        val wordPosition = smoothPosition(position, wordTimed && player.isPlaying && !inBreak, player.speed)
+        val lit = ui.lyricsWordByWord && lyrics.lines.getOrNull(index)?.text?.isNotBlank() == true
+        val wordPosition = smoothPosition(position, lit && player.isPlaying && !inBreak, player.speed)
         val align = rememberLyricsAlign(ui.lyricsAlign)
         AnimatedContent(
             targetState = songKey(c.song) to index,
@@ -295,7 +297,7 @@ internal fun NpLyricLines(c: NpCommon, modifier: Modifier = Modifier) {
                     Box(Modifier.fillMaxWidth().height(LINES_ROW), contentAlignment = align.box) {
                         if (line != null && line.text.isNotBlank()) {
                             BasicText(
-                                if (active && line.words.isNotEmpty()) karaoke(line, wordPosition.value, LocalNpInk.current) else AnnotatedString(line.text),
+                                if (active && lit) karaoke(line.text, lyrics.sungFraction(at, wordPosition.value), LocalNpInk.current) else AnnotatedString(line.text),
                                 style = TextStyle(
                                     color = LocalNpInk.current.copy(alpha = if (active) 0.95f else 0.45f),
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
@@ -336,23 +338,21 @@ private fun smoothPosition(position: Long, running: Boolean, speed: Float): Stat
     return value
 }
 
-/** Word-timed line: sung characters bright, upcoming characters dim, the current word fading in. */
-private fun karaoke(line: LyricsLine, position: Long, ink: Color): AnnotatedString = buildAnnotatedString {
-    val prefixLen = line.text.length - line.words.sumOf { it.text.length }
-    if (prefixLen > 0) withStyle(SpanStyle(color = ink)) { append(line.text.take(prefixLen)) }
-    line.words.forEach { w ->
-        val end = w.endMs ?: (w.startMs + 400)
-        val p = ((position - w.startMs).toFloat() / (end - w.startMs).coerceAtLeast(1)).coerceIn(0f, 1f)
-        if (p >= 1f || p <= 0f) {
-            withStyle(SpanStyle(color = ink.copy(alpha = if (p >= 1f) 1f else 0.4f))) { append(w.text) }
-        } else {
-            val cut = (w.text.length * p).toInt().coerceIn(0, w.text.length)
-            withStyle(SpanStyle(color = ink)) { append(w.text.take(cut)) }
-            withStyle(SpanStyle(color = ink.copy(alpha = 0.4f + 0.6f * p))) { append(w.text.drop(cut)) }
-        }
+/**
+ * [text] sung as far as [fraction] of its characters: those bright, the rest dim, and the character being sung
+ * brightening in between.
+ */
+private fun karaoke(text: String, fraction: Float, ink: Color): AnnotatedString = buildAnnotatedString {
+    val chars = fraction.coerceIn(0f, 1f) * text.length
+    val cut = chars.toInt().coerceIn(0, text.length)
+    withStyle(SpanStyle(color = ink)) { append(text, 0, cut) }
+    if (cut < text.length) {
+        withStyle(SpanStyle(color = ink.copy(alpha = UNSUNG_ALPHA + (1f - UNSUNG_ALPHA) * (chars - cut)))) { append(text[cut]) }
+        withStyle(SpanStyle(color = ink.copy(alpha = UNSUNG_ALPHA))) { append(text, cut + 1, text.length) }
     }
 }
 
+private const val UNSUNG_ALPHA = 0.4f
 private const val BROWSE_HOLD_MS = 3_000L
 /** The single lyric line moving on to the next. */
 private const val LINE_MS = 320

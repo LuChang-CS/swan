@@ -46,6 +46,8 @@
     <string name="lyrics_group_source">歌词来源</string>
     <string name="lyrics_size">字号</string>
     <string name="lyrics_group_where">显示位置</string>
+    <string name="lyrics_group_in_app">播放页歌词</string>
+    <string name="lyrics_in_app_karaoke_desc">正在唱的一句随演唱一个字一个字亮起，没有逐字时间的歌词按这句的时长推算；关闭后整句同时亮起</string>
     <string name="lyrics_group_behavior">行为</string>
     <string name="lyrics_state_on">已开启</string>
     <string name="lyrics_state_off">已关闭</string>

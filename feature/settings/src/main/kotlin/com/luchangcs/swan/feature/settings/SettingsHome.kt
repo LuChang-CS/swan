@@ -156,6 +156,7 @@ private val SearchIndex = listOf(
     SearchEntry(SettingsPage.DESKTOP_LYRICS, "lyrics_desktop", R.string.search_lyrics_desktop),
     SearchEntry(SettingsPage.LYRICS, null, R.string.search_lyrics_status),
     SearchEntry(SettingsPage.LYRICS, null, R.string.search_lyrics_car),
+    SearchEntry(SettingsPage.LYRICS, null, R.string.search_lyrics_word_by_word, R.string.search_lyrics_word_by_word_desc),
     SearchEntry(SettingsPage.DESKTOP_LYRICS, "lyrics_style", R.string.search_lyrics_style),
     SearchEntry(SettingsPage.LYRICS, null, R.string.search_lyrics_folders, R.string.search_lyrics_folders_desc),
     SearchEntry(SettingsPage.LIBRARY, "rescan", R.string.settings_rescan),

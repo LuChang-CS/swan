@@ -77,6 +77,7 @@ import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -93,6 +94,8 @@ class LyricsSettingsViewModel @Inject constructor(
         settings.lyricsPreference.stateIn(viewModelScope, SharingStarted.Eagerly, LyricsPreference.AUTO)
     fun setPreference(p: LyricsPreference) = viewModelScope.launch { settings.setLyricsPreference(p) }
     fun update(t: (LyricsDisplaySettings) -> LyricsDisplaySettings) = viewModelScope.launch { settings.updateLyricsDisplay(t) }
+    val wordByWord: StateFlow<Boolean> = settings.ui.map { it.lyricsWordByWord }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    fun setWordByWord(on: Boolean) = viewModelScope.launch { settings.updateUi { it.copy(lyricsWordByWord = on) } }
     fun addFolder(path: String) = viewModelScope.launch { settings.setLyricsFolders((folders.value + path).distinct()) }
     fun removeFolder(path: String) = viewModelScope.launch { settings.setLyricsFolders(folders.value - path) }
 }
@@ -183,7 +186,7 @@ private fun LyricsSettingsContent(viewModel: LyricsSettingsViewModel, onBack: ()
     val folderTitle = stringResource(R.string.lyrics_folders)
     SettingsFocusScroll(listState) { f ->
         when (f) {
-            folderTitle -> 1
+            folderTitle -> 2
             else -> null
         }
     }
@@ -200,6 +203,13 @@ private fun LyricsSettingsContent(viewModel: LyricsSettingsViewModel, onBack: ()
                     viewModel.update { it.copy(statusBarEnabled = v) }
                 }
                 Toggle(stringResource(R.string.lyrics_car), stringResource(R.string.lyrics_car_desc), s.carLyrics) { v -> viewModel.update { it.copy(carLyrics = v) } }
+            }
+        }
+        item {
+            // The lyrics in the app itself (the lyrics page, and the lines under the title); floating lyrics have their own.
+            val wordByWord by viewModel.wordByWord.collectAsStateWithLifecycle()
+            SettingsGroup(stringResource(R.string.lyrics_group_in_app)) {
+                Toggle(stringResource(R.string.lyrics_karaoke), stringResource(R.string.lyrics_in_app_karaoke_desc), wordByWord, viewModel::setWordByWord)
             }
         }
         item {

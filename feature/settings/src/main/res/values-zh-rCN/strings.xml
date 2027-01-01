@@ -239,6 +239,8 @@
     <string name="search_lyrics_desktop">桌面歌词（悬浮歌词）</string>
     <string name="search_lyrics_status">状态栏歌词</string>
     <string name="search_lyrics_car">蓝牙 / 车机歌词</string>
+    <string name="search_lyrics_word_by_word">逐字高亮</string>
+    <string name="search_lyrics_word_by_word_desc">播放页歌词一个字一个字亮起</string>
     <string name="search_lyrics_style">歌词颜色、字号、描边、翻译、逐字高亮</string>
     <string name="search_lyrics_folders">歌词文件夹</string>
     <string name="audio_focus_title">耳机、蓝牙与打断</string>
