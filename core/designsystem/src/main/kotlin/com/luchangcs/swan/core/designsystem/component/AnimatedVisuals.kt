@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -16,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -46,10 +48,11 @@ val shadersSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_COD
 
 /**
  * Apple Music style flowing backdrop: large soft blobs in the cover's colors drifting on slow Lissajous paths,
- * breathing with the bass. Pure Canvas, so it works on every supported Android version.
+ * breathing with [energy] (the bass, 0..1). Pure Canvas, so it works on every supported Android version. [energy] is
+ * read while drawing only, so the music moving it doesn't recompose anything.
  */
 @Composable
-fun FlowBackground(colors: CoverColors?, energy: Float, modifier: Modifier = Modifier, playing: Boolean = true) {
+fun FlowBackground(colors: CoverColors?, energy: () -> Float, modifier: Modifier = Modifier, playing: Boolean = true) {
     // The color covering most of the cover sets the tone (black for a red face on black, a lighter one for a light
     // cover); the blobs stay below a luminance where white text is still readable, helped by the scrim at the bottom
     // where the controls are.
@@ -68,7 +71,7 @@ fun FlowBackground(colors: CoverColors?, energy: Float, modifier: Modifier = Mod
     val animated = palette.mapIndexed { i, c -> animateColorAsState(c, tween(Motion.COLOR_BLEND_MS), label = "flow$i") }
     // The blobs drift while music plays and rest while paused (a full-screen redraw every frame otherwise).
     val clock = rememberRunningClock(playing, "flow")
-    val pulse = rememberSmoothed(energy)
+    val pulse = rememberSmoothedState(energy)
     Canvas(modifier) {
         val t = clock.value / FLOW_CYCLE_S % 1f
         drawRect(baseAnim.value)
@@ -83,7 +86,7 @@ fun FlowBackground(colors: CoverColors?, energy: Float, modifier: Modifier = Mod
             val a = 2 * PI.toFloat() * t
             val cx = w * (0.5f + 0.38f * sin(a * k1 + ph))
             val cy = h * (0.5f + 0.32f * cos(a * k2 + ph * 1.3f))
-            val r = big * (0.42f + 0.08f * sin(a * (k1 + k2) + ph)) * (1f + pulse * 0.18f)
+            val r = big * (0.42f + 0.08f * sin(a * (k1 + k2) + ph)) * (1f + pulse.value * 0.18f)
             drawCircle(
                 Brush.radialGradient(listOf(color.copy(alpha = 0.78f), color.copy(alpha = 0.32f), color.copy(alpha = 0f)), Offset(cx, cy), r),
                 radius = r, center = Offset(cx, cy),
@@ -205,6 +208,27 @@ fun rememberSmoothed(value: Float, attack: Float = 0.35f, release: Float = 0.06f
             withFrameNanos {
                 val k = if (target > smooth) attack else release
                 smooth += (target - smooth) * k
+            }
+        }
+    }
+    return smooth
+}
+
+/** [rememberSmoothed] for a value that changes every frame: [value] is read outside composition, and so is the result. */
+@Composable
+fun rememberSmoothedState(value: () -> Float, attack: Float = 0.35f, release: Float = 0.06f): State<Float> {
+    val source by rememberUpdatedState(value)
+    val smooth = remember { mutableFloatStateOf(Snapshot.withoutReadObservation(value)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            if (abs(source() - smooth.floatValue) < SETTLED) {
+                smooth.floatValue = source()
+                snapshotFlow { source() }.first { abs(it - smooth.floatValue) >= SETTLED }
+            }
+            withFrameNanos {
+                val target = source()
+                val k = if (target > smooth.floatValue) attack else release
+                smooth.floatValue += (target - smooth.floatValue) * k
             }
         }
     }

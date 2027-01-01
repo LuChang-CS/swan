@@ -378,18 +378,23 @@ internal fun VisualizerLayout(c: NpCommon, top: @Composable () -> Unit) = BoxWit
     // spectrum's room, and its cover a bigger share of it.
     val short = maxHeight < maxWidth * 2f
     Shell(top) {
-        val bands by c.viewModel.spectrumBands.collectAsStateWithLifecycle()
-        val accent = LocalCoverColors.current?.vibrant ?: Color(0xFFB9A8FF)
         ArtSlot(Modifier.swipeToSkip(LocalSwipeSkip.current)) { VisualizerStage(c, Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true), short) }
         NpInfo(c)
         NpLyricLine(c)
         // The small spectrum above the seek bar is part of this layout, whatever effect the big visual shows.
-        if (!short) SpectrumBars(bands, accent, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
+        if (!short) NpSpectrum(c, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
         NpSeek(c)
         NpControls(c)
         Spacer(Modifier.height(20.dp))
         NpBottomRow(c)
     }
+}
+
+/** The small spectrum above the seek bar, in a scope of its own: it changes every frame. */
+@Composable
+private fun NpSpectrum(c: NpCommon, modifier: Modifier) {
+    val bands by c.viewModel.spectrumBands.collectAsStateWithLifecycle()
+    SpectrumBars(bands, LocalCoverColors.current?.vibrant ?: Color(0xFFB9A8FF), modifier)
 }
 
 /**

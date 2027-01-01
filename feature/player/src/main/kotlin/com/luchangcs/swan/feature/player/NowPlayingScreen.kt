@@ -182,46 +182,8 @@ fun NowPlayingScreen(
             }
             .background(base),
     ) {
-        if (style != NowPlayingStyle.FULLBLEED) {
-            when (ui.npBackground) {
-                NpBackground.FLOW -> {
-                    val bass by viewModel.bass.collectAsStateWithLifecycle()
-                    FlowBackground(colors, bass, Modifier.fillMaxSize(), playing = state.isPlaying)
-                }
-                NpBackground.BLUR -> {
-                    // Little blur needs a sharper picture underneath, or the pixels show.
-                    val blur = ui.npBlurDp
-                    CoverImage(
-                        song.artwork, song.album ?: song.title, RoundedCornerShape(0.dp),
-                        Modifier.fillMaxSize().then(if (blur > 0) Modifier.blur(blur.dp) else Modifier),
-                        sizePx = if (blur >= 40) 200 else 720, keepPrevious = true,
-                    )
-                    // Bright covers get a deeper scrim so the white text stays readable; it is lightest behind the cover
-                    // and darkest under the controls.
-                    val light = colors?.brightness ?: 0f
-                    Box(
-                        Modifier.fillMaxSize().background(
-                            Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.15f + 0.3f * light),
-                                0.45f to Color.Black.copy(alpha = 0.1f + 0.2f * light),
-                                1f to Color.Black.copy(alpha = 0.55f + 0.2f * light),
-                            ),
-                        ),
-                    )
-                }
-                NpBackground.SOLID -> {
-                    // The color covering most of the cover (not its darkest tone), blending into the next song's.
-                    val solid = animateColorAsState(colors?.backdrop?.withMaxLuminance(0.26f) ?: base, tween(Motion.COLOR_BLEND_MS), label = "solidBg")
-                    val gradients = LocalSwanMetrics.current.gradients
-                    Box(
-                        Modifier.fillMaxSize().drawBehind {
-                            if (gradients) drawRect(Brush.verticalGradient(listOf(lerp(solid.value, Color.White, 0.06f), lerp(solid.value, Color.Black, 0.35f))))
-                            else drawRect(lerp(solid.value, Color.Black, 0.15f))
-                        },
-                    )
-                }
-            }
-        }
+        // Its own scope: the flowing backdrop follows the music without recomposing the page.
+        if (style != NowPlayingStyle.FULLBLEED) NpBackdrop(viewModel, ui.npBackground, ui.npBlurDp, song, state.isPlaying, base)
         val album = song.album?.takeIf { it.isNotBlank() }
         val queuePosition = state.queue.size.takeIf { it > 1 }?.let { "${state.currentIndex + 1} / $it" }
         val onAlbum = song.albumId?.let { id -> { onOpenAlbum(id) } }
@@ -362,6 +324,49 @@ fun NowPlayingScreen(
         Sheet.NONE -> Unit
     }
     pickSlot?.let { slot -> NpSlotPicker(viewModel, slot, onDismiss = { pickSlot = null }) }
+}
+
+/** What the styles other than the full cover show behind the page: the flowing colors, the blurred cover or a solid color. */
+@Composable
+private fun NpBackdrop(viewModel: PlayerViewModel, background: NpBackground, blur: Int, song: Song, playing: Boolean, base: Color) {
+    val colors = LocalCoverColors.current
+    when (background) {
+        NpBackground.FLOW -> {
+            val bass = viewModel.bass.collectAsStateWithLifecycle()
+            FlowBackground(colors, { bass.value }, Modifier.fillMaxSize(), playing = playing)
+        }
+        NpBackground.BLUR -> {
+            // Little blur needs a sharper picture underneath, or the pixels show.
+            CoverImage(
+                song.artwork, song.album ?: song.title, RoundedCornerShape(0.dp),
+                Modifier.fillMaxSize().then(if (blur > 0) Modifier.blur(blur.dp) else Modifier),
+                sizePx = if (blur >= 40) 200 else 720, keepPrevious = true,
+            )
+            // Bright covers get a deeper scrim so the white text stays readable; it is lightest behind the cover
+            // and darkest under the controls.
+            val light = colors?.brightness ?: 0f
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.15f + 0.3f * light),
+                        0.45f to Color.Black.copy(alpha = 0.1f + 0.2f * light),
+                        1f to Color.Black.copy(alpha = 0.55f + 0.2f * light),
+                    ),
+                ),
+            )
+        }
+        NpBackground.SOLID -> {
+            // The color covering most of the cover (not its darkest tone), blending into the next song's.
+            val solid = animateColorAsState(colors?.backdrop?.withMaxLuminance(0.26f) ?: base, tween(Motion.COLOR_BLEND_MS), label = "solidBg")
+            val gradients = LocalSwanMetrics.current.gradients
+            Box(
+                Modifier.fillMaxSize().drawBehind {
+                    if (gradients) drawRect(Brush.verticalGradient(listOf(lerp(solid.value, Color.White, 0.06f), lerp(solid.value, Color.Black, 0.35f))))
+                    else drawRect(lerp(solid.value, Color.Black, 0.15f))
+                },
+            )
+        }
+    }
 }
 
 internal class NpCommon(

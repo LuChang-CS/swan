@@ -29,6 +29,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -179,7 +180,7 @@ private fun SyncedLyrics(viewModel: PlayerViewModel, state: LyricsState.Ready, m
                 horizontalAlignment = align.horizontal,
             ) {
                 Text(
-                    text = if (active && line.words.isNotEmpty()) karaoke(line, wordPosition, LocalNpInk.current) else AnnotatedString(line.text),
+                    text = if (active && line.words.isNotEmpty()) karaoke(line, wordPosition.value, LocalNpInk.current) else AnnotatedString(line.text),
                     fontSize = size.sp,
                     lineHeight = (size * 1.32f).sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -236,7 +237,7 @@ internal fun NpLyricLine(c: NpCommon) {
         ) { (_, _, l) ->
             if (l != null) {
                 BasicText(
-                    if (l.words.isNotEmpty()) karaoke(l, wordPosition, LocalNpInk.current) else AnnotatedString(l.text),
+                    if (l.words.isNotEmpty()) karaoke(l, wordPosition.value, LocalNpInk.current) else AnnotatedString(l.text),
                     style = TextStyle(color = LocalNpInk.current.copy(alpha = 0.92f), fontWeight = FontWeight.SemiBold, textAlign = align.text),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -294,7 +295,7 @@ internal fun NpLyricLines(c: NpCommon, modifier: Modifier = Modifier) {
                     Box(Modifier.fillMaxWidth().height(LINES_ROW), contentAlignment = align.box) {
                         if (line != null && line.text.isNotBlank()) {
                             BasicText(
-                                if (active && line.words.isNotEmpty()) karaoke(line, wordPosition, LocalNpInk.current) else AnnotatedString(line.text),
+                                if (active && line.words.isNotEmpty()) karaoke(line, wordPosition.value, LocalNpInk.current) else AnnotatedString(line.text),
                                 style = TextStyle(
                                     color = LocalNpInk.current.copy(alpha = if (active) 0.95f else 0.45f),
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
@@ -317,17 +318,20 @@ internal fun NpLyricLines(c: NpCommon, modifier: Modifier = Modifier) {
 /** The height of one line in [NpLyricLines]. */
 private val LINES_ROW = 34.dp
 
-/** [position] advanced every frame while [running], so per-word highlighting moves smoothly. */
+/**
+ * [position] advanced every frame while [running], so per-word highlighting moves smoothly. Read it only where the
+ * highlighted line is drawn: whatever reads it recomposes every frame.
+ */
 @Composable
-private fun smoothPosition(position: Long, running: Boolean, speed: Float): Long {
-    var value by remember { mutableLongStateOf(position) }
+private fun smoothPosition(position: Long, running: Boolean, speed: Float): State<Long> {
+    val value = remember { mutableLongStateOf(position) }
     LaunchedEffect(position, running) {
         // Don't step back when a tick lands slightly behind the extrapolated value.
-        val base = if (running && value - position in 0..250) value else position
-        value = base
+        val base = if (running && value.longValue - position in 0..250) value.longValue else position
+        value.longValue = base
         if (!running) return@LaunchedEffect
         val start = withFrameMillis { it }
-        while (true) withFrameMillis { t -> value = base + ((t - start) * speed).toLong() }
+        while (true) withFrameMillis { t -> value.longValue = base + ((t - start) * speed).toLong() }
     }
     return value
 }
