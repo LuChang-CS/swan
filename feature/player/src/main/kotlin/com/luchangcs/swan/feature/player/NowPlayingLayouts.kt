@@ -616,24 +616,37 @@ internal class WideMotion(
 
 /**
  * Without lyrics, the styles other than the full cover: their art as big as the height allows on the left, and the
- * same column as beside the full cover on the right.
+ * same column as beside the full cover on the right. The art is centered between the screen's edge and the column, so
+ * the space on its two sides looks the same: a camera hole or navigation bar at that edge only widens both sides
+ * (the art keeps clear of it), instead of leaving more space on one side than on the other.
  */
 @Composable
 private fun WideArtColumn(c: NpCommon, style: NowPlayingStyle, motion: WideMotion) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val column = wideCoverColumn(c, maxWidth, maxHeight)
+        val density = LocalDensity.current
+        val direction = LocalLayoutDirection.current
+        val sides = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+        val edge = with(density) { (if (direction == LayoutDirection.Ltr) sides.getLeft(density, direction) else sides.getRight(density, direction)).toDp() }
+        val gap = maxOf(WIDE_ART_GAP, edge + WIDE_ART_EDGE_CLEARANCE)
         BoxWithConstraints(
             Modifier.fillMaxHeight().width(column.start)
                 .windowInsetsPadding(stableStatusBars())
-                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Start + WindowInsetsSides.Bottom))
-                .padding(start = 24.dp, end = 16.dp, bottom = 16.dp),
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                .padding(bottom = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
-            WideArt(c, style, minOf(maxWidth, maxHeight), motion)
+            WideArt(c, style, minOf(maxWidth - gap * 2, maxHeight), motion)
         }
         WideControls(c, motion, column, maxWidth)
     }
 }
+
+/** The least space either side of the art beside the column. */
+private val WIDE_ART_GAP = 24.dp
+
+/** Between the art and a camera hole or navigation bar at the screen's edge. */
+private val WIDE_ART_EDGE_CLEARANCE = 12.dp
 
 /** The lines being sung, the seek bar and the playback controls, at full size. */
 @Composable
