@@ -115,6 +115,9 @@ class DesktopLyricsController @Inject constructor(
     private var params: WindowManager.LayoutParams? = null
     private lateinit var appContext: Context
     private val appInForeground = MutableStateFlow(false)
+    private val foregroundObserver = LifecycleEventObserver { source, _ ->
+        appInForeground.value = source.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+    }
     private var inApp = false
     val display: StateFlow<LyricsDisplaySettings> get() = displayState
     private val displayState = MutableStateFlow(LyricsDisplaySettings())
@@ -135,11 +138,7 @@ class DesktopLyricsController @Inject constructor(
     override fun onServiceStarted(context: Context) {
         appContext = context.applicationContext
         if (observeJob != null) return
-        ProcessLifecycleOwner.get().lifecycle.addObserver(
-            LifecycleEventObserver { source, _ ->
-                appInForeground.value = source.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-            },
-        )
+        ProcessLifecycleOwner.get().lifecycle.addObserver(foregroundObserver)
         observeJob = scope.launch {
             // Pauses count after a few seconds, so skipping or a quick pause doesn't make the window blink.
             val playingLately = player.state.map { it.isPlaying }.distinctUntilChanged().transformLatest { playing ->
@@ -195,6 +194,11 @@ class DesktopLyricsController @Inject constructor(
     }
 
     override fun onServiceStopped() {
+        // Stop watching too: a setting or the app coming to the front would otherwise show the window again, with
+        // nothing playing and no notification to close it from.
+        observeJob?.cancel()
+        observeJob = null
+        ProcessLifecycleOwner.get().lifecycle.removeObserver(foregroundObserver)
         hide()
     }
 
