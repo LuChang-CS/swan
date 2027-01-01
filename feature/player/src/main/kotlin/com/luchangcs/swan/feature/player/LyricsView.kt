@@ -264,7 +264,11 @@ internal fun NpLyricLines(c: NpCommon, modifier: Modifier = Modifier) {
     val lyricsState by c.viewModel.lyrics.collectAsStateWithLifecycle()
     val lyrics = remember(lyricsState) { (lyricsState as? LyricsState.Ready)?.lyrics?.takeIf { it.synced }?.withoutCredits() }
     BoxWithConstraints(modifier) {
-        val count = (maxHeight / LINES_ROW).toInt().coerceAtMost(3)
+        // As many lines as fit with some room left above them (a third line squeezed in ran into the names).
+        val count = ((maxHeight - LINES_MIN_TOP) / LINES_ROW).toInt().coerceAtMost(3)
+        // The room left is shared so the lines look as far from the names above as from the seek bar below, whose
+        // line is well inside its own top: only what's left beyond that goes under the lines.
+        val below = ((maxHeight - LINES_ROW * count - LINES_SEEK_INSET) / 2).coerceAtLeast(0.dp)
         if (!ui.npLyricLine || lyrics == null || lyrics.lines.isEmpty() || count < 1) return@BoxWithConstraints
         val position by c.viewModel.collectPosition()
         val index = lyrics.indexAt(position)
@@ -282,7 +286,7 @@ internal fun NpLyricLines(c: NpCommon, modifier: Modifier = Modifier) {
         val fadeTop = count >= 3
         AnimatedContent(
             targetState = songKey(c.song) to index,
-            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).clip(RoundedCornerShape(8.dp))
+            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(bottom = below).clip(RoundedCornerShape(8.dp))
                 .then(
                     if (!fadeTop) {
                         Modifier
@@ -333,6 +337,12 @@ internal fun NpLyricLines(c: NpCommon, modifier: Modifier = Modifier) {
 
 /** The height of one line in [NpLyricLines]. */
 private val LINES_ROW = 34.dp
+
+/** The least room above the lines of [NpLyricLines]. */
+private val LINES_MIN_TOP = 12.dp
+
+/** How much further the seek bar's line is below the lines than the names are above them, with no room around. */
+private val LINES_SEEK_INSET = 34.dp
 
 /**
  * [position] advanced every frame while [running], so per-word highlighting moves smoothly. Read it only where the
