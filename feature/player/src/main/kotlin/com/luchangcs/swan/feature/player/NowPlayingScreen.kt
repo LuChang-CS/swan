@@ -295,18 +295,26 @@ fun NowPlayingScreen(
         Sheet.OUTPUT -> OutputSheet(viewModel, onDismiss = { sheet = Sheet.NONE })
         Sheet.CUSTOMIZE -> NpSettingsSheet(viewModel, onDismiss = { sheet = Sheet.NONE }, onEditLayout = { sheet = Sheet.NONE; editing = true }, focus = NP_SETTINGS_CONTENT)
         Sheet.SHARE -> {
+            // The song being shared stays while the sheet is open, though the next one may start playing: the card and
+            // the lines picked for it don't change under the user's hands.
+            val shared = remember { song }
             val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()
             val position by viewModel.collectPosition()
-            val ready = lyricsState as? LyricsState.Ready
+            // Its lyrics are taken as they load, and kept once the next song's take their place.
+            val current = (lyricsState as? LyricsState.Ready)?.takeIf { songKey(song) == songKey(shared) }
+            val kept = remember { mutableStateOf<LyricsState.Ready?>(null) }
+            SideEffect { if (current != null) kept.value = current }
+            val ready = current ?: kept.value
             val lines = remember(ready) { ready?.lyrics?.lines?.map { ShareLine(it.text, it.translation) } }
             val initial = remember(ready) {
+                val lyrics = ready?.lyrics
                 when {
                     shareLine >= 0 -> setOf(shareLine)
-                    ready?.lyrics?.synced == true -> ready.lyrics.indexAt(position).takeIf { it >= 0 }?.let { setOf(it) }.orEmpty()
+                    lyrics?.synced == true && songKey(song) == songKey(shared) -> lyrics.indexAt(position).takeIf { it >= 0 }?.let { setOf(it) }.orEmpty()
                     else -> emptySet()
                 }
             }
-            SongShareSheet(song, lines, initial, onDismiss = { sheet = Sheet.NONE })
+            SongShareSheet(shared, lines, initial, onDismiss = { sheet = Sheet.NONE })
         }
         Sheet.ADD_TO_PLAYLIST -> {
             val context = LocalContext.current
