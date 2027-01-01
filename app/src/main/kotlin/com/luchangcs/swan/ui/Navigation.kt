@@ -71,6 +71,7 @@ internal object Routes {
     const val DESKTOP_LYRICS = "settings/lyrics/desktop"
     const val HELP = "settings/help"
     const val THANKS = "settings/thanks"
+    const val CHANGELOG = "settings/changelog"
     const val SETTINGS_PAGE = "settings/c/{category}?focus={focus}"
     const val COLLECTION = "collection/{kind}?id={id}&key={key}&title={title}"
     const val PLAYLIST = "playlist/{id}"

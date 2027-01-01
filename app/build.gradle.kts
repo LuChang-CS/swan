@@ -36,6 +36,53 @@ android {
     }
 }
 
+/**
+ * The store changelogs (fastlane, one file per versionCode and language) as assets for the in-app changelog, with the
+ * version name each versionCode was released as: [versions] plus the version being built.
+ */
+abstract class BundleChangelogs : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val metadata: DirectoryProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val versions: RegularFileProperty
+
+    @get:Input
+    abstract val currentCode: Property<Int>
+
+    @get:Input
+    abstract val currentName: Property<String>
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun bundle() {
+        val out = output.get().asFile.resolve("changelogs")
+        out.deleteRecursively()
+        metadata.get().asFile.listFiles().orEmpty().filter { it.resolve("changelogs").isDirectory }.forEach { locale ->
+            locale.resolve("changelogs").listFiles { f -> f.extension == "txt" }.orEmpty().forEach { it.copyTo(out.resolve("${locale.name}/${it.name}"), overwrite = true) }
+        }
+        val names = versions.get().asFile.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+            .associate { it.substringBefore('=').trim().toInt() to it.substringAfter('=').trim() } + (currentCode.get() to currentName.get())
+        out.resolve("versions.txt").writeText(names.toSortedMap().entries.joinToString("\n") { "${it.key}=${it.value}" })
+    }
+}
+
+val bundleChangelogs = tasks.register<BundleChangelogs>("bundleChangelogs") {
+    metadata = rootProject.layout.projectDirectory.dir("fastlane/metadata/android")
+    versions = layout.projectDirectory.file("changelog-versions.txt")
+    currentCode = android.defaultConfig.versionCode ?: 0
+    currentName = android.defaultConfig.versionName.orEmpty()
+    output = layout.buildDirectory.dir("generated/changelogs")
+}
+
+androidComponents {
+    onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(bundleChangelogs, BundleChangelogs::output) }
+}
+
 dependencies {
     implementation(projects.core.model)
     implementation(projects.core.i18n)

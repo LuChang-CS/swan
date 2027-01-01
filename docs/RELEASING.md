@@ -24,7 +24,9 @@ Every release must be signed with the same key, or Android refuses to install it
 
 1. **Version**: raise `versionCode` by one and set `versionName` in `app/build.gradle.kts`.
 2. **Changelog**: write `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (500 characters at most) and
-   the same file under `zh-CN`. Update the READMEs if features changed.
+   the same file under `zh-CN`. Update the READMEs if features changed. The app shows these under Settings › Help &
+   About › What's new, with the version name from `app/changelog-versions.txt`: add `<versionCode>=<versionName>` there
+   (the version being built is added by the build, so a forgotten line only shows up one release later, as `#<code>`).
 3. **Build and test**:
 
    ```bash

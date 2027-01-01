@@ -182,6 +182,7 @@ private val SearchIndex = listOf(
     SearchEntry(SettingsPage.DATA, "clear_history", R.string.settings_clear_history, R.string.settings_clear_history_desc),
     SearchEntry(SettingsPage.DATA, "crash_logs", R.string.settings_crash_logs),
     SearchEntry(SettingsPage.ABOUT, "help", R.string.help_title),
+    SearchEntry(SettingsPage.ABOUT, "changelog", R.string.changelog_title, R.string.changelog_desc),
     SearchEntry(SettingsPage.ABOUT, "version", R.string.settings_about),
 )
 

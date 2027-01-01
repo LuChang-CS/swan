@@ -279,6 +279,9 @@ Install it from the same place you got Swan (F-Droid or the project’s releases
     <string name="settings_group_backup">Backup &amp; restore</string>
     <string name="settings_group_records">History &amp; logs</string>
     <string name="settings_thanks">Open-source thanks</string>
+    <string name="changelog_title">What\'s new</string>
+    <string name="changelog_current">Current</string>
+    <string name="changelog_desc">Every version\'s changes</string>
     <string name="settings_thanks_footer">Swan is free software (MIT) built on these open-source projects. Tap one to open its page.</string>
     <string name="appearance_group_skin">Skins &amp; icon</string>
     <string name="appearance_group_ui">Interface</string>

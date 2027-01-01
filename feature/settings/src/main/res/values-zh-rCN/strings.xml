@@ -277,6 +277,9 @@
     <string name="settings_group_backup">备份与恢复</string>
     <string name="settings_group_records">记录与日志</string>
     <string name="settings_thanks">开源致谢</string>
+    <string name="changelog_title">更新日志</string>
+    <string name="changelog_current">当前版本</string>
+    <string name="changelog_desc">每个版本更新了什么</string>
     <string name="settings_thanks_footer">天歌是 MIT 许可的自由软件，建立在这些开源项目之上。点按可打开项目主页。</string>
     <string name="appearance_group_skin">皮肤与图标</string>
     <string name="appearance_group_ui">界面</string>

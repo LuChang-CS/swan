@@ -131,6 +131,7 @@ import com.luchangcs.swan.feature.player.NowPlayingScreen
 import com.luchangcs.swan.feature.player.PlayerViewModel
 import com.luchangcs.swan.feature.settings.AppearanceScreen
 import com.luchangcs.swan.feature.settings.AudioEffectsScreen
+import com.luchangcs.swan.feature.settings.ChangelogScreen
 import com.luchangcs.swan.feature.settings.EqualizerScreen
 import com.luchangcs.swan.feature.settings.HelpScreen
 import com.luchangcs.swan.feature.settings.NowPlayingSettingsScreen
@@ -619,6 +620,7 @@ private fun MainScaffold(
                             onOpenPage = { page, focus -> nav.openSettings(page, focus) },
                             onOpenHelp = { nav.navigate(Routes.HELP) },
                             onOpenThanks = { nav.navigate(Routes.THANKS) },
+                            onOpenChangelog = { nav.navigate(Routes.CHANGELOG) },
                         )
                     }
                     page(
@@ -637,6 +639,7 @@ private fun MainScaffold(
                             onOpenPage = { page, focus -> nav.openSettings(page, focus) },
                             onOpenHelp = { nav.navigate(Routes.HELP) },
                             onOpenThanks = { nav.navigate(Routes.THANKS) },
+                            onOpenChangelog = { nav.navigate(Routes.CHANGELOG) },
                         )
                     }
                     page(Routes.APPEARANCE + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
@@ -660,6 +663,9 @@ private fun MainScaffold(
                             onOpenSettings = { c, focus -> nav.openSettings(c, focus) },
                             onRescan = { libraryVm.scan() },
                         )
+                    }
+                    page(Routes.CHANGELOG) {
+                        ChangelogScreen(onBack = { nav.popBackStack() }, contentPadding = padding, versionName = versionName())
                     }
                     page(Routes.THANKS) {
                         ThanksScreen(onBack = { nav.popBackStack() }, contentPadding = padding)

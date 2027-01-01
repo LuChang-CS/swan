@@ -220,6 +220,7 @@ fun SettingsScreen(
     onOpenPage: (SettingsPage, String?) -> Unit = { _, _ -> },
     onOpenHelp: () -> Unit = {},
     onOpenThanks: () -> Unit = {},
+    onOpenChangelog: () -> Unit = {},
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val lib by viewModel.library.collectAsStateWithLifecycle()
@@ -363,6 +364,7 @@ fun SettingsScreen(
                 SettingsCategory.ABOUT -> {
                     SettingsGroup(null) {
                     Entry(stringResource(R.string.help_title), stringResource(R.string.settings_help_desc), key = "help") { onOpenHelp() }
+                    Entry(stringResource(R.string.changelog_title), stringResource(R.string.changelog_desc), key = "changelog") { onOpenChangelog() }
                     Entry(stringResource(R.string.settings_thanks), stringResource(R.string.settings_thanks_desc), key = "thanks") { onOpenThanks() }
                     Entry(stringResource(R.string.settings_app_name), stringResource(R.string.settings_version, versionName) + " · " + stringResource(R.string.settings_license), key = "version", onClick = null)
                     }
