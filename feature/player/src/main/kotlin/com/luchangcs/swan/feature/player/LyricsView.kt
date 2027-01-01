@@ -277,9 +277,23 @@ internal fun NpLyricLines(c: NpCommon, modifier: Modifier = Modifier) {
         val lit = ui.lyricsWordByWord && lyrics.lines.getOrNull(index)?.text?.isNotBlank() == true
         val wordPosition = smoothPosition(position, lit && player.isPlaying && !inBreak, player.speed)
         val align = rememberLyricsAlign(ui.lyricsAlign)
+        // With the line before the one being sung on top, that line fades out upwards, as lines do at the edge of the
+        // lyrics page: it reads as lyrics on their way out, not as one more line of the names above it.
+        val fadeTop = count >= 3
         AnimatedContent(
             targetState = songKey(c.song) to index,
             modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).clip(RoundedCornerShape(8.dp))
+                .then(
+                    if (!fadeTop) {
+                        Modifier
+                    } else {
+                        Modifier.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+                            drawContent()
+                            val row = LINES_ROW.toPx() / size.height
+                            drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.15f), row * 0.9f to Color.Black), blendMode = BlendMode.DstIn)
+                        }
+                    },
+                )
                 .combinedClickable(enabled = !c.editing, onClick = c.onLyrics, onLongClick = c.onCustomize),
             transitionSpec = {
                 (slideInVertically(tween(LINE_MS)) { it / count } + fadeIn(tween(LINE_MS))) togetherWith
