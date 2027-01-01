@@ -143,23 +143,43 @@ internal fun Shell(top: @Composable () -> Unit, content: @Composable ColumnScope
 
 @Composable
 internal fun CardLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
-    val state by c.viewModel.state.collectAsStateWithLifecycle()
-    val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.86f, tween(Motion.PLAYBACK_STATE_MS), label = "cover")
     ArtSlot(Modifier.swipeToSkip(LocalSwipeSkip.current)) {
-        SongSwap(c.song, c.skipDirection, shadowed = true, follow = SwipeFollow.ART) { s ->
-            CoverImage(
-                s.artwork, s.album ?: s.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius),
-                Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true)
-                    .graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }.shadow(24.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius)),
-                sizePx = 1080, keepPrevious = true,
-            )
-        }
+        CardCover(c, Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true))
     }
+    NpControlStack(c)
+}
+
+/**
+ * The card style's cover, shrinking a little while paused ([pausedScale]). [onClick]: what tapping it does (the wide
+ * layout opens the lyrics).
+ */
+@Composable
+internal fun CardCover(c: NpCommon, modifier: Modifier, pausedScale: Float = 0.86f, onClick: (() -> Unit)? = null) {
+    val state by c.viewModel.state.collectAsStateWithLifecycle()
+    val coverScale = animateFloatAsState(if (state.isPlaying) 1f else pausedScale, tween(Motion.PLAYBACK_STATE_MS), label = "cover")
+    val shape = RoundedCornerShape(LocalSwanMetrics.current.coverRadius)
+    SongSwap(c.song, c.skipDirection, shadowed = true, follow = SwipeFollow.ART) { s ->
+        CoverImage(
+            s.artwork, s.album ?: s.title, shape,
+            modifier.graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }.shadow(24.dp, shape)
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            sizePx = 1080, keepPrevious = true,
+        )
+    }
+}
+
+/**
+ * What every style shows under its art on a phone held upright: the title and artist, the line being sung, the seek
+ * bar, the playback controls and the bottom row. [aboveSeek]: something the style adds over the seek bar.
+ */
+@Composable
+internal fun NpControlStack(c: NpCommon, bottomGap: Dp = 20.dp, aboveSeek: @Composable () -> Unit = {}) {
     NpInfo(c)
     NpLyricLine(c)
+    aboveSeek()
     NpSeek(c)
     NpControls(c)
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(bottomGap))
     NpBottomRow(c)
 }
 
@@ -177,12 +197,7 @@ internal fun VinylLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) 
     val state by c.viewModel.state.collectAsStateWithLifecycle()
     val ui by c.viewModel.ui.collectAsStateWithLifecycle()
     ArtSlot(Modifier.swipeToSkip(LocalSwipeSkip.current)) { Vinyl(c.song, state.isPlaying, c.skipDirection, c.vinylTurn, ui.vinylHole) }
-    NpInfo(c)
-    NpLyricLine(c)
-    NpSeek(c)
-    NpControls(c)
-    Spacer(Modifier.height(20.dp))
-    NpBottomRow(c)
+    NpControlStack(c)
 }
 
 /** The width of the record's square that the arm is drawn for (a phone held upright). */
@@ -363,12 +378,7 @@ private fun FullBleedContent(c: NpCommon, top: @Composable () -> Unit, topInk: C
     Shell({ CompositionLocalProvider(LocalNpInk provides topInk, LocalNpGlow provides glow) { top() } }) {
         Spacer(Modifier.weight(1f))
         // Same title and artist as the other layouts (tap the artist, long titles scroll).
-        NpInfo(c)
-        NpLyricLine(c)
-        NpSeek(c)
-        NpControls(c)
-        Spacer(Modifier.height(16.dp))
-        NpBottomRow(c)
+        NpControlStack(c, bottomGap = 16.dp)
     }
 }
 
@@ -379,14 +389,8 @@ internal fun VisualizerLayout(c: NpCommon, top: @Composable () -> Unit) = BoxWit
     val short = maxHeight < maxWidth * 2f
     Shell(top) {
         ArtSlot(Modifier.swipeToSkip(LocalSwipeSkip.current)) { VisualizerStage(c, Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true), short) }
-        NpInfo(c)
-        NpLyricLine(c)
         // The small spectrum above the seek bar is part of this layout, whatever effect the big visual shows.
-        if (!short) NpSpectrum(c, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp))
-        NpSeek(c)
-        NpControls(c)
-        Spacer(Modifier.height(20.dp))
-        NpBottomRow(c)
+        NpControlStack(c) { if (!short) NpSpectrum(c, Modifier.fillMaxWidth().height(56.dp).padding(top = 10.dp)) }
     }
 }
 
@@ -633,17 +637,7 @@ private fun WideArt(c: NpCommon, style: NowPlayingStyle, side: Dp, motion: WideM
         when (style) {
             NowPlayingStyle.VINYL -> Vinyl(c.song, state.isPlaying, c.skipDirection, c.vinylTurn, c.viewModel.ui.collectAsStateWithLifecycle().value.vinylHole)
             NowPlayingStyle.VISUALIZER -> VisualizerStage(c, Modifier.fillMaxSize())
-            else -> {
-                val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.9f, tween(Motion.PLAYBACK_STATE_MS), label = "cover")
-                SongSwap(c.song, c.skipDirection, Modifier.fillMaxSize(), shadowed = true, follow = SwipeFollow.ART) { s ->
-                    CoverImage(
-                        s.artwork, s.album ?: s.title, RoundedCornerShape(LocalSwanMetrics.current.coverRadius),
-                        Modifier.fillMaxSize().graphicsLayer { scaleX = coverScale.value; scaleY = coverScale.value }
-                            .shadow(24.dp, RoundedCornerShape(LocalSwanMetrics.current.coverRadius)).clickable(onClick = c.onLyrics),
-                        sizePx = 1080, keepPrevious = true,
-                    )
-                }
-            }
+            else -> CardCover(c, Modifier.fillMaxSize(), pausedScale = 0.9f, onClick = c.onLyrics)
         }
     }
 }
