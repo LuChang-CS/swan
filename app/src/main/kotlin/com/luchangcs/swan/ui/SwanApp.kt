@@ -132,7 +132,9 @@ import com.luchangcs.swan.feature.player.PlayerViewModel
 import com.luchangcs.swan.feature.settings.AppearanceScreen
 import com.luchangcs.swan.feature.settings.AudioEffectsScreen
 import com.luchangcs.swan.feature.settings.ChangelogScreen
+import com.luchangcs.swan.feature.settings.CornerSettingsScreen
 import com.luchangcs.swan.feature.settings.EqualizerScreen
+import com.luchangcs.swan.feature.settings.FontSettingsScreen
 import com.luchangcs.swan.feature.settings.HelpScreen
 import com.luchangcs.swan.feature.settings.NowPlayingSettingsScreen
 import com.luchangcs.swan.feature.settings.PlaybackMoreScreen
@@ -652,7 +654,14 @@ private fun MainScaffold(
                             onIcon = { AppIcons.set(context, it); icon = AppIcons.current(context) },
                             focus = entry.arguments?.getString("focus"),
                             onOpenNowPlaying = { nav.openSettings(SettingsPage.NOW_PLAYING) },
+                            onOpenPage = { nav.openSettings(it) },
                         )
+                    }
+                    page(Routes.FONT_SETTINGS + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+                        FontSettingsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"))
+                    }
+                    page(Routes.CORNER_SETTINGS + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+                        CornerSettingsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"))
                     }
                     page(Routes.NOW_PLAYING_SETTINGS + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
                         NowPlayingSettingsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"))

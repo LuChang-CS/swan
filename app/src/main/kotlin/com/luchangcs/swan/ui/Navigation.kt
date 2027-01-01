@@ -65,6 +65,8 @@ internal object Routes {
     const val AUDIO_SETTINGS = "settings/audio"
     const val APPEARANCE = "settings/appearance"
     const val NOW_PLAYING_SETTINGS = "settings/appearance/now-playing"
+    const val FONT_SETTINGS = "settings/appearance/font"
+    const val CORNER_SETTINGS = "settings/appearance/corner"
     const val EQUALIZER = "settings/audio/equalizer"
     const val REPLAY_GAIN = "settings/audio/replay-gain"
     const val PLAYBACK_MORE = "settings/audio/more"
@@ -92,6 +94,8 @@ internal fun NavHostController.openSettings(page: SettingsPage, focus: String? =
     when (page) {
         SettingsPage.APPEARANCE -> Routes.APPEARANCE
         SettingsPage.NOW_PLAYING -> Routes.NOW_PLAYING_SETTINGS
+        SettingsPage.FONT -> Routes.FONT_SETTINGS
+        SettingsPage.CORNER -> Routes.CORNER_SETTINGS
         SettingsPage.PLAYBACK -> Routes.AUDIO_SETTINGS
         SettingsPage.EQUALIZER -> Routes.EQUALIZER
         SettingsPage.REPLAY_GAIN -> Routes.REPLAY_GAIN

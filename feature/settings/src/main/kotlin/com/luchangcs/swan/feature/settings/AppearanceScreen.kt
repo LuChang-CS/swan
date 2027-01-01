@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -41,7 +40,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,22 +52,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.luchangcs.swan.core.data.settings.AppFont
-import com.luchangcs.swan.core.data.settings.CornerStyle
-import com.luchangcs.swan.core.data.settings.CustomFont
 import com.luchangcs.swan.core.data.settings.NowPlayingStyle
 import com.luchangcs.swan.core.data.settings.ThemeMode
 import com.luchangcs.swan.core.data.settings.UiSettings
@@ -83,12 +74,8 @@ import com.luchangcs.swan.core.designsystem.component.SettingsGroup
 import com.luchangcs.swan.core.designsystem.component.SettingsSwitch
 import com.luchangcs.swan.core.designsystem.component.settingFocus
 import com.luchangcs.swan.core.designsystem.component.stableStatusBars
-import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
-import com.luchangcs.swan.core.designsystem.theme.SwanStyle
-import com.luchangcs.swan.core.designsystem.theme.metricsFor
 import com.luchangcs.swan.feature.player.backgroundLabel
 import com.luchangcs.swan.feature.player.styleLabel
-import kotlin.math.roundToInt
 
 private enum class AccentMode { COVER, WALLPAPER, CUSTOM }
 
@@ -112,6 +99,7 @@ fun AppearanceScreen(
     onIcon: (String) -> Unit = {},
     focus: String? = null,
     onOpenNowPlaying: () -> Unit = {},
+    onOpenPage: (SettingsPage) -> Unit = {},
 ) = ProvideSettingsFocus(focus) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -125,7 +113,7 @@ fun AppearanceScreen(
         Text(stringResource(R.string.appearance_title), style = MaterialTheme.typography.headlineSmall)
     }
     val listState = rememberLazyListState()
-    val uiGroup = listOf(R.string.settings_style, R.string.settings_theme, R.string.appearance_accent, R.string.appearance_gradients, R.string.appearance_font, R.string.appearance_corner).map { stringResource(it) }
+    val uiGroup = listOf(R.string.settings_style, R.string.settings_theme, R.string.appearance_accent, R.string.appearance_gradients).map { stringResource(it) }
     val npEntry = stringResource(R.string.appearance_np)
     val notificationGroup = stringResource(R.string.notif_buttons_title)
     SettingsFocusScroll(listState) { f ->
@@ -155,79 +143,9 @@ fun AppearanceScreen(
             SettingsSwitch(
                 stringResource(R.string.appearance_gradients), stringResource(R.string.appearance_gradients_desc), ui.gradients,
             ) { v -> update { it.copy(gradients = v) } }
-            Section(stringResource(R.string.appearance_font)) {
-                val hasCustom = remember(ui.appFont) { CustomFont.exists(context) }
-                val fonts = if (hasCustom) AppFont.entries else listOf(AppFont.SYSTEM, AppFont.SERIF)
-                Chips(fonts, ui.appFont, {
-                    when (it) {
-                        AppFont.SYSTEM -> stringResource(R.string.font_system)
-                        AppFont.SERIF -> stringResource(R.string.font_serif)
-                        AppFont.CUSTOM -> CustomFont.name(context) ?: stringResource(R.string.font_custom)
-                    }
-                }) { v -> update { it.copy(appFont = v) } }
-                TextButton(onClick = { fontPicker.launch(arrayOf("font/*", "application/x-font-ttf", "application/x-font-otf", "application/octet-stream")) }) {
-                    Text(stringResource(R.string.font_pick))
-                }
-                Text(stringResource(R.string.font_preview), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
-            }
-            Section(stringResource(R.string.appearance_corner)) {
-                var scale by remember(ui.cornerScale) { mutableFloatStateOf(ui.cornerScale) }
-                val cornerLabel = stringResource(R.string.appearance_corner)
-                val m = metricsFor(LocalSwanMetrics.current.style, scale, ui.roundArtists)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Slider(
-                        value = scale,
-                        onValueChange = { scale = CornerStyle.snap(it) },
-                        onValueChangeFinished = { update { it.copy(cornerScale = scale) } },
-                        valueRange = CornerStyle.MIN..CornerStyle.MAX,
-                        modifier = Modifier.weight(1f).semantics { contentDescription = cornerLabel },
-                    )
-                    Text(
-                        "${m.cardRadius.value.roundToInt()} dp", style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp).width(48.dp),
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(CornerStyle.SMALL to R.string.corner_small, CornerStyle.MEDIUM to R.string.corner_medium, CornerStyle.LARGE to R.string.corner_large).forEach { (c, label) ->
-                        FilterChip(
-                            selected = scale == c.scale,
-                            onClick = { scale = c.scale; update { it.copy(cornerScale = c.scale) } },
-                            label = { Text(stringResource(label)) },
-                        )
-                    }
-                }
-                // Live preview: list cover, artist, card and the floating mini player.
-                val brush = if (ui.gradients) Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))
-                else SolidColor(MaterialTheme.colorScheme.primary)
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(m.listCoverSize).clip(RoundedCornerShape(m.listCoverRadius)).background(brush))
-                    Box(Modifier.size(m.listCoverSize).clip(m.artistShape).background(brush))
-                    Box(Modifier.weight(1f).height(m.listCoverSize).clip(RoundedCornerShape(m.cardRadius)).background(MaterialTheme.colorScheme.primaryContainer))
-                }
-                if (m.style != SwanStyle.MINIMAL) {
-                    Row(
-                        Modifier.padding(top = 10.dp).fillMaxWidth().height(56.dp).clip(RoundedCornerShape(m.miniPlayerRadius))
-                            .background(MaterialTheme.colorScheme.primaryContainer).padding(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(44.dp).clip(RoundedCornerShape((m.miniPlayerRadius - 6.dp).coerceIn(0.dp, 13.dp))).background(brush))
-                        Spacer(Modifier.width(12.dp))
-                        Text(stringResource(R.string.corner_mini_player), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
-                }
-                Row(
-                    Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                        .toggleable(ui.roundArtists, role = Role.Switch) { v -> update { it.copy(roundArtists = v) } }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.corner_round_artists), style = MaterialTheme.typography.bodyLarge)
-                        Text(stringResource(R.string.corner_round_artists_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Switch(checked = ui.roundArtists, onCheckedChange = null)
-                }
-            }
+            // Font and corners have pages of their own: each shows a preview of what it changes.
+            SettingsEntry(stringResource(R.string.appearance_font), fontLabel(ui.appFont)) { onOpenPage(SettingsPage.FONT) }
+            SettingsEntry(stringResource(R.string.appearance_corner), cornerSummary(ui)) { onOpenPage(SettingsPage.CORNER) }
             }
         }
         item {
@@ -312,13 +230,13 @@ private fun hueOf(argb: Long): Float {
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+internal fun Section(title: String, content: @Composable () -> Unit) {
     SettingsBlock(title) { content() }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> Chips(options: List<T>, selected: T, label: @Composable (T) -> String, onPick: (T) -> Unit) {
+internal fun <T> Chips(options: List<T>, selected: T, label: @Composable (T) -> String, onPick: (T) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { o -> FilterChip(selected = o == selected, onClick = { onPick(o) }, label = { Text(label(o)) }) }
     }
