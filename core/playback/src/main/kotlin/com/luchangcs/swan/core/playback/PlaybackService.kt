@@ -8,15 +8,11 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.audiofx.AudioEffect
 import android.os.Bundle
-import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.FlagSet
-import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -75,7 +71,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.concurrent.CopyOnWriteArraySet
 import javax.inject.Inject
 
 /**
@@ -118,7 +113,6 @@ class PlaybackService : MediaLibraryService() {
     private var pauseAtTransition = false
     private var audioSettings = AudioSettings()
     private val replayGainSource = MutableStateFlow<Pair<ReplayGainInfo?, Boolean>>(null to false)
-    private var fadeJob: Job? = null
     private lateinit var crossfader: Crossfader
     private var eqPreampDb = 0f
     private var consecutiveErrors = 0
@@ -200,7 +194,11 @@ class PlaybackService : MediaLibraryService() {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(EXTRA_OPEN_PLAYER, true)
         }
-        val builder = MediaLibrarySession.Builder(this, FadingPlayer(player), LibraryCallback())
+        val builder = MediaLibrarySession.Builder(
+            this,
+            FadingPlayer(player, mixer, scope, settings = { audioSettings }, lyricTitle = titleOverride.title, cancelResume = audioFocus::cancelResume),
+            LibraryCallback(),
+        )
             // Cached: the notification is rebuilt on every metadata change (each lyric line with car lyrics on), which
             // would otherwise re-read and decode the embedded cover every time.
             .setBitmapLoader(CacheBitmapLoader(ArtworkBitmapLoader(this)))
@@ -497,129 +495,6 @@ class PlaybackService : MediaLibraryService() {
             val album = info?.albumId
             val sameAlbum = album != null && !shared.shuffled && neighbours.any { library.replayGain(it)?.albumId == album }
             replayGainSource.value = info to sameAlbum
-        }
-    }
-
-    /** Pause / resume with a short volume ramp (Settings › Audio). */
-    private inner class FadingPlayer(private val exo: ExoPlayer) : ForwardingPlayer(exo) {
-        private fun fadeMs(): Int = if (audioSettings.fadeOnPause) audioSettings.fadeMs else 0
-
-        // Every "previous" (app, notification, headset, car) comes through here; the user can turn off going back
-        // to the start of the song first.
-        override fun seekToPrevious() {
-            if (audioSettings.previousRestarts || !hasPreviousMediaItem()) super.seekToPrevious() else seekToPreviousMediaItem()
-        }
-
-        // ---- car lyrics: report the current lyric line as the title, "Title · Artist" as the artist ----
-        private val listeners = CopyOnWriteArraySet<Player.Listener>()
-
-        init {
-            scope.launch {
-                titleOverride.title.collect {
-                    val metadata = mediaMetadata
-                    val events = Player.Events(
-                        FlagSet.Builder().add(Player.EVENT_MEDIA_METADATA_CHANGED).build(),
-                    )
-                    listeners.forEach { l ->
-                        l.onMediaMetadataChanged(metadata)
-                        l.onEvents(this@FadingPlayer, events)
-                    }
-                }
-            }
-        }
-
-        override fun addListener(listener: Player.Listener) {
-            listeners += listener
-            super.addListener(listener)
-        }
-
-        override fun removeListener(listener: Player.Listener) {
-            listeners -= listener
-            super.removeListener(listener)
-        }
-
-        override fun getMediaMetadata(): MediaMetadata {
-            val base = super.getMediaMetadata()
-            val line = titleOverride.title.value ?: return base
-            val song = listOfNotNull(base.title?.toString(), base.artist?.toString()?.takeIf { it.isNotBlank() }).joinToString(" · ")
-            return base.buildUpon().setTitle(line).setArtist(song).build()
-        }
-
-        /**
-         * True while a pause fades out: controllers already see "paused" (the button answers at once) although audio
-         * keeps playing for the length of the fade.
-         */
-        private var fadingOut = false
-
-        override fun getPlayWhenReady(): Boolean = !fadingOut && super.getPlayWhenReady()
-
-        override fun isPlaying(): Boolean = !fadingOut && super.isPlaying()
-
-        private fun setFadingOut(value: Boolean) {
-            if (fadingOut == value) return
-            fadingOut = value
-            val reason = Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
-            val events = Player.Events(
-                FlagSet.Builder()
-                    .add(Player.EVENT_PLAY_WHEN_READY_CHANGED)
-                    .add(Player.EVENT_IS_PLAYING_CHANGED)
-                    .build(),
-            )
-            listeners.forEach { l ->
-                l.onPlayWhenReadyChanged(playWhenReady, reason)
-                l.onIsPlayingChanged(isPlaying)
-                l.onEvents(this, events)
-            }
-        }
-
-        override fun play() {
-            val ms = fadeMs()
-            val fadingOut = fadeJob?.isActive == true
-            fadeJob?.cancel()
-            // Played again mid-fade: the player never actually paused, so tell controllers it's playing again.
-            setFadingOut(false)
-            if (ms <= 0) {
-                mixer.pauseFade = 1f
-                super.play()
-                return
-            }
-            val from = if (exo.isPlaying || fadingOut) mixer.pauseFade else 0f
-            mixer.pauseFade = from
-            super.play()
-            fadeJob = scope.launch { ramp(from, 1f, ms) }
-        }
-
-        override fun pause() {
-            audioFocus.cancelResume()
-            val ms = fadeMs()
-            fadeJob?.cancel()
-            if (ms <= 0 || !exo.isPlaying) {
-                super.pause()
-                mixer.pauseFade = 1f
-                setFadingOut(false)
-                return
-            }
-            setFadingOut(true)
-            fadeJob = scope.launch {
-                ramp(mixer.pauseFade, 0f, ms)
-                exo.pause()
-                mixer.pauseFade = 1f
-                setFadingOut(false)
-            }
-        }
-
-        /**
-         * Paced by the clock, not by a number of steps: the main thread is shared with the UI, and when it is busy each
-         * step's delay runs long, which stretched a 300 ms fade to two seconds of music played after "pause".
-         */
-        private suspend fun ramp(from: Float, to: Float, ms: Int) {
-            val start = SystemClock.elapsedRealtime()
-            while (true) {
-                val t = ((SystemClock.elapsedRealtime() - start).toFloat() / ms).coerceIn(0f, 1f)
-                mixer.pauseFade = from + (to - from) * t
-                if (t >= 1f) return
-                delay(RAMP_STEP_MS)
-            }
         }
     }
 
@@ -951,7 +826,6 @@ class PlaybackService : MediaLibraryService() {
 
     companion object {
         const val EXTRA_OPEN_PLAYER = "com.luchangcs.swan.OPEN_PLAYER"
-        private const val RAMP_STEP_MS = 15L
         const val ACTION_FAVORITE = "swan.FAVORITE"
         private const val ACTION_SHUFFLE = "swan.SHUFFLE"
         private const val ACTION_REPEAT = "swan.REPEAT"
