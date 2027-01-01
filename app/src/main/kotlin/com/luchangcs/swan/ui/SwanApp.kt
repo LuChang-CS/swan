@@ -144,6 +144,7 @@ import com.luchangcs.swan.feature.stats.AchievementsScreen
 import com.luchangcs.swan.feature.stats.StatsScreen
 import com.luchangcs.swan.feature.stats.TopKind
 import com.luchangcs.swan.feature.stats.TopListScreen
+import com.luchangcs.swan.feature.stats.WrappedArchiveScreen
 import com.luchangcs.swan.feature.stats.WrappedScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -572,7 +573,8 @@ private fun MainScaffold(
                     page(Routes.STATS) {
                         StatsScreen(
                             hiltViewModel(), padding, onOpenArtist = openArtistByName,
-                            onOpenWrapped = { nav.navigate("stats/wrapped/${it.name}") },
+                            onOpenWrapped = { period, offset -> nav.navigate("stats/wrapped/${period.name}?offset=$offset") },
+                            onOpenWrappedArchive = { nav.navigate(Routes.WRAPPED_ARCHIVE) },
                             onOpenAchievements = { nav.navigate(Routes.ACHIEVEMENTS) },
                             onOpenTop = { kind, range -> nav.navigate("stats/top/${kind.name}?range=${range.name}") },
                             onOpenAlbum = libraryNav.openAlbum,
@@ -593,7 +595,16 @@ private fun MainScaffold(
                             onOpenArtist = openArtistByName, onOpenAlbum = libraryNav.openAlbum,
                         )
                     }
-                    page(Routes.WRAPPED, arguments = listOf(navArgument("period") { type = NavType.StringType })) {
+                    page(Routes.WRAPPED_ARCHIVE) {
+                        WrappedArchiveScreen(
+                            hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding,
+                            onOpen = { period, offset -> nav.navigate("stats/wrapped/${period.name}?offset=$offset") },
+                        )
+                    }
+                    page(
+                        Routes.WRAPPED,
+                        arguments = listOf(navArgument("period") { type = NavType.StringType }, navArgument("offset") { type = NavType.IntType; defaultValue = 0 }),
+                    ) {
                         WrappedScreen(hiltViewModel(), onClose = { nav.popBackStack() })
                     }
                     page(Routes.TAGS, arguments = listOf(navArgument("id") { type = NavType.StringType })) {

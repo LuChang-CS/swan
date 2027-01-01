@@ -54,6 +54,9 @@
     <string name="insight_completion">开始播放的歌中，%1$d%% 你会听完</string>
     <string name="stats_wrapped_year">%1$s 年度回顾</string>
     <string name="stats_wrapped_month">本月回顾</string>
+    <string name="stats_wrapped_last_month">上月回顾</string>
+    <string name="stats_wrapped_past">往期回顾</string>
+    <string name="stats_wrapped_past_sub">每个听过歌的年份和月份</string>
     <string name="stats_wrapped_sub">故事卡片形式回顾你的歌曲、歌手和听歌习惯</string>
     <string name="stats_achievements">成就</string>
     <string name="stats_achievements_sub">已解锁 %1$d / %2$d</string>

@@ -7,12 +7,14 @@ import com.luchangcs.swan.core.data.repository.ListenerType
 import com.luchangcs.swan.core.data.repository.StatsCalculator
 import com.luchangcs.swan.core.data.repository.WrappedCalculator
 import com.luchangcs.swan.core.data.repository.WrappedPeriod
+import com.luchangcs.swan.core.data.repository.WrappedPeriods
 import com.luchangcs.swan.core.database.entity.PlayEventEntity
 import org.junit.Test
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.time.ZoneOffset
 
 class StatsInsightsTest {
@@ -61,6 +63,23 @@ class StatsInsightsTest {
         val (from, to, label) = WrappedCalculator.bounds(WrappedPeriod.MONTH, 1, at(2026, 1, 15, 12), zone)
         assertThat(label).isEqualTo("2025-12")
         assertThat(to - from).isEqualTo(31 * 86_400_000L)
+    }
+
+    @Test fun pastYearsAndMonthsWithPlays() {
+        val events = listOf(play(at(2025, 6, 1, 12), 1), play(at(2026, 12, 20, 12), 2), play(at(2027, 1, 1, 9), 3))
+        val periods = WrappedCalculator.periods(events, zone)
+        assertThat(periods.years).containsExactly(2027, 2026, 2025).inOrder()
+        assertThat(periods.months).containsExactly(YearMonth.of(2025, 6), YearMonth.of(2026, 12), YearMonth.of(2027, 1))
+    }
+
+    @Test fun theYearJustOverIsOfferedWhileTheNewOneHasHardlyBegun() {
+        val periods = WrappedPeriods(listOf(2027, 2026), setOf(YearMonth.of(2026, 12), YearMonth.of(2027, 1)))
+        assertThat(periods.featuredOffset(WrappedPeriod.YEAR, LocalDate.of(2027, 1, 20))).isEqualTo(1)
+        assertThat(periods.featuredOffset(WrappedPeriod.YEAR, LocalDate.of(2027, 2, 1))).isEqualTo(0)
+        assertThat(periods.featuredOffset(WrappedPeriod.MONTH, LocalDate.of(2027, 1, 7))).isEqualTo(1)
+        assertThat(periods.featuredOffset(WrappedPeriod.MONTH, LocalDate.of(2027, 1, 8))).isEqualTo(0)
+        // Nothing played last year: this year it is, even in January.
+        assertThat(WrappedPeriods(listOf(2027)).featuredOffset(WrappedPeriod.YEAR, LocalDate.of(2027, 1, 2))).isEqualTo(0)
     }
 
     @Test fun achievementsTrackProgressAndUnlockTime() {

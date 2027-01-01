@@ -35,7 +35,29 @@ data class Wrapped(
     val isEmpty: Boolean get() = plays == 0
 }
 
+/** The years and months there is something to look back on (at least one counted play). */
+data class WrappedPeriods(val years: List<Int> = emptyList(), val months: Set<YearMonth> = emptySet()) {
+    /**
+     * Which year or month the Stats page offers first, as an offset back from [today]'s: the one just over while
+     * the new one has hardly begun (January, a month's first week), if there's something in it; else the current one.
+     */
+    fun featuredOffset(period: WrappedPeriod, today: LocalDate): Int = when (period) {
+        WrappedPeriod.YEAR -> if (today.monthValue == 1 && today.year - 1 in years) 1 else 0
+        WrappedPeriod.MONTH -> if (today.dayOfMonth <= FRESH_MONTH_DAYS && YearMonth.from(today).minusMonths(1) in months) 1 else 0
+    }
+
+    private companion object {
+        const val FRESH_MONTH_DAYS = 7
+    }
+}
+
 object WrappedCalculator {
+    /** Newest year first. */
+    fun periods(events: List<PlayEventEntity>, zone: ZoneId): WrappedPeriods {
+        val months = events.asSequence().filter { it.counted }.map { YearMonth.from(Instant.ofEpochMilli(it.startedAt).atZone(zone)) }.toSet()
+        return WrappedPeriods(months.map { it.year }.distinct().sortedDescending(), months)
+    }
+
     fun bounds(period: WrappedPeriod, offset: Int, now: Long, zone: ZoneId): Triple<Long, Long, String> {
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         return when (period) {

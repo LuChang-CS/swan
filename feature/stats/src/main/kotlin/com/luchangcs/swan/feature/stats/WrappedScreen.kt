@@ -106,7 +106,9 @@ import javax.inject.Inject
 @HiltViewModel
 class WrappedViewModel @Inject constructor(stats: StatsRepository, library: LibraryRepository, savedState: SavedStateHandle) : ViewModel() {
     val period: WrappedPeriod = runCatching { WrappedPeriod.valueOf(savedState.get<String>("period") ?: "YEAR") }.getOrDefault(WrappedPeriod.YEAR)
-    val wrapped: StateFlow<Wrapped?> = stats.wrapped(period).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /** How many years or months back from the current one. */
+    private val offset: Int = savedState.get<Int>("offset") ?: 0
+    val wrapped: StateFlow<Wrapped?> = stats.wrapped(period, offset).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val songs: StateFlow<Map<Long, Song>> = library.songs().map { l -> l.associate { it.song.id to it.song } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     private val library = library

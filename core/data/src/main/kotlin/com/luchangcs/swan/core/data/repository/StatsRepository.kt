@@ -9,6 +9,7 @@ import com.luchangcs.swan.core.model.SongPlayStats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.time.ZoneId
@@ -126,6 +127,9 @@ class StatsRepository @Inject constructor(private val db: SwanDatabase) {
             WrappedCalculator.build(period, label, events, all, zone)
         }.flowOn(Dispatchers.Default)
     }
+
+    fun wrappedPeriods(): Flow<WrappedPeriods> =
+        dao.observeEvents(0, Long.MAX_VALUE).map { WrappedCalculator.periods(it, ZoneId.systemDefault()) }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     fun achievements(): Flow<List<Achievement>> = combine(
         dao.observeEvents(0, Long.MAX_VALUE), dao.observeFavoriteCount(), db.playlistDao().observePlaylists(), dao.observeHiResSongIds(),

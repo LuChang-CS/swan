@@ -55,6 +55,9 @@
     <string name="insight_completion">You finish %1$d%% of the songs you start</string>
     <string name="stats_wrapped_year">%1$s Wrapped</string>
     <string name="stats_wrapped_month">Month in review</string>
+    <string name="stats_wrapped_last_month">Last month in review</string>
+    <string name="stats_wrapped_past">Past reviews</string>
+    <string name="stats_wrapped_past_sub">Every year and month you listened in</string>
     <string name="stats_wrapped_sub">Top songs, artists and habits, story style</string>
     <string name="stats_achievements">Achievements</string>
     <string name="stats_achievements_sub">%1$d of %2$d unlocked</string>

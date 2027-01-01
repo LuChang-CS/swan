@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LocalFireDepartment
@@ -82,6 +84,7 @@ import com.luchangcs.swan.core.data.repository.StatsRange
 import com.luchangcs.swan.core.data.repository.StatsRepository
 import com.luchangcs.swan.core.data.repository.StatsSummary
 import com.luchangcs.swan.core.data.repository.WrappedPeriod
+import com.luchangcs.swan.core.data.repository.WrappedPeriods
 import com.luchangcs.swan.core.data.settings.SettingsRepository
 import com.luchangcs.swan.core.data.settings.StatsModule
 import com.luchangcs.swan.core.data.settings.UiSettings
@@ -110,7 +113,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.Year
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 import kotlin.math.roundToInt
@@ -152,6 +154,7 @@ class StatsViewModel @Inject constructor(
     fun play(songs: List<Song>) = player.play(songs, 0)
 
     fun clearHistory(range: StatsRange) = viewModelScope.launch { stats.clearHistory(range) }
+    val wrappedPeriods: StateFlow<WrappedPeriods> = stats.wrappedPeriods().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WrappedPeriods())
     val summary: StateFlow<StatsSummary?> = range.flatMapLatest { stats.summary(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -182,7 +185,10 @@ fun StatsScreen(
     viewModel: StatsViewModel,
     contentPadding: PaddingValues,
     onOpenArtist: (String) -> Unit = {},
-    onOpenWrapped: (WrappedPeriod) -> Unit = {},
+    /** A year or month in review, [Int] periods back from the current one. */
+    onOpenWrapped: (WrappedPeriod, Int) -> Unit = { _, _ -> },
+    /** Every year and month in review there is. */
+    onOpenWrappedArchive: () -> Unit = {},
     onOpenAchievements: () -> Unit = {},
     onOpenTop: (TopKind, StatsRange) -> Unit = { _, _ -> },
     onOpenAlbum: (Long) -> Unit = {},
@@ -194,6 +200,7 @@ fun StatsScreen(
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val artistImage by viewModel.artistImage.collectAsStateWithLifecycle()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val wrappedPeriods by viewModel.wrappedPeriods.collectAsStateWithLifecycle()
     val modules = ui.statsModules.filter { it !in ui.statsHidden }
     var editing by remember { mutableStateOf(false) }
     if (editing) StatsLayoutSheet(ui.statsModules, ui.statsHidden, onChange = viewModel::setStatsLayout, onDismiss = { editing = false })
@@ -246,18 +253,7 @@ fun StatsScreen(
                         }
                     }
                 }
-                StatsModule.WRAPPED -> item(key = "wrapped") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        WrappedBanner(
-                            stringResource(R.string.stats_wrapped_year, Year.now().toString()), stringResource(R.string.stats_wrapped_sub),
-                            listOf(Color(0xFF6750F5), Color(0xFFE5487D)), onClick = { onOpenWrapped(WrappedPeriod.YEAR) }, modifier = Modifier.weight(1f),
-                        )
-                        WrappedBanner(
-                            stringResource(R.string.stats_wrapped_month), stringResource(R.string.stats_wrapped_sub),
-                            listOf(Color(0xFF0EA5E9), Color(0xFF10B981)), onClick = { onOpenWrapped(WrappedPeriod.MONTH) }, modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
+                StatsModule.WRAPPED -> item(key = "wrapped") { WrappedCards(wrappedPeriods, style, onOpenWrapped, onOpenWrappedArchive) }
                 StatsModule.ACHIEVEMENTS -> if (achievements.isNotEmpty()) item(key = "achievements") { AchievementsPreview(achievements, style, onOpenAchievements) }
                 StatsModule.INSIGHTS -> item(key = "insights") { InsightsCard(s.insights, style) }
                 StatsModule.CALENDAR -> item(key = "calendar") { Card(style, stringResource(R.string.stats_calendar), stringResource(R.string.stats_calendar_sub)) { Heatmap(s.daily) } }
@@ -604,6 +600,53 @@ private fun statsModuleLabel(m: StatsModule): Int = when (m) {
     StatsModule.TOP_ALBUMS -> R.string.stats_top_albums
     StatsModule.HOURS -> R.string.stats_hours
     StatsModule.LIBRARY -> R.string.stats_library
+}
+
+/**
+ * The year and month in review, and the way to every earlier one. Early in a year (or a month) the one just over is
+ * offered, as the new one has hardly begun.
+ */
+@Composable
+private fun WrappedCards(periods: WrappedPeriods, style: SwanStyle, onOpen: (WrappedPeriod, Int) -> Unit, onArchive: () -> Unit) {
+    val today = LocalDate.now()
+    val yearOffset = periods.featuredOffset(WrappedPeriod.YEAR, today)
+    val monthOffset = periods.featuredOffset(WrappedPeriod.MONTH, today)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // As tall as each other, whichever title wraps.
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            WrappedBanner(
+                stringResource(R.string.stats_wrapped_year, (today.year - yearOffset).toString()), stringResource(R.string.stats_wrapped_sub),
+                listOf(Color(0xFF6750F5), Color(0xFFE5487D)), onClick = { onOpen(WrappedPeriod.YEAR, yearOffset) }, modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+            WrappedBanner(
+                stringResource(if (monthOffset == 1) R.string.stats_wrapped_last_month else R.string.stats_wrapped_month), stringResource(R.string.stats_wrapped_sub),
+                listOf(Color(0xFF0EA5E9), Color(0xFF10B981)), onClick = { onOpen(WrappedPeriod.MONTH, monthOffset) }, modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+        }
+        if (periods.months.isNotEmpty()) {
+            MiniStatRow(Icons.Rounded.History, stringResource(R.string.stats_wrapped_past), stringResource(R.string.stats_wrapped_past_sub), style, onArchive)
+        }
+    }
+}
+
+/** A one-line card that opens a page, in the look of the small stat cards. */
+@Composable
+private fun MiniStatRow(icon: ImageVector, title: String, subtitle: String, style: SwanStyle, onClick: () -> Unit) {
+    val bg = when (style) {
+        SwanStyle.EXPRESSIVE, SwanStyle.MINIMAL -> MaterialTheme.colorScheme.surfaceContainerLow
+        SwanStyle.VIVID -> MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
+    }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(LocalSwanMetrics.current.cardRadius * 0.75f)).background(bg).clickable(onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 /** Lays this out [padding] wider on both sides, over the side padding of the list it's in. */
