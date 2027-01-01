@@ -10,6 +10,7 @@ import androidx.media3.datasource.DataSourceBitmapLoader
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.ListeningExecutorService
 import com.google.common.util.concurrent.MoreExecutors
+import com.luchangcs.swan.core.data.artwork.FolderArt
 import com.luchangcs.swan.core.metadata.io.FileChannelSource
 import com.luchangcs.swan.core.metadata.tags.TagReader
 import java.io.File
@@ -72,9 +73,6 @@ class ArtworkBitmapLoader(private val context: Context) : BitmapLoader {
         meta?.frontCover?.data
     }.getOrNull()
 
-        private fun folderImage(path: String): ByteArray? {
-            val dir = File(path).parentFile ?: return null
-            return listOf("cover.jpg", "cover.png", "folder.jpg", "folder.png").map { File(dir, it) }.firstOrNull { it.canRead() }?.readBytes()
-        }
+        private fun folderImage(path: String): ByteArray? = runCatching { FolderArt.find(path)?.readBytes() }.getOrNull()
     }
 }

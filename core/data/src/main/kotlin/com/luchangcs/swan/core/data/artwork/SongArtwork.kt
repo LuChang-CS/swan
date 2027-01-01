@@ -83,10 +83,8 @@ class SongArtworkFetcher(private val data: ArtworkRef, private val options: Opti
     }.getOrNull()
 
     private fun folderImage(): Pair<ByteArray, String>? {
-        val dir = File(data.path).parentFile ?: return null
-        val candidate = FOLDER_NAMES.firstNotNullOfOrNull { n -> File(dir, n).takeIf { it.canRead() } } ?: return null
-        val mime = if (candidate.extension.equals("png", true)) "image/png" else "image/jpeg"
-        return runCatching { candidate.readBytes() to mime }.getOrNull()
+        val candidate = FolderArt.find(data.path) ?: return null
+        return runCatching { candidate.readBytes() to FolderArt.mimeType(candidate) }.getOrNull()
     }
 
     class Factory(private val context: Context) : Fetcher.Factory<ArtworkRef> {
@@ -105,6 +103,5 @@ class SongArtworkFetcher(private val data: ArtworkRef, private val options: Opti
         const val MAX_SIDE = 1_200
         /** At most two big pictures in memory at once. */
         val largeArt = Semaphore(2)
-        val FOLDER_NAMES = listOf("cover.jpg", "cover.png", "folder.jpg", "folder.png", "Cover.jpg", "Folder.jpg", "front.jpg", "AlbumArt.jpg")
     }
 }
