@@ -153,6 +153,8 @@
     <string name="settings_lyrics_large">Large</string>
     <string name="settings_lyrics_align">Now Playing lyrics alignment</string>
     <string name="settings_title_align">Now Playing title alignment</string>
+    <string name="settings_vinyl_hole">Record center hole</string>
+    <string name="settings_vinyl_hole_desc">The small dark dot in the middle of the vinyl style\'s record</string>
     <string name="settings_np_swipe_skip">Swipe to skip</string>
     <string name="settings_np_swipe_skip_desc">Swipe the art on Now Playing sideways for the next or the previous song</string>
     <string name="settings_np_hide_status_bar">Hide the status bar</string>

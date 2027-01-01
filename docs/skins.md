@@ -21,6 +21,7 @@ Every field except `id` and `name` is optional. A skin only changes what it ment
   "nowPlaying": "VISUALIZER",
   "background": "FLOW",
   "fullCoverPage": "COVER",
+  "vinylHole": true,
   "seekBar": "SQUIGGLE",
   "visualizer": "PARTICLES",
   "lyricsSize": "MEDIUM",
@@ -41,6 +42,7 @@ Every field except `id` and `name` is optional. A skin only changes what it ment
 | `nowPlaying` | `CARD`, `VINYL`, `FULLBLEED`, `VISUALIZER`, `LYRICS` |
 | `background` | `FLOW`, `BLUR`, `SOLID` (Now Playing backdrop) |
 | `fullCoverPage` | `COVER` (a light cover edge gives a light page with dark text), `THEME` (light only in a light theme), `DARK` (always dark, white text): the page under the full-screen cover |
+| `vinylHole` | `true`, `false` (the vinyl style's record has its small dark center hole) |
 | `seekBar` | `WAVEFORM`, `CLASSIC`, `SQUIGGLE`, `PILL`, `DOTS`, `GLOW` |
 | `visualizer` | `RING`, `BARS`, `SCOPE`, `PARTICLES`, `NEBULA` (Nebula needs Android 13+) |
 | `lyricsSize` | `SMALL`, `MEDIUM`, `LARGE` |

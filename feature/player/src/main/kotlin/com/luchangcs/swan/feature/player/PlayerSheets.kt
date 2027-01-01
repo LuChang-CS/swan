@@ -1,5 +1,6 @@
 package com.luchangcs.swan.feature.player
 
+import androidx.compose.foundation.selection.toggleable
 import com.luchangcs.swan.core.designsystem.component.sheetMaxHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -410,6 +411,17 @@ fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onCustomize: ()
             }
             Text(stringResource(R.string.player_style), style = MaterialTheme.typography.titleMedium)
             ChipRow(com.luchangcs.swan.core.data.settings.NowPlayingStyle.entries, ui.nowPlayingStyle, { styleLabel(it) }) { viewModel.setNowPlayingStyle(it) }
+            if (ui.nowPlayingStyle == com.luchangcs.swan.core.data.settings.NowPlayingStyle.VINYL) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .toggleable(ui.vinylHole, role = androidx.compose.ui.semantics.Role.Switch) { v -> viewModel.updateUi { it.copy(vinylHole = v) } }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.player_vinyl_hole), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = ui.vinylHole, onCheckedChange = null)
+                }
+            }
             Spacer(Modifier.height(8.dp))
             if (ui.nowPlayingStyle == com.luchangcs.swan.core.data.settings.NowPlayingStyle.FULLBLEED) {
                 // The full cover has no backdrop: what shows under it is the page it runs into.

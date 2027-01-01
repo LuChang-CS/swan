@@ -47,6 +47,8 @@ data class Skin(
     val background: String? = null,
     /** COVER, THEME or DARK: the page under the full-screen cover. */
     val fullCoverPage: String? = null,
+    /** The vinyl style's record has its center hole (true) or not (false). */
+    val vinylHole: Boolean? = null,
     /** WAVEFORM, CLASSIC, SQUIGGLE, PILL, DOTS or GLOW. */
     val seekBar: String? = null,
     /** RING, BARS, SCOPE, PARTICLES or NEBULA. */
@@ -82,6 +84,7 @@ data class Skin(
         enumOf<NowPlayingStyle>(nowPlaying)?.let { out = out.copy(nowPlayingStyle = it) }
         enumOf<NpBackground>(background)?.let { out = out.copy(npBackground = it) }
         enumOf<FullCoverPage>(fullCoverPage)?.let { out = out.copy(fullCoverPage = it) }
+        vinylHole?.let { out = out.copy(vinylHole = it) }
         enumOf<SeekBarStyle>(seekBar)?.let { out = out.copy(seekBarStyle = it) }
         enumOf<VisualizerStyle>(visualizer)?.let { out = out.copy(visualizerStyle = it) }
         enumOf<LyricsSize>(lyricsSize)?.let { out = out.copy(lyricsSize = it) }
@@ -116,6 +119,7 @@ data class Skin(
             nowPlaying = ui.nowPlayingStyle.name,
             background = ui.npBackground.name,
             fullCoverPage = ui.fullCoverPage.name,
+            vinylHole = ui.vinylHole,
             seekBar = ui.seekBarStyle.name,
             visualizer = ui.visualizerStyle.name,
             lyricsSize = ui.lyricsSize.name,

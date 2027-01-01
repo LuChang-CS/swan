@@ -36,6 +36,7 @@
     <string name="player_close">收起</string>
     <string name="player_more">更多</string>
     <string name="player_style">播放页样式</string>
+    <string name="player_vinyl_hole">黑胶中心孔</string>
     <string name="player_style_card">大封面卡片</string>
     <string name="player_style_vinyl">黑胶</string>
     <string name="player_style_fullbleed">全屏封面</string>

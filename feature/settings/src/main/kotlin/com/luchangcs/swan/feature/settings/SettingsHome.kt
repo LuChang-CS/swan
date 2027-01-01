@@ -91,6 +91,7 @@ private val SearchIndex = listOf(
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.appearance_font),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.icon_title),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_player_style),
+    SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_vinyl_hole, R.string.settings_vinyl_hole_desc),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_np_background),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_visualizer),
     SearchEntry(SettingsCategory.APPEARANCE, null, R.string.settings_seek_style),

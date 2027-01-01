@@ -177,6 +177,8 @@ data class UiSettings(
     val visualizerStyle: VisualizerStyle = VisualizerStyle.RING,
     val npBackground: NpBackground = NpBackground.FLOW,
     val fullCoverPage: FullCoverPage = FullCoverPage.COVER,
+    /** The vinyl style's record has its small dark center hole. */
+    val vinylHole: Boolean = true,
     /** Blur radius (dp) of the blurred-cover backdrop; 0 shows the cover sharp. */
     val npBlurDp: Int = 80,
     /** Multiplies every rounded corner (covers, cards, mini player); 0 is square. */

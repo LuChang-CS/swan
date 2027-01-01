@@ -36,6 +36,7 @@
     <string name="player_close">Close</string>
     <string name="player_more">More</string>
     <string name="player_style">Player style</string>
+    <string name="player_vinyl_hole">Record center hole</string>
     <string name="player_style_card">Cover card</string>
     <string name="player_style_vinyl">Vinyl</string>
     <string name="player_style_fullbleed">Full cover</string>

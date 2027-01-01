@@ -138,7 +138,7 @@ fun AppearanceScreen(
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val uiGroup = listOf(R.string.settings_style, R.string.settings_theme, R.string.appearance_accent, R.string.appearance_gradients, R.string.appearance_font, R.string.appearance_corner).map { stringResource(it) }
     val npGroup = listOf(
-        R.string.appearance_np, R.string.settings_player_style, R.string.settings_np_background, R.string.settings_full_cover_page, R.string.settings_visualizer,
+        R.string.appearance_np, R.string.settings_player_style, R.string.settings_vinyl_hole, R.string.settings_np_background, R.string.settings_full_cover_page, R.string.settings_visualizer,
         R.string.settings_seek_style, R.string.settings_lyrics_size, R.string.settings_lyrics_align, R.string.settings_title_align,
         R.string.settings_np_swipe_skip, R.string.settings_np_hide_status_bar,
     ).map { stringResource(it) }
@@ -248,6 +248,9 @@ fun AppearanceScreen(
             Section(stringResource(R.string.settings_player_style)) {
                 Chips(NowPlayingStyle.entries, ui.nowPlayingStyle, { playerLabel(it) }) { v -> update { it.copy(nowPlayingStyle = v) } }
             }
+            com.luchangcs.swan.core.designsystem.component.SettingsSwitch(
+                stringResource(R.string.settings_vinyl_hole), stringResource(R.string.settings_vinyl_hole_desc), ui.vinylHole,
+            ) { v -> update { it.copy(vinylHole = v) } }
             Section(stringResource(R.string.settings_np_background)) {
                 Chips(NpBackground.entries, ui.npBackground, { npBackgroundLabel(it) }) { v -> update { it.copy(npBackground = v) } }
                 if (ui.npBackground == NpBackground.BLUR) {

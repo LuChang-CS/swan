@@ -59,6 +59,14 @@ class SkinTest {
     }
 
     @Test
+    fun `the record's center hole travels with the skin`() {
+        val text = Skin.json.encodeToString(Skin.serializer(), Skin.from(UiSettings(vinylHole = false), "v", "V", null))
+        val back = Skin.json.decodeFromString(Skin.serializer(), text)
+        assertThat(back.applyTo(UiSettings()).vinylHole).isFalse()
+        assertThat(Skin(id = "x", name = "X").applyTo(UiSettings(vinylHole = false)).vinylHole).isFalse()
+    }
+
+    @Test
     fun `the full-cover page travels with the skin`() {
         val ui = UiSettings(fullCoverPage = FullCoverPage.DARK)
         val text = Skin.json.encodeToString(Skin.serializer(), Skin.from(ui, "d", "D", null))

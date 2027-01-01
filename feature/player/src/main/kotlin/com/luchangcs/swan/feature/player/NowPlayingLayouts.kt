@@ -153,7 +153,8 @@ internal fun androidx.compose.foundation.layout.ColumnScope.ArtSlot(modifier: Mo
 @Composable
 internal fun VinylLayout(c: NpCommon, top: @Composable () -> Unit) = Shell(top) {
     val state by c.viewModel.state.collectAsStateWithLifecycle()
-    ArtSlot(Modifier.swipeToSkip(LocalSwipeSkip.current)) { Vinyl(c.song, state.isPlaying, c.skipDirection, c.vinylTurn) }
+    val ui by c.viewModel.ui.collectAsStateWithLifecycle()
+    ArtSlot(Modifier.swipeToSkip(LocalSwipeSkip.current)) { Vinyl(c.song, state.isPlaying, c.skipDirection, c.vinylTurn, ui.vinylHole) }
     NpInfo(c)
     NpLyricLine(c)
     NpSeek(c)
@@ -177,7 +178,7 @@ internal class VinylTurn {
 }
 
 @Composable
-internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1, shared: VinylTurn? = null) {
+internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1, shared: VinylTurn? = null, hole: Boolean = true) {
     val own = remember { VinylTurn() }
     val turn = shared ?: own
     val spin = turn.spin
@@ -232,7 +233,7 @@ internal fun Vinyl(song: Song, playing: Boolean, direction: Int = 1, shared: Vin
                     )
                 }
                 CoverImage(s.artwork, s.album ?: s.title, CircleShape, Modifier.size(d * 0.62f), sizePx = 800, keepPrevious = true)
-                Box(Modifier.size(12.dp * k).clip(CircleShape).background(Color(0xFF111111)))
+                if (hole) Box(Modifier.size(12.dp * k).clip(CircleShape).background(Color(0xFF111111)))
             }
         }
         Canvas(Modifier.align(Alignment.TopEnd).offset(x = (-8).dp * k).size(width = 90.dp * k, height = 200.dp * k).graphicsLayer { rotationZ = armAngle.value }) {
@@ -603,7 +604,7 @@ private fun WideArt(c: NpCommon, style: NowPlayingStyle, side: androidx.compose.
     val moving = with(motion) { if (style == NowPlayingStyle.FULLBLEED) Modifier.movingCover() else Modifier.movingElement("art") }
     Box(moving.size(side).scaledFrom(side).swipeToSkip(LocalSwipeSkip.current), contentAlignment = Alignment.Center) {
         when (style) {
-            NowPlayingStyle.VINYL -> Vinyl(c.song, state.isPlaying, c.skipDirection, c.vinylTurn)
+            NowPlayingStyle.VINYL -> Vinyl(c.song, state.isPlaying, c.skipDirection, c.vinylTurn, c.viewModel.ui.collectAsStateWithLifecycle().value.vinylHole)
             NowPlayingStyle.VISUALIZER -> VisualizerStage(c, Modifier.fillMaxSize())
             else -> {
                 val coverScale = animateFloatAsState(if (state.isPlaying) 1f else 0.9f, tween(Motion.PLAYBACK_STATE_MS), label = "cover")
