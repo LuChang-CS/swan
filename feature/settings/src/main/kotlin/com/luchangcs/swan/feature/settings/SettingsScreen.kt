@@ -44,9 +44,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModel
@@ -482,14 +484,18 @@ internal fun fullCoverPageLabel(p: FullCoverPage) = stringResource(
     },
 )
 
+/** The labels say left and right: right to left, the start is on the right. */
 @Composable
-internal fun lyricsAlignLabel(a: LyricsAlign) = stringResource(
-    when (a) {
-        LyricsAlign.START -> R.string.settings_lyrics_align_start
-        LyricsAlign.CENTER -> R.string.settings_lyrics_align_center
-        LyricsAlign.END -> R.string.settings_lyrics_align_end
-    },
-)
+internal fun lyricsAlignLabel(a: LyricsAlign): String {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return stringResource(
+        when (a) {
+            LyricsAlign.START -> if (rtl) R.string.settings_lyrics_align_end else R.string.settings_lyrics_align_start
+            LyricsAlign.CENTER -> R.string.settings_lyrics_align_center
+            LyricsAlign.END -> if (rtl) R.string.settings_lyrics_align_start else R.string.settings_lyrics_align_end
+        },
+    )
+}
 
 @Composable
 internal fun lyricsSizeLabel(s: LyricsSize) = stringResource(

@@ -185,7 +185,8 @@ fun NowPlayingScreen(
         // Its own scope: the flowing backdrop follows the music without recomposing the page.
         if (style != NowPlayingStyle.FULLBLEED) NpBackdrop(viewModel, ui.npBackground, ui.npBlurDp, song, state.isPlaying, base)
         val album = song.album?.takeIf { it.isNotBlank() }
-        val queuePosition = state.queue.size.takeIf { it > 1 }?.let { "${state.currentIndex + 1} / $it" }
+        // Isolated left to right, or a right-to-left layout shows "108 / 44".
+        val queuePosition = state.queue.size.takeIf { it > 1 }?.let { "\u2066${state.currentIndex + 1} / $it\u2069" }
         val onAlbum = song.albumId?.let { id -> { onOpenAlbum(id) } }
         val more: @Composable () -> Unit = {
             NpMoreMenu(

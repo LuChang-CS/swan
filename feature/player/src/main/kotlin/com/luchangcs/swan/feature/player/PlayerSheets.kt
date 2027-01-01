@@ -93,6 +93,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -101,6 +102,7 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -522,6 +524,8 @@ fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onCustomize: ()
                     )
                 }
             }
+            // The labels say left and right: right to left, the start is on the right.
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
             Text(stringResource(R.string.player_title_align), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
             Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TitleAlign.entries.forEach { align ->
@@ -532,9 +536,9 @@ fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onCustomize: ()
                             Text(
                                 stringResource(
                                     when (align) {
-                                        TitleAlign.START -> R.string.player_lyrics_align_start
+                                        TitleAlign.START -> if (rtl) R.string.player_lyrics_align_end else R.string.player_lyrics_align_start
                                         TitleAlign.CENTER -> R.string.player_lyrics_align_center
-                                        TitleAlign.END -> R.string.player_lyrics_align_end
+                                        TitleAlign.END -> if (rtl) R.string.player_lyrics_align_start else R.string.player_lyrics_align_end
                                     },
                                 ),
                             )
@@ -552,9 +556,9 @@ fun LookSheet(viewModel: PlayerViewModel, onDismiss: () -> Unit, onCustomize: ()
                             Text(
                                 stringResource(
                                     when (align) {
-                                        LyricsAlign.START -> R.string.player_lyrics_align_start
+                                        LyricsAlign.START -> if (rtl) R.string.player_lyrics_align_end else R.string.player_lyrics_align_start
                                         LyricsAlign.CENTER -> R.string.player_lyrics_align_center
-                                        LyricsAlign.END -> R.string.player_lyrics_align_end
+                                        LyricsAlign.END -> if (rtl) R.string.player_lyrics_align_start else R.string.player_lyrics_align_end
                                     },
                                 ),
                             )

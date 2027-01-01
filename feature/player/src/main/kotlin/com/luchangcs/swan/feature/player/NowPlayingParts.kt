@@ -57,6 +57,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
@@ -83,6 +84,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -91,6 +93,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luchangcs.swan.core.data.repository.WaveformRepository
@@ -536,6 +539,8 @@ internal fun NpSeek(c: NpCommon, modifier: Modifier = Modifier, compact: Boolean
     val waveform = if (target == null || target.size != placeholder.size) placeholder
     else FloatArray(placeholder.size) { placeholder[it] + (target[it] - placeholder[it]) * mix.value }
     val accent = LocalCoverColors.current?.vibrant
+    // Time runs left to right whatever the language: the bar and its times aren't mirrored.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Column(modifier.padding(top = if (compact) 4.dp else 16.dp)) {
         StyledSeekBar(
             style = runCatching { SeekStyle.valueOf(ui.seekBarStyle.name) }.getOrDefault(SeekStyle.WAVEFORM),
@@ -564,6 +569,7 @@ internal fun NpSeek(c: NpCommon, modifier: Modifier = Modifier, compact: Boolean
             Text(formatDuration(duration), style = MaterialTheme.typography.labelMedium, color = LocalNpInk.current.copy(alpha = 0.7f))
         }
     }
+    }
 }
 
 /** Previous, play / pause, next and the two side slots. [compact]: smaller, for short screens. */
@@ -582,6 +588,8 @@ internal fun NpControls(c: NpCommon, modifier: Modifier = Modifier, compact: Boo
         compact -> 60.dp
         else -> 80.dp
     }
+    // Like the seek bar, previous and next keep their places right to left.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Row(
         modifier.fillMaxWidth().padding(top = if (compact) 4.dp else 14.dp),
         horizontalArrangement = if (sides) Arrangement.SpaceBetween else Arrangement.spacedBy(if (compact) 20.dp else 28.dp, Alignment.CenterHorizontally),
@@ -609,6 +617,7 @@ internal fun NpControls(c: NpCommon, modifier: Modifier = Modifier, compact: Boo
             Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), tint = LocalNpInk.current, modifier = Modifier.size(skipIcon))
         }
         if (sides) NpSlotView(c, NpLayout.Slot.Right, keepSpace = true)
+    }
     }
 }
 

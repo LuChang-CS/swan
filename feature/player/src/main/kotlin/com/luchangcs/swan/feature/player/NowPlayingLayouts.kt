@@ -741,8 +741,11 @@ private fun wideHeaderButtonCount(c: NpCommon): Int {
 private fun WideCover(c: NpCommon, page: Color, pageTarget: Color, lightPage: Boolean, motion: WideMotion, modifier: Modifier) {
     val colors = LocalCoverColors.current
     val light = colors?.brightness ?: 0f
+    // Right to left, the cover's left edge meets the page: only its right edge's color is known, so the picture isn't
+    // shaded towards it there (it still blurs and fades into the page).
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // Everything that depends on the cover's colors changes along with the page, not at once when they are known.
-    val edgeTarget = colors?.rightEdge ?: colors?.bottomEdge ?: pageTarget
+    val edgeTarget = (if (rtl) null else colors?.rightEdge ?: colors?.bottomEdge) ?: pageTarget
     val edge by animateColorAsState(edgeTarget, tween(Motion.COLOR_BLEND_MS), label = "wideCoverEdge")
     // A light edge fades over a longer stretch (into a dark page it has further to go).
     val fadeFrom by animateFloatAsState(0.65f - 0.2f * edgeTarget.luminance(), tween(Motion.COLOR_BLEND_MS), label = "wideCoverFade")
@@ -756,7 +759,7 @@ private fun WideCover(c: NpCommon, page: Color, pageTarget: Color, lightPage: Bo
             CoverImage(s.artwork, s.album ?: s.title, RoundedCornerShape(0.dp), Modifier.fillMaxSize().clickable(onClick = c.onLyrics), sizePx = 1080, keepPrevious = true)
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to top, 0.14f to Color.Transparent)))
-        CoverFade(c, page, edge, fadeFrom, vertical = false)
+        CoverFade(c, page, edge.takeUnless { rtl }, fadeFrom, vertical = false)
     }
 }
 
@@ -769,14 +772,20 @@ private fun WideCover(c: NpCommon, page: Color, pageTarget: Color, lightPage: Bo
  */
 @Composable
 private fun CoverFade(c: NpCommon, page: Color, edge: Color?, fadeFrom: Float, vertical: Boolean) {
+    // Beside the page (not under it), right to left the page is on the cover's left.
+    val mirrored = !vertical && LocalLayoutDirection.current == LayoutDirection.Rtl
     fun eased(from: Float, to: Float, color: (Float) -> Color): Brush {
         val stops = Array(FADE_STOPS + 1) { i ->
             val t = i / FADE_STOPS.toFloat()
             from + (to - from) * t to color(t * t * (3 - 2 * t))
         }
-        return if (vertical) Brush.verticalGradient(*stops) else Brush.horizontalGradient(*stops)
+        return when {
+            vertical -> Brush.verticalGradient(*stops)
+            mirrored -> Brush.horizontalGradient(*stops, startX = Float.POSITIVE_INFINITY, endX = 0f)
+            else -> Brush.horizontalGradient(*stops)
+        }
     }
-    val blurMask = remember(vertical) { eased(BLUR_FROM, BLUR_TO) { Color.Black.copy(alpha = it) } }
+    val blurMask = remember(vertical, mirrored) { eased(BLUR_FROM, BLUR_TO) { Color.Black.copy(alpha = it) } }
     // Blurred by the GPU where it can (Android 12); a small decode stretched up is soft enough before that.
     val blurred = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     SongSwap(
