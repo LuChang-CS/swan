@@ -69,6 +69,8 @@ private enum class HelpAction(val label: Int) {
     PACK(R.string.settings_pack),
     ALL_FILES(R.string.settings_all_files),
     LYRICS(R.string.help_go_lyrics),
+    DESKTOP_LYRICS(R.string.page_desktop_lyrics),
+    CAR_LYRICS(R.string.search_lyrics_car),
     TAP(R.string.settings_tap),
     PLAYBACK(R.string.audio_focus_title),
     APP_INFO(R.string.help_go_app_info),
@@ -84,9 +86,9 @@ private val Questions = listOf(
     Question(R.string.help_q_lyrics, R.string.help_a_lyrics, listOf(HelpAction.LYRICS, HelpAction.ALL_FILES)),
     Question(R.string.help_q_lyrics_search, R.string.help_a_lyrics_search),
     Question(R.string.help_q_tags, R.string.help_a_tags, listOf(HelpAction.RESCAN, HelpAction.FULL_RESCAN)),
-    Question(R.string.help_q_car, R.string.help_a_car, listOf(HelpAction.LYRICS)),
+    Question(R.string.help_q_car, R.string.help_a_car, listOf(HelpAction.CAR_LYRICS)),
     Question(R.string.help_q_auto, R.string.help_a_auto),
-    Question(R.string.help_q_desktop, R.string.help_a_desktop, listOf(HelpAction.LYRICS)),
+    Question(R.string.help_q_desktop, R.string.help_a_desktop, listOf(HelpAction.DESKTOP_LYRICS)),
     Question(R.string.help_q_headset, R.string.help_a_headset, listOf(HelpAction.PLAYBACK)),
     Question(R.string.help_q_tap, R.string.help_a_tap, listOf(HelpAction.TAP)),
     Question(R.string.help_q_buttons, R.string.help_a_buttons),
@@ -134,8 +136,11 @@ fun HelpScreen(
             HelpAction.PACK -> onOpenSettings(SettingsPage.LIBRARY, "pack")
             HelpAction.ALL_FILES -> onOpenSettings(SettingsPage.LIBRARY, "all_files")
             HelpAction.LYRICS -> onOpenSettings(SettingsPage.LYRICS, null)
+            HelpAction.DESKTOP_LYRICS -> onOpenSettings(SettingsPage.DESKTOP_LYRICS, null)
+            // Settings found by their title: the page scrolls to them and flashes them.
+            HelpAction.CAR_LYRICS -> onOpenSettings(SettingsPage.LYRICS, context.getString(R.string.search_lyrics_car))
             HelpAction.TAP -> onOpenSettings(SettingsPage.GENERAL, "tap")
-            HelpAction.PLAYBACK -> onOpenSettings(SettingsPage.PLAYBACK, null)
+            HelpAction.PLAYBACK -> onOpenSettings(SettingsPage.PLAYBACK, context.getString(R.string.audio_focus_title))
             HelpAction.BACKUP -> onOpenSettings(SettingsPage.DATA, "backup")
             HelpAction.APP_INFO -> system(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
             HelpAction.NOTIFICATIONS -> system(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
