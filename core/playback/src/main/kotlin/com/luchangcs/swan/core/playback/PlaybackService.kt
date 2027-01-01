@@ -69,6 +69,8 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var session: MediaLibrarySession
     private lateinit var statsTracker: PlayStatsTracker
     private var restored = false
+    /** The saved queue couldn't be brought back (an error, or its songs aren't in the library yet): an empty player must not replace it. */
+    private var keepSavedWhileEmpty = false
     private var sleepJob: Job? = null
     private var pauseAtTransition = false
     private var audioSettings = com.luchangcs.swan.core.data.settings.AudioSettings()
@@ -344,6 +346,7 @@ class PlaybackService : MediaLibraryService() {
     /** The queue as it is now (read on the main thread, where the player lives); null until it has been restored. */
     private fun snapshotQueue(): SavedQueue? {
         if (!restored) return null
+        if (player.mediaItemCount > 0) keepSavedWhileEmpty = false else if (keepSavedWhileEmpty) return null
         val ids = (0 until player.mediaItemCount).mapNotNull { MediaItems.songId(player.getMediaItemAt(it)) }
         return SavedQueue(
             songIds = ids,
@@ -391,8 +394,10 @@ class PlaybackService : MediaLibraryService() {
                     shared.originalOrder = saved.originalOrder
                 }
             }
+            keepSavedWhileEmpty = saved.songIds.isNotEmpty() && player.mediaItemCount == 0
         } catch (e: Exception) {
             android.util.Log.w("PlaybackService", "restoring the queue failed", e)
+            keepSavedWhileEmpty = true
         } finally {
             restored = true
             restoredSignal.complete(Unit)
