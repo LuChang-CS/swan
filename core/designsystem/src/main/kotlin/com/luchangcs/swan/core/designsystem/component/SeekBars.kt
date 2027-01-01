@@ -80,8 +80,9 @@ fun StyledSeekBar(
     }
     val shown = (drag ?: pending ?: progress).coerceIn(0f, 1f)
     val active by animateFloatAsState(if (drag != null) 1f else 0f, tween(Motion.SHORT_MS), label = "seekActive")
-    // Squiggle amplitude eases to flat when paused; the phase keeps the wave travelling.
-    val wave by animateFloatAsState(if (playing && drag == null) 1f else 0f, tween(Motion.PLAYBACK_STATE_MS), label = "wave")
+    // The squiggle keeps its wave when paused (it only stops travelling); it eases flat while being dragged, so the
+    // point being picked is easy to see.
+    val wave by animateFloatAsState(if (drag == null) 1f else 0f, tween(Motion.PLAYBACK_STATE_MS), label = "wave")
     // Seconds driving the travelling squiggle and the pulsing dots / glow. It only ticks while playing in one of those
     // styles: the other looks (and every look while paused) ask for no frames at all.
     val time = remember { mutableFloatStateOf(0f) }
