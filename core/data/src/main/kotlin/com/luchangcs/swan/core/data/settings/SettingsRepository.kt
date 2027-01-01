@@ -38,8 +38,8 @@ private const val CONTEXT_SEP = '\u001F'
 private const val NO_BUTTON = "NONE"
 
 @Singleton
-class SettingsRepository @Inject constructor(@ApplicationContext context: Context) {
-    private val store = context.dataStore
+class SettingsRepository internal constructor(private val store: DataStore<Preferences>) {
+    @Inject constructor(@ApplicationContext context: Context) : this(context.dataStore)
 
     private object Keys {
         val separators = stringPreferencesKey("artist_separators")
@@ -130,9 +130,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         )
     }.distinctUntilChanged()
 
-    val ui: Flow<UiSettings> = store.data.map { p ->
+    val ui: Flow<UiSettings> = store.data.map(::decodeUi).distinctUntilChanged()
+
+    private fun decodeUi(p: Preferences): UiSettings {
         val d = UiSettings()
-        UiSettings(
+        return UiSettings(
             style = p[Keys.style]?.let { runCatching { UiStyle.valueOf(it) }.getOrNull() } ?: d.style,
             themeMode = p[Keys.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: d.themeMode,
             coverColors = p[Keys.coverColors] ?: d.coverColors,
@@ -190,7 +192,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             statsOrder = p[Keys.statsOrder]?.split(',')?.mapNotNull { v -> StatsModule.entries.firstOrNull { it.name == v } } ?: d.statsOrder,
             statsHidden = p[Keys.statsHidden]?.split(',')?.mapNotNull { v -> StatsModule.entries.firstOrNull { it.name == v } }?.toSet() ?: d.statsHidden,
         )
-    }.distinctUntilChanged()
+    }
 
     /**
      * [ui] kept for the whole process, null until first read from disk. Screen models created later start from it
@@ -233,8 +235,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     }
 
     suspend fun updateUi(transform: (UiSettings) -> UiSettings) {
-        val next = transform(ui.first())
+        // Read inside the edit: reading first would let two quick changes overwrite each other.
         store.edit { p ->
+            val next = transform(decodeUi(p))
             p[Keys.style] = next.style.name
             p[Keys.theme] = next.themeMode.name
             p[Keys.coverColors] = next.coverColors
