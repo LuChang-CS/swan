@@ -77,6 +77,7 @@
     <string name="ds_unknown_artist">Unknown artist</string>
     <string name="ds_close">Close</string>
     <string name="ds_back">Back</string>
+    <string name="ds_turn_on_first">Turn on “%1$s” first</string>
     <string name="ds_clear">Clear</string>
     <string name="ds_remove">Remove</string>
     <string name="ds_undo">Undo</string>

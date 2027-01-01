@@ -74,6 +74,7 @@
     <string name="ds_unknown_artist">未知歌手</string>
     <string name="ds_close">关闭</string>
     <string name="ds_back">返回</string>
+    <string name="ds_turn_on_first">请先打开「%1$s」</string>
     <string name="ds_clear">清除</string>
     <string name="ds_remove">移除</string>
     <string name="ds_undo">撤销</string>

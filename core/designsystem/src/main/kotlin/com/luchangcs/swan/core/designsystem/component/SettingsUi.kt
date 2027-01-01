@@ -1,36 +1,84 @@
 package com.luchangcs.swan.core.designsystem.component
 
+import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.luchangcs.swan.core.designsystem.R
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
+import kotlinx.coroutines.launch
 
 /*
  * Shared building blocks for every settings page, so they all read the same way:
  * a colored section label above a rounded card; inside, rows with a medium-weight title and a
  * quieter one- or two-line summary; switches, sliders and chips sit in the same rows.
+ *
+ * Settings that depend on another one follow Android's own settings:
+ * - a feature with several settings of its own gets a page of its own, opened from a [SettingsSwitchEntry] (tap the
+ *   row to open it, the switch to turn the feature on or off) and starting with a [SettingsMainSwitch]; while that is
+ *   off, the settings below it are greyed out and can't be changed ([SettingsDependents]);
+ * - one or two settings of a switch stay right under it, greyed out while it is off (also [SettingsDependents]);
+ * - settings for one choice of several (the record's center for the vinyl style) only show under that choice.
  */
 
 /** Card color that stays readable on the tinted page backdrops in light and dark themes. */
@@ -40,6 +88,12 @@ fun settingsCardColor(): Color {
     return if (scheme.surface.luminance() > 0.5f) scheme.surfaceContainerLowest.copy(alpha = 0.72f)
     else scheme.surfaceContainerHigh.copy(alpha = 0.62f)
 }
+
+/**
+ * False inside [SettingsDependents] while the setting they depend on is off: the rows there can't be changed. The
+ * greying is done once for the whole block, so rows don't fade it again.
+ */
+val LocalSettingsEnabled = compositionLocalOf { true }
 
 /** A titled group of settings on one card. [title] null = untitled (a page with a single group). */
 @Composable
@@ -86,10 +140,11 @@ fun SettingsItem(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
+    val active = enabled && LocalSettingsEnabled.current
     Row(
         modifier.settingFocus(title).fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
-            .alpha(if (enabled) 1f else 0.45f)
+            .then(if (onClick != null) Modifier.clickable(enabled = active, onClick = onClick) else Modifier)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -113,7 +168,7 @@ fun SettingsItem(
 @Composable
 fun SettingsSwitch(title: String, summary: String?, checked: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     SettingsItem(title, summary, modifier, enabled, onClick = { onChange(!checked) }) {
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled && LocalSettingsEnabled.current)
     }
 }
 
@@ -127,7 +182,7 @@ fun SettingsBlock(
     enabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.settingFocus(title).fillMaxWidth().alpha(if (enabled) 1f else 0.45f).padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(modifier.settingFocus(title).fillMaxWidth().alpha(if (enabled) 1f else DISABLED_ALPHA).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             if (value != null) Text(value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -152,6 +207,144 @@ fun SettingsSlider(
     onChange: (Float) -> Unit,
 ) {
     SettingsBlock(title, modifier, summary, valueLabel, enabled) {
-        Slider(value = value, onValueChange = onChange, valueRange = range, enabled = enabled, onValueChangeFinished = onChangeFinished)
+        Slider(value = value, onValueChange = onChange, valueRange = range, enabled = enabled && LocalSettingsEnabled.current, onValueChangeFinished = onChangeFinished)
     }
 }
+
+/** A row that opens another page: title, the current state or what's there, and an arrow. */
+@Composable
+fun SettingsEntry(title: String, summary: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    SettingsItem(title, summary, modifier, onClick = onClick) {
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * The row of a feature that has a page of its own: tapping the row opens the page ([onClick]); the switch beside the
+ * line turns the feature on or off without going there.
+ */
+@Composable
+fun SettingsSwitchEntry(title: String, summary: String?, checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(modifier.settingFocus(title).fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).fillMaxHeight().clickable(onClick = onClick).padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                if (!summary.isNullOrEmpty()) {
+                    Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+                }
+            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        VerticalDivider(Modifier.padding(vertical = 14.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        Box(Modifier.fillMaxHeight().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
+        }
+    }
+}
+
+/** Lets a page draw attention to its [SettingsMainSwitch] when a setting under it is tapped while it is off. */
+@Stable
+class SettingsMainSwitchState {
+    internal val flash = Animatable(0f)
+
+    suspend fun pulse() {
+        repeat(2) {
+            flash.animateTo(1f, tween(180))
+            flash.animateTo(0f, tween(260))
+        }
+    }
+}
+
+@Composable
+fun rememberSettingsMainSwitchState() = remember { SettingsMainSwitchState() }
+
+/**
+ * The switch at the top of a feature's own page (like Android's "Use Wi-Fi"): large, filled with the accent color when
+ * on. The settings under it are [SettingsDependents] of it.
+ */
+@Composable
+fun SettingsMainSwitch(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, state: SettingsMainSwitchState? = null) {
+    val scheme = MaterialTheme.colorScheme
+    val container by animateColorAsState(if (checked) scheme.primary else scheme.primaryContainer, label = "mainSwitch")
+    val content = if (checked) scheme.onPrimary else scheme.onPrimaryContainer
+    val flash = state?.flash?.value ?: 0f
+    Row(
+        modifier.settingFocus(title).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            .graphicsLayer { scaleX = 1f + 0.02f * flash; scaleY = 1f + 0.02f * flash }
+            .clip(RoundedCornerShape(50)).background(lerp(container, scheme.tertiary, 0.35f * flash))
+            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .padding(start = 24.dp, end = 16.dp, top = 18.dp, bottom = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleLarge, color = content, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked, onCheckedChange = null,
+            colors = SwitchDefaults.colors(checkedTrackColor = scheme.onPrimary, checkedThumbColor = scheme.primary, checkedBorderColor = scheme.onPrimary),
+        )
+    }
+}
+
+/**
+ * Settings that only apply while another one is on. While [enabled] is false they stay in view with their values,
+ * greyed out, and can't be changed; tapping them calls [onBlocked] (see [rememberBlockedHint]).
+ */
+@Composable
+fun SettingsDependents(enabled: Boolean, onBlocked: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Box(modifier.fillMaxWidth().semantics { if (!enabled) disabled() }) {
+        CompositionLocalProvider(LocalSettingsEnabled provides enabled) {
+            Column(Modifier.fillMaxWidth().alpha(if (enabled) 1f else DISABLED_ALPHA), content = content)
+        }
+        if (!enabled) {
+            // Over the rows, so custom controls (chips, color swatches, the EQ curve) can't be changed either.
+            Box(
+                Modifier.matchParentSize().pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false).consume()
+                        val up = waitForUpOrCancellation()
+                        if (up != null) {
+                            up.consume()
+                            onBlocked()
+                        }
+                    }
+                },
+            )
+        }
+    }
+}
+
+/** What tapping a greyed-out setting does: says which switch to turn on first, and makes that switch pulse. */
+@Composable
+fun rememberBlockedHint(mainSwitch: String, state: SettingsMainSwitchState? = null): () -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val text = stringResource(R.string.ds_turn_on_first, mainSwitch)
+    return remember(text, state) {
+        {
+            Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+            state?.let { scope.launch { it.pulse() } }
+        }
+    }
+}
+
+/** A settings page: its title beside the back button, which stays put, and [content] scrolling under it. */
+@Composable
+fun SettingsPageScaffold(title: String, onBack: () -> Unit, contentPadding: PaddingValues, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(stableStatusBars())) {
+        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.ds_back)) }
+            Text(title, style = MaterialTheme.typography.headlineSmall)
+        }
+        Column(
+            // The viewport ends above the mini player, so a highlighted setting is scrolled fully into sight.
+            Modifier.fillMaxWidth().weight(1f).padding(bottom = contentPadding.calculateBottomPadding())
+                .verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+            content = content,
+        )
+    }
+}
+
+/** How faint settings that can't be changed are. */
+private const val DISABLED_ALPHA = 0.4f
