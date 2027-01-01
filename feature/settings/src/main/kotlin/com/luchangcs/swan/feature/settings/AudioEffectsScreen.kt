@@ -31,20 +31,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Cast
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.Replay10
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Usb
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,7 +50,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -73,14 +64,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,7 +77,6 @@ import androidx.lifecycle.viewModelScope
 import com.luchangcs.swan.core.data.settings.AudioSettings
 import com.luchangcs.swan.core.data.settings.EqPresets
 import com.luchangcs.swan.core.data.settings.EqProfile
-import com.luchangcs.swan.core.data.settings.NotificationButton
 import com.luchangcs.swan.core.data.settings.ReplayGainMode
 import com.luchangcs.swan.core.data.settings.SettingsRepository
 import com.luchangcs.swan.core.designsystem.component.ProvideSettingsFocus
@@ -97,14 +85,11 @@ import com.luchangcs.swan.core.designsystem.component.SettingsDependents
 import com.luchangcs.swan.core.designsystem.component.SettingsEntry
 import com.luchangcs.swan.core.designsystem.component.SettingsFocusScroll
 import com.luchangcs.swan.core.designsystem.component.SettingsGroup
-import com.luchangcs.swan.core.designsystem.component.SettingsItem
 import com.luchangcs.swan.core.designsystem.component.SettingsMainSwitch
 import com.luchangcs.swan.core.designsystem.component.SettingsPageScaffold
 import com.luchangcs.swan.core.designsystem.component.SettingsSlider
 import com.luchangcs.swan.core.designsystem.component.SettingsSwitch
 import com.luchangcs.swan.core.designsystem.component.SettingsSwitchEntry
-import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
-import com.luchangcs.swan.core.designsystem.component.SwanIcons
 import com.luchangcs.swan.core.designsystem.component.rememberBlockedHint
 import com.luchangcs.swan.core.designsystem.component.rememberSettingsMainSwitchState
 import com.luchangcs.swan.core.designsystem.component.stableStatusBars
@@ -185,7 +170,6 @@ private fun AudioEffectsContent(viewModel: AudioEffectsViewModel, onBack: () -> 
         listOf(R.string.audio_group_effects, R.string.audio_eq, R.string.audio_replaygain),
         listOf(R.string.audio_playback, R.string.audio_fade, R.string.audio_fade_length, R.string.audio_crossfade, R.string.audio_crossfade_albums, R.string.audio_previous_restarts, R.string.audio_more),
         listOf(R.string.audio_focus_title, R.string.audio_resume_connect, R.string.audio_resume_interrupt, R.string.audio_resume_other_apps, R.string.audio_duck),
-        listOf(R.string.notif_buttons_title),
     ).map { g -> g.map { stringResource(it) } }
     SettingsFocusScroll(listState) { f -> groups.indexOfFirst { f in it }.takeIf { it >= 0 } }
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
@@ -235,21 +219,6 @@ private fun AudioEffectsContent(viewModel: AudioEffectsViewModel, onBack: () -> 
             ToggleRow(stringResource(R.string.audio_resume_interrupt), stringResource(R.string.audio_resume_interrupt_desc), audio.resumeAfterInterruption) { v -> viewModel.update { it.copy(resumeAfterInterruption = v) } }
             ToggleRow(stringResource(R.string.audio_resume_other_apps), stringResource(R.string.audio_resume_other_apps_desc), audio.resumeAfterOtherApps) { v -> viewModel.update { it.copy(resumeAfterOtherApps = v) } }
             ToggleRow(stringResource(R.string.audio_duck), stringResource(R.string.audio_duck_desc), audio.pauseForShortSounds) { v -> viewModel.update { it.copy(pauseForShortSounds = v) } }
-            }
-        }
-        item {
-            SettingsGroup(stringResource(R.string.notif_buttons_title), footer = stringResource(R.string.notif_buttons_desc)) {
-                val chosen = audio.notificationButtons
-                chosen.forEachIndexed { slot, button ->
-                    NotificationButtonRow(stringResource(if (slot == 0) R.string.notif_slot_1 else R.string.notif_slot_2), button) { picked ->
-                        viewModel.update { a ->
-                            // Picking what the other slot shows swaps them, so the same button never shows twice.
-                            val other = 1 - slot
-                            val swapped = if (picked != NotificationButton.NONE && a.notificationButtons[other] == picked) a.withNotificationButton(other, a.notificationButtons[slot]) else a
-                            swapped.withNotificationButton(slot, picked)
-                        }
-                    }
-                }
             }
         }
     }
@@ -589,47 +558,3 @@ private fun presetLabel(id: String) = stringResource(
         else -> R.string.eq_flat
     },
 )
-
-@Composable
-private fun NotificationButtonRow(title: String, button: NotificationButton, onPick: (NotificationButton) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        SettingsItem(
-            title, notificationButtonLabel(button), onClick = { open = true },
-            leading = { Icon(notificationButtonIcon(button), null, tint = MaterialTheme.colorScheme.primary) },
-        )
-        SwanDropdownMenu(expanded = open, onDismissRequest = { open = false }, offset = DpOffset(56.dp, 0.dp)) {
-            NotificationButton.entries.forEach { b ->
-                DropdownMenuItem(
-                    text = { Text(notificationButtonLabel(b)) },
-                    leadingIcon = { Icon(notificationButtonIcon(b), null) },
-                    trailingIcon = { if (b == button) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary) },
-                    onClick = { open = false; onPick(b) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun notificationButtonLabel(b: NotificationButton) = stringResource(
-    when (b) {
-        NotificationButton.NONE -> R.string.notif_btn_none
-        NotificationButton.FAVORITE -> R.string.notif_btn_favorite
-        NotificationButton.DESKTOP_LYRICS -> R.string.notif_btn_lyrics
-        NotificationButton.SHUFFLE -> R.string.notif_btn_shuffle
-        NotificationButton.REPEAT -> R.string.notif_btn_repeat
-        NotificationButton.REWIND_10 -> R.string.notif_btn_rewind
-        NotificationButton.FORWARD_10 -> R.string.notif_btn_forward
-    },
-)
-
-private fun notificationButtonIcon(b: NotificationButton): ImageVector = when (b) {
-    NotificationButton.NONE -> Icons.Rounded.Block
-    NotificationButton.FAVORITE -> Icons.Rounded.FavoriteBorder
-    NotificationButton.DESKTOP_LYRICS -> SwanIcons.Lyrics
-    NotificationButton.SHUFFLE -> Icons.Rounded.Shuffle
-    NotificationButton.REPEAT -> Icons.Rounded.Repeat
-    NotificationButton.REWIND_10 -> Icons.Rounded.Replay10
-    NotificationButton.FORWARD_10 -> Icons.Rounded.Forward10
-}

@@ -127,10 +127,12 @@ fun AppearanceScreen(
     val listState = rememberLazyListState()
     val uiGroup = listOf(R.string.settings_style, R.string.settings_theme, R.string.appearance_accent, R.string.appearance_gradients, R.string.appearance_font, R.string.appearance_corner).map { stringResource(it) }
     val npEntry = stringResource(R.string.appearance_np)
+    val notificationGroup = stringResource(R.string.notif_buttons_title)
     SettingsFocusScroll(listState) { f ->
         when (f) {
             in uiGroup -> 1
             npEntry -> 2
+            notificationGroup -> 3
             else -> 0
         }
     }
@@ -235,6 +237,11 @@ fun AppearanceScreen(
                 val look = if (ui.nowPlayingStyle == NowPlayingStyle.FULLBLEED) style else style + " · " + backgroundLabel(ui.npBackground)
                 SettingsEntry(stringResource(R.string.appearance_np), look, onClick = onOpenNowPlaying)
             }
+        }
+        item {
+            // Which buttons the notification and the lock screen show: how they look, like Now Playing's buttons.
+            val audio by viewModel.audio.collectAsStateWithLifecycle()
+            NotificationButtonsGroup(audio.notificationButtons, viewModel::updateAudio)
         }
     }
     }

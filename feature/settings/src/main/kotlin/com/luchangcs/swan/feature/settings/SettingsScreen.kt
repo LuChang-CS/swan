@@ -61,6 +61,7 @@ import com.luchangcs.swan.core.data.repository.StatsRepository
 import com.luchangcs.swan.core.data.scan.LibraryScanner
 import com.luchangcs.swan.core.data.scan.StorageAccess
 import com.luchangcs.swan.core.data.settings.AppFont
+import com.luchangcs.swan.core.data.settings.AudioSettings
 import com.luchangcs.swan.core.data.settings.CustomFont
 import com.luchangcs.swan.core.data.settings.LibrarySettings
 import com.luchangcs.swan.core.data.settings.ScrollerBubble
@@ -173,6 +174,9 @@ class SettingsViewModel @Inject constructor(
     val scanState = scanner.state
 
     fun updateUi(transform: (UiSettings) -> UiSettings) = viewModelScope.launch { settings.updateUi(transform) }
+
+    val audio: StateFlow<AudioSettings> = settings.audio.stateIn(viewModelScope, SharingStarted.Eagerly, AudioSettings())
+    fun updateAudio(transform: (AudioSettings) -> AudioSettings) = viewModelScope.launch { settings.updateAudio(transform) }
 
     fun importFont(context: Context, uri: Uri) = viewModelScope.launch {
         if (CustomFont.import(context, uri)) {
