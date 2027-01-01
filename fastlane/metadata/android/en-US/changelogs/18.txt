@@ -1,0 +1,5 @@
+- Dedicated settings pages for Now Playing, floating lyrics, equalizer, and ReplayGain.
+- Larger landscape artwork and fixes for right-to-left layouts and tablet rotation.
+- Smoother playback animations and parallel library scans.
+- Fixed overlapping fades and floating lyrics reappearing after playback stops.
+- Notifications and Android Auto use the same folder artwork as Swan. MP3 tag edits preserve more original metadata.

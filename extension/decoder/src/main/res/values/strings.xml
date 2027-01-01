@@ -5,5 +5,5 @@
     <string name="ffmpeg_source">Download FFmpeg source and rebuild instructions</string>
     <string name="ffmpeg_license">FFmpeg license</string>
     <string name="ffmpeg_copyright">FFmpeg is copyright its contributors. See the corresponding source for individual copyright notices.</string>
-    <string name="ffmpeg_source_url" translatable="false">https://github.com/LuChang-CS/swan/releases/download/v0.13.1/Swan-Decoder-0.1.0-source.tar.gz</string>
+    <string name="ffmpeg_source_url" translatable="false">https://github.com/LuChang-CS/swan/releases/download/v0.16.0/Swan-Decoder-0.1.1-source.tar.gz</string>
 </resources>
