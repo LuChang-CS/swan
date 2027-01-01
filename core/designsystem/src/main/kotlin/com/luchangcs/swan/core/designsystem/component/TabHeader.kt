@@ -109,9 +109,6 @@ class CollapsingHeaderState {
         animate(from, to, animationSpec = tween(Motion.SHORT_MS)) { v, _ -> offsetPx = v }
     }
 
-    /** Whether the header is (partly) folded away. */
-    val collapsed: Boolean get() = offsetPx < 0f
-
     /** 0 = fully shown, 1 = folded away. */
     val collapsedFraction: Float get() = if (heightPx > 0f) (-offsetPx / heightPx).coerceIn(0f, 1f) else 0f
 }

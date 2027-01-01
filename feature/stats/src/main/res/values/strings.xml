@@ -60,7 +60,6 @@
     <string name="stats_achievements_sub">%1$d of %2$d unlocked</string>
     <string name="wrapped_year_title">Your %1$s in music</string>
     <string name="wrapped_month_title">%1$s in music</string>
-    <string name="wrapped_minutes">%1$s minutes</string>
     <string name="wrapped_intro_sub">%1$d plays · %2$d songs · %3$d artists</string>
     <string name="wrapped_top_artist">Your top artist</string>
     <string name="wrapped_top_artist_sub">%1$d plays · %2$s together</string>
@@ -68,12 +67,9 @@
     <string name="wrapped_peak">Your music peaked around %1$d:00</string>
     <string name="wrapped_timeline">Your listening over time</string>
     <string name="wrapped_busiest">Your biggest day: %1$s, %2$s of music</string>
-    <string name="wrapped_discover">Exploring</string>
     <string name="wrapped_new_artists">new artists</string>
     <string name="wrapped_active_days">days with music</string>
     <string name="wrapped_streak">day streak</string>
-    <string name="wrapped_songs">different songs</string>
-    <string name="wrapped_summary">Your %1$s</string>
     <string name="wrapped_share">Share</string>
     <string name="wrapped_empty">Not enough listening in this period yet</string>
     <string name="wrapped_first_song">It all started with</string>

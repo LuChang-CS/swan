@@ -158,7 +158,6 @@ abstract class SongActionsViewModel(
     }
 }
 
-enum class LibraryTab { SONGS, ALBUMS, ARTISTS, PLAYLISTS, GENRES, FOLDERS }
 enum class ArtistListMode { ARTISTS, ALBUM_ARTISTS, COMPOSERS }
 
 @OptIn(FlowPreview::class)

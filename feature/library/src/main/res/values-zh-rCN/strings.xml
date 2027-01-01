@@ -10,7 +10,6 @@
     <string name="library_tab_composers">作曲</string>
     <string name="library_play_all">播放</string>
     <string name="library_shuffle">随机</string>
-    <string name="library_sort">排序</string>
     <string name="library_sort_title">标题</string>
     <string name="library_sort_artist">歌手</string>
     <string name="library_sort_album">专辑</string>
@@ -46,7 +45,6 @@
     </plurals>
     <string name="action_favorite">收藏</string>
     <string name="action_unfavorite">取消收藏</string>
-    <string name="action_info">歌曲信息</string>
     <string name="search_hint">歌曲、歌手、专辑、歌词 · 支持拼音</string>
     <string name="search_start">搜索你的曲库</string>
     <string name="search_recent">最近搜索</string>
@@ -58,8 +56,6 @@
     <string name="search_artists">歌手</string>
     <string name="search_empty">没有找到「%1$s」</string>
     <string name="search_tip">试试拼音首字母（如「zjl」搜索周杰伦），或者记得的一句歌词</string>
-    <string name="unknown_artist">未知歌手</string>
-    <string name="unknown_album">未知专辑</string>
     <string name="back">返回</string>
     <string name="album_disc">第 %1$d 张碟</string>
     <string name="artist_songs">歌曲</string>

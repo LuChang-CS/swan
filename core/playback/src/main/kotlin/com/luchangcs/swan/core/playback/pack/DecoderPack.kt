@@ -64,8 +64,6 @@ class DecoderPack @Inject constructor(@ApplicationContext private val context: C
         .queryIntentServices(Intent(DecoderContract.ACTION_BIND).setPackage(DecoderContract.PACK_PACKAGE), 0)
         .firstOrNull()?.serviceInfo?.packageName
 
-    val isInstalled: Boolean get() = packPackage() != null
-
     /** False after the pack's process died (updated, uninstalled, killed) until it is bound again. */
     val isConnected: Boolean get() = binder?.asBinder()?.isBinderAlive == true
 

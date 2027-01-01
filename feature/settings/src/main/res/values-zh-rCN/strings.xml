@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">设置</string>
-    <string name="settings_common">常用</string>
-    <string name="settings_advanced">高级</string>
-    <string name="settings_appearance">外观</string>
     <string name="settings_style">界面风格</string>
     <string name="settings_style_expressive">Expressive</string>
     <string name="settings_style_minimal">极简</string>
@@ -13,9 +10,6 @@
     <string name="settings_theme_light">浅色</string>
     <string name="settings_theme_dark">深色</string>
     <string name="settings_theme_black">纯黑</string>
-    <string name="settings_cover_colors">封面动态取色</string>
-    <string name="settings_cover_colors_desc">界面颜色跟随当前歌曲的封面</string>
-    <string name="settings_wallpaper_colors">壁纸取色（Material You）</string>
     <string name="settings_index_bar">A–Z 索引条</string>
     <string name="settings_index_bar_desc">在列表右侧常驻显示字母索引</string>
     <string name="settings_bubble">滚动气泡形状</string>
@@ -25,7 +19,6 @@
     <string name="settings_bubble_squircle">圆角方形</string>
     <string name="settings_language">语言</string>
     <string name="settings_language_system">跟随系统</string>
-    <string name="settings_library">曲库</string>
     <string name="settings_rescan">重新扫描</string>
     <string name="settings_rescan_desc">上次扫描：%1$s</string>
     <string name="settings_full_rescan">重建曲库</string>
@@ -37,7 +30,6 @@
     <string name="settings_featured">识别歌名中的 feat.</string>
     <string name="settings_featured_desc">把「(feat. X)」中的合作歌手加入歌手列表，歌名保持不变</string>
     <string name="settings_separators">歌手分隔符</string>
-    <string name="settings_separators_desc">把「A / B」拆成两位歌手</string>
     <string name="settings_exceptions">不拆分的名字</string>
     <string name="settings_exceptions_desc">例如 AC/DC</string>
     <string name="settings_folders">音乐文件夹</string>
@@ -54,7 +46,6 @@
     <string name="settings_filter_body">它们的收藏、在歌单中的位置和播放次数会一起删除，以后改回来也不会恢复。歌曲文件本身仍留在手机上。</string>
     <string name="settings_filter_apply">移出</string>
     <string name="settings_excluded">排除的文件夹</string>
-    <string name="settings_add">添加</string>
     <string name="settings_all_files">所有文件访问权限</string>
     <string name="settings_all_files_on">已授予 —— 可以读取歌曲旁边的 .lrc 文件和更多格式</string>
     <string name="settings_all_files_off">未授予 —— 点击允许读取歌曲旁边的 .lrc 歌词文件</string>
@@ -66,10 +57,6 @@
     <string name="settings_save">保存</string>
     <string name="settings_cancel">取消</string>
     <string name="settings_player_style">播放页样式</string>
-    <string name="settings_lyrics">桌面歌词与状态栏歌词</string>
-    <string name="settings_lyrics_desc">悬浮歌词、颜色、字号、锁定</string>
-    <string name="settings_audio">音效与均衡器</string>
-    <string name="settings_audio_desc">按设备记忆的 10 段均衡器、ReplayGain、淡入淡出、声道平衡</string>
     <string name="settings_back">返回</string>
     <string name="audio_title">播放与音效</string>
     <string name="audio_eq">均衡器</string>
@@ -126,7 +113,6 @@
     <string name="eq_acoustic">原声乐器</string>
     <string name="eq_night">深夜</string>
     <string name="eq_custom">自定义</string>
-    <string name="settings_data">数据</string>
     <string name="settings_backup">备份</string>
     <string name="settings_backup_desc">把收藏、歌单、听歌记录、统计和设置保存到一个文件</string>
     <string name="settings_restore">恢复</string>
@@ -178,7 +164,6 @@
     <string name="settings_vis_particles">粒子</string>
     <string name="settings_vis_nebula">星云（Android 13+）</string>
     <string name="appearance_title">外观</string>
-    <string name="appearance_desc">皮肤、桌面图标、主题色、字体、圆角、播放页</string>
     <string name="skin_title">皮肤</string>
     <string name="skin_import">导入皮肤…</string>
     <string name="skin_export">把当前外观保存为皮肤</string>

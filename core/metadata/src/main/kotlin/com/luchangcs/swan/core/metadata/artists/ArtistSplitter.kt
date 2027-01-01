@@ -77,9 +77,6 @@ class ArtistSplitter(
 
         val DEFAULT_SEPARATORS = listOf("/", "//", "\\", "\\\\", ";", "；", "、", "&", "feat.", "ft.", "featuring")
 
-        /** Optional separators users can enable in settings. */
-        val OPTIONAL_SEPARATORS = listOf(",", "，", "x", "×", "vs.", "with", "+", "|")
-
         val DEFAULT_EXCEPTIONS = listOf(
             "AC/DC", "Simon & Garfunkel", "Earth, Wind & Fire", "Hall & Oates", "Daryl Hall & John Oates",
             "Brooks & Dunn", "Mumford & Sons", "Florence + the Machine", "Crosby, Stills, Nash & Young",

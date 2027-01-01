@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">Settings</string>
-    <string name="settings_common">Common</string>
-    <string name="settings_advanced">Advanced</string>
-    <string name="settings_appearance">Appearance</string>
     <string name="settings_style">Interface style</string>
     <string name="settings_style_expressive">Expressive</string>
     <string name="settings_style_minimal">Minimal</string>
@@ -13,9 +10,6 @@
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_black">Pure black</string>
-    <string name="settings_cover_colors">Colors from album art</string>
-    <string name="settings_cover_colors_desc">Tint the app with the current song\'s cover</string>
-    <string name="settings_wallpaper_colors">Colors from wallpaper (Material You)</string>
     <string name="settings_index_bar">A–Z index bar</string>
     <string name="settings_index_bar_desc">Always show the letter index next to lists</string>
     <string name="settings_bubble">Scroll bubble shape</string>
@@ -25,7 +19,6 @@
     <string name="settings_bubble_squircle">Rounded square</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_system">Follow system</string>
-    <string name="settings_library">Library</string>
     <string name="settings_rescan">Rescan library</string>
     <string name="settings_rescan_desc">Last scan: %1$s</string>
     <string name="settings_full_rescan">Rebuild library</string>
@@ -37,7 +30,6 @@
     <string name="settings_featured">Detect “feat.” in titles</string>
     <string name="settings_featured_desc">Add featured artists from “(feat. X)”; the title stays unchanged</string>
     <string name="settings_separators">Artist separators</string>
-    <string name="settings_separators_desc">Split “A / B” into two artists</string>
     <string name="settings_exceptions">Never split</string>
     <string name="settings_exceptions_desc">Names such as AC/DC</string>
     <string name="settings_folders">Music folders</string>
@@ -55,7 +47,6 @@
     <string name="settings_filter_body">Their favorites, places in playlists and play counts go with them and don\'t come back if you change this again later. The files themselves stay on the phone.</string>
     <string name="settings_filter_apply">Take out</string>
     <string name="settings_excluded">Excluded folders</string>
-    <string name="settings_add">Add</string>
     <string name="settings_all_files">All files access</string>
     <string name="settings_all_files_on">Granted — .lrc files and extra formats can be read</string>
     <string name="settings_all_files_off">Not granted — tap to allow reading .lrc files next to songs</string>
@@ -67,10 +58,6 @@
     <string name="settings_save">Save</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_player_style">Player style</string>
-    <string name="settings_lyrics">Desktop &amp; status bar lyrics</string>
-    <string name="settings_lyrics_desc">Floating lyrics, colors, size, lock</string>
-    <string name="settings_audio">Sound &amp; equalizer</string>
-    <string name="settings_audio_desc">10-band EQ per device, ReplayGain, fades, balance</string>
     <string name="settings_back">Back</string>
     <string name="audio_title">Playback &amp; sound</string>
     <string name="audio_eq">Equalizer</string>
@@ -127,7 +114,6 @@
     <string name="eq_acoustic">Acoustic</string>
     <string name="eq_night">Late night</string>
     <string name="eq_custom">Custom</string>
-    <string name="settings_data">Data</string>
     <string name="settings_backup">Back up</string>
     <string name="settings_backup_desc">Favorites, playlists, listening history, statistics and settings to a file</string>
     <string name="settings_restore">Restore</string>
@@ -179,7 +165,6 @@
     <string name="settings_vis_particles">Particles</string>
     <string name="settings_vis_nebula">Nebula (Android 13+)</string>
     <string name="appearance_title">Appearance</string>
-    <string name="appearance_desc">Skins, app icon, theme color, font, corners, Now Playing</string>
     <string name="skin_title">Skins</string>
     <string name="skin_import">Import skin…</string>
     <string name="skin_export">Save current look as a skin</string>

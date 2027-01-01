@@ -34,13 +34,6 @@ object TextDecoding {
         else -> decodeLegacy(bytes)
     }
 
-    /** Re-interprets a string that was decoded as ISO-8859-1 although it held legacy CJK bytes. */
-    fun repairLatin1(text: String): String {
-        if (text.none { it.code in 0x80..0xFF }) return text
-        if (text.any { it.code > 0xFF }) return text
-        return decodeLegacy(text.toByteArray(Charsets.ISO_8859_1))
-    }
-
     private fun strict(charset: Charset, bytes: ByteArray, offset: Int, length: Int): String? = try {
         charset.newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)

@@ -19,7 +19,7 @@ data class EqProfile(
 
 @Serializable
 data class AudioSettings(
-    /** EQ per output, keyed by [AudioOutputKeys]; [DEFAULT_PROFILE] is used for outputs without their own profile. */
+    /** EQ per output, keyed by the playback module's AudioOutput.key; [DEFAULT_PROFILE] is used for outputs without their own profile. */
     val profiles: Map<String, EqProfile> = emptyMap(),
     val perDevice: Boolean = true,
     val replayGain: ReplayGainMode = ReplayGainMode.OFF,
@@ -72,7 +72,6 @@ data class AudioSettings(
 
 object EqPresets {
     const val BANDS = 10
-    val FREQUENCIES = floatArrayOf(31.25f, 62.5f, 125f, 250f, 500f, 1_000f, 2_000f, 4_000f, 8_000f, 16_000f)
     const val FLAT = "flat"
     const val CUSTOM = "custom"
 

@@ -41,7 +41,6 @@
     <string name="onboarding_grant">允许</string>
     <string name="onboarding_granted">已允许</string>
     <string name="onboarding_start">扫描我的音乐</string>
-    <string name="onboarding_skip">稍后</string>
     <string name="favorites">我的收藏</string>
     <string name="recently_played">最近播放</string>
     <string name="recently_added">最近添加</string>

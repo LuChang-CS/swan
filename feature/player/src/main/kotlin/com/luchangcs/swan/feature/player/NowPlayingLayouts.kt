@@ -130,7 +130,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 // The Now Playing styles (card, vinyl, full-bleed cover, visualizer, lyrics) and the wide two-pane layout.
-internal val IntrinsicWidthLimit = 150.dp
 
 // ---------------- layouts ----------------
 

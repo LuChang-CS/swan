@@ -41,6 +41,7 @@ import com.luchangcs.swan.core.model.ArtworkRef
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -174,6 +175,19 @@ private fun Placeholder(seed: String) {
     Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(a, b))), contentAlignment = Alignment.Center) {
         Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.fillMaxWidth(0.4f))
     }
+}
+
+private val Palette = listOf(
+    Color(0xFF6750F5), Color(0xFFE5487D), Color(0xFF00A6A6), Color(0xFFF59E0B),
+    Color(0xFF3B82F6), Color(0xFF10B981), Color(0xFFEF4444), Color(0xFF8B5CF6),
+)
+
+/** A deterministic gradient for artwork that has no image. */
+fun placeholderColors(seed: String): Pair<Color, Color> {
+    val h = abs(seed.hashCode())
+    val a = Palette[h % Palette.size]
+    val b = Palette[(h / Palette.size + 3) % Palette.size]
+    return a to lerp(b, Color.Black, 0.15f)
 }
 
 /** Colors extracted from artwork for cover-based theming. */

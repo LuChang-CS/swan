@@ -46,7 +46,6 @@
     <string name="onboarding_grant">Allow</string>
     <string name="onboarding_granted">Allowed</string>
     <string name="onboarding_start">Scan my music</string>
-    <string name="onboarding_skip">Not now</string>
     <string name="favorites">Favorites</string>
     <string name="recently_played">Recently played</string>
     <string name="recently_added">Recently added</string>

@@ -201,7 +201,6 @@ fun TagEditorScreen(viewModel: TagEditorViewModel, onBack: () -> Unit, contentPa
     val cover by viewModel.cover.collectAsStateWithLifecycle()
     val saving by viewModel.saving.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var retry by remember { mutableStateOf(false) }
     lateinit var handle: (SaveResult) -> Unit
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
         if (r.resultCode == Activity.RESULT_OK) viewModel.save { handle(it) }

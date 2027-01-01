@@ -10,7 +10,6 @@
     <string name="library_tab_composers">Composers</string>
     <string name="library_play_all">Play</string>
     <string name="library_shuffle">Shuffle</string>
-    <string name="library_sort">Sort</string>
     <string name="library_sort_title">Title</string>
     <string name="library_sort_artist">Artist</string>
     <string name="library_sort_album">Album</string>
@@ -48,7 +47,6 @@
     </plurals>
     <string name="action_favorite">Add to favorites</string>
     <string name="action_unfavorite">Remove from favorites</string>
-    <string name="action_info">Song info</string>
     <string name="search_hint">Songs, artists, albums, lyrics · pinyin works too</string>
     <string name="search_start">Search your library</string>
     <string name="search_recent">Recent searches</string>
@@ -60,8 +58,6 @@
     <string name="search_artists">Artists</string>
     <string name="search_empty">No results for “%1$s”</string>
     <string name="search_tip">Try pinyin initials, e.g. “zjl” for 周杰伦, or a line of lyrics</string>
-    <string name="unknown_artist">Unknown artist</string>
-    <string name="unknown_album">Unknown album</string>
     <string name="back">Back</string>
     <string name="album_disc">Disc %1$d</string>
     <string name="artist_songs">Songs</string>
