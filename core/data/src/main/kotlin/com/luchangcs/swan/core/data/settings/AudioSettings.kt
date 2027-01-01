@@ -22,7 +22,10 @@ data class AudioSettings(
     /** EQ per output, keyed by the playback module's AudioOutput.key; [DEFAULT_PROFILE] is used for outputs without their own profile. */
     val profiles: Map<String, EqProfile> = emptyMap(),
     val perDevice: Boolean = true,
+    /** The mode in use, or [ReplayGainMode.OFF]. */
     val replayGain: ReplayGainMode = ReplayGainMode.OFF,
+    /** The mode ReplayGain uses when on, kept while it's off so turning it back on brings the same one. */
+    val replayGainMode: ReplayGainMode = ReplayGainMode.SMART,
     val rgPreampDb: Float = 0f,
     val noRgPreampDb: Float = 0f,
     val preventClipping: Boolean = true,
@@ -54,6 +57,17 @@ data class AudioSettings(
 
     fun withNotificationButton(slot: Int, button: NotificationButton): AudioSettings =
         copy(notificationButtonNames = notificationButtons.toMutableList().also { it[slot] = button }.map { it.name })
+
+    /** The mode shown for ReplayGain, whether it's on or off. */
+    val replayGainChoice: ReplayGainMode
+        get() = replayGain.takeIf { it != ReplayGainMode.OFF } ?: replayGainMode.takeIf { it != ReplayGainMode.OFF } ?: ReplayGainMode.SMART
+
+    fun withReplayGain(on: Boolean): AudioSettings =
+        copy(replayGain = if (on) replayGainChoice else ReplayGainMode.OFF, replayGainMode = replayGainChoice)
+
+    /** Chooses the mode; ReplayGain stays on or off as it was. */
+    fun withReplayGainMode(mode: ReplayGainMode): AudioSettings =
+        copy(replayGain = if (replayGain != ReplayGainMode.OFF) mode else ReplayGainMode.OFF, replayGainMode = mode)
 
     fun profileFor(outputKey: String): EqProfile =
         (if (perDevice) profiles[outputKey] else null) ?: profiles[DEFAULT_PROFILE] ?: EqProfile()

@@ -92,13 +92,21 @@ import com.luchangcs.swan.core.data.settings.NotificationButton
 import com.luchangcs.swan.core.data.settings.ReplayGainMode
 import com.luchangcs.swan.core.data.settings.SettingsRepository
 import com.luchangcs.swan.core.designsystem.component.ProvideSettingsFocus
+import com.luchangcs.swan.core.designsystem.component.SettingsBlock
+import com.luchangcs.swan.core.designsystem.component.SettingsDependents
+import com.luchangcs.swan.core.designsystem.component.SettingsEntry
 import com.luchangcs.swan.core.designsystem.component.SettingsFocusScroll
 import com.luchangcs.swan.core.designsystem.component.SettingsGroup
 import com.luchangcs.swan.core.designsystem.component.SettingsItem
+import com.luchangcs.swan.core.designsystem.component.SettingsMainSwitch
+import com.luchangcs.swan.core.designsystem.component.SettingsPageScaffold
 import com.luchangcs.swan.core.designsystem.component.SettingsSlider
 import com.luchangcs.swan.core.designsystem.component.SettingsSwitch
+import com.luchangcs.swan.core.designsystem.component.SettingsSwitchEntry
 import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
 import com.luchangcs.swan.core.designsystem.component.SwanIcons
+import com.luchangcs.swan.core.designsystem.component.rememberBlockedHint
+import com.luchangcs.swan.core.designsystem.component.rememberSettingsMainSwitchState
 import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.playback.AudioOutput
@@ -151,18 +159,19 @@ class AudioEffectsViewModel @Inject constructor(
 }
 
 @Composable
-fun AudioEffectsScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, focus: String? = null) =
-    ProvideSettingsFocus(focus) { AudioEffectsContent(viewModel, onBack, contentPadding) }
+fun AudioEffectsScreen(
+    viewModel: AudioEffectsViewModel,
+    onBack: () -> Unit,
+    contentPadding: PaddingValues,
+    focus: String? = null,
+    onOpenPage: (SettingsPage) -> Unit = {},
+) = ProvideSettingsFocus(focus) { AudioEffectsContent(viewModel, onBack, contentPadding, onOpenPage) }
 
 @Composable
-private fun AudioEffectsContent(viewModel: AudioEffectsViewModel, onBack: () -> Unit, contentPadding: PaddingValues) {
+private fun AudioEffectsContent(viewModel: AudioEffectsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, onOpenPage: (SettingsPage) -> Unit) {
     val audio by viewModel.audio.collectAsStateWithLifecycle()
     val output by viewModel.output.collectAsStateWithLifecycle()
     val eq by viewModel.profile.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val systemPanel = remember {
-        Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).takeIf { it.resolveActivity(context.packageManager) != null }
-    }
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(stableStatusBars())) {
     // The title bar stays put, like on the other settings pages.
@@ -173,133 +182,51 @@ private fun AudioEffectsContent(viewModel: AudioEffectsViewModel, onBack: () -> 
     val listState = rememberLazyListState()
     // Which list item holds each searchable setting (by title), so the page can scroll there before it flashes.
     val groups = listOf(
-        listOf(R.string.audio_per_device),
-        listOf(R.string.audio_eq),
-        listOf(R.string.audio_replaygain),
-        listOf(
-            R.string.audio_playback, R.string.audio_fade, R.string.audio_crossfade, R.string.audio_crossfade_albums, R.string.audio_skip_silence,
-            R.string.audio_mono, R.string.audio_balance, R.string.audio_previous_restarts, R.string.audio_long_audio,
-        ),
+        listOf(R.string.audio_group_effects, R.string.audio_eq, R.string.audio_replaygain),
+        listOf(R.string.audio_playback, R.string.audio_fade, R.string.audio_fade_length, R.string.audio_crossfade, R.string.audio_crossfade_albums, R.string.audio_previous_restarts, R.string.audio_more),
         listOf(R.string.audio_focus_title, R.string.audio_resume_connect, R.string.audio_resume_interrupt, R.string.audio_resume_other_apps, R.string.audio_duck),
         listOf(R.string.notif_buttons_title),
     ).map { g -> g.map { stringResource(it) } }
     SettingsFocusScroll(listState) { f -> groups.indexOfFirst { f in it }.takeIf { it >= 0 } }
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
-        item { OutputCard(output, audio.perDevice) { v -> viewModel.update { it.copy(perDevice = v) } } }
-
-        // ---- equalizer
+        // The equalizer and ReplayGain have pages of their own; their switches are right here too.
         item {
-            SettingsGroup(stringResource(R.string.audio_eq)) {
-            SettingsSwitch(stringResource(R.string.audio_eq_enable), null, eq.enabled) { v -> viewModel.updateProfile { it.copy(enabled = v) } }
-            Column(Modifier.alpha(if (eq.enabled) 1f else 0.45f)) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    EqPresets.ALL.forEach { (id, gains) ->
-                        FilterChip(
-                            selected = eq.preset == id,
-                            onClick = { viewModel.updateProfile { it.copy(enabled = true, preset = id, gainsDb = gains) } },
-                            label = { Text(presetLabel(id)) },
-                        )
-                    }
-                    if (eq.preset == EqPresets.CUSTOM) FilterChip(selected = true, onClick = {}, label = { Text(presetLabel(EqPresets.CUSTOM)) })
-                }
-                EqCurveEditor(
-                    gains = eq.gainsDb,
-                    enabled = eq.enabled,
-                    onChange = { band, db ->
-                        viewModel.updateProfile { p ->
-                            val g = p.gainsDb.toMutableList().also { it[band] = db }
-                            p.copy(enabled = true, gainsDb = g, preset = EqPresets.ALL.firstOrNull { it.second == g }?.first ?: EqPresets.CUSTOM)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(260.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-                )
-                LabeledSlider(
-                    stringResource(R.string.audio_preamp), eq.preampDb, -12f..6f, db(eq.preampDb),
-                    onChange = { v -> viewModel.updateProfile { it.copy(preampDb = (v * 2).roundToInt() / 2f) } },
-                )
-                Row(Modifier.padding(horizontal = 4.dp)) {
-                    TextButton(onClick = { viewModel.updateProfile { it.copy(preset = EqPresets.FLAT, gainsDb = List(EqPresets.BANDS) { 0f }, preampDb = 0f) } }) {
-                        Text(stringResource(R.string.audio_reset))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    if (systemPanel != null) {
-                        TextButton(onClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(systemPanel)
-                                        .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, viewModel.audioSessionId)
-                                        .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
-                                        .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC),
-                                )
-                            }
-                        }) { Text(stringResource(R.string.audio_system_eq)) }
-                    }
-                }
-            }
-            }
-        }
-
-        // ---- ReplayGain
-        item {
-            SettingsGroup(stringResource(R.string.audio_replaygain)) {
-            Text(stringResource(R.string.audio_replaygain_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                val modes = listOf(
-                    ReplayGainMode.OFF to R.string.audio_rg_off, ReplayGainMode.TRACK to R.string.audio_rg_track,
-                    ReplayGainMode.ALBUM to R.string.audio_rg_album, ReplayGainMode.SMART to R.string.audio_rg_smart,
-                )
-                modes.forEachIndexed { i, (m, label) ->
-                    SegmentedButton(selected = audio.replayGain == m, onClick = { viewModel.update { it.copy(replayGain = m) } }, shape = SegmentedButtonDefaults.itemShape(i, modes.size)) {
-                        Text(stringResource(label), maxLines = 1)
-                    }
-                }
-            }
-            if (audio.replayGain != ReplayGainMode.OFF) {
-                LabeledSlider(stringResource(R.string.audio_rg_preamp), audio.rgPreampDb, -6f..6f, db(audio.rgPreampDb)) { v -> viewModel.update { it.copy(rgPreampDb = (v * 2).roundToInt() / 2f) } }
-                LabeledSlider(stringResource(R.string.audio_rg_untagged), audio.noRgPreampDb, -12f..0f, db(audio.noRgPreampDb)) { v -> viewModel.update { it.copy(noRgPreampDb = (v * 2).roundToInt() / 2f) } }
-                ToggleRow(stringResource(R.string.audio_rg_clipping), stringResource(R.string.audio_rg_clipping_desc), audio.preventClipping) { v -> viewModel.update { it.copy(preventClipping = v) } }
-            }
+            SettingsGroup(stringResource(R.string.audio_group_effects)) {
+                SettingsSwitchEntry(
+                    stringResource(R.string.audio_eq),
+                    if (eq.enabled) presetLabel(eq.preset) + " · " + outputName(output) else stringResource(R.string.audio_off),
+                    eq.enabled, { v -> viewModel.updateProfile { it.copy(enabled = v) } },
+                ) { onOpenPage(SettingsPage.EQUALIZER) }
+                SettingsSwitchEntry(
+                    stringResource(R.string.audio_replaygain),
+                    if (audio.replayGain != ReplayGainMode.OFF) replayGainLabel(audio.replayGain) + " · " + db(audio.rgPreampDb) else stringResource(R.string.audio_off),
+                    audio.replayGain != ReplayGainMode.OFF, { v -> viewModel.update { it.withReplayGain(v) } },
+                ) { onOpenPage(SettingsPage.REPLAY_GAIN) }
             }
         }
 
         // ---- playback
         item {
             SettingsGroup(stringResource(R.string.audio_playback)) {
-            ToggleRow(stringResource(R.string.audio_fade), stringResource(R.string.audio_fade_desc), audio.fadeOnPause) { v -> viewModel.update { it.copy(fadeOnPause = v) } }
-            if (audio.fadeOnPause) {
+            val fade = stringResource(R.string.audio_fade)
+            ToggleRow(fade, stringResource(R.string.audio_fade_desc), audio.fadeOnPause) { v -> viewModel.update { it.copy(fadeOnPause = v) } }
+            SettingsDependents(audio.fadeOnPause, rememberBlockedHint(fade)) {
                 LabeledSlider(stringResource(R.string.audio_fade_length), audio.fadeMs.toFloat(), 100f..1_000f, "${audio.fadeMs} ms") { v -> viewModel.update { it.copy(fadeMs = (v / 50).roundToInt() * 50) } }
             }
+            val crossfade = stringResource(R.string.audio_crossfade)
             LabeledSlider(
-                stringResource(R.string.audio_crossfade), audio.crossfadeSec.toFloat(), 0f..12f,
+                crossfade, audio.crossfadeSec.toFloat(), 0f..12f,
                 if (audio.crossfadeSec == 0) stringResource(R.string.audio_crossfade_off) else stringResource(R.string.audio_crossfade_seconds, audio.crossfadeSec),
             ) { v -> viewModel.update { it.copy(crossfadeSec = v.roundToInt()) } }
-            if (audio.crossfadeSec > 0) {
+            SettingsDependents(audio.crossfadeSec > 0, rememberBlockedHint(crossfade)) {
                 ToggleRow(stringResource(R.string.audio_crossfade_albums), stringResource(R.string.audio_crossfade_albums_desc), audio.crossfadeKeepAlbums) { v -> viewModel.update { it.copy(crossfadeKeepAlbums = v) } }
             }
-            ToggleRow(stringResource(R.string.audio_skip_silence), stringResource(R.string.audio_skip_silence_desc), audio.skipSilence) { v -> viewModel.update { it.copy(skipSilence = v) } }
-            ToggleRow(stringResource(R.string.audio_mono), stringResource(R.string.audio_mono_desc), audio.mono) { v -> viewModel.update { it.copy(mono = v) } }
-            run {
-            val label = when {
-                abs(audio.balance) < 0.02f -> stringResource(R.string.audio_balance_center)
-                audio.balance < 0 -> "L ${(-audio.balance * 100).roundToInt()}%"
-                else -> "R ${(audio.balance * 100).roundToInt()}%"
-            }
-            LabeledSlider(stringResource(R.string.audio_balance), audio.balance, -1f..1f, label) { v ->
-                viewModel.update { it.copy(balance = if (abs(v) < 0.04f) 0f else (v * 50).roundToInt() / 50f) }
-            }
-            }
             ToggleRow(stringResource(R.string.audio_previous_restarts), stringResource(R.string.audio_previous_restarts_desc), audio.previousRestarts) { v -> viewModel.update { it.copy(previousRestarts = v) } }
-            ToggleRow(stringResource(R.string.audio_long_audio), stringResource(R.string.audio_long_audio_desc, audio.longAudioMinutes), audio.resumeLongAudio) { v -> viewModel.update { it.copy(resumeLongAudio = v) } }
-            if (audio.resumeLongAudio) {
-                Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(10, 20, 30, 60).forEach { m ->
-                        FilterChip(selected = audio.longAudioMinutes == m, onClick = { viewModel.update { it.copy(longAudioMinutes = m) } }, label = { Text(stringResource(R.string.audio_minutes, m)) })
-                    }
-                }
-            }
+            // Settings few people change, one tap further.
+            SettingsEntry(
+                stringResource(R.string.audio_more),
+                listOf(R.string.audio_skip_silence, R.string.audio_mono, R.string.audio_balance, R.string.audio_long_audio_short).map { stringResource(it) }.joinToString(stringResource(R.string.audio_list_separator)),
+            ) { onOpenPage(SettingsPage.PLAYBACK_MORE) }
             }
         }
         item {
@@ -329,18 +256,176 @@ private fun AudioEffectsContent(viewModel: AudioEffectsViewModel, onBack: () -> 
     }
 }
 
+/**
+ * Settings › Playback › Equalizer: the output it's set for (each output can have its own), its main switch, and the
+ * presets, curve and preamp, greyed out while it's off.
+ */
+@Composable
+fun EqualizerScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, focus: String? = null) = ProvideSettingsFocus(focus) {
+    val audio by viewModel.audio.collectAsStateWithLifecycle()
+    val output by viewModel.output.collectAsStateWithLifecycle()
+    val eq by viewModel.profile.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val systemPanel = remember {
+        Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).takeIf { it.resolveActivity(context.packageManager) != null }
+    }
+    val main = rememberSettingsMainSwitchState()
+    val mainTitle = stringResource(R.string.audio_eq_enable)
+    SettingsPageScaffold(stringResource(R.string.audio_eq), onBack, contentPadding) {
+        OutputCard(output, audio.perDevice) { v -> viewModel.update { it.copy(perDevice = v) } }
+        SettingsMainSwitch(mainTitle, eq.enabled, { v -> viewModel.updateProfile { it.copy(enabled = v) } }, state = main)
+        SettingsDependents(eq.enabled, rememberBlockedHint(mainTitle, main)) {
+            SettingsGroup(null) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    EqPresets.ALL.forEach { (id, gains) ->
+                        FilterChip(
+                            selected = eq.preset == id,
+                            onClick = { viewModel.updateProfile { it.copy(preset = id, gainsDb = gains) } },
+                            label = { Text(presetLabel(id)) },
+                        )
+                    }
+                    if (eq.preset == EqPresets.CUSTOM) FilterChip(selected = true, onClick = {}, label = { Text(presetLabel(EqPresets.CUSTOM)) })
+                }
+                EqCurveEditor(
+                    gains = eq.gainsDb,
+                    enabled = eq.enabled,
+                    onChange = { band, db ->
+                        viewModel.updateProfile { p ->
+                            val g = p.gainsDb.toMutableList().also { it[band] = db }
+                            p.copy(gainsDb = g, preset = EqPresets.ALL.firstOrNull { it.second == g }?.first ?: EqPresets.CUSTOM)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(260.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+                LabeledSlider(
+                    stringResource(R.string.audio_preamp), eq.preampDb, -12f..6f, db(eq.preampDb),
+                    onChange = { v -> viewModel.updateProfile { it.copy(preampDb = (v * 2).roundToInt() / 2f) } },
+                )
+                Row(Modifier.padding(horizontal = 4.dp)) {
+                    TextButton(onClick = { viewModel.updateProfile { it.copy(preset = EqPresets.FLAT, gainsDb = List(EqPresets.BANDS) { 0f }, preampDb = 0f) } }) {
+                        Text(stringResource(R.string.audio_reset))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (systemPanel != null) {
+                        TextButton(onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(systemPanel)
+                                        .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, viewModel.audioSessionId)
+                                        .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
+                                        .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC),
+                                )
+                            }
+                        }) { Text(stringResource(R.string.audio_system_eq)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Settings › Playback › ReplayGain: what it does, its main switch, and its mode and gains (greyed out while off). */
+@Composable
+fun ReplayGainScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, focus: String? = null) = ProvideSettingsFocus(focus) {
+    val audio by viewModel.audio.collectAsStateWithLifecycle()
+    val on = audio.replayGain != ReplayGainMode.OFF
+    val main = rememberSettingsMainSwitchState()
+    val mainTitle = stringResource(R.string.audio_rg_use)
+    SettingsPageScaffold(stringResource(R.string.audio_replaygain), onBack, contentPadding) {
+        Text(
+            stringResource(R.string.audio_replaygain_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
+        )
+        SettingsMainSwitch(mainTitle, on, { v -> viewModel.update { it.withReplayGain(v) } }, state = main)
+        SettingsDependents(on, rememberBlockedHint(mainTitle, main)) {
+            SettingsGroup(null) {
+                SettingsBlock(stringResource(R.string.audio_rg_mode), summary = stringResource(R.string.audio_rg_mode_desc)) {
+                    val modes = listOf(ReplayGainMode.TRACK, ReplayGainMode.ALBUM, ReplayGainMode.SMART)
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        modes.forEachIndexed { i, m ->
+                            SegmentedButton(
+                                selected = audio.replayGainChoice == m, onClick = { viewModel.update { it.withReplayGainMode(m) } },
+                                shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                            ) { Text(replayGainLabel(m), maxLines = 1) }
+                        }
+                    }
+                }
+                LabeledSlider(stringResource(R.string.audio_rg_preamp), audio.rgPreampDb, -6f..6f, db(audio.rgPreampDb)) { v -> viewModel.update { it.copy(rgPreampDb = (v * 2).roundToInt() / 2f) } }
+                LabeledSlider(stringResource(R.string.audio_rg_untagged), audio.noRgPreampDb, -12f..0f, db(audio.noRgPreampDb)) { v -> viewModel.update { it.copy(noRgPreampDb = (v * 2).roundToInt() / 2f) } }
+                ToggleRow(stringResource(R.string.audio_rg_clipping), stringResource(R.string.audio_rg_clipping_desc), audio.preventClipping) { v -> viewModel.update { it.copy(preventClipping = v) } }
+            }
+        }
+    }
+}
+
+/** Settings › Playback › More playback options: settings few people change. */
+@Composable
+fun PlaybackMoreScreen(viewModel: AudioEffectsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, focus: String? = null) = ProvideSettingsFocus(focus) {
+    val audio by viewModel.audio.collectAsStateWithLifecycle()
+    SettingsPageScaffold(stringResource(R.string.audio_more), onBack, contentPadding) {
+        SettingsGroup(null) {
+            ToggleRow(stringResource(R.string.audio_skip_silence), stringResource(R.string.audio_skip_silence_desc), audio.skipSilence) { v -> viewModel.update { it.copy(skipSilence = v) } }
+            ToggleRow(stringResource(R.string.audio_mono), stringResource(R.string.audio_mono_desc), audio.mono) { v -> viewModel.update { it.copy(mono = v) } }
+            val balance = when {
+                abs(audio.balance) < 0.02f -> stringResource(R.string.audio_balance_center)
+                audio.balance < 0 -> "L ${(-audio.balance * 100).roundToInt()}%"
+                else -> "R ${(audio.balance * 100).roundToInt()}%"
+            }
+            LabeledSlider(stringResource(R.string.audio_balance), audio.balance, -1f..1f, balance) { v ->
+                viewModel.update { it.copy(balance = if (abs(v) < 0.04f) 0f else (v * 50).roundToInt() / 50f) }
+            }
+        }
+        SettingsGroup(null) {
+            val longAudio = stringResource(R.string.audio_long_audio)
+            ToggleRow(longAudio, stringResource(R.string.audio_long_audio_desc, audio.longAudioMinutes), audio.resumeLongAudio) { v -> viewModel.update { it.copy(resumeLongAudio = v) } }
+            SettingsDependents(audio.resumeLongAudio, rememberBlockedHint(longAudio)) {
+                Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(10, 20, 30, 60).forEach { m ->
+                        FilterChip(selected = audio.longAudioMinutes == m, onClick = { viewModel.update { it.copy(longAudioMinutes = m) } }, label = { Text(stringResource(R.string.audio_minutes, m)) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun replayGainLabel(m: ReplayGainMode) = stringResource(
+    when (m) {
+        ReplayGainMode.OFF -> R.string.audio_rg_off
+        ReplayGainMode.TRACK -> R.string.audio_rg_track
+        ReplayGainMode.ALBUM -> R.string.audio_rg_album
+        ReplayGainMode.SMART -> R.string.audio_rg_smart
+    },
+)
+
 private fun db(v: Float): String = (if (v > 0) "+" else "") + (if (v == v.toInt().toFloat()) v.toInt().toString() else "%.1f".format(v)) + " dB"
+
+/** The output's name as the equalizer shows it. */
+@Composable
+private fun outputName(output: AudioOutput): String = when (output.kind) {
+    OutputKind.SPEAKER -> stringResource(R.string.audio_output_speaker)
+    OutputKind.WIRED -> stringResource(R.string.audio_output_wired)
+    OutputKind.BLUETOOTH -> output.name ?: stringResource(R.string.audio_output_bluetooth)
+    OutputKind.USB -> output.name ?: stringResource(R.string.audio_output_usb)
+    OutputKind.CAST -> stringResource(R.string.audio_output_cast)
+    OutputKind.OTHER -> output.name ?: stringResource(R.string.audio_output_other)
+}
 
 @Composable
 private fun OutputCard(output: AudioOutput, perDevice: Boolean, onPerDevice: (Boolean) -> Unit) {
-    val (icon, name) = when (output.kind) {
-        OutputKind.SPEAKER -> Icons.Rounded.PhoneAndroid to stringResource(R.string.audio_output_speaker)
-        OutputKind.WIRED -> Icons.Rounded.Headphones to stringResource(R.string.audio_output_wired)
-        OutputKind.BLUETOOTH -> Icons.Rounded.Bluetooth to (output.name ?: stringResource(R.string.audio_output_bluetooth))
-        OutputKind.USB -> Icons.Rounded.Usb to (output.name ?: stringResource(R.string.audio_output_usb))
-        OutputKind.CAST -> Icons.Rounded.Cast to stringResource(R.string.audio_output_cast)
-        OutputKind.OTHER -> Icons.Rounded.Speaker to (output.name ?: stringResource(R.string.audio_output_other))
+    val icon = when (output.kind) {
+        OutputKind.SPEAKER -> Icons.Rounded.PhoneAndroid
+        OutputKind.WIRED -> Icons.Rounded.Headphones
+        OutputKind.BLUETOOTH -> Icons.Rounded.Bluetooth
+        OutputKind.USB -> Icons.Rounded.Usb
+        OutputKind.CAST -> Icons.Rounded.Cast
+        OutputKind.OTHER -> Icons.Rounded.Speaker
     }
+    val name = outputName(output)
     Column(
         Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp))
             .background(

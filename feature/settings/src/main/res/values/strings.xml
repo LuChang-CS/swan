@@ -299,4 +299,11 @@ Install it from the same place you got Swan (F-Droid or the project’s releases
     <string name="help_a_auto">Android Auto only lists apps installed from Google Play unless you allow others: in the Android Auto app on your phone, tap \"Version\" ten times, open ⋮ → Developer settings and turn on \"Unknown sources\". Swan then appears under Customize launcher. In the car Swan offers playlists (favorites, recently played and your own), albums, artists and songs; tapping a song plays its list from there. With several music apps, Android Auto starts the one you used last (\"Start music automatically\" in its settings).</string>
     <string name="audio_more">More playback options</string>
     <string name="page_desktop_lyrics">Floating lyrics</string>
+    <string name="audio_group_effects">Sound</string>
+    <string name="audio_off">Off</string>
+    <string name="audio_long_audio_short">long audio</string>
+    <string name="audio_list_separator">, </string>
+    <string name="audio_rg_use">Use ReplayGain</string>
+    <string name="audio_rg_mode">Mode</string>
+    <string name="audio_rg_mode_desc">Smart: album gain while an album plays in order, track gain otherwise</string>
 </resources>

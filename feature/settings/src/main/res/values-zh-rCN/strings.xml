@@ -297,4 +297,11 @@
     <string name="help_a_auto">Android Auto 默认只显示从 Google Play 安装的应用。在手机上打开 Android Auto 设置，连点「版本」10 次进入开发者模式，再从右上角 ⋮ →「开发者设置」里勾选「未知来源」，之后就能在「自定义启动器」里看到天歌。车机上天歌提供 歌单（收藏、最近播放和你的歌单）、专辑、歌手、歌曲 四个标签，点一首歌会从这里开始播放它所在的列表。手机上装了多个音乐应用时，Android Auto 会继续上次用的那个（可在它的设置里打开「自动开始播放音乐」）。</string>
     <string name="audio_more">更多播放选项</string>
     <string name="page_desktop_lyrics">桌面歌词</string>
+    <string name="audio_group_effects">音效</string>
+    <string name="audio_off">已关闭</string>
+    <string name="audio_long_audio_short">长音频</string>
+    <string name="audio_list_separator">、</string>
+    <string name="audio_rg_use">使用 ReplayGain</string>
+    <string name="audio_rg_mode">模式</string>
+    <string name="audio_rg_mode_desc">智能：按顺序播放同一张专辑时用专辑增益，其余用单曲增益</string>
 </resources>

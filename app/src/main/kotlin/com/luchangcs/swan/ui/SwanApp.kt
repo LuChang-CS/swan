@@ -131,8 +131,11 @@ import com.luchangcs.swan.feature.player.NowPlayingScreen
 import com.luchangcs.swan.feature.player.PlayerViewModel
 import com.luchangcs.swan.feature.settings.AppearanceScreen
 import com.luchangcs.swan.feature.settings.AudioEffectsScreen
+import com.luchangcs.swan.feature.settings.EqualizerScreen
 import com.luchangcs.swan.feature.settings.HelpScreen
 import com.luchangcs.swan.feature.settings.NowPlayingSettingsScreen
+import com.luchangcs.swan.feature.settings.PlaybackMoreScreen
+import com.luchangcs.swan.feature.settings.ReplayGainScreen
 import com.luchangcs.swan.feature.settings.SettingsCategory
 import com.luchangcs.swan.feature.settings.SettingsPage
 import com.luchangcs.swan.feature.settings.SettingsScreen
@@ -651,7 +654,19 @@ private fun MainScaffold(
                         ThanksScreen(onBack = { nav.popBackStack() }, contentPadding = padding)
                     }
                     page(Routes.AUDIO_SETTINGS + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
-                        AudioEffectsScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"))
+                        AudioEffectsScreen(
+                            hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"),
+                            onOpenPage = { page -> nav.openSettings(page) },
+                        )
+                    }
+                    page(Routes.EQUALIZER + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+                        EqualizerScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"))
+                    }
+                    page(Routes.REPLAY_GAIN + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+                        ReplayGainScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"))
+                    }
+                    page(Routes.PLAYBACK_MORE + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+                        PlaybackMoreScreen(hiltViewModel(), onBack = { nav.popBackStack() }, contentPadding = padding, focus = entry.arguments?.getString("focus"))
                     }
                     page(Routes.LYRICS_SETTINGS + "?focus={focus}", arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
                         LyricsSettingsScreen(
