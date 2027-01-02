@@ -40,6 +40,7 @@ import com.luchangcs.swan.core.data.repository.LibraryRepository
 import com.luchangcs.swan.core.data.repository.ReplayGainInfo
 import com.luchangcs.swan.core.data.repository.StatsRepository
 import com.luchangcs.swan.core.data.scan.LibraryScanner
+import com.luchangcs.swan.core.data.scan.StorageAccess
 import com.luchangcs.swan.core.data.settings.AudioSettings
 import com.luchangcs.swan.core.data.settings.NotificationButton
 import com.luchangcs.swan.core.data.settings.SettingsRepository
@@ -431,7 +432,9 @@ class PlaybackService : MediaLibraryService() {
                     player.setMediaItems(songs.map(MediaItems::fromSong), index, position)
                     player.repeatMode = saved.repeatMode
                     player.playbackParameters = PlaybackParameters(saved.speed, saved.pitch)
-                    player.prepare()
+                    // Without access to the music (a reinstall whose data Android restored, or the permission taken
+                    // away) every song would fail in turn: it waits to be loaded until play is pressed.
+                    if (StorageAccess.hasAudioAccess(this)) player.prepare()
                     shared.shuffled = saved.shuffled
                     shared.originalOrder = saved.originalOrder
                 }
@@ -457,7 +460,12 @@ class PlaybackService : MediaLibraryService() {
         if (currentId != null && currentId in present) {
             // Count surviving entries before it, so duplicates of the same song resolve to the right one.
             val before = saved.songIds.take(saved.index).count { it in present }
-            return before.coerceIn(0, songs.lastIndex) to saved.positionMs
+            val index = before.coerceIn(0, songs.lastIndex)
+            // Played to its end: resume where pressing play would go from there (the queue ended: its top), rather
+            // than at the very end, where an unloaded queue would take a press just to end again.
+            val duration = songs[index].durationMs
+            if (duration > 0 && saved.positionMs >= duration - END_SLACK_MS) return (if (index < songs.lastIndex) index + 1 else 0) to 0L
+            return index to saved.positionMs
         }
         val before = saved.songIds.take(saved.index.coerceAtLeast(0)).count { it in present }
         return before.coerceIn(0, songs.lastIndex) to 0L
@@ -841,6 +849,7 @@ class PlaybackService : MediaLibraryService() {
         const val EXTRA_INDEX = "index"
         private const val FADE_MS = 15_000L
         private const val MAX_CONSECUTIVE_ERRORS = 5
+        private const val END_SLACK_MS = 1_000L
         private const val FOREGROUND_GRACE_MS = 1_500L
         private const val IDLE_CHANNEL = "swan_idle"
         private const val IDLE_NOTIFICATION_ID = 7341
