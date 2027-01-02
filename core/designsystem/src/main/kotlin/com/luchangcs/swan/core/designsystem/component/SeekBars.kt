@@ -171,7 +171,7 @@ private fun DrawScope.drawSquiggle(shown: Float, active: Float, wave: Float, pha
 }
 
 private fun DrawScope.drawPill(shown: Float, active: Float, played: Color, remaining: Color) {
-    val h = 14.dp.toPx() + 8.dp.toPx() * active
+    val h = 9.dp.toPx() + 5.dp.toPx() * active
     val top = (size.height - h) / 2
     val r = CornerRadius(h / 2)
     drawRoundRect(remaining, Offset(0f, top), Size(size.width, h), r)
