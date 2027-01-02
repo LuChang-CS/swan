@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -655,20 +656,25 @@ internal fun NpBottomRow(c: NpCommon, lyricsActive: Boolean = false) {
 internal fun NpBottomRowEditor(c: NpCommon, buttons: List<NpButton>) {
     var items by remember(buttons) { mutableStateOf(buttons) }
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        sh.calvin.reorderable.ReorderableRow(
-            list = items,
-            onSettle = { from, to ->
-                items = items.toMutableList().apply { add(to, removeAt(from)) }
-                c.viewModel.updateUi { it.copy(npLayout = it.npLayout.moveBottom(from, to)) }
-            },
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) { index, b, _ ->
-            androidx.compose.runtime.key(b, if (b == NpButton.SPACE) index else -1) {
-                ReorderableItem {
-                    EditFrame(onClick = { c.onEditSlot(NpLayout.Slot.Bottom(index)) }, modifier = Modifier.draggableHandle()) {
-                        NpAction(c, b, compact = true)
+        BoxWithConstraints(Modifier.weight(1f)) {
+            // Spread out like the row they edit, but as an explicit gap: the buttons a dragged one passes step aside by
+            // its width plus the gap, a whole slot, so nothing jumps when it's dropped (with "space between" they moved
+            // by its width alone, then leapt the rest of the way).
+            val gap = if (items.size > 1) ((maxWidth - EDIT_SLOT * items.size) / (items.size - 1)).coerceAtLeast(0.dp) else 0.dp
+            sh.calvin.reorderable.ReorderableRow(
+                list = items,
+                onSettle = { from, to ->
+                    items = items.toMutableList().apply { add(to, removeAt(from)) }
+                    c.viewModel.updateUi { it.copy(npLayout = it.npLayout.moveBottom(from, to)) }
+                },
+                horizontalArrangement = Arrangement.spacedBy(gap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) { index, b, _ ->
+                androidx.compose.runtime.key(b, if (b == NpButton.SPACE) index else -1) {
+                    ReorderableItem(Modifier.width(EDIT_SLOT)) {
+                        EditFrame(onClick = { c.onEditSlot(NpLayout.Slot.Bottom(index)) }, modifier = Modifier.draggableHandle()) {
+                            NpAction(c, b, compact = true)
+                        }
                     }
                 }
             }
@@ -676,6 +682,9 @@ internal fun NpBottomRowEditor(c: NpCommon, buttons: List<NpButton>) {
         if (items.size < MAX_NP_BUTTONS) EditFrame(onClick = { c.onEditSlot(NpLayout.Slot.Bottom(items.size)) }, modifier = Modifier.padding(start = 8.dp)) { EmptySlot() }
     }
 }
+
+/** A button in its edit frame: the 48 dp button and the frame's padding. */
+private val EDIT_SLOT = 52.dp
 
 internal class DesktopLyricsToggle(val on: Boolean, val toggle: () -> Unit)
 
