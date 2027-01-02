@@ -95,6 +95,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         val cornerScale = floatPreferencesKey("corner_scale")
         val roundArtists = booleanPreferencesKey("round_artists")
         val font = stringPreferencesKey("app_font")
+        val fontFamily = stringPreferencesKey("app_font_family")
         val npButtons = stringPreferencesKey("np_buttons")
         val npShowFavorite = booleanPreferencesKey("np_show_favorite")
         val npShowShuffleRepeat = booleanPreferencesKey("np_show_shuffle_repeat")
@@ -182,6 +183,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
                 ?: d.cornerScale,
             roundArtists = p[Keys.roundArtists] ?: d.roundArtists,
             appFont = p[Keys.font]?.let { runCatching { AppFont.valueOf(it) }.getOrNull() } ?: d.appFont,
+            appFontFamily = p[Keys.fontFamily] ?: d.appFontFamily,
             startPage = p[Keys.startPage]?.let { runCatching { StartPage.valueOf(it) }.getOrNull() } ?: d.startPage,
             npLayout = run {
                 // Before slots, the favorite and shuffle / repeat buttons could only be switched on or off.
@@ -286,6 +288,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             p[Keys.cornerScale] = next.cornerScale
             p[Keys.roundArtists] = next.roundArtists
             p[Keys.font] = next.appFont.name
+            p[Keys.fontFamily] = next.appFontFamily
             p[Keys.npButtons] = next.npLayout.bottom.joinToString(",") { it.name }
             p[Keys.startPage] = next.startPage.name
             p[Keys.npTitleButton] = next.npLayout.title?.name ?: NO_BUTTON

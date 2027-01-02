@@ -80,7 +80,8 @@ data class Skin(
             else -> accentArgb?.let { out = out.copy(coverColors = false, wallpaperColors = false, customAccent = it) }
         }
         gradients?.let { out = out.copy(gradients = it) }
-        enumOf<AppFont>(font)?.takeIf { it != AppFont.CUSTOM }?.let { out = out.copy(appFont = it) }
+        // A font file, or one of this phone's fonts, may not be on the phone the skin is shared to.
+        enumOf<AppFont>(font)?.takeIf { it != AppFont.CUSTOM && it != AppFont.PHONE }?.let { out = out.copy(appFont = it) }
         (enumOf<CornerStyle>(corners)?.scale ?: corners?.toFloatOrNull())?.let { out = out.copy(cornerScale = CornerStyle.snap(it)) }
         enumOf<NowPlayingStyle>(nowPlaying)?.let { out = out.copy(nowPlayingStyle = it) }
         enumOf<NpBackground>(background)?.let { out = out.copy(npBackground = it) }
@@ -115,7 +116,7 @@ data class Skin(
                 else -> "none"
             },
             gradients = ui.gradients,
-            font = ui.appFont.takeIf { it != AppFont.CUSTOM }?.name,
+            font = ui.appFont.takeIf { it != AppFont.CUSTOM && it != AppFont.PHONE }?.name,
             corners = CornerStyle.entries.firstOrNull { it.scale == ui.cornerScale }?.name ?: "%.2f".format(Locale.ROOT, ui.cornerScale),
             nowPlaying = ui.nowPlayingStyle.name,
             background = ui.npBackground.name,

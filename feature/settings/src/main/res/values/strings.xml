@@ -152,7 +152,13 @@
     <string name="appearance_hue">Hue</string>
     <string name="appearance_font">Font</string>
     <string name="font_system">System</string>
+    <string name="font_system_desc">The font style set in the phone\'s settings</string>
+    <string name="font_group_phone">Fonts on this phone</string>
+    <string name="font_group_file">Font file</string>
+    <string name="font_phone_latin_only">Only Latin letters use this font; Chinese stays in the phone\'s font</string>
     <string name="font_serif">Serif</string>
+    <string name="font_serif_latin">Serif</string>
+    <string name="font_serif_no_cjk">No Chinese serif on this phone: only Latin letters and digits change</string>
     <string name="font_custom">Custom font</string>
     <string name="font_pick">Choose font file (TTF / OTF)…</string>
     <string name="appearance_font_invalid">Couldn’t load this font file</string>

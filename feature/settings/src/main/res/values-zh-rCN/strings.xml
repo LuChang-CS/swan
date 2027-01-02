@@ -151,7 +151,13 @@
     <string name="appearance_hue">色相</string>
     <string name="appearance_font">字体</string>
     <string name="font_system">系统默认</string>
+    <string name="font_system_desc">手机设置里的字体样式</string>
+    <string name="font_group_phone">手机上的字体</string>
+    <string name="font_group_file">字体文件</string>
+    <string name="font_phone_latin_only">只有西文字母是这个字体，中文仍用手机的字体</string>
     <string name="font_serif">衬线（宋体）</string>
+    <string name="font_serif_latin">衬线</string>
+    <string name="font_serif_no_cjk">这台手机没有中文宋体：只有西文字母和数字是衬线</string>
     <string name="font_custom">自定义字体</string>
     <string name="font_pick">选择字体文件（TTF / OTF）…</string>
     <string name="appearance_font_invalid">无法读取这个字体文件</string>

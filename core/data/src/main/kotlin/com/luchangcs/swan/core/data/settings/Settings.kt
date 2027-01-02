@@ -49,7 +49,8 @@ enum class CornerStyle(val scale: Float) {
     }
 }
 /** App font: system sans, system serif (Noto Serif CJK on most phones), or a user-imported font file. */
-enum class AppFont { SYSTEM, SERIF, CUSTOM }
+/** SYSTEM: the phone's own font (its font style). PHONE: another font on the phone ([UiSettings.appFontFamily]). */
+enum class AppFont { SYSTEM, SERIF, CUSTOM, PHONE }
 /** Screen shown when Swan opens. */
 /** Page Swan opens on; [SONGS] is the library tab (name kept for saved settings). */
 enum class StartPage { SONGS, PLAYLISTS, HOME, SEARCH, STATS }
@@ -194,6 +195,8 @@ data class UiSettings(
     /** Artist pictures drawn as circles (the usual "this is a person" cue) instead of rounded squares. */
     val roundArtists: Boolean = true,
     val appFont: AppFont = AppFont.SYSTEM,
+    /** With [AppFont.PHONE]: which of the phone's fonts ([PhoneFonts.fonts]). */
+    val appFontFamily: String = "",
     val startPage: StartPage = StartPage.HOME,
     /** Now Playing buttons (long-press one there to edit the layout). */
     val npLayout: NpLayout = NpLayout(),

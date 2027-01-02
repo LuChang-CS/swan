@@ -144,7 +144,7 @@ fun AppearanceScreen(
                 stringResource(R.string.appearance_gradients), stringResource(R.string.appearance_gradients_desc), ui.gradients,
             ) { v -> update { it.copy(gradients = v) } }
             // Font and corners have pages of their own: each shows a preview of what it changes.
-            SettingsEntry(stringResource(R.string.appearance_font), fontLabel(ui.appFont)) { onOpenPage(SettingsPage.FONT) }
+            SettingsEntry(stringResource(R.string.appearance_font), fontLabel(ui)) { onOpenPage(SettingsPage.FONT) }
             SettingsEntry(stringResource(R.string.appearance_corner), cornerSummary(ui)) { onOpenPage(SettingsPage.CORNER) }
             }
         }

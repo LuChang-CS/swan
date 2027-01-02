@@ -89,6 +89,7 @@ import androidx.navigation.navArgument
 import com.luchangcs.swan.R
 import com.luchangcs.swan.core.data.settings.AppFont
 import com.luchangcs.swan.core.data.settings.CustomFont
+import com.luchangcs.swan.core.data.settings.PhoneFonts
 import com.luchangcs.swan.core.data.settings.SongRowStyle
 import com.luchangcs.swan.core.data.settings.StartPage
 import com.luchangcs.swan.core.data.settings.ThemeMode
@@ -106,6 +107,7 @@ import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.designsystem.theme.Motion
 import com.luchangcs.swan.core.designsystem.theme.SwanStyle
 import com.luchangcs.swan.core.designsystem.theme.SwanTheme
+import com.luchangcs.swan.core.designsystem.theme.weightedFontFamily
 import com.luchangcs.swan.core.model.ScanState
 import com.luchangcs.swan.core.model.Song
 import com.luchangcs.swan.core.model.artwork
@@ -187,7 +189,7 @@ fun SwanApp(openPlayerRequests: StateFlow<Boolean>, onPlayerOpened: () -> Unit) 
         cornerScale = ui.cornerScale,
         roundArtists = ui.roundArtists,
         gradients = ui.gradients,
-        fontFamily = rememberAppFont(ui.appFont, appVm.fontVersion.collectAsStateWithLifecycle().value),
+        fontFamily = rememberAppFont(ui.appFont, ui.appFontFamily, appVm.fontVersion.collectAsStateWithLifecycle().value),
     ) {
         val rowOptions = SongRowOptions(
             compact = ui.songRowStyle == SongRowStyle.COMPACT,
@@ -844,16 +846,20 @@ private fun versionName(): String {
 private const val NAV_HIDE_SLOP = 4f
 
 @Composable
-private fun rememberAppFont(font: AppFont, version: Int): FontFamily? {
+private fun rememberAppFont(font: AppFont, family: String, version: Int): FontFamily? {
     val context = LocalContext.current
-    return remember(font, version) {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(font, family, version, locale) {
         when (font) {
             AppFont.SYSTEM -> null
-            AppFont.SERIF -> FontFamily.Serif
+            // The phone's serif font files, as its "serif" family may be its regular font.
+            AppFont.SERIF -> PhoneFonts.serif(locale)?.let(::weightedFontFamily) ?: FontFamily.Serif
+            // A font that's gone from the phone (after an update) leaves the phone's own.
+            AppFont.PHONE -> PhoneFonts.typeface(family)?.let(::weightedFontFamily)
             AppFont.CUSTOM -> CustomFont.file(context)
                 .takeIf { it.length() > 0 }
                 ?.let { f -> runCatching { Typeface.createFromFile(f) }.getOrNull() }
-                ?.let { FontFamily(it) }
+                ?.let(::weightedFontFamily)
         }
     }
 }
