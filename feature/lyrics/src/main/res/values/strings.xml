@@ -14,6 +14,7 @@
     <string name="lyrics_stroke">Outline</string>
     <string name="lyrics_played_color">Highlight color</string>
     <string name="lyrics_unplayed_color">Text color</string>
+    <string name="lyrics_desktop_colors">Colors</string>
     <string name="lyrics_background">Background opacity</string>
     <string name="lyrics_preview_line1">Desktop lyrics preview</string>
     <string name="lyrics_preview_line2">桌面歌词预览 · 逐字高亮</string>

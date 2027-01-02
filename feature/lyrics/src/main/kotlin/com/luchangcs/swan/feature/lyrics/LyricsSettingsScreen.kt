@@ -100,7 +100,8 @@ class LyricsSettingsViewModel @Inject constructor(
     fun removeFolder(path: String) = viewModelScope.launch { settings.setLyricsFolders(folders.value - path) }
 }
 
-private val Swatches = listOf(0xFFFFC857, 0xFFFF5C8A, 0xFF7DD3FC, 0xFF86EFAC, 0xFFC4B5FD, 0xFFFFFFFF, 0xFF111111)
+/** The colours the lyrics can be drawn in. */
+internal val LyricsSwatches = listOf(0xFFFFC857, 0xFFFF5C8A, 0xFF7DD3FC, 0xFF86EFAC, 0xFFC4B5FD, 0xFFFFFFFF, 0xFF111111)
 
 @Composable
 fun LyricsSettingsScreen(viewModel: LyricsSettingsViewModel, onBack: () -> Unit, contentPadding: PaddingValues, focus: String? = null, onOpenDesktop: () -> Unit = {}) =
@@ -274,7 +275,7 @@ private fun Preview(s: LyricsDisplaySettings) {
 @Composable
 private fun ColorRow(selected: Long, onPick: (Long) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Swatches.forEach { c ->
+        LyricsSwatches.forEach { c ->
             Box(
                 Modifier.size(32.dp).background(Color(c.toInt()), CircleShape)
                     .border(if (c == selected) 3.dp else 1.dp, if (c == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, CircleShape)
