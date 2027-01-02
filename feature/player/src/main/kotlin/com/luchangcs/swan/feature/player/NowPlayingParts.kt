@@ -564,7 +564,9 @@ internal fun NpSeek(c: NpCommon, modifier: Modifier = Modifier, compact: Boolean
             playedColor = if (ui.seekBarStyle == SeekBarStyle.GLOW && accent != null) lerp(accent, LocalNpInk.current, 0.35f) else LocalNpInk.current,
             remainingColor = LocalNpInk.current.copy(alpha = 0.28f),
         )
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        // The waveform's tallest bars reach the bottom of the bar, where the other styles leave room under their line.
+        val gap = if (ui.seekBarStyle == SeekBarStyle.WAVEFORM) (if (compact) 8.dp else 10.dp) else 4.dp
+        Row(Modifier.fillMaxWidth().padding(top = gap)) {
             Text(formatDuration(position), style = MaterialTheme.typography.labelMedium, color = LocalNpInk.current.copy(alpha = 0.7f))
             Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                 if (ui.npShowQuality) {
