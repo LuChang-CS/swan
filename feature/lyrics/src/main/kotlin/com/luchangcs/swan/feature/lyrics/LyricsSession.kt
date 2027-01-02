@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -40,7 +41,11 @@ class LyricsSession @Inject constructor(
             if (song == null || song.path.isEmpty()) {
                 flowOf<Pair<Song?, Lyrics?>>(song to null)
             } else {
-                combine(repository.observe(song), repository.offset(song.id)) { l, off -> Pair<Song?, Lyrics?>(song, l?.lyrics?.shifted(off)?.withoutCredits()) }
+                // The song is known straight away, its lyrics only once read (which can take a while, e.g. during the
+                // first scan): until then it's the song without lyrics, not the one before.
+                combine(repository.observe(song).onStart { emit(null) }, repository.offset(song.id).onStart { emit(0L) }.distinctUntilChanged()) { l, off ->
+                    Pair<Song?, Lyrics?>(song, l?.lyrics?.shifted(off)?.withoutCredits())
+                }
             }
         }
 

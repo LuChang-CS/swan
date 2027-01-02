@@ -1,6 +1,7 @@
 package com.luchangcs.swan.feature.lyrics
 
 import android.app.Activity
+import android.app.AppOpsManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -45,6 +46,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,7 +78,6 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.SavedStateRegistry
@@ -125,12 +127,29 @@ class DesktopLyricsController @Inject constructor(
     private var view: ComposeView? = null
     private var owner: OverlayOwner? = null
     private var params: WindowManager.LayoutParams? = null
+    // Each window added counts up; its content reports the first time it draws a lyrics frame (see [watchFirstFrame]).
+    private var generation = 0
+    private var drewFrame = false
+    private var watchdog: Job? = null
     private lateinit var appContext: Context
     private val appInForeground = MutableStateFlow(false)
     private val foregroundObserver = LifecycleEventObserver { source, _ ->
         appInForeground.value = source.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
     }
     private var inApp = false
+    // Bumped when "display over other apps" is granted or taken away, which may happen with Swan in the background
+    // (the permission page opened from the notification): nothing else would make the window show then.
+    private val overlayChanges = MutableStateFlow(0)
+    private val overlayWatcher = AppOpsManager.OnOpChangedListener { _, pkg ->
+        if (pkg == appContext.packageName) {
+            scope.launch {
+                overlayChanges.value++
+                // Once more a moment later, in case the permission check lags behind the change.
+                delay(OVERLAY_RECHECK_MS)
+                overlayChanges.value++
+            }
+        }
+    }
     val display: StateFlow<LyricsDisplaySettings> get() = displayState
     private val displayState = MutableStateFlow(LyricsDisplaySettings())
 
@@ -151,6 +170,10 @@ class DesktopLyricsController @Inject constructor(
         appContext = context.applicationContext
         if (observeJob != null) return
         ProcessLifecycleOwner.get().lifecycle.addObserver(foregroundObserver)
+        runCatching {
+            appContext.getSystemService(AppOpsManager::class.java)
+                .startWatchingMode(AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, appContext.packageName, overlayWatcher)
+        }
         observeJob = scope.launch {
             // Pauses count after a few seconds, so skipping or a quick pause doesn't make the window blink.
             val playingLately = player.state.map { it.isPlaying }.distinctUntilChanged().transformLatest { playing ->
@@ -158,7 +181,7 @@ class DesktopLyricsController @Inject constructor(
                 emit(playing)
             }
             combine(
-                settings.lyricsDisplay, appInForeground, player.playerScreenVisible,
+                combine(settings.lyricsDisplay, overlayChanges) { s, _ -> s }, appInForeground, player.playerScreenVisible,
                 player.state.map { it.current != null }.distinctUntilChanged(), playingLately,
             ) { s, inApp, np, hasSong, playing -> Visibility(s, inApp, inApp && np, hasSong, playing) }
                 .collect { v ->
@@ -183,6 +206,8 @@ class DesktopLyricsController @Inject constructor(
             val s = settings.lyricsDisplay.first()
             val message = when {
                 !Settings.canDrawOverlays(appContext) -> {
+                    // Switched on now (as in the app), so they appear as soon as the permission is granted.
+                    if (!s.desktopEnabled) settings.updateLyricsDisplay { it.copy(desktopEnabled = true, desktopLocked = true) }
                     requestPermission(appContext)
                     null
                 }
@@ -211,6 +236,7 @@ class DesktopLyricsController @Inject constructor(
         observeJob?.cancel()
         observeJob = null
         ProcessLifecycleOwner.get().lifecycle.removeObserver(foregroundObserver)
+        runCatching { appContext.getSystemService(AppOpsManager::class.java).stopWatchingMode(overlayWatcher) }
         hide()
     }
 
@@ -237,6 +263,38 @@ class DesktopLyricsController @Inject constructor(
 
     private fun show(s: LyricsDisplaySettings) {
         if (view != null) return
+        addWindow(s)
+        watchFirstFrame()
+    }
+
+    /**
+     * Makes sure the window gets past its first drawing. Added while the "display over other apps" page is in front
+     * (which hides such windows), as after granting that permission from the notification, it could draw once and
+     * never again on some phones (seen on Samsung): the song's name stayed and no lyrics came. Then it's replaced by a
+     * new window, a few times, further apart each time, until one updates.
+     */
+    private fun watchFirstFrame() {
+        watchdog?.cancel()
+        watchdog = scope.launch {
+            var wait = FIRST_FRAME_TIMEOUT_MS
+            repeat(MAX_WINDOW_RETRIES) {
+                delay(wait)
+                if (drewFrame || view == null) return@launch
+                removeWindow()
+                addWindow(displayState.value)
+                wait *= 2
+            }
+        }
+    }
+
+    /** From the window's content: it drew a lyrics frame (for window [gen]). */
+    internal fun onFrameDrawn(gen: Int) {
+        if (gen == generation) drewFrame = true
+    }
+
+    private fun addWindow(s: LyricsDisplaySettings) {
+        val gen = ++generation
+        drewFrame = false
         val wm = appContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val metrics = appContext.resources.displayMetrics
         val p = WindowManager.LayoutParams(
@@ -258,6 +316,7 @@ class DesktopLyricsController @Inject constructor(
             setContent {
                 DesktopLyricsContent(
                     controller = this@DesktopLyricsController,
+                    generation = gen,
                     onDrag = { dy -> moveBy(dy) },
                     onDragEnd = { savePosition() },
                 )
@@ -270,6 +329,12 @@ class DesktopLyricsController @Inject constructor(
     }
 
     private fun hide() {
+        watchdog?.cancel()
+        watchdog = null
+        removeWindow()
+    }
+
+    private fun removeWindow() {
         val v = view ?: return
         runCatching { (appContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) }
         owner?.stop()
@@ -301,6 +366,7 @@ class DesktopLyricsController @Inject constructor(
     }
 
     internal fun frames() = session.frames(80)
+    internal val playerState get() = player.state
     internal fun togglePlay() = player.togglePlay()
     internal fun next() = player.next()
     internal fun previous() = player.previous()
@@ -309,6 +375,9 @@ class DesktopLyricsController @Inject constructor(
     companion object {
         const val ACTION_TOGGLE = PluginCommand.DESKTOP_LYRICS
         private const val HIDE_AFTER_PAUSE_MS = 3_000L
+        private const val OVERLAY_RECHECK_MS = 500L
+        private const val FIRST_FRAME_TIMEOUT_MS = 1_500L
+        private const val MAX_WINDOW_RETRIES = 6
         private const val HINT_CHANNEL = "swan_hints"
         private const val HINT_NOTIFICATION_ID = 7342
     }
@@ -336,12 +405,17 @@ private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner, ViewModelS
 }
 
 @Composable
-private fun DesktopLyricsContent(controller: DesktopLyricsController, onDrag: (Float) -> Unit, onDragEnd: () -> Unit) {
-    val s by controller.display.collectAsStateWithLifecycle()
-    val frame by remember { controller.frames() }.collectAsStateWithLifecycle(initialValue = null)
+private fun DesktopLyricsContent(controller: DesktopLyricsController, generation: Int, onDrag: (Float) -> Unit, onDragEnd: () -> Unit) {
+    // Followed for as long as the window exists, whatever its stand-in lifecycle says: the controller shows and
+    // removes the window, so nothing here should wait for a lifecycle to be started.
+    val s by controller.display.collectAsState()
+    val frame by remember { controller.frames() }.collectAsState(initial = null)
+    val playerState by controller.playerState.collectAsState()
     var expanded by remember { mutableStateOf(false) }
     var colors by remember { mutableStateOf(false) }
     val f = frame
+    // Runs only once the window has redrawn with a frame: it isn't stuck on its first drawing.
+    LaunchedEffect(f != null) { if (f != null) controller.onFrameDrawn(generation) }
     val played = Color(s.playedColor.toInt())
     val unplayed = Color(s.unplayedColor.toInt())
     Column(
@@ -358,7 +432,8 @@ private fun DesktopLyricsContent(controller: DesktopLyricsController, onDrag: (F
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
         val line = f?.line
-        val title = f?.song?.let { "${it.title} - ${it.artist}" }.orEmpty()
+        // Before the first lyrics frame, the song playing (the window shows only with one).
+        val title = (f?.song ?: playerState.current)?.let { "${it.title} - ${it.artist}" }.orEmpty()
         val first: String
         val second: String?
         val firstIsCurrent: Boolean
