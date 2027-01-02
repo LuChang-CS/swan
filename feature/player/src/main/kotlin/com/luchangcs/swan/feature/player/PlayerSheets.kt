@@ -38,7 +38,6 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.VerticalAlignBottom
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -91,6 +90,7 @@ import com.luchangcs.swan.core.designsystem.component.SettingsEntry
 import com.luchangcs.swan.core.designsystem.component.SettingsGroup
 import com.luchangcs.swan.core.designsystem.component.SettingsItem
 import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
+import com.luchangcs.swan.core.designsystem.component.SwanMenuItem
 import com.luchangcs.swan.core.designsystem.component.formatDuration
 import com.luchangcs.swan.core.designsystem.component.notify
 import com.luchangcs.swan.core.designsystem.component.sheetMaxHeight
@@ -272,7 +272,7 @@ fun QueueSheet(
                     SwanDropdownMenu(expanded = menu, onDismissRequest = { menu = false }, offset = DpOffset(56.dp, 0.dp)) {
                         val currentIndex = state.currentIndex
                         if (!current && entry.index != currentIndex + 1) {
-                            DropdownMenuItem(
+                            SwanMenuItem(
                                 text = { Text(stringResource(R.string.player_queue_play_next)) },
                                 leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null) },
                                 onClick = {
@@ -282,7 +282,7 @@ fun QueueSheet(
                             )
                         }
                         if (!current && entry.index != items.lastIndex) {
-                            DropdownMenuItem(
+                            SwanMenuItem(
                                 text = { Text(stringResource(R.string.player_queue_to_end)) },
                                 leadingIcon = { Icon(Icons.Rounded.VerticalAlignBottom, null) },
                                 onClick = {
@@ -293,7 +293,7 @@ fun QueueSheet(
                         }
                         val albumId = song?.albumId
                         if (albumId != null && onOpenAlbum != null) {
-                            DropdownMenuItem(
+                            SwanMenuItem(
                                 text = { Text(stringResource(R.string.player_go_album)) },
                                 leadingIcon = { Icon(Icons.Rounded.Album, null) },
                                 onClick = { menu = false; onOpenAlbum(albumId) },
@@ -301,14 +301,14 @@ fun QueueSheet(
                         }
                         val artists = song?.artist.orEmpty().split(" / ").map { it.trim() }.filter { it.isNotEmpty() }
                         if (onOpenArtist != null) artists.forEach { name ->
-                            DropdownMenuItem(
+                            SwanMenuItem(
                                 text = { Text(if (artists.size > 1) name else stringResource(R.string.player_go_artist), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 leadingIcon = { if (artists.size > 1) ArtistAvatar(artistCover(name), name) else Icon(Icons.Rounded.Person, null) },
                                 onClick = { menu = false; onOpenArtist(name) },
                             )
                         }
                         if (!current) {
-                            DropdownMenuItem(
+                            SwanMenuItem(
                                 text = { Text(stringResource(R.string.player_queue_remove)) },
                                 leadingIcon = { Icon(Icons.Rounded.RemoveCircleOutline, null) },
                                 onClick = { menu = false; remove() },

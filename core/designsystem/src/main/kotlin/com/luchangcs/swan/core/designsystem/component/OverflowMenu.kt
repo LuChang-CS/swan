@@ -8,7 +8,6 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -32,7 +31,7 @@ fun AppOverflowMenu(onRescan: () -> Unit, onAudioEffects: () -> Unit, onSettings
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.ds_more)) }
         SwanDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
+            SwanMenuItem(
                 text = { Text(stringResource(R.string.ds_rescan)) },
                 leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
                 onClick = {
@@ -41,10 +40,10 @@ fun AppOverflowMenu(onRescan: () -> Unit, onAudioEffects: () -> Unit, onSettings
                     Toast.makeText(context, R.string.ds_rescan_started, Toast.LENGTH_SHORT).show()
                 },
             )
-            DropdownMenuItem(text = { Text(stringResource(R.string.ds_audio_effects)) }, leadingIcon = { Icon(Icons.Rounded.Equalizer, null) }, onClick = { open = false; onAudioEffects() })
+            SwanMenuItem(text = { Text(stringResource(R.string.ds_audio_effects)) }, leadingIcon = { Icon(Icons.Rounded.Equalizer, null) }, onClick = { open = false; onAudioEffects() })
             MenuDivider()
-            DropdownMenuItem(text = { Text(stringResource(R.string.ds_settings)) }, leadingIcon = { Icon(Icons.Rounded.Settings, null) }, onClick = { open = false; onSettings() })
-            DropdownMenuItem(text = { Text(stringResource(R.string.ds_help)) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.HelpOutline, null) }, onClick = { open = false; onHelp() })
+            SwanMenuItem(text = { Text(stringResource(R.string.ds_settings)) }, leadingIcon = { Icon(Icons.Rounded.Settings, null) }, onClick = { open = false; onSettings() })
+            SwanMenuItem(text = { Text(stringResource(R.string.ds_help)) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.HelpOutline, null) }, onClick = { open = false; onHelp() })
         }
     }
 }

@@ -4,7 +4,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
@@ -12,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import com.luchangcs.swan.core.designsystem.component.SwanMenuItem
 import com.luchangcs.swan.core.model.SortDirection
 import java.text.Collator
 import java.util.Locale
@@ -43,7 +43,7 @@ internal fun <F : Enum<F>> SortItems(
 ) {
     fields.forEach { (f, label) ->
         val selected = f == field
-        DropdownMenuItem(
+        SwanMenuItem(
             text = { Text(stringResource(label), fontWeight = if (selected) FontWeight.SemiBold else null) },
             leadingIcon = { RadioButton(selected = selected, onClick = null) },
             trailingIcon = if (selected) ({ Icon(direction.icon, null) }) else null,
@@ -56,7 +56,7 @@ internal fun <F : Enum<F>> SortItems(
     }
     HorizontalDivider()
     listOf(SortDirection.ASCENDING to R.string.library_sort_ascending, SortDirection.DESCENDING to R.string.library_sort_descending).forEach { (d, label) ->
-        DropdownMenuItem(
+        SwanMenuItem(
             text = { Text(stringResource(label)) },
             leadingIcon = { Icon(d.icon, null) },
             trailingIcon = if (d == direction) ({ Icon(Icons.Rounded.Check, null) }) else null,

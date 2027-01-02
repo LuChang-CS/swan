@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -80,6 +79,7 @@ import com.luchangcs.swan.core.designsystem.component.ScanProgressCard
 import com.luchangcs.swan.core.designsystem.component.SimpleRow
 import com.luchangcs.swan.core.designsystem.component.SongRow
 import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
+import com.luchangcs.swan.core.designsystem.component.SwanMenuItem
 import com.luchangcs.swan.core.designsystem.component.artistDisplayName
 import com.luchangcs.swan.core.designsystem.component.locateFlash
 import com.luchangcs.swan.core.designsystem.component.rememberUndoNotice
@@ -347,7 +347,7 @@ internal fun AlbumsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPad
         MenuDivider()
         MenuLabel(R.string.view_layout)
         listOf(AlbumView.GRID to R.string.view_grid, AlbumView.COMPACT_GRID to R.string.view_grid_compact, AlbumView.LIST to R.string.view_list).forEach { (v, l) ->
-            DropdownMenuItem(text = { Text(stringResource(l)) }, leadingIcon = { RadioButton(selected = ui.albumView == v, onClick = null) }, onClick = { viewModel.updateUi { it.copy(albumView = v) }; dismiss() })
+            SwanMenuItem(text = { Text(stringResource(l)) }, leadingIcon = { RadioButton(selected = ui.albumView == v, onClick = null) }, onClick = { viewModel.updateUi { it.copy(albumView = v) }; dismiss() })
         }
     }
     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -430,7 +430,7 @@ internal fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPa
     ) { dismiss ->
         MenuLabel(R.string.library_artist_show)
         modes.forEach { (m, l) ->
-            DropdownMenuItem(
+            SwanMenuItem(
                 text = { Text(stringResource(l), fontWeight = if (m == mode) FontWeight.SemiBold else null) },
                 leadingIcon = { RadioButton(selected = m == mode, onClick = null) },
                 onClick = { viewModel.artistMode.value = m; dismiss() },
@@ -442,7 +442,7 @@ internal fun ArtistsPage(viewModel: LibraryViewModel, nav: LibraryNav, contentPa
         MenuDivider()
         MenuLabel(R.string.view_layout)
         listOf(ArtistView.LIST to R.string.view_list, ArtistView.GRID to R.string.view_grid_plain).forEach { (v, l) ->
-            DropdownMenuItem(text = { Text(stringResource(l)) }, leadingIcon = { RadioButton(selected = ui.artistView == v, onClick = null) }, onClick = { viewModel.updateUi { it.copy(artistView = v) }; dismiss() })
+            SwanMenuItem(text = { Text(stringResource(l)) }, leadingIcon = { RadioButton(selected = ui.artistView == v, onClick = null) }, onClick = { viewModel.updateUi { it.copy(artistView = v) }; dismiss() })
         }
     }
     if (list.isEmpty()) {

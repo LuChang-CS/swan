@@ -49,7 +49,6 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -112,6 +111,7 @@ import com.luchangcs.swan.core.designsystem.component.SeekStyle
 import com.luchangcs.swan.core.designsystem.component.StyledSeekBar
 import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
 import com.luchangcs.swan.core.designsystem.component.SwanIcons
+import com.luchangcs.swan.core.designsystem.component.SwanMenuItem
 import com.luchangcs.swan.core.designsystem.component.formatDuration
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
 import com.luchangcs.swan.core.designsystem.theme.Motion
@@ -421,17 +421,17 @@ internal fun NpMoreMenu(
     Box {
         IconButton(onClick = { menu = true }) { NpGlowIcon(Icons.Rounded.MoreVert, stringResource(R.string.player_more), tint = LocalNpInk.current) }
         SwanDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.player_look)) }, onClick = { menu = false; onLook() })
+            SwanMenuItem(text = { Text(stringResource(R.string.player_look)) }, onClick = { menu = false; onLook() })
             MenuDivider()
-            DropdownMenuItem(text = { Text(stringResource(R.string.player_queue)) }, onClick = { menu = false; onQueue() })
-            DropdownMenuItem(
+            SwanMenuItem(text = { Text(stringResource(R.string.player_queue)) }, onClick = { menu = false; onQueue() })
+            SwanMenuItem(
                 text = { Text(stringResource(R.string.player_sleep_timer)) },
                 trailingIcon = sleep?.let { t -> { SleepRemaining(t) } },
                 onClick = { menu = false; onSleep() },
             )
-            DropdownMenuItem(text = { Text(stringResource(R.string.player_speed)) }, onClick = { menu = false; onSpeed() })
-            DropdownMenuItem(text = { Text(stringResource(R.string.player_audio_effects)) }, onClick = { menu = false; onAudioEffects() })
-            DropdownMenuItem(
+            SwanMenuItem(text = { Text(stringResource(R.string.player_speed)) }, onClick = { menu = false; onSpeed() })
+            SwanMenuItem(text = { Text(stringResource(R.string.player_audio_effects)) }, onClick = { menu = false; onAudioEffects() })
+            SwanMenuItem(
                 text = {
                     Text(
                         stringResource(
@@ -446,20 +446,20 @@ internal fun NpMoreMenu(
                 onClick = { menu = false; onAb() },
             )
             MenuDivider()
-            DropdownMenuItem(
+            SwanMenuItem(
                 text = { Text(stringResource(R.string.player_desktop_lyrics)) },
                 trailingIcon = { Switch(checked = desktop.on, onCheckedChange = null, modifier = Modifier.scale(0.8f)) },
                 onClick = { menu = false; desktop.toggle() },
             )
-            onLyricsOffset?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_lyrics_offset_menu)) }, onClick = { menu = false; it() }) }
-            onEditLyrics?.let { DropdownMenuItem(text = { Text(stringResource(R.string.lyrics_editor_menu)) }, onClick = { menu = false; it() }) }
+            onLyricsOffset?.let { SwanMenuItem(text = { Text(stringResource(R.string.player_lyrics_offset_menu)) }, onClick = { menu = false; it() }) }
+            onEditLyrics?.let { SwanMenuItem(text = { Text(stringResource(R.string.lyrics_editor_menu)) }, onClick = { menu = false; it() }) }
             MenuDivider()
-            onAddToPlaylist?.let { DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist)) }, onClick = { menu = false; it() }) }
-            DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_share)) }, onClick = { menu = false; onShare() })
-            DropdownMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_song_info)) }, onClick = { menu = false; onInfo() })
-            onEditTags?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_edit_tags)) }, onClick = { menu = false; it() }) }
-            onAlbum?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_go_album)) }, onClick = { menu = false; it() }) }
-            onArtist?.let { DropdownMenuItem(text = { Text(stringResource(R.string.player_go_artist)) }, onClick = { menu = false; it() }) }
+            onAddToPlaylist?.let { SwanMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_add_to_playlist)) }, onClick = { menu = false; it() }) }
+            SwanMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_share)) }, onClick = { menu = false; onShare() })
+            SwanMenuItem(text = { Text(stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_song_info)) }, onClick = { menu = false; onInfo() })
+            onEditTags?.let { SwanMenuItem(text = { Text(stringResource(R.string.player_edit_tags)) }, onClick = { menu = false; it() }) }
+            onAlbum?.let { SwanMenuItem(text = { Text(stringResource(R.string.player_go_album)) }, onClick = { menu = false; it() }) }
+            onArtist?.let { SwanMenuItem(text = { Text(stringResource(R.string.player_go_artist)) }, onClick = { menu = false; it() }) }
         }
     }
 }
@@ -517,7 +517,7 @@ internal fun NpArtist(c: NpCommon, song: Song, style: TextStyle, modifier: Modif
         SwanDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
             val artistCover by c.viewModel.artistCover.collectAsStateWithLifecycle()
             artists.forEach { name ->
-                DropdownMenuItem(
+                SwanMenuItem(
                     text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { ArtistAvatar(artistCover(name), name) },
                     onClick = { pick = false; c.onOpenArtist(name) },

@@ -25,7 +25,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +60,7 @@ import com.luchangcs.swan.core.data.playlist.SmartRules
 import com.luchangcs.swan.core.data.playlist.SmartSort
 import com.luchangcs.swan.core.data.playlist.SmartValueKind
 import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
+import com.luchangcs.swan.core.designsystem.component.SwanMenuItem
 import com.luchangcs.swan.core.designsystem.component.sheetMaxHeight
 import kotlinx.coroutines.delay
 import com.luchangcs.swan.core.designsystem.R as DsR
@@ -217,7 +217,7 @@ private fun <T> Picker(label: String, options: List<Pair<T, String>>, onPick: (T
             Icon(Icons.Rounded.ArrowDropDown, null)
         }
         SwanDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            options.forEach { (value, text) -> DropdownMenuItem(text = { Text(text) }, onClick = { open = false; onPick(value) }) }
+            options.forEach { (value, text) -> SwanMenuItem(text = { Text(text) }, onClick = { open = false; onPick(value) }) }
         }
     }
 }

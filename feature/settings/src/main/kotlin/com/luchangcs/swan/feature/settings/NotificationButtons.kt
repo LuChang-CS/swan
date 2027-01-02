@@ -9,7 +9,6 @@ import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,6 +28,7 @@ import com.luchangcs.swan.core.designsystem.component.SettingsGroup
 import com.luchangcs.swan.core.designsystem.component.SettingsItem
 import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
 import com.luchangcs.swan.core.designsystem.component.SwanIcons
+import com.luchangcs.swan.core.designsystem.component.SwanMenuItem
 import com.luchangcs.swan.core.designsystem.component.settingRow
 
 /**
@@ -60,7 +60,7 @@ private fun NotificationButtonRow(title: String, button: NotificationButton, onP
         )
         SwanDropdownMenu(expanded = open, onDismissRequest = { open = false }, offset = DpOffset(56.dp, 0.dp)) {
             NotificationButton.entries.forEach { b ->
-                DropdownMenuItem(
+                SwanMenuItem(
                     text = { Text(notificationButtonLabel(b)) },
                     leadingIcon = { Icon(notificationButtonIcon(b), null) },
                     trailingIcon = { if (b == button) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary) },

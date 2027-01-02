@@ -37,7 +37,6 @@ import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -86,6 +85,7 @@ import com.luchangcs.swan.core.designsystem.component.LocateFlash
 import com.luchangcs.swan.core.designsystem.component.MenuDivider
 import com.luchangcs.swan.core.designsystem.component.ScanProgressBar
 import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
+import com.luchangcs.swan.core.designsystem.component.SwanMenuItem
 import com.luchangcs.swan.core.designsystem.component.TabTitle
 import com.luchangcs.swan.core.designsystem.component.collapsing
 import com.luchangcs.swan.core.designsystem.component.locateFlash
@@ -410,12 +410,12 @@ internal fun SongViewItems(ui: UiSettings, update: ((UiSettings) -> UiSettings) 
     MenuDivider()
     MenuLabel(R.string.view_rows)
     listOf(SongRowStyle.STANDARD to R.string.view_row_standard, SongRowStyle.COMPACT to R.string.view_row_compact, SongRowStyle.NO_COVER to R.string.view_row_text).forEach { (v, l) ->
-        DropdownMenuItem(text = { Text(stringResource(l)) }, leadingIcon = { RadioButton(selected = ui.songRowStyle == v, onClick = null) }, onClick = { update { it.copy(songRowStyle = v) } })
+        SwanMenuItem(text = { Text(stringResource(l)) }, leadingIcon = { RadioButton(selected = ui.songRowStyle == v, onClick = null) }, onClick = { update { it.copy(songRowStyle = v) } })
     }
     MenuDivider()
     MenuLabel(R.string.view_show)
     @Composable
-    fun check(label: Int, on: Boolean, flip: (UiSettings) -> UiSettings) = DropdownMenuItem(
+    fun check(label: Int, on: Boolean, flip: (UiSettings) -> UiSettings) = SwanMenuItem(
         text = { Text(stringResource(label)) },
         trailingIcon = { Checkbox(checked = on, onCheckedChange = null) },
         onClick = { update(flip) },

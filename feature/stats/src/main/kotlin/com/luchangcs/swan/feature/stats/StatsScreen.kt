@@ -41,7 +41,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -93,6 +92,7 @@ import com.luchangcs.swan.core.designsystem.component.EmptyState
 import com.luchangcs.swan.core.designsystem.component.LocalCoverColors
 import com.luchangcs.swan.core.designsystem.component.SongInfoSheet
 import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
+import com.luchangcs.swan.core.designsystem.component.SwanMenuItem
 import com.luchangcs.swan.core.designsystem.component.TabTitle
 import com.luchangcs.swan.core.designsystem.component.stableStatusBars
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
@@ -533,12 +533,12 @@ private fun StatsMenu(range: StatsRange, onClear: (StatsRange) -> Unit, onCustom
             Icon(Icons.Rounded.MoreVert, stringResource(com.luchangcs.swan.core.designsystem.R.string.ds_more))
         }
         SwanDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(
+            SwanMenuItem(
                 text = { Text(stringResource(R.string.stats_customize)) },
                 leadingIcon = { Icon(Icons.Rounded.Tune, null) },
                 onClick = { menu = false; onCustomize() },
             )
-            DropdownMenuItem(
+            SwanMenuItem(
                 text = { Text(stringResource(R.string.stats_clear_menu, period)) },
                 leadingIcon = { Icon(Icons.Rounded.DeleteSweep, null) },
                 onClick = { menu = false; confirm = true },

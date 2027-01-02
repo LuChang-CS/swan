@@ -59,7 +59,6 @@ import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -112,6 +111,7 @@ import com.luchangcs.swan.core.designsystem.component.NameDialog
 import com.luchangcs.swan.core.designsystem.component.SimpleRow
 import com.luchangcs.swan.core.designsystem.component.SongRow
 import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
+import com.luchangcs.swan.core.designsystem.component.SwanMenuItem
 import com.luchangcs.swan.core.designsystem.component.TabTitle
 import com.luchangcs.swan.core.designsystem.component.collapsing
 import com.luchangcs.swan.core.designsystem.component.formatDuration
@@ -431,10 +431,10 @@ fun PlaylistScreen(viewModel: PlaylistViewModel, nav: LibraryNav, onBack: () -> 
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(DsR.string.ds_more)) }
                         SwanDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.playlist_rename)) }, onClick = { menu = false; renaming = true })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.playlist_cover)) }, onClick = { menu = false; choosingCover = true })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.playlist_export)) }, onClick = { menu = false; exportLauncher.launch("${d.playlist.name}.m3u8") })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.playlist_delete)) }, onClick = { menu = false; deleting = true })
+                            SwanMenuItem(text = { Text(stringResource(R.string.playlist_rename)) }, onClick = { menu = false; renaming = true })
+                            SwanMenuItem(text = { Text(stringResource(R.string.playlist_cover)) }, onClick = { menu = false; choosingCover = true })
+                            SwanMenuItem(text = { Text(stringResource(R.string.playlist_export)) }, onClick = { menu = false; exportLauncher.launch("${d.playlist.name}.m3u8") })
+                            SwanMenuItem(text = { Text(stringResource(R.string.playlist_delete)) }, onClick = { menu = false; deleting = true })
                         }
                     }
                 },
