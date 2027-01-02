@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpOffset
@@ -28,6 +29,7 @@ import com.luchangcs.swan.core.designsystem.component.SettingsGroup
 import com.luchangcs.swan.core.designsystem.component.SettingsItem
 import com.luchangcs.swan.core.designsystem.component.SwanDropdownMenu
 import com.luchangcs.swan.core.designsystem.component.SwanIcons
+import com.luchangcs.swan.core.designsystem.component.settingRow
 
 /**
  * The two buttons the notification and the lock screen show besides previous, play and next. Picking what the other
@@ -51,7 +53,7 @@ internal fun NotificationButtonsGroup(buttons: List<NotificationButton>, update:
 @Composable
 private fun NotificationButtonRow(title: String, button: NotificationButton, onPick: (NotificationButton) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Box {
+    Box(Modifier.settingRow(icon = true)) {
         SettingsItem(
             title, notificationButtonLabel(button), onClick = { open = true },
             leading = { Icon(notificationButtonIcon(button), null, tint = MaterialTheme.colorScheme.primary) },

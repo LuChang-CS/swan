@@ -61,7 +61,6 @@ import com.luchangcs.swan.core.data.settings.SettingsRepository
 import com.luchangcs.swan.core.designsystem.component.ProvideSettingsFocus
 import com.luchangcs.swan.core.designsystem.component.SettingsBlock
 import com.luchangcs.swan.core.designsystem.component.SettingsDependents
-import com.luchangcs.swan.core.designsystem.component.SettingsDivider
 import com.luchangcs.swan.core.designsystem.component.SettingsFocusScroll
 import com.luchangcs.swan.core.designsystem.component.SettingsGroup
 import com.luchangcs.swan.core.designsystem.component.SettingsItem
@@ -231,7 +230,6 @@ private fun LyricsSettingsContent(viewModel: LyricsSettingsViewModel, onBack: ()
                         }
                     }
                 }
-                SettingsDivider()
                 SettingsItem(
                     stringResource(R.string.lyrics_folders),
                     stringResource(R.string.lyrics_folders_desc) +

@@ -32,7 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,22 +46,32 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.luchangcs.swan.core.designsystem.R
 import com.luchangcs.swan.core.designsystem.theme.LocalSwanMetrics
@@ -79,6 +88,9 @@ import kotlinx.coroutines.launch
  *   off, the settings below it are greyed out and can't be changed ([SettingsDependents]);
  * - one or two settings of a switch stay right under it, greyed out while it is off (also [SettingsDependents]);
  * - settings for one choice of several (the record's center for the vinyl style) only show under that choice.
+ *
+ * Inside a card a faint line separates one setting from the next ([SettingsRows]); other content (a hint, a list of
+ * folders, a preview) sits with the setting above it.
  */
 
 /** Card color that stays readable on the tinted page backdrops in light and dark themes. */
@@ -112,7 +124,7 @@ fun SettingsGroup(title: String?, modifier: Modifier = Modifier, footer: String?
             color = settingsCardColor(),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(Modifier.padding(vertical = 6.dp), content = content)
+            SettingsRows(Modifier.padding(vertical = 6.dp), content)
         }
         if (footer != null) {
             Text(
@@ -123,10 +135,75 @@ fun SettingsGroup(title: String?, modifier: Modifier = Modifier, footer: String?
     }
 }
 
-/** Thin separator between unrelated rows inside one card. */
+/** The line between settings ([SettingsRows]) above this row, from [start] to [end] in from its sides. */
 @Composable
-fun SettingsDivider() {
-    HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+fun Modifier.settingsLineAbove(start: Dp, end: Dp = 16.dp): Modifier {
+    val color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIVIDER_ALPHA)
+    return drawBehind { settingsLine(color, 0f, start.toPx(), end.toPx()) }
+}
+
+/** The line between settings at [y], [start] and [end] in from the sides (mirrored right to left). */
+private fun DrawScope.settingsLine(color: Color, y: Float, start: Float, end: Float) {
+    val stroke = DIVIDER_WIDTH.toPx().coerceAtLeast(1f)
+    val (from, to) = if (layoutDirection == LayoutDirection.Ltr) start to size.width - end else end to size.width - start
+    drawLine(color, Offset(from, y + stroke / 2), Offset(to, y + stroke / 2), stroke)
+}
+
+/** What the card's line above a setting needs to know: where it starts (under the title, past a leading icon). */
+private class SettingRow(val start: Dp)
+
+private val PlainRow = SettingRow(16.dp)
+private val IconRow = SettingRow(56.dp)
+
+/**
+ * Marks a setting that is wrapped in something else in its card (a box that anchors its menu, say), so the card still
+ * separates it from the one above. [icon]: it has a leading icon, which the line starts after.
+ */
+fun Modifier.settingRow(icon: Boolean = false): Modifier = layoutId(if (icon) IconRow else PlainRow)
+
+/**
+ * The settings of a card, one under another like a column, with a faint line above each setting (the rows below mark
+ * themselves) except the first one; other content isn't separated from what's above it.
+ */
+@Composable
+private fun SettingsRows(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIVIDER_ALPHA)
+    // Where the lines go, found while placing the rows: (y, start) pairs in px.
+    var lines by remember { mutableStateOf(IntArray(0)) }
+    Column(modifier) {
+        val scope = this
+        Layout(
+            content = { scope.content() },
+            modifier = Modifier.fillMaxWidth().drawBehind {
+                for (i in lines.indices step 2) settingsLine(color, lines[i].toFloat(), lines[i + 1].toFloat(), 16.dp.toPx())
+            },
+        ) { measurables, constraints ->
+            var remaining = constraints.maxHeight
+            val placeables = measurables.map { m ->
+                m.measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = remaining)).also {
+                    if (remaining != Constraints.Infinity) remaining = (remaining - it.height).coerceAtLeast(0)
+                }
+            }
+            val width = if (constraints.hasBoundedWidth) constraints.maxWidth else placeables.maxOfOrNull { it.width } ?: 0
+            val height = placeables.sumOf { it.height }.coerceIn(constraints.minHeight, constraints.maxHeight)
+            layout(width, height) {
+                val found = ArrayList<Int>()
+                var y = 0
+                var above = false
+                placeables.forEachIndexed { i, p ->
+                    val row = measurables[i].layoutId as? SettingRow
+                    if (p.height > 0) {
+                        if (row != null && above) { found += y; found += row.start.roundToPx() }
+                        above = true
+                    }
+                    p.placeRelative(0, y)
+                    y += p.height
+                }
+                val next = found.toIntArray()
+                if (!next.contentEquals(lines)) lines = next
+            }
+        }
+    }
 }
 
 /** One setting: title, optional summary, optional leading / trailing content; tappable when [onClick] is set. */
@@ -142,7 +219,7 @@ fun SettingsItem(
 ) {
     val active = enabled && LocalSettingsEnabled.current
     Row(
-        modifier.settingFocus(title).fillMaxWidth()
+        modifier.layoutId(if (leading != null) IconRow else PlainRow).settingFocus(title).fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(enabled = active, onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -184,7 +261,7 @@ fun SettingsBlock(
     enabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.settingFocus(title).fillMaxWidth().alpha(if (enabled) 1f else DISABLED_ALPHA).padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(modifier.layoutId(PlainRow).settingFocus(title).fillMaxWidth().alpha(if (enabled) 1f else DISABLED_ALPHA).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             if (value != null) Text(value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -228,7 +305,7 @@ fun SettingsEntry(title: String, summary: String?, modifier: Modifier = Modifier
  */
 @Composable
 fun SettingsSwitchEntry(title: String, summary: String?, checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Row(modifier.settingFocus(title).fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.layoutId(PlainRow).settingFocus(title).fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).fillMaxHeight().clickable(onClick = onClick).padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -296,9 +373,10 @@ fun SettingsMainSwitch(title: String, checked: Boolean, onChange: (Boolean) -> U
  */
 @Composable
 fun SettingsDependents(enabled: Boolean, onBlocked: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Box(modifier.fillMaxWidth().semantics { if (!enabled) disabled() }) {
+    // A setting itself as far as the lines go (its first row is one), and its own rows are separated too.
+    Box(modifier.layoutId(PlainRow).fillMaxWidth().semantics { if (!enabled) disabled() }) {
         CompositionLocalProvider(LocalSettingsEnabled provides enabled) {
-            Column(Modifier.fillMaxWidth().alpha(if (enabled) 1f else DISABLED_ALPHA), content = content)
+            SettingsRows(Modifier.fillMaxWidth().alpha(if (enabled) 1f else DISABLED_ALPHA), content)
         }
         if (!enabled) {
             // Over the rows, so custom controls (chips, color swatches, the EQ curve) can't be changed either.
@@ -351,3 +429,7 @@ fun SettingsPageScaffold(title: String, onBack: () -> Unit, contentPadding: Padd
 
 /** How faint settings that can't be changed are. */
 private const val DISABLED_ALPHA = 0.4f
+
+/** The lines between settings: thin and faint, just enough to tell the rows apart. */
+private const val DIVIDER_ALPHA = 0.45f
+private val DIVIDER_WIDTH = 0.6.dp

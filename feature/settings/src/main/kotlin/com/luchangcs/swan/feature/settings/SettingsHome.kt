@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.luchangcs.swan.core.designsystem.component.SwanIcons
+import com.luchangcs.swan.core.designsystem.component.settingsLineAbove
 import com.luchangcs.swan.feature.player.R as PlayerR
 
 /** Settings pages. The first three have their own screens; the rest are pages of [SettingsScreen]. */
@@ -228,9 +230,9 @@ internal fun SettingsHome(versionName: String, bottomPadding: Dp, onOpen: (Setti
             )
         }
         if (q.isEmpty()) {
-            items(Categories, key = { it.category.name }) { c ->
+            itemsIndexed(Categories, key = { _, c -> c.category.name }) { i, c ->
                 val items = if (c.category == SettingsCategory.ABOUT) stringResource(c.items, versionName) else stringResource(c.items)
-                CategoryRow(c.icon, c.color, stringResource(c.title), items) { onOpen(SettingsPage.valueOf(c.category.name), null) }
+                CategoryRow(c.icon, c.color, stringResource(c.title), items, line = i > 0) { onOpen(SettingsPage.valueOf(c.category.name), null) }
             }
         } else if (results.isEmpty()) {
             item(key = "empty") {
@@ -240,13 +242,13 @@ internal fun SettingsHome(versionName: String, bottomPadding: Dp, onOpen: (Setti
                 )
             }
         } else {
-            items(results, key = { "${it.page}_${it.title}" }) { e ->
+            itemsIndexed(results, key = { _, e -> "${e.page}_${e.title}" }) { i, e ->
                 val info = Categories.first { it.category == e.page.category }
                 val title = stringResource(e.title)
                 val focus = e.focus?.let { stringResource(it) }
                 // Where it is: "Appearance › Now Playing" for a page inside a category.
                 val where = e.page.parent?.let { stringResource(it.title) + " › " + stringResource(e.page.title) } ?: stringResource(info.title)
-                CategoryRow(info.icon, info.color, title, where) {
+                CategoryRow(info.icon, info.color, title, where, line = i > 0) {
                     focusManager.clearFocus()
                     // Without a key the page finds the setting by its title.
                     onOpen(e.page, e.key ?: focus ?: title)
@@ -257,9 +259,10 @@ internal fun SettingsHome(versionName: String, bottomPadding: Dp, onOpen: (Setti
 }
 
 @Composable
-private fun CategoryRow(icon: ImageVector, color: Color, title: String, subtitle: String, onClick: () -> Unit) {
+private fun CategoryRow(icon: ImageVector, color: Color, title: String, subtitle: String, line: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp),
+        // [line]: the faint line of the settings cards, under the titles (past the icon).
+        Modifier.fillMaxWidth().then(if (line) Modifier.settingsLineAbove(start = 76.dp, end = 20.dp) else Modifier).padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
