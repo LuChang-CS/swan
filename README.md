@@ -25,7 +25,7 @@ first-class Chinese support.<br>Built with Kotlin, Jetpack Compose and Media3. A
   visualizers, a real waveform seek bar and colors taken from the cover. Swipe the artwork to skip tracks.
   In landscape, lyrics sit beside the artwork. Adjust Now Playing from Settings or directly from the player.
 - **Playlists**: smart playlists, automatic playlists, custom covers, M3U import and export, multi-select.
-- **Statistics**: listening time, top songs, artists and albums, heatmaps, streaks, a year and month in review.
+- **Statistics**: listening time, top songs, artists and albums, heatmaps, streaks, and past monthly and yearly reviews.
 - **Chinese done right**: pinyin sorting that mixes with Latin titles, an A–Z fast scroller, and search by pinyin or
   initials (`zjl` → 周杰伦).
 - **Everywhere**: home-screen widgets from 4×1 to a 4×4 cover, Android Auto, Bluetooth and lock-screen controls,

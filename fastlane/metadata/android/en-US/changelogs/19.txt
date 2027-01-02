@@ -1,0 +1,6 @@
+- See release history in Settings under Help & About.
+- Revisit past monthly and yearly listening reviews.
+- Choose a phone font or import one, with a preview.
+- Line-timed lyrics now highlight progressively. Floating lyrics have color controls and appear when overlay permission is granted.
+- Long-press parts of Now Playing to open their settings.
+- Fixed onboarding and queue playback after restoring app data.
